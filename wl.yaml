@@ -1,0 +1,30 @@
+schema: 1
+slug: wl-touchtrain
+class: device
+lifecycle: scaffolded
+visibility: private
+remote: https://github.com/jakewesterberg/wl-touchtrain.git
+
+summary: >-
+  The cage-side touchscreen kiosk monkeys train on, as a physical device: panel,
+  touch sensor, reward mechanism and host -- the hardware half of
+  wl-expcontroller's S13 kiosk design. It runs wl-expcontroller, deployed as a
+  single-screen kiosk with tasks from wl-mllib; it rewards through wl-juicer;
+  and the fluid it delivers counts toward the same daily figure as rig work,
+  which wl-works holds.
+
+# No runs_on, builds_on, third_party, requires, publishes or consumes: the
+# repository holds no design yet. Every package named in the summary is a real
+# edge and none is designed, and declaring one would put a guess into the graph
+# other packages read as fact.
+#
+# The wl-juicer edge is the one with a known shape. wl-juicer takes one BNC in,
+# a rising edge per dose, and gives one BNC out, the witness line that is "the
+# only evidence a reward occurred"; its spec wires both to wl-sync, J6 in and
+# J5B out. The kiosk has no sync box (wl-expcontroller S13 section 2), so the
+# host has to drive the one and read the other. wl-juicer's manifest calls that
+# line an electrical contract, to be written in an interface note of the kind
+# wl-shook keeps, so no requires edge is expected for it here either.
+#
+# The kiosk host has no machine class in wl-stack's vocabulary yet
+# (wl-expcontroller S11, open item 3).
