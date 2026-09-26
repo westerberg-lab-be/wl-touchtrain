@@ -1,6 +1,6 @@
 # wl-touchtrain
 
-The cage-side touchscreen kiosk monkeys train on, as a physical device: panel, touch sensor, reward mechanism and host — the hardware half of wl-expcontroller's S13 kiosk design. It runs wl-expcontroller, deployed as a single-screen kiosk with tasks from wl-mllib; it rewards through wl-juicer; and the fluid it delivers counts toward the same daily figure as rig work, which wl-works holds.
+The cage-side touchscreen kiosk monkeys train on, as a physical device: panel, touch sensor, reward mechanism and host — the hardware half of wl-expcontroller's S13 kiosk design. It runs wl-expcontroller, deployed as a single-screen kiosk with tasks from wl-exptasks; it rewards through wl-juicer; and the fluid it delivers counts toward the same daily figure as rig work, which wl-works holds.
 
 ## Where the design starts
 
