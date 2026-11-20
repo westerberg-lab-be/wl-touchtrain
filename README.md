@@ -10,12 +10,13 @@ That item is this repository. Three questions arrive with it:
 
 - **Driving wl-juicer without a sync box.** wl-juicer takes a rising edge per dose on one BNC
   and reports each delivered dose on another, and its spec wires both to wl-sync. The kiosk
-  has no sync box (S13 §2).
+  gets a reduced sync module (S13 §2, revised by the PI 2026-09-19); the hardware is this
+  repo's to design.
 - **A local indicator at the cage.** The kiosk cannot initiate a connection to wl.works, so an
   alert that depends on the network cannot report the network failing; S13 §4.1 leaves a local
   indicator to the hardware spec.
-- **A machine class for the host**, which wl-stack's vocabulary does not have yet
-  (wl-xcon S11, open item 3).
+- **The host's roles.** The class is `kiosk`, added 2026-11-20; roles `host` and `sync` are
+  expected and are this repo's to confirm.
 
 ## License
 

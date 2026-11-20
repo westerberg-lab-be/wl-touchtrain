@@ -21,10 +21,12 @@ summary: >-
 # The wl-juicer edge is the one with a known shape. wl-juicer takes one BNC in,
 # a rising edge per dose, and gives one BNC out, the witness line that is "the
 # only evidence a reward occurred"; its spec wires both to wl-sync, J6 in and
-# J5B out. The kiosk has no sync box (wl-xcon S13 section 2), so the
-# host has to drive the one and read the other. wl-juicer's manifest calls that
+# J5B out. The kiosk gets a reduced sync module, per wl-xcon S13 section 2,
+# revised by the PI 2026-09-19; the hardware is this repo's to design. S13 section 3
+# then puts both lines where wl-juicer's own spec wired them. wl-juicer's manifest calls that
 # line an electrical contract, to be written in an interface note of the kind
 # wl-shook keeps, so no requires edge is expected for it here either.
 #
-# The kiosk host has no machine class in wl-stack's vocabulary yet
-# (wl-xcon S11, open item 3).
+# The kiosk host's machine class is `kiosk`, added 2026-11-20 (wl-stack
+# docs/naming.md); roles `host` and `sync` are expected and are this repo's to
+# confirm. Nothing is declared in runs_on until a design exists.
