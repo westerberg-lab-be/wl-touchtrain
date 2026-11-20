@@ -4,7 +4,7 @@ The cage-side touchscreen kiosk monkeys train on, as a physical device: panel, t
 
 ## Where the design starts
 
-`wl-expcontroller/docs/superpowers/specs/2026-08-31-S13-kiosk-design.md` designs the kiosk's
+`wl-xcon/docs/superpowers/specs/2026-08-31-S13-kiosk-design.md` designs the kiosk's
 software and lists its hardware — panel, touch sensor, reward mechanism, host — as §6 item 2.
 That item is this repository. Three questions arrive with it:
 
