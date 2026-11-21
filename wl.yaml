@@ -3,7 +3,7 @@ slug: wl-touchtrain
 class: device
 lifecycle: scaffolded
 visibility: private
-remote: https://github.com/jakewesterberg/wl-touchtrain.git
+remote: https://github.com/westerberg-lab-be/wl-touchtrain.git
 
 summary: >-
   The cage-side touchscreen kiosk monkeys train on, as a physical device: panel,
