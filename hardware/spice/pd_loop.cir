@@ -11,6 +11,9 @@
 * BPW34's CD, the cable `ccable`, the connector `cconn`, the OPA376's input capacitance), Rf,
 * and R1 into the comparator's IN+ (R2 returns to the comparator's output, an AC ground).
 *
+* THE SERIES RESISTOR (ruling R49): `rk`, 1 kOhm, from PD_K (K) to the OPA376's IN- (INN),
+* where Rf and Cf return. Everything at PD_K (CD, cable, connector, ESD321) is behind it.
+*
 * THE ESD CLAMPS (ruling R46): an ESD321 from PD_K to GND and one from PD_BIAS to GND, each
 * `cesd` (1.1 pF max, SLVSEN8C s5.6). PD_K's adds to the load Cf sees.
 *
@@ -41,6 +44,7 @@
 .param cb=1e-06
 .param vcc=3.3
 .param cesd=0
+.param rk=1000
 
 .param vb={vcc*rb2/(rb1+rb2)}
 .param ra=1000
@@ -58,9 +62,10 @@ CESDB BIAS 0 {cesd+1e-18}
 
 * -- OPA376 inputs and the linear amplifier: a0 / (1 + s a0/(2 pi gbw)) / (1 + s/(2 pi fp2))^2
 CCMP BIAS 0 {ccm}
-CCMN K 0 {ccm}
-CDIF BIAS K {cdiff}
-GA 0 N1 BIAS K {a0/ra}
+RK K INN {max(rk,1e-3)}
+CCMN INN 0 {ccm}
+CDIF BIAS INN {cdiff}
+GA 0 N1 BIAS INN {a0/ra}
 R1 N1 0 {ra}
 C1 N1 0 {a0/(2*3.14159265*gbw*ra)}
 E2 N2 0 N1 0 1
@@ -74,8 +79,8 @@ E4 RET 0 N5 0 1
 * -- the break: TX drives the output resistance, at the operating point -------------------
 VINJ TX 0 DC {vb} AC 1
 ROA TX TIA {rout}
-RF TIA K {rf}
-CF TIA K {cf}
+RF TIA INN {rf}
+CF TIA INN {cf}
 RIN TIA HYS {rin}
 RH HYS 0 {rh}
 CINP HYS 0 2p

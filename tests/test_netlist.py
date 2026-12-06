@@ -394,6 +394,24 @@ def test_every_power_out_on_the_board_is_one_of_those_three(nl):
 
 # --- isolation ----------------------------------------------------------------------
 
+# The photodiode input (ruling R49): PD_K holds the connector's pin, its ESD321 and the 1 kOhm;
+# PD_INN, the OPA376's IN-, holds the 1 kOhm, Rf and Cf. A part added on the connector side of
+# the resistor, or a second path into IN-, changes one of these lists.
+_OPA_PINS = {k: str(v) for k, v in chk.PARAMS["opa376"]["pins_dbv"].items()}
+_ESD321_PINS = {k: str(v) for k, v in chk.PARAMS["esd321"]["pins_dya"].items()}
+PD_NETS = {
+    "PD_K": [("Connector_Generic:Conn_01x03", "PHOTODIODE (to NC3FD-LX-BAG)", "2"),
+             ("Device:D_TVS", "ESD321DYAR", _ESD321_PINS["IO"]), _R("1k")],
+    "PD_INN": [_R("1k"), _R("200k"), ("Device:C", "22pF C0G 1%", "*"),
+               ("Amplifier_Operational:OPA376xxDBV", "OPA376AIDBVR", _OPA_PINS["INN"])],
+}
+
+
+@pytest.mark.parametrize("net", sorted(PD_NETS))
+def test_photodiode_input_nets_hold_exactly_these_parts(nl, net):
+    assert chk.net_roles(nl, net) == sorted(PD_NETS[net])
+
+
 # The camera's three LED-side nets, every node by role (Task 12 fix round 1): an IC input
 # with its supply on GND, or anything else added here, breaks the isolation whatever the
 # walk makes of it.

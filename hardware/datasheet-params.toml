@@ -324,6 +324,7 @@ vf_dvdt_mv_c_06ma = -1.9         # p.5 dVF/dTa-IF reference curve, read about -1
 iceo_dec_per_c = 0.0435          # p.6 ICEO-Ta reference curve slope (VCE 48 V line, 0 to 110 C; not guaranteed)
 bvs_min_vrms_1min = 3750.0       # p.3 Absolute Maximum Ratings, BVS, Note 3: AC, 1 minute, LED pins and detector pins each shorted (p.1: "3750 Vrms (min)"); 5.3 kV peak
 bvs_typ_v_1s_oil = 10000.0       # Isolation Characteristics, BVS, AC 1 s in OIL (and DC 1 min in oil): TYPICAL, not a rating
+vtr_vpk = 6000.0                 # EN 60747 Isolation Characteristics (p.10): highest permissible overvoltage, transient, tpr 60 s. Stated for the EN 60747-5-5 Option (V4) types; the fitted (GB-TP,SE is not V4
 note = "The 2014-09-22 copy is watermarked Not Recommended for New Design; the current orderable is the (SE series (DigiKey TLP291(GB,SE Active)"
 feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-juicer's U6/U9 are TLP291(GB,E), wl-juicer efd5a27)"]
 
@@ -422,6 +423,8 @@ vs_max_v = 5.5
 vcm_below_vminus_v = 0.1         # s6.7 Input voltage range: (V-) - 0.1 V to (V+) + 0.1 V
 cin_diff_pf = 6.5                # s6.7 Input capacitance, differential
 cin_cm_pf = 13.0                 # s6.7 Input capacitance, common-mode
+iin_abs_max_ma = 10.0            # s6.1 Absolute Maximum Ratings, Signal input pin current +-10 mA; note 2: inputs diode-clamped to the rails, signals beyond them by more than 0.5 V limited to 10 mA (also s7.3.5)
+vin_abs_beyond_rail_v = 0.5      # s6.1, Signal input pin voltage (V-) - 0.5 V to (V+) + 0.5 V
 aol_min_db = 120.0               # s6.7 Open-loop gain, 50 mV < VO < (V+) - 50 mV, RL 10 kOhm
 sr_v_per_us = 2.0                # s6.7 Slew rate, G = 1
 overload_recovery_us = 0.33      # s6.7, VIN x gain > VS
@@ -650,6 +653,10 @@ vbr_min_v = 4.5                  # s5.6 VBRF, IIO = 1 mA
 vhold_typ_v = 5.1                # s5.6 VHOLD (snapback holding voltage)
 vclamp_typ_v_16a_tlp = 6.8       # s5.6, IPP 16 A, 100 ns TLP, I/O to GND
 vclamp_typ_v_6a_surge = 6.3      # s5.6, IPP 6 A, 8/20 us
+vclamp_typ_v_16a_tlp_gnd_io = 4.7  # s5.6, IPP 16 A, 100 ns TLP, GND to I/O (the negative strike)
+rdyn_typ_ohm_io_gnd = 0.13       # s5.6, 100 ns TLP, 10-20 A, I/O to GND
+rdyn_typ_ohm_gnd_io = 0.2        # s5.6, 100 ns TLP, 10-20 A, GND to I/O
+vbrf_max_v = 7.5                 # s5.6, IIO = 1 mA
 cline_typ_pf = 0.9               # s5.6, VIO = 0 V, 1 MHz
 cline_max_pf = 1.1
 esd_contact_kv = 30.0            # s5.3, IEC 61000-4-2 contact
@@ -814,7 +821,7 @@ carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambie
 front_module_pins = { LICK_5V = 3, LICK_OUT = 5, LICK_GND = 7, GUARD_GND = 8 }  # R44 [call]: the M12 carries the lick module only; 1, 2, 4, 6 spare (1, 2 were PD_K, PD_BIAS until R44)
 pd_pins = { SHIELD = 1, PD_K = 2, PD_A = 3 }  # R44 [call]: 3-pole header, pin n to the NC3FD-LX-BAG's pin n; XLR pin 1 is the 8761's drain, bonded to GND at the carrier only
 pd_rf_kohm = 200.0                 # s16 [call]: 2 uA (the assumed weakest white) -> 0.40 V above the bias
-pd_cf_pf = 22.0                    # R44: smallest E12 value above both floors: stability (6.8 pF, 45 deg at the design run, pd_loop.cir) and the lick residual (3.3 V x 1 pF / 0.175 V = 18.9 pF); tau = Rf Cf = 4.4 us
+pd_cf_pf = 22.0                    # R44: smallest E12 value above both floors: stability (6.8 pF, 45 deg at the design run, pd_loop.cir) and the lick residual (3.3 V x 1 pF / 0.175 V = 18.9 pF); tau = Rf Cf = 4.4 us. With R49's 1 kOhm the loop floor is 4.7 pF
 pd_bias_top_kohm = 7.5             # s16 [call]: PD_BIAS = 3.3 x 1/8.5 = 0.388 V, above Vo 0.35 V - 0.1 V
 pd_bias_bottom_kohm = 1.0
 pd_bias_cap_uf = 1.0               # s16 [call]
@@ -828,7 +835,8 @@ pd_iph_white_min_ua = 2.0          # s16 ASSUMPTION (no screen luminance or wind
 pd_iph_white_max_ua = 50.0         # s16 ASSUMPTION: strongest (BPW34 75 uA/klx illuminant A, ~650 lx from a 250 cd/m2 panel)
 pd_cable_len_m = 2.0               # R44 ASSUMPTION: the photodiode cable's run between the units (spec s5.2 puts both on one cart; no length given)
 pd_pigtail_len_m = 0.3             # R44 ASSUMPTION: 8761 from the panel receptacle to the board header
-pd_cable_len_max_m = 25.0          # R44: longest 8761 (pigtail included) with >= 45 deg at Cf 22 pF: 49 deg here, 45 deg near 30 m (pd_loop.cir)
+pd_cable_len_max_m = 25.0          # R44: longest 8761 (pigtail included) with >= 45 deg at Cf 22 pF and no series R (49 deg here, 45 deg near 30 m). With R49's 1 kOhm: 119 deg here, > 120 deg at 100 m; 25 m stays as the declared limit for the delay (1k x C(PD_K) = 3.8 us, edges +11.6 us)
+pd_k_series_ohm = 1000.0          # R49: PD_K -> 1 kOhm -> OPA376 IN- (Rf, Cf on the IN- side): bounds IN- current behind the ESD321 to <= 10 mA (opa376 s6.1)
 pd_pm_min_deg = 45.0               # R44 item 4: the asserted phase-margin floor
 pd_lick_residual_pf = 1.0          # R44 ASSUMPTION: LICK_RAW to PD_K, and to PD_BIAS, through separate shielded cables, connectors and board (basis: part-selection s16.4)
 pd_lick_margin_v = 0.1             # R44: the clearance kept between the coupled kick and the band

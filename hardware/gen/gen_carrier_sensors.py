@@ -34,16 +34,23 @@ THE PHOTODIODE CHAIN (part-selection s8; the dynamics in hardware/spice/pd_comp.
 tests/test_spice_pd.py).
   - BPW34 on the front module (Vishay 81521), at zero bias: anode on PD_BIAS, cathode on PD_K.
   - TIA: TI OPA376AIDBVR on +3V3 (SBOS406G; opa376.pins_dbv: 1 OUT, 2 V-, 3 +IN, 4 -IN, 5 V+).
-    -IN = PD_K, +IN = PD_BIAS, OUT = PD_TIA. Rf 200 kOhm (design.pd_rf_kohm) parallel Cf 22 pF
-    C0G (design.pd_cf_pf; ruling R44): the smallest E12 value above two floors. The loop's:
-    the OPA376 drives Cf in series with PD_K's capacitance (CD 70 pF, 150 pF/m of 8761 over
-    the 2.3 m run, the receptacle's 4 pF, its own inputs) through its 150 Ohm open-loop output
-    impedance (opa376.ro_ohm_typ); 6.8 pF gives 45 deg (hardware/spice/pd_loop.cir). The
-    lick residual's: what couples LICK_RAW into PD_K across the two cables, connectors and
+    -IN = PD_INN, +IN = PD_BIAS, OUT = PD_TIA. PD_K (the connector, its ESD321) reaches -IN
+    through 1 kOhm (design.pd_k_series_ohm; ruling R49): with the ESD321 clamping a strike at
+    6.8-9 V, it holds the current into -IN to <= 8.7 mA, under the 10 mA absolute maximum
+    (opa376.iin_abs_max_ma, SBOS406G s6.1); without it the -IN diode, conducting from about
+    V+ + 0.5 V, below the ESD321's VBRF 4.5 V min, took the strike. Rf 200 kOhm
+    (design.pd_rf_kohm) parallel Cf 22 pF C0G (design.pd_cf_pf; ruling R44), both from PD_TIA
+    to PD_INN: the smallest E12 value above two floors. The loop's: the OPA376 drives Cf in
+    series with PD_INN's capacitance, and through the 1 kOhm PD_K's (CD 70 pF, 150 pF/m of 8761
+    over the 2.3 m run, the receptacle's 4 pF, the ESD321), through its 150 Ohm open-loop
+    output impedance (opa376.ro_ohm_typ); 4.7 pF gives 45 deg (hardware/spice/pd_loop.cir).
+    The lick residual's: what couples LICK_RAW into PD_K across the two cables, connectors and
     board, 1 pF ASSUMED (design.pd_lick_residual_pf), moves PD_TIA by at most 3.3 V x 1 pF / Cf,
-    which must leave 0.1 V of the 0.275 V to the band: 18.9 pF. At 22 pF the loop has 81 deg
-    at 2.3 m and keeps 45 deg to 25 m of 8761 (design.pd_cable_len_max_m). Rf Cf = 4.4 us:
-    both PD_COMP edges come 3.4-5.1 us after the light, the same each way (test_spice_pd.py).
+    which must leave 0.1 V of the 0.275 V to the band: 18.9 pF. At 22 pF the loop has 121 deg
+    at 2.3 m and 119 deg at 25 m of 8761 (design.pd_cable_len_max_m). Rf Cf = 4.4 us, and the
+    1 kOhm with PD_K's capacitance adds a pole of 0.42 us at 2.3 m (3.8 us at 25 m): both
+    PD_COMP edges come 4.3-5.7 us after the light at 2.3 m, about 11.6 us at 25 m, the same
+    each way (test_spice_pd.py).
     100 nF bypass (opa376.bypass_uf, s10.1).
   - PD_BIAS [call]: +3V3 -> 7.5 kOhm -> PD_BIAS -> 1 kOhm -> GND, 1 uF to GND
     (design.pd_bias_top_kohm, pd_bias_bottom_kohm, pd_bias_cap_uf). 0.388 V. A white brighter
@@ -90,15 +97,23 @@ ESD AT THE CONNECTORS (ruling R46; Task 12 review). Every conductor that leaves 
 gets a clamp at its connector:
   - PD_K, PD_BIAS (XLR, J "PHOTODIODE"): TI ESD321DYAR to GND (esd321; SLVSEN8C): 0.9 pF
     typical, 1.1 pF max (cline_*), <= 50 nA at 3.6 V across temperature
-    (ileak_max_na_vrwm_temp). PD_K is the TIA's summing node: the clamp's leakage, drawn
-    from it, is read as photocurrent, so it moves PD_TIA by at most 50 nA x 200 kOhm = 10 mV
+    (ileak_max_na_vrwm_temp). PD_K feeds the TIA's summing node through 1 kOhm (R49): the
+    clamp's leakage, drawn from it, is read as photocurrent, so it moves PD_TIA by at most
+    50 nA x 200 kOhm = 10 mV
     (against the 150 mV band and the 0.275 V room at the weakest white; commissioning sets
     VTH from levels that already contain the leakage at that temperature, so only its drift
-    counts). Its 1.1 pF joins PD_K's ~349 pF: the loop keeps >= 45 deg (pd_loop.cir). On
+    counts). Its 1.1 pF joins PD_K's ~420 pF, behind the 1 kOhm (pd_loop.cir). On
     PD_BIAS (882 Ohm Thevenin, 1 uF) the same 50 nA is 44 uV.
-  - LICK_RAW (M12 pin 5): ESD321DYAR (0-3.3 V; holding voltage 5.1 V, above the line).
-  - FM_5V (M12 pin 3): Bourns CDSOD323-T08LC (VWM 8 V, cdsod323_t08lc), the part on the
-    BNCs; a supply, so its <= 2 uA does not matter.
+  - LICK_RAW (M12 pin 5) and FM_5V (M12 pin 3): Bourns CDSOD323-T08LC (VWM 8 V,
+    cdsod323_t08lc), the part on the dose BNC. LICK_RAW's was an ESD321 until ruling R51: the
+    two share the M12 cable, and a short between them would hold an ESD321 (VBRF 4.5 V min)
+    in breakdown from FM_5V through the polyfuse, up to ~0.7 W in a SOD-523. The T08LC does
+    not conduct at 5 V. 5 V on LICK_RAW is otherwise tolerated: the 10 kOhm pull-up passes
+    0.2 mA back into +3V3; the 100 Ohm and the BAT54S hold LICK_IN at most 0.5 V above +3V3
+    (bat54s.vf_max_mv_30ma), passing <= 20 mA (FM_5V taken at 5.25 V, the diode drop at 0),
+    under its 200 mA io_ma; the SN74LVC1G17 takes 5.5 V at its input at any VCC
+    (sn74lvc1g17.vi_max_v). Those <= 20 mA are sourced into +3V3, which the AP2112K cannot
+    sink: see hardware/carrier/review.md.
   - THE CAMERA (J "CAMERA EXPOSURE IN"): Bourns CDSOD323-T24LC (cdsod323_t24lc), bidirectional,
     VWM 24 V, VBR >= 26.7 V, ACROSS the pair (CAM_IN_P to CAM_IN_N), so the input stays
     floating and the isolation test still holds. It takes a differential strike: behind it
@@ -130,7 +145,7 @@ PARAMS = tomllib.load(open(Path(__file__).resolve().parents[1] / "datasheet-para
 
 CONTRACT_NETS = {"PD_COMP", "LICK", "CAM_FRAME"}
 CONSUMED_NETS = {"+5V", "+3V3", "GND"}
-LOCAL_NETS = {"FM_5V", "PD_K", "PD_BIAS", "PD_TIA", "PD_HYS", "PD_VTH", "PD_VTH_TOP", "PD_VTH_BOT",
+LOCAL_NETS = {"FM_5V", "PD_K", "PD_INN", "PD_BIAS", "PD_TIA", "PD_HYS", "PD_VTH", "PD_VTH_TOP", "PD_VTH_BOT",
               "LICK_RAW", "LICK_IN", "CAM_IN_P", "CAM_IN_N", "CAM_LED_A", "CAM_C"}
 
 D = PARAMS["design"]
@@ -219,7 +234,8 @@ def build() -> tuple[Sheet, dict]:
     # ESD at the two connectors (R46).
     refs["PD_K_ESD"] = esd321(s, 60.96, 27.94, "PD_K")
     refs["PD_BIAS_ESD"] = esd321(s, 60.96, 43.18, "PD_BIAS")
-    refs["LICK_ESD"] = esd321(s, 60.96, 63.5, "LICK_RAW")
+    refs["LICK_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", 60.96, 63.5,
+                                 "LICK_RAW", "GND", FP_SOD323)                 # R51
     refs["FM_5V_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", 60.96, 91.44,
                                   "FM_5V", "GND", FP_SOD323)
     refs["FM_FUSE"] = s.two_pin("Device", "Polyfuse", "F", "MF-MSMF014", 45.72, Y_PD + 38.1,
@@ -237,14 +253,17 @@ def build() -> tuple[Sheet, dict]:
     x, y = 114.3, Y_PD
     u, pins = s.place("Amplifier_Operational", "OPA376xxDBV", "U", "OPA376AIDBVR", x, y,
                       FP_SOT23_5)
-    s.wire(u, x, y, pins, {OPA["INN"]: "PD_K", OPA["INP"]: "PD_BIAS", OPA["OUT"]: "PD_TIA",
+    s.wire(u, x, y, pins, {OPA["INN"]: "PD_INN", OPA["INP"]: "PD_BIAS", OPA["OUT"]: "PD_TIA",
                            OPA["VPLUS"]: "+3V3", OPA["VMINUS"]: "GND"})
     refs["TIA"] = u
     refs["BYPASS"]["TIA"] = bypass(s, 101.6, Y_PD + 38.1, "+3V3")
     refs["PD_RF"] = s.two_pin("Device", "R", "R", ohm(D["pd_rf_kohm"] * 1e3),
-                              101.6, Y_PD - 30.48, "PD_TIA", "PD_K", FP_R)
+                              101.6, Y_PD - 30.48, "PD_TIA", "PD_INN", FP_R)
     refs["PD_CF"] = s.two_pin("Device", "C", "C", farad(D["pd_cf_pf"] * 1e-12, "C0G 1%"),
-                              127.0, Y_PD - 30.48, "PD_TIA", "PD_K", FP_C)
+                              127.0, Y_PD - 30.48, "PD_TIA", "PD_INN", FP_C)
+    # R49: PD_K -> 1 kOhm -> IN-. Placed after Rf and Cf so their refdes do not move.
+    refs["PD_RS"] = s.two_pin("Device", "R", "R", ohm(D["pd_k_series_ohm"]),
+                              88.9, Y_PD - 30.48, "PD_K", "PD_INN", FP_R)
 
     # -- the comparator, its hysteresis, the threshold ------------------------------------
     refs["PD_HYS_IN"] = s.two_pin("Device", "R", "R", ohm(D["pd_hys_in_kohm"] * 1e3),
@@ -315,8 +334,8 @@ def build() -> tuple[Sheet, dict]:
         "Photodiode J (3-pole MC 1,5 = XLR pins, NC3FD-LX-BAG, Belden 8761): 1 GND (drain; shield bonded here only), 2 PD_K, 3 PD_BIAS.",
         "FM_5V: +5V through MF-MSMF014 (hold 0.12 A at 40 C, trip 0.34 A) for a ~40 mA front module (R41). Nothing above +5V.",
         "Photodiode: BPW34 (front module) at zero bias, anode on PD_BIAS (0.388 V), cathode on the OPA376's -IN.",
-        "TIA: Rf 200k || Cf 22p C0G (R44): >= 45 deg with RO 150 Ohm to 25 m of 8761; 1 pF lick residual moves PD_TIA <= 0.15 V.",
-        "Rf Cf = 4.4 us: PD_COMP follows the light by 3.4-5.1 us, the same both edges. pd_loop.cir: 81 deg at the 2.3 m run.",
+        "TIA: Rf 200k || Cf 22p C0G (R44), PD_K -> 1k -> IN- (R49, IN- <= 10 mA behind the ESD321): 121 deg at 2.3 m, 119 deg at 25 m.",
+        "Rf Cf = 4.4 us + 1k x C(PD_K) 0.42 us: PD_COMP follows the light by 4.3-5.7 us (11.6 us at 25 m), the same both edges.",
         "Saturated, the diode holds -IN at ~PD_BIAS - 0.35 V, inside the OPA376's input range.",
         "Comparator: TLV3201, R1 10k from PD_TIA, R2 220k from OUT: 150 mV band (SBOS561C Eq. 6). PD_COMP -> Pi GPIO20.",
         "Threshold: 8.2k + 10k trimmer + 3.3k, wiper on IN-. Set VTH = ((Vdark+Vwhite)/2 + 75 mV) / (1 + 10/220).",
@@ -327,7 +346,7 @@ def build() -> tuple[Sheet, dict]:
         "D_r is a BAT54-7-F (SOT-23: 1 A, 2 NC, 3 K) drawn with KiCad's BAT54W symbol (same numbering).",
         "Layout (Task 13): LED-side copper (CAM_IN_P, CAM_IN_N, CAM_LED_A) kept clear of GND; PD_K short and guarded.",
         "Layout (Task 13, R44): PD_K short and guarded; unshielded PD_K and LICK_RAW runs <= 5 cm, >= 10 mm apart, over GND.",
-        "ESD (R46): ESD321 on PD_K, PD_BIAS, LICK_RAW (<= 50 nA: <= 10 mV on PD_TIA); T08LC on FM_5V; T24LC across CAM_IN_P/N.",
+        "ESD (R46, R51): ESD321 on PD_K, PD_BIAS (<= 50 nA: <= 10 mV on PD_TIA); T08LC on LICK_RAW, FM_5V; T24LC across CAM_IN_P/N.",
         "Camera: the T24LC takes differential strikes only; common mode stands on the TLP291 barrier (3750 Vrms).",
     ], X_NOTE, Y_NOTE)
     return s, refs

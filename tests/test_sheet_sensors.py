@@ -191,21 +191,31 @@ def test_tia_is_the_opa376_on_3v3(nl, refs):
     assert nl.comps[u] == ("OPA376AIDBVR", "Amplifier_Operational:OPA376xxDBV")
     assert nl.net_of(u, OPA["VPLUS"]) == "+3V3"
     assert nl.net_of(u, OPA["VMINUS"]) == "GND"
-    assert nl.net_of(u, OPA["INN"]) == "PD_K"            # the photodiode cathode
+    assert nl.net_of(u, OPA["INN"]) == "PD_INN"          # PD_K (the cathode) through 1 kOhm
     assert nl.net_of(u, OPA["INP"]) == "PD_BIAS"         # the photodiode anode, biased
     assert nl.net_of(u, OPA["OUT"]) == "PD_TIA"
 
 
 def test_tia_feedback_is_rf_parallel_cf(nl, refs):
-    (rf,) = two_pin_between(nl, "PD_TIA", "PD_K", "Device:R")
-    (cf,) = two_pin_between(nl, "PD_TIA", "PD_K", "Device:C")
+    """Rf and Cf return to IN- (PD_INN), on the amplifier's side of R49's resistor."""
+    (rf,) = two_pin_between(nl, "PD_TIA", "PD_INN", "Device:R")
+    (cf,) = two_pin_between(nl, "PD_TIA", "PD_INN", "Device:C")
     assert value_si(nl.comps[rf][0]) == D["pd_rf_kohm"] * 1e3
     assert value_si(nl.comps[cf][0]) == pytest.approx(D["pd_cf_pf"] * 1e-12)
     assert "C0G" in nl.comps[cf][0]
-    # PD_K: the photodiode connector, the TIA's inverting input, Rf, Cf and the connector's
-    # ESD clamp (R46). Nothing else.
-    assert {r for r, _ in nl.nets["PD_K"]} == {refs["PD_J"], refs["TIA"], rf, cf,
-                                               refs["PD_K_ESD"]}
+    # PD_INN: the TIA's inverting input, Rf, Cf and the series resistor. Nothing else.
+    (rs,) = two_pin_between(nl, "PD_K", "PD_INN", "Device:R")
+    assert {r for r, _ in nl.nets["PD_INN"]} == {refs["TIA"], rf, cf, rs}
+
+
+def test_pd_k_reaches_in_minus_through_1k_and_holds_only_the_connector_and_its_clamp(nl, refs):
+    """Ruling R49: J9's PD_K pin and its ESD321 on one side of a 1 kOhm, the OPA376's IN- on
+    the other. The resistor bounds IN- current behind the clamp (test_spice_pd.py)."""
+    (rs,) = two_pin_between(nl, "PD_K", "PD_INN", "Device:R")
+    assert rs == refs["PD_RS"]
+    assert value_si(nl.comps[rs][0]) == D["pd_k_series_ohm"] == 1000.0
+    assert g.build()[0].sch.footprints[rs] == "Resistor_SMD:R_0603_1608Metric"
+    assert {r for r, _ in nl.nets["PD_K"]} == {refs["PD_J"], refs["PD_K_ESD"], rs}
 
 
 def test_pd_bias_is_a_stiff_divider_held_by_a_capacitor(nl, refs):
@@ -277,7 +287,7 @@ def test_lick_front_end_pullup_100_ohm_bat54s_schmitt(nl, refs, pi):
     assert value_si(nl.comps[rpu][0]) == P["adafruit_breakbeam"]["pullup_suggested_kohm"] * 1e3
     (rs,) = two_pin_between(nl, "LICK_RAW", "LICK_IN")
     assert value_si(nl.comps[rs][0]) == D["lick_series_ohm"]
-    assert {r for r, _ in nl.nets["LICK_RAW"]} == {refs["FRONT"], rpu, rs, refs["LICK_ESD"]}
+    assert {r for r, _ in nl.nets["LICK_RAW"]} == {refs["FRONT"], rpu, rs, refs["LICK_TVS"]}
     d = refs["LICK_CLAMP"]
     assert nl.comps[d] == ("BAT54S-7-F", "Diode:BAT54S")
     assert nl.net_of(d, B54S["COM"]) == "LICK_IN"
@@ -334,8 +344,7 @@ def test_camera_input_has_a_t24lc_across_the_pair_and_nothing_to_carrier_ground(
 ESD321 = {k: str(v) for k, v in P["esd321"]["pins_dya"].items()}
 
 
-@pytest.mark.parametrize("net,key", [("PD_K", "PD_K_ESD"), ("PD_BIAS", "PD_BIAS_ESD"),
-                                     ("LICK_RAW", "LICK_ESD")])
+@pytest.mark.parametrize("net,key", [("PD_K", "PD_K_ESD"), ("PD_BIAS", "PD_BIAS_ESD")])
 def test_low_voltage_connector_lines_have_an_esd321_to_gnd(nl, refs, net, key):
     """R46: 0.9 pF, <= 50 nA across temperature. PD_K's figure is in test_spice_pd.py."""
     d = refs[key]
@@ -345,11 +354,33 @@ def test_low_voltage_connector_lines_have_an_esd321_to_gnd(nl, refs, net, key):
     assert g.build()[0].sch.footprints[d] == "Diode_SMD:D_SOD-523"
 
 
-def test_fm_5v_has_a_t08lc_to_gnd(nl, refs):
-    d = refs["FM_5V_TVS"]
+@pytest.mark.parametrize("net,key", [("FM_5V", "FM_5V_TVS"), ("LICK_RAW", "LICK_TVS")])
+def test_the_m12_lines_have_a_t08lc_to_gnd(nl, refs, net, key):
+    """R46, R51: FM_5V (pin 3) and LICK_RAW (pin 5) share the M12 cable, so either may sit at
+    5 V. Both get the T08LC: VWM 8 V, so a short between them leaves it off. (An ESD321,
+    VBRF 4.5 V min, would be held in breakdown through the polyfuse.)"""
+    d = refs[key]
     assert nl.comps[d] == ("CDSOD323-T08LC", "Device:D_TVS")
-    assert {nl.net_of(d, "1"), nl.net_of(d, "2")} == {"FM_5V", "GND"}
-    assert P["cdsod323_t08lc"]["vwm_v"] > 5.25
+    assert {nl.net_of(d, "1"), nl.net_of(d, "2")} == {net, "GND"}
+    assert g.build()[0].sch.footprints[d] == "Diode_SMD:D_SOD-323"
+    assert P["cdsod323_t08lc"]["vwm_v"] > 5.25 > P["esd321"]["vbr_min_v"]
+
+
+def test_the_lick_front_end_tolerates_5v_on_lick_raw(nl, refs):
+    """R51: a short from FM_5V (5.25 V taken) to LICK_RAW. The pull-up passes 0.2 mA back
+    into +3V3. The 100 Ohm and the BAT54S's upper diode hold LICK_IN within 0.5 V of +3V3
+    (DS11005 VF <= 500 mV at 30 mA), at <= 20 mA (the drop taken as 0), under its 200 mA IO.
+    The SN74LVC1G17's input takes 5.5 V at any VCC (SCES351Y s5.3), so even LICK_RAW itself
+    would be in range. What it costs: those <= 20 mA go into +3V3 (review.md)."""
+    v5, v33 = 5.25, 3.3 * 0.985
+    (rpu,) = two_pin_between(nl, "+3V3", "LICK_RAW")
+    (rs,) = two_pin_between(nl, "LICK_RAW", "LICK_IN")
+    i_pu = (v5 - v33) / value_si(nl.comps[rpu][0])
+    i_d = (v5 - v33) / value_si(nl.comps[rs][0])
+    assert i_pu < 0.25e-3
+    assert i_d < 20.0e-3 < P["bat54s"]["io_ma"] * 1e-3
+    assert 3.3 * 1.015 + P["bat54s"]["vf_max_mv_30ma"] * 1e-3 < P["sn74lvc1g17"]["vi_max_v"]
+    assert v5 < P["sn74lvc1g17"]["vi_max_v"]
 
 
 def test_camera_series_resistor_is_rated_for_24v(refs):

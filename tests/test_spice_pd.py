@@ -30,10 +30,16 @@ PD_K's capacitance. pd_loop.cir breaks the loop behind that resistance and the p
 asserted >= 45 deg (design.pd_pm_min_deg); a small-signal step at a 5 ns step cap checks the
 same thing in time.
 
+THE SERIES RESISTOR (ruling R49). 1 kOhm (design.pd_k_series_ohm) from PD_K to the OPA376's
+IN-, Rf and Cf on the IN- side. It bounds what an ESD strike puts into IN- once the ESD321
+clamps (test_the_series_resistor_bounds_the_in_minus_current_at_the_clamp). With PD_K's
+capacitance behind it the loop gains margin (121 deg at 2.3 m, 119 deg at 25 m), and the
+signal gains a pole, rk C(PD_K): 0.42 us at 2.3 m, 3.8 us at 25 m.
+
 CF. The smallest E12 C0G value above two floors: the loop's (45 deg at the design run) and the
 lick residual's (design.pd_lick_residual_pf, 1 pF, an ASSUMPTION: what couples LICK_RAW into
 PD_K through two separate shielded cables, connectors and the board). 22 pF; Rf Cf = 4.4 us,
-which delays both PD_COMP edges equally by 3-5 us.
+which with R49's pole delays both PD_COMP edges equally by 4-6 us at the 2.3 m run.
 
 Each case writes a copy of the .cir with its .param lines replaced, runs `ngspice -b` in a
 temporary directory, and reads back the waveform written by `wrdata`.
@@ -101,9 +107,11 @@ SHEET = dict(
     # rule include the same leakage (commissioning measures the levels it is in); the drift
     # between a commissioning with none and a run with all of it is its own test.
     cesd=ESD["cline_max_pf"] * 1e-12, iesd=ESD["ileak_max_na_vrwm_temp"] * 1e-9,
+    # Ruling R49: 1 kOhm from PD_K to the OPA376's IN-; Rf and Cf return to IN-.
+    rk=D["pd_k_series_ohm"],
 )
 LOOP_KEYS = ("rf", "cf", "rout", "cd", "ccable", "cconn", "gbw", "fp2", "ccm", "cdiff",
-             "rin", "rh", "rb1", "rb2", "cb", "cesd")
+             "rin", "rh", "rb1", "rb2", "cb", "cesd", "rk")
 
 
 def _substitute(cir: Path, params: dict) -> str:
@@ -127,10 +135,10 @@ def _ngspice(cir: Path, params: dict, out: str) -> list[list[float]]:
 
 def run(**params) -> dict:
     rows = _ngspice(CIR, {**SHEET, **params}, "pd_wave.txt")
-    # wrdata with wr_singlescale: time, then comp, tia, k, hys, env.
+    # wrdata with wr_singlescale: time, then comp, tia, k, hys, env, inn (the OPA376's IN-).
     t = [r[0] for r in rows]
     cols = {name: [r[i + 1] for r in rows]
-            for i, name in enumerate(("comp", "tia", "k", "hys", "env"))}
+            for i, name in enumerate(("comp", "tia", "k", "hys", "env", "inn"))}
     return {"t": t, **cols}
 
 
@@ -275,30 +283,37 @@ def test_the_opa376_model_has_the_cited_output_impedance_and_fits_figure_1():
 
 
 def test_the_loop_has_45_degrees_at_the_design_run():
-    """Ruling R44 item 4: >= 45 deg with RO 150 Ohm and 2.3 m of 8761. About 81 deg, crossing
-    near 270 kHz."""
+    """Ruling R44 item 4: >= 45 deg with RO 150 Ohm and 2.3 m of 8761. With R49's 1 kOhm
+    about 121 deg, crossing near 360 kHz (81 deg, 266 kHz without it)."""
     pm, fc = loop()
     assert pm >= D["pd_pm_min_deg"] + 30, (pm, fc)
     assert 100e3 < fc < 1e6
 
 
-def test_the_loop_keeps_45_degrees_to_the_declared_cable_limit_and_not_far_beyond():
-    """design.pd_cable_len_max_m is where the 45 deg floor puts it: met there, lost by 1.4x."""
+def test_the_loop_keeps_45_degrees_to_the_declared_cable_limit_and_far_beyond():
+    """R44 put design.pd_cable_len_max_m where the 45 deg floor fell with no series resistor
+    (met at 25 m, lost by 1.4x: the negative control below keeps that). R49's 1 kOhm puts
+    PD_K's capacitance behind a resistor: the loop keeps ~119 deg at 25 m and well past 45 deg
+    at 4x it. The limit now stands on the delay (rk x C(PD_K), 3.8 us at 25 m), not on
+    stability: test_one_clean_edge_each_way_at_the_cable_limit."""
     lmax = D["pd_cable_len_max_m"]
-    assert loop(ccable=cable_c(lmax))[0] >= D["pd_pm_min_deg"]
-    assert loop(ccable=cable_c(1.4 * lmax))[0] < D["pd_pm_min_deg"]
+    assert loop(ccable=cable_c(lmax))[0] >= D["pd_pm_min_deg"] + 60
+    assert loop(ccable=cable_c(4 * lmax))[0] >= D["pd_pm_min_deg"] + 60
+    # Negative control: R44's stage, without the series resistor, has the old limit.
+    assert loop(ccable=cable_c(lmax), rk=0.0)[0] >= D["pd_pm_min_deg"]
+    assert loop(ccable=cable_c(1.4 * lmax), rk=0.0)[0] < D["pd_pm_min_deg"]
     assert lmax >= RUN
 
 
 def test_the_esd_clamp_on_pd_k_is_in_the_loop_and_keeps_45_degrees():
     """R46: the ESD321's 1.1 pF max at PD_K and at PD_BIAS. With them the loop keeps its
     margin at the design run and at the declared cable limit; for the record, what they
-    cost at the design run (a fraction of a degree)."""
+    move at the design run (a fraction of a degree; behind R49's 1 kOhm it adds margin)."""
     assert SHEET["cesd"] == pytest.approx(1.1e-12)
     pm, _ = loop()
     pm0, _ = loop(cesd=0.0)
     assert pm >= D["pd_pm_min_deg"] + 30
-    assert 0 <= pm0 - pm < 1.0
+    assert abs(pm0 - pm) < 1.0
     assert loop(ccable=cable_c(D["pd_cable_len_max_m"]))[0] >= D["pd_pm_min_deg"]
 
 
@@ -342,6 +357,39 @@ def test_the_esd_clamp_leakage_drift_skews_the_two_latencies_by_under_a_microsec
     assert abs((t_r - T_ON) - (t_f - T_OFF)) < 1e-6
 
 
+# IEC 61000-4-2, level 4 (8 kV contact): first peak 30 A +- 15 % (the standard's Table 2).
+IEC_8KV_PEAK_A = 30.0 * 1.15
+
+
+def test_the_series_resistor_bounds_the_in_minus_current_at_the_clamp():
+    """Ruling R49. Once the ESD321 on PD_K clamps, the OPA376's IN- sees the clamp voltage
+    through the 1 kOhm. Its input pins are diode-clamped to the rails and limited to 10 mA
+    (SBOS406G s6.1 Absolute Maximum Ratings, Signal input pin current, and note 2; s7.3.5).
+    Before R49 nothing stood between the two: the input diode conducts from about
+    V+ + 0.5 V = 3.8 V, below the ESD321's VBRF (4.5-7.5 V), so it took the strike first.
+
+    The clamp at the strike: VCLAMP 6.8 V at 16 A TLP (I/O to GND) and 4.7 V the other way,
+    carried up to the IEC 8 kV first peak (34.5 A with its +15 %) on the published RDYN
+    (0.13 and 0.2 Ohm, 10-20 A TLP; typicals, extrapolated). IN- is held at V+ + 0.5 V or
+    V- - 0.5 V, with V+ at 3.3 V (powered) or 0 V (unpowered, the worse case)."""
+    assert SHEET["rk"] == 1000.0
+    lim = OPA["iin_abs_max_ma"] * 1e-3
+    v_pos = ESD["vclamp_typ_v_16a_tlp"] + ESD["rdyn_typ_ohm_io_gnd"] * (IEC_8KV_PEAK_A - 16)
+    v_neg = ESD["vclamp_typ_v_16a_tlp_gnd_io"] + ESD["rdyn_typ_ohm_gnd_io"] * (IEC_8KV_PEAK_A - 16)
+    i_16a_powered = (ESD["vclamp_typ_v_16a_tlp"] - (VCC + 0.5)) / SHEET["rk"]
+    i_pos_powered = (v_pos - (VCC + 0.5)) / SHEET["rk"]
+    i_pos_unpowered = (v_pos - 0.5) / SHEET["rk"]
+    i_neg = (v_neg - 0.5) / SHEET["rk"]
+    assert i_16a_powered == pytest.approx(3.0e-3, abs=0.05e-3)
+    assert i_pos_powered == pytest.approx(5.4e-3, abs=0.1e-3)
+    assert i_pos_unpowered == pytest.approx(8.7e-3, abs=0.1e-3)
+    assert i_neg == pytest.approx(7.9e-3, abs=0.1e-3)
+    assert max(i_16a_powered, i_pos_powered, i_pos_unpowered, i_neg) < lim
+    # Without the resistor: only the ESD321's own dynamic resistance shares the current with
+    # the input diode, so IN- would take most of the amps.
+    assert (v_pos - (VCC + 0.5)) / ESD["rdyn_typ_ohm_io_gnd"] > 100 * lim
+
+
 def _lick_kick_room(iph_white: float) -> float:
     """How far PD_TIA may move before it reaches the band, dark side and white side."""
     lo, hi = band(commissioned_vth(iph_white))
@@ -349,7 +397,8 @@ def _lick_kick_room(iph_white: float) -> float:
 
 
 def test_cf_is_the_smallest_e12_value_above_the_loop_and_lick_floors():
-    """The loop floor: the smallest E12 Cf with >= 45 deg at the design run (6.8 pF). The lick
+    """The loop floor: the smallest E12 Cf with >= 45 deg at the design run (4.7 pF with R49's
+    1 kOhm; 6.8 pF without it). The lick
     floor: dV Cres / Cf must leave design.pd_lick_margin_v of the room to the band for the
     weakest commissioned white (18.9 pF). Cf is the smallest E12 value above both: 22 pF."""
     floor_loop = next(c for c in E12_PF
@@ -367,7 +416,7 @@ def test_negative_control_the_r40_design_had_too_little_phase_margin():
     first model used it looked fine. The minimum-Cf rule passed it either way."""
     m12 = P["phoenix_1407285"]
     c_m12 = (m12["c_core_shield_pf_per_m"] + 2 * m12["c_core_core_pf_per_m"]) * 1e-12 * 2.0
-    old = dict(cf=3.3e-9, ccable=c_m12, cconn=0.0)
+    old = dict(cf=3.3e-9, ccable=c_m12, cconn=0.0, rk=0.0)
     assert loop(**old)[0] < D["pd_pm_min_deg"]
     assert loop(**old, rout=10.0)[0] > D["pd_pm_min_deg"]
     cin = BPW["cd_pf_0v"] * 1e-12 + c_m12 + (OPA["cin_cm_pf"] + OPA["cin_diff_pf"]) * 1e-12
@@ -393,8 +442,9 @@ def test_a_small_signal_step_settles_without_ringing_at_the_design_run():
 
 
 def test_a_small_signal_step_at_the_cable_limit_overshoots_but_settles():
-    """At design.pd_cable_len_max_m the loop crosses near 42 kHz with 49 deg: about 20 %
-    overshoot, settled within three periods of the crossover."""
+    """At design.pd_cable_len_max_m, with R49's 1 kOhm, the loop crosses near 67 kHz with
+    119 deg: about 7 % overshoot (before R49: 42 kHz, 49 deg, about 20 %), settled within
+    three periods of the crossover."""
     over, settle = _overshoot(D["pd_cable_len_max_m"])
     pm, fc = loop(ccable=cable_c(D["pd_cable_len_max_m"]))
     assert over < 0.25
@@ -422,10 +472,27 @@ def test_step_gives_one_clean_edge_each_way(iph):
     assert T_OFF < t_fall < T_OFF + (4 if saturates else 2) * TAU
 
 
-def latency(iph: float, crossing: float) -> float:
-    """First-order TIA: time for VB -> tia_level(iph) to pass `crossing`."""
+def c_pd_k(ccable: float = SHEET["ccable"]) -> float:
+    """Everything at PD_K, the connector side of R49's resistor: the BPW34, the cable, the
+    receptacle and the ESD321."""
+    return SHEET["cd"] + ccable + SHEET["cconn"] + SHEET["cesd"]
+
+
+def latency(iph: float, crossing: float, ccable: float = SHEET["ccable"]) -> float:
+    """Time for VB -> tia_level(iph) to pass `crossing`: the TIA's Rf Cf and, behind R49's
+    resistor, the pole rk C(PD_K) (0.42 us at the 2.3 m run), as two real poles:
+    y(t) = 1 - (t1 e^-t/t1 - t2 e^-t/t2) / (t1 - t2)."""
     lo, hi = tia_level(0.0), tia_level(iph)
-    return TAU * math.log((hi - lo) / (hi - crossing))
+    frac = (crossing - lo) / (hi - lo)
+    t1, t2 = TAU, SHEET["rk"] * c_pd_k(ccable)
+    if t2 < 1e-12:
+        return TAU * math.log(1 / (1 - frac))
+    a, b = 0.0, 50 * TAU
+    for _ in range(200):
+        m = (a + b) / 2
+        y = 1 - (t1 * math.exp(-m / t1) - t2 * math.exp(-m / t2)) / (t1 - t2)
+        a, b = (a, m) if y > frac else (m, b)
+    return (a + b) / 2
 
 
 @pytest.mark.parametrize("iph", [IPH_MIN, IPH_MID], ids=["2uA", "10uA"])
@@ -434,15 +501,16 @@ def test_step_latency_is_the_tia_time_constant_and_equal_each_way(iph):
     photodiode is the display-timing ground truth: s4.1, s6.3, Phase 0 and the clock-map
     rows); what it needs is a delay that is fixed and the same on onset and offset, so the
     stimulus duration is unbiased and the onset is one per-rig constant. With the band
-    centred by the commissioning rule, rise and fall are each Rf Cf ln((W - D)/(W - VIN1)):
-    5.1 us at 2 uA, 3.4 us at 10 uA (Rf Cf = 4.4 us); the loop's own response and the
-    comparator add up to 0.4 us, the same each way."""
+    centred by the commissioning rule, rise and fall each follow Rf Cf (4.4 us) and R49's
+    rk C(PD_K) (0.42 us) to VIN1: 5.6 us at 2 uA, 3.8 us at 10 uA (latency()). The loop's own
+    response and the comparator add up to 0.5 us, the same each way: simulated 5.7 us and
+    4.3 us."""
     vth = commissioned_vth(iph)
     (t_r, _), (t_f, _) = edges(_case(iph, vth, **STEP))
     lo, hi = band(vth)
     want = latency(iph, hi)
-    assert t_r - T_ON == pytest.approx(want, rel=0.1, abs=0.4e-6)
-    assert t_f - T_OFF == pytest.approx(want, rel=0.1, abs=0.4e-6)
+    assert t_r - T_ON == pytest.approx(want, rel=0.1, abs=0.5e-6)
+    assert t_f - T_OFF == pytest.approx(want, rel=0.1, abs=0.5e-6)
     assert abs((t_r - T_ON) - (t_f - T_OFF)) < 0.05 * TAU
     assert 3e-6 < want < 6e-6
 
@@ -453,7 +521,7 @@ def test_saturating_white_keeps_the_tia_input_in_its_common_mode_range():
     phase-reversal question to ask of a part whose datasheet does not answer it."""
     w = _case(IPH_MAX, commissioned_vth(IPH_MAX), **STEP)
     assert max(w["tia"]) > VCC - 0.05                      # it does saturate
-    assert min(w["k"]) > -OPA["vcm_below_vminus_v"]
+    assert min(w["inn"]) > -OPA["vcm_below_vminus_v"]       # the OPA376's own IN- pin
 
 
 def test_a_brighter_screen_than_commissioned_still_gives_one_edge():
@@ -470,9 +538,16 @@ def test_a_brighter_screen_than_commissioned_still_gives_one_edge():
 
 
 def test_one_clean_edge_each_way_at_the_cable_limit():
+    """25 m of 8761: R49's pole is 3.8 us there, so the weakest white's edges come ~11.6 us
+    after the light, still the same each way (within 0.1 us)."""
     e = edges(_case(IPH_MIN, commissioned_vth(IPH_MIN), ccable=cable_c(D["pd_cable_len_max_m"]),
                     **STEP))
     assert [k for _, k in e] == ["rise", "fall"], e
+    (t_r, _), (t_f, _) = e
+    assert abs((t_r - T_ON) - (t_f - T_OFF)) < 0.1e-6
+    assert 10e-6 < t_r - T_ON < 13e-6
+    assert SHEET["rk"] * c_pd_k(cable_c(D["pd_cable_len_max_m"])) == pytest.approx(3.8e-6,
+                                                                                abs=0.05e-6)
 
 
 # --- the lick edge: the residual coupling between the two cables (ruling R44 item 5) ---------------
@@ -523,10 +598,11 @@ def test_lick_edges_with_the_patch_white_give_no_pd_comp_edge(iph):
 
 
 def test_negative_control_at_the_loop_floor_cf_the_residual_eats_the_margin():
-    """Cf at the loop's own floor (6.8 pF): the same 1 pF residual carries PD_TIA to within
-    35 mV of VIN1 (0.24 V of kick; the arithmetic bound, dV Cres / Cf, is 0.49 V and a
-    faster loop would approach it). It does not fire here, but the margin is gone. This
-    is why Cf is 22 pF and not the smallest stable value."""
+    """Cf at R44's loop floor (6.8 pF): the same 1 pF residual carries PD_TIA to within
+    71 mV of VIN1 (0.21 V of kick with R49's 1 kOhm and the cable filtering it; the
+    arithmetic bound, dV Cres / Cf, is 0.49 V and a faster loop would approach it). It
+    does not fire here, but the margin is gone. This is why Cf is 22 pF and not the
+    smallest stable value."""
     vth = commissioned_vth(IPH_MIN)
     w = _case(0.0, vth, cf=6.8e-12, **lick(), **LICK_DARK)
     assert max(w["tia"]) > band(vth)[1] - D["pd_lick_margin_v"]

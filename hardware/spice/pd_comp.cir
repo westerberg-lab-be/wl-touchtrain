@@ -38,6 +38,12 @@
 * across the operating temperature range; the lines sit at 0.39 V, so this is a bound).
 * Drawn out of PD_K it reads as photocurrent: it lifts PD_TIA by iesd x Rf, 10 mV.
 *
+* THE SERIES RESISTOR (ruling R49): `rk`, 1 kOhm, from PD_K (K: the connector, the BPW34, the
+* cable, the ESD321) to the OPA376's IN- (INN), where Rf and Cf return. It bounds the share of
+* an ESD strike that reaches IN- once the ESD321 clamps (the OPA376's input pins: 10 mA
+* absolute maximum, SBOS406G s6.1). PD_K's capacitance now sits behind it: a pole of
+* rk x C(PD_K) in the signal path, and a zero in the loop.
+*
 * PD_BIAS: +3V3 -> rb1 -> PD_BIAS -> rb2 -> GND, cb to GND. 0.388 V. It is the TIA's IN+
 * and the photodiode's anode, so the diode sits at zero bias, and when the TIA saturates
 * the forward-biased diode holds IN- at about PD_BIAS - 0.35 V, above (V-) - 0.1 V.
@@ -60,7 +66,7 @@
 * tmax: the TIA's time constant is now microseconds and its crossover a few hundred kHz, so
 * the step is capped at `tmax` (5 ns by default) to resolve ringing around every edge.
 *
-* Output: wrdata pd_wave.txt -- time, v(comp), v(tia), v(k), v(hys), v(env) (single scale).
+* Output: wrdata pd_wave.txt -- time, v(comp), v(tia), v(k), v(hys), v(env), v(inn) (single scale).
 
 .param vcc=3.3
 .param iph=2e-06
@@ -102,6 +108,7 @@
 .param tlr=2
 .param cesd=0
 .param iesd=0
+.param rk=1000
 
 .param te={max(tramp,tr)}
 .param toff={ton+te+twhite}
@@ -136,11 +143,12 @@ BLCK LCK 0 V = {ldv}*(1 - min(max((time-{tlf})/{ledge},0),1) + min(max((time-{tl
 CCK LCK K {cck+1e-18}
 CCB LCK BIAS {ccb+1e-18}
 
-* -- OPA376: IN+ = BIAS, IN- = K, OUT = TIA ----------------------------------------------
+* -- OPA376: IN+ = BIAS, IN- = INN (behind rk from K), OUT = TIA ----------------------------------------------
 CCMP BIAS 0 {ccm}
-CCMN K 0 {ccm}
-CDIF BIAS K {cdiff}
-BGM 0 NI I = {imx}*tanh({gmo}*(V(BIAS)-V(K))/{imx})
+RK K INN {max(rk,1e-3)}
+CCMN INN 0 {ccm}
+CDIF BIAS INN {cdiff}
+BGM 0 NI I = {imx}*tanh({gmo}*(V(BIAS)-V(INN))/{imx})
 CI NI 0 {cc}
 RI NI 0 {rol}
 BCL NI 0 I = 0.01*(max(V(NI)-({vcc}-{swing}),0) - max({swing}-V(NI),0))
@@ -152,8 +160,8 @@ RP3 N4 N5 1000
 CP3 N5 0 {1/(2*3.14159265*fp2*1000)}
 EO TIAI 0 N5 0 1
 ROA TIAI TIA {rout}
-RF TIA K {rf}
-CF TIA K {cf}
+RF TIA INN {rf}
+CF TIA INN {cf}
 
 * -- TLV3201 with external hysteresis: IN+ = HYS, IN- = VTH, OUT = COMP ------------------
 RIN TIA HYS {rin}
@@ -174,6 +182,6 @@ CLOAD COMP 0 10p
 .control
 set wr_singlescale
 run
-wrdata pd_wave.txt v(comp) v(tia) v(k) v(hys) v(env)
+wrdata pd_wave.txt v(comp) v(tia) v(k) v(hys) v(env) v(inn)
 .endc
 .end
