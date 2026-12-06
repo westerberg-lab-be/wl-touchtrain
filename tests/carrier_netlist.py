@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -27,6 +27,10 @@ class Netlist:
     comps: dict[str, tuple[str, str]]       # ref -> (value, lib:part)
     sheet_of: dict[str, str]                # ref -> sheet file name ("pi_mcu.kicad_sch")
     pintype: dict[tuple[str, str], str]     # (ref, pin) -> electrical type ("power_out", ...)
+    # (ref, pin) -> unit name ("A", ...): every pin of every placed part, connected or not
+    # (KiCad names an unconnected pin's net "unconnected-(...)"). Task 12's walk crosses an
+    # IC only within one unit.
+    unit_of: dict[tuple[str, str], str] = field(default_factory=dict)
 
     def net_of(self, ref: str, pin: str) -> str:
         hits = [n for n, nodes in self.nets.items() if (ref, pin) in nodes]
@@ -38,16 +42,24 @@ class Netlist:
                       if lp == lib_part and (sheet is None or self.sheet_of[r] == sheet))
 
 
+def export_netlist(out: Path, fmt: str = "kicadsexpr") -> Path:
+    """`kicad-cli sch export netlist` of the root schematic to `out`. The default format is
+    kicad-cli's own default, the one hardware/carrier/carrier.net is committed in."""
+    assert KICAD_CLI, "kicad-cli not on PATH"
+    subprocess.run([KICAD_CLI, "sch", "export", "netlist", "--format", fmt,
+                    "-o", str(out), str(ROOT)], check=True, capture_output=True)
+    return out
+
+
 @lru_cache(maxsize=1)
 def netlist() -> Netlist:
-    assert KICAD_CLI, "kicad-cli not on PATH"
     with tempfile.TemporaryDirectory() as d:
-        out = Path(d) / "carrier.xml"
-        subprocess.run([KICAD_CLI, "sch", "export", "netlist", "--format", "kicadxml",
-                        "-o", str(out), str(ROOT)], check=True, capture_output=True)
-        root = ET.parse(out).getroot()
-    comps, sheet_of = {}, {}
+        root = ET.parse(export_netlist(Path(d) / "carrier.xml", "kicadxml")).getroot()
+    comps, sheet_of, unit_of = {}, {}, {}
     for c in root.find("components"):
+        for u in c.iterfind("units/unit"):
+            unit_of.update({(c.get("ref"), p.get("num")): u.get("name")
+                            for p in u.iterfind("pins/pin")})
         lib = c.find("libsource")
         comps[c.get("ref")] = (c.findtext("value"), f'{lib.get("lib")}:{lib.get("part")}')
         sheet_of[c.get("ref")] = Path(c.find("sheetpath").get("names").strip("/") or "root").name
@@ -59,7 +71,7 @@ def netlist() -> Netlist:
         nodes = n.findall("node")
         nets[n.get("name")] = frozenset((nd.get("ref"), nd.get("pin")) for nd in nodes)
         pintype.update({(nd.get("ref"), nd.get("pin")): nd.get("pintype") for nd in nodes})
-    return Netlist(nets, comps, sheet_of, pintype)
+    return Netlist(nets, comps, sheet_of, pintype, unit_of)
 
 
 @lru_cache(maxsize=1)
