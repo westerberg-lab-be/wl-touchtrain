@@ -15,5 +15,6 @@
 	(lib (name "Transistor_FET") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Transistor_FET.kicad_sym") (options "") (descr ""))
 	(lib (name "Regulator_Linear") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Regulator_Linear.kicad_sym") (options "") (descr ""))
 	(lib (name "Switch") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Switch.kicad_sym") (options "") (descr ""))
+	(lib (name "Power_Protection") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Power_Protection.kicad_sym") (options "") (descr ""))
 	(lib (name "wl-touchtrain") (type "KiCad") (uri "${KIPRJMOD}/../lib/wl-touchtrain.kicad_sym") (options "") (descr "wl-touchtrain custom symbols: PGA2350, ADS131M02, ADS1220, TLV3201, CDC6C, AO3400A"))
 )

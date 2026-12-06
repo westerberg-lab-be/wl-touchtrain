@@ -80,8 +80,26 @@ BYPASS. 100 nF X7R on each IC's VCC (SCLS380L s8.3, SCES351Y s8.3: "0.1 uF";
 sn74ahct1g126.bypass_uf, sn74lvc1g17.bypass_uf).
 
 BNCs: Amphenol RF 112404 on Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical (plan
-Global Constraints; wl-shook docs/wl-sync-bnc-warning.md). No TVS on this side: wl-juicer
-puts a CDSOD323-T08L on each line at its own end (R35); the witness input has the BAT54S.
+Global Constraints; wl-shook docs/wl-sync-bnc-warning.md).
+
+ESD AT EACH BNC (ruling R46; Task 12 review). wl-juicer's own TVS at its end (R35) protects
+its board, not ours, and nothing at all while the cable is unplugged. Each centre gets a clamp
+to the shell (GND), at the connector:
+  - DOSE_BNC (0-5 V): Bourns CDSOD323-T08LC, bidirectional, VWM 8 V (cdsod323_t08lc.vwm_v),
+    the part already on the ch1 BNC (R42). >= 2.75 V above the 5.25 V the buffer can reach.
+    Leakage <= 2 uA at 8 V (id_max_ua_vwm), drawn from the line: it costs the LED nothing
+    measurable (dose_out.cir; tests/test_spice_reward.py), and it helps the OE-released LOW.
+  - WITNESS_BNC, BARCODE_BNC (0-3.3 V): TI ESD321DYAR, unidirectional snapback, SOD-523
+    (esd321; SLVSEN8C). VRWM 3.6 V with <= 50 nA across temperature (ileak_max_na_vrwm_temp),
+    above the 3.35 V the +3V3 rail can reach (AP2112K +1.5 %); its holding voltage 5.1 V
+    (vhold_typ_v) is above anything on the line, so a strike cannot latch it on. Clamp 6.8 V
+    at 16 A TLP (vclamp_typ_v_16a_tlp). Behind it the 100 Ohm limits what reaches the
+    BAT54S (witness) or the LVC1G17's output (barcode): (6.8 - 3.6) V / 100 Ohm = 32 mA at
+    16 A, inside the BAT54S's 300 mA IFRM (bat54s.ifrm_ma). Its <= 50 nA costs the witness
+    pull-up 0.5 mV (witness_in.cir).
+  Pin numbers: ESD321 DYA 1 GND, 2 IO (esd321.pins_dya, Table 4-2). Both are drawn with
+  KiCad's two-pin Device:D_TVS, whose pins are numbered, not polarised; the footprint's
+  pad 1 against the ESD321's GND pin is Task 13's check.
 
 Run: `python3 hardware/gen/gen_carrier_reward.py`, after gen_carrier_pi_mcu.py and
 gen_carrier_power_light.py (SEED_FROM).
@@ -129,6 +147,9 @@ FP_C = "Capacitor_SMD:C_0603_1608Metric"
 FP_SOT23_5 = "Package_TO_SOT_SMD:SOT-23-5"     # TI DBV
 FP_SOT23 = "Package_TO_SOT_SMD:SOT-23"         # BAT54S-7-F
 FP_BNC = "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical"   # Amphenol RF 112404
+FP_SOD323 = "Diode_SMD:D_SOD-323"              # Bourns CDSOD323-T08LC
+FP_SOD523 = "Diode_SMD:D_SOD-523"              # TI ESD321DYAR (DYA)
+ESD321 = {k: str(v) for k, v in PARAMS["esd321"]["pins_dya"].items()}
 
 Y_DOSE, Y_RWD, Y_WIT, Y_BAR = 63.5, 127.0, 190.5, 254.0
 X_NOTE, Y_NOTE = 228.6, 30.48
@@ -150,6 +171,13 @@ def bnc(s: Sheet, label: str, x: float, y: float, centre: str) -> str:
     return j
 
 
+def esd321(s: Sheet, x: float, y: float, line: str) -> str:
+    """TI ESD321DYAR from `line` to GND, pins as the DYA package numbers them."""
+    ref, pins = s.place("Device", "D_TVS", "D", "ESD321DYAR", x, y, FP_SOD523)
+    s.wire(ref, x, y, pins, {ESD321["IO"]: line, ESD321["GND"]: "GND"})
+    return ref
+
+
 def build() -> tuple[Sheet, dict]:
     s = Sheet(child_sch(NAME, SEED_FROM))
     refs: dict = {"BYPASS": {}}
@@ -168,6 +196,8 @@ def build() -> tuple[Sheet, dict]:
     refs["DOSE_BNC_PD"] = s.two_pin("Device", "R", "R", R_DOSE_BNC_PD, 132.08, Y_DOSE + 25.4,
                                     "DOSE_BNC", "GND", FP_R)
     refs["DOSE_BNC"] = bnc(s, "DOSE OUT", 160.02, Y_DOSE, "DOSE_BNC")
+    refs["DOSE_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", 160.02,
+                                 Y_DOSE + 25.4, "DOSE_BNC", "GND", FP_SOD323)   # R46
 
     # -- RWD_CMD: the tap after the buffer -------------------------------------------
     refs["RWD_BUF"], refs["BYPASS"]["RWD_BUF"] = logic(
@@ -177,6 +207,7 @@ def build() -> tuple[Sheet, dict]:
 
     # -- the witness front end ---------------------------------------------------------
     refs["WITNESS_BNC"] = bnc(s, "WITNESS IN", 33.02, Y_WIT, "WITNESS_BNC")
+    refs["WITNESS_ESD"] = esd321(s, 33.02, Y_WIT + 25.4, "WITNESS_BNC")           # R46
     refs["WITNESS_SER"] = s.two_pin("Device", "R", "R", R_WIT_SER, 53.34, Y_WIT,
                                     "WITNESS_BNC", "WITNESS_IN", FP_R)
     d, pins = s.place("Diode", "BAT54S", "D", "BAT54S-7-F", 78.74, Y_WIT + 17.78, FP_SOT23)
@@ -199,6 +230,7 @@ def build() -> tuple[Sheet, dict]:
     refs["BARCODE_SER"] = s.two_pin("Device", "R", "R", R_BAR_SER, 106.68, Y_BAR,
                                     "BARCODE_DRV", "BARCODE_BNC", FP_R)
     refs["BARCODE_BNC"] = bnc(s, "BARCODE OUT", 132.08, Y_BAR, "BARCODE_BNC")
+    refs["BARCODE_ESD"] = esd321(s, 132.08, Y_BAR + 25.4, "BARCODE_BNC")         # R46
 
     s.check_all_wired()
     note_block(s.sch, [
@@ -211,6 +243,7 @@ def build() -> tuple[Sheet, dict]:
         "Witness: 10k fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 4.7k) (R38). LOW 0.43 V at 66 C.",
         "Barcode: Pi GPIO17 (BARCODE, 100k down; MCU GPIO20 on it) -> SN74LVC1G17 (+3V3) -> 100R -> BNC.",
         "BNCs: Amphenol RF 112404, BNC_TEConnectivity_1478204_Vertical. 100 nF on every IC.",
+        "ESD at each BNC (R46): dose CDSOD323-T08LC (VWM 8 V); witness, barcode ESD321 (VRWM 3.6 V, <= 50 nA).",
     ], X_NOTE, Y_NOTE)
     return s, refs
 

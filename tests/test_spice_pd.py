@@ -55,6 +55,7 @@ LOOP_CIR = REPO / "hardware" / "spice" / "pd_loop.cir"
 P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
 D, BPW, OPA, CMP = P["design"], P["bpw34"], P["opa376"], P["tlv3201"]
 CABLE, XLR = P["belden_8761"], P["neutrik_nc3fd_lx_bag"]
+ESD = P["esd321"]
 NGSPICE = shutil.which("ngspice") or "/opt/homebrew/bin/ngspice"
 
 pytestmark = pytest.mark.skipif(not Path(NGSPICE).exists(), reason="ngspice not installed")
@@ -95,9 +96,14 @@ SHEET = dict(
     ccm=OPA["cin_cm_pf"] * 1e-12, cdiff=OPA["cin_diff_pf"] * 1e-12,
     swing=SWING, tpd=CMP["tpd_max_ns_5v_20mv"] * 1e-9,
     ccable=cable_c(RUN), cconn=XLR["c_contacts_max_pf"] * 1e-12,
+    # The ESD321 on PD_K and on PD_BIAS (ruling R46): its maximum capacitance and its
+    # maximum leakage across temperature, in every case. tia_level() and the commissioning
+    # rule include the same leakage (commissioning measures the levels it is in); the drift
+    # between a commissioning with none and a run with all of it is its own test.
+    cesd=ESD["cline_max_pf"] * 1e-12, iesd=ESD["ileak_max_na_vrwm_temp"] * 1e-9,
 )
 LOOP_KEYS = ("rf", "cf", "rout", "cd", "ccable", "cconn", "gbw", "fp2", "ccm", "cdiff",
-             "rin", "rh", "rb1", "rb2", "cb")
+             "rin", "rh", "rb1", "rb2", "cb", "cesd")
 
 
 def _substitute(cir: Path, params: dict) -> str:
@@ -149,15 +155,18 @@ def loop(**params) -> tuple[float, float]:
     return _loop(tuple(sorted(params.items())))
 
 
-def tia_level(iph: float) -> float:
-    """The TIA's settled output for a photocurrent: VB + I Rf, limited by the swing."""
-    return min(VB + iph * RF, VCC - SWING)
+def tia_level(iph: float, iesd: float | None = None) -> float:
+    """The TIA's settled output for a photocurrent: VB + (I + the ESD321's leakage) Rf,
+    limited by the swing."""
+    iesd = SHEET["iesd"] if iesd is None else iesd
+    return min(VB + (iph + iesd) * RF, VCC - SWING)
 
 
-def commissioned_vth(iph_white: float) -> float:
+def commissioned_vth(iph_white: float, iesd: float | None = None) -> float:
     """The commissioning rule: centre the hysteresis band between the dark and white TIA
-    levels. Band edges (SBOS561C Eq. 4, 5): VIN1 = VREF (1 + R1/R2), VIN2 = VIN1 - HYST."""
-    centre = (tia_level(0.0) + tia_level(iph_white)) / 2
+    levels, as measured with `iesd` of clamp leakage. Band edges (SBOS561C Eq. 4, 5):
+    VIN1 = VREF (1 + R1/R2), VIN2 = VIN1 - HYST."""
+    centre = (tia_level(0.0, iesd) + tia_level(iph_white, iesd)) / 2
     return (centre + HYST / 2) / (1 + R1 / R2)
 
 
@@ -243,11 +252,13 @@ def test_the_cable_and_connector_are_cited_and_counted_once():
     assert SHEET["ccable"] == pytest.approx(150e-12 * RUN)
     assert SHEET["cconn"] == pytest.approx(4e-12)
     # The bench and the loop place no other capacitance from PD_K to anything but the
-    # BPW34, the OPA376's inputs, Cf and the lick residual: one CCABLE, one CCONN.
+    # BPW34, the OPA376's inputs, Cf, the ESD321 (R46) and the lick residual: one CCABLE,
+    # one CCONN, one CESDK.
     for cir in (CIR, LOOP_CIR):
         body = [ln for ln in cir.read_text().splitlines() if not ln.startswith(("*", "."))]
         assert sum(ln.startswith("CCABLE ") for ln in body) == 1
         assert sum(ln.startswith("CCONN ") for ln in body) == 1
+        assert sum(ln.startswith("CESDK ") for ln in body) == 1
 
 
 def test_the_opa376_model_has_the_cited_output_impedance_and_fits_figure_1():
@@ -277,6 +288,58 @@ def test_the_loop_keeps_45_degrees_to_the_declared_cable_limit_and_not_far_beyon
     assert loop(ccable=cable_c(lmax))[0] >= D["pd_pm_min_deg"]
     assert loop(ccable=cable_c(1.4 * lmax))[0] < D["pd_pm_min_deg"]
     assert lmax >= RUN
+
+
+def test_the_esd_clamp_on_pd_k_is_in_the_loop_and_keeps_45_degrees():
+    """R46: the ESD321's 1.1 pF max at PD_K and at PD_BIAS. With them the loop keeps its
+    margin at the design run and at the declared cable limit; for the record, what they
+    cost at the design run (a fraction of a degree)."""
+    assert SHEET["cesd"] == pytest.approx(1.1e-12)
+    pm, _ = loop()
+    pm0, _ = loop(cesd=0.0)
+    assert pm >= D["pd_pm_min_deg"] + 30
+    assert 0 <= pm0 - pm < 1.0
+    assert loop(ccable=cable_c(D["pd_cable_len_max_m"]))[0] >= D["pd_pm_min_deg"]
+
+
+def test_the_esd_clamp_leakage_moves_the_dark_level_by_10_mv_and_the_margins_hold():
+    """R46: the ESD321's <= 50 nA across temperature (SLVSEN8C s5.6, at 3.6 V; PD_K sits at
+    0.39 V, so this bounds it) is drawn out of PD_K and read as photocurrent: PD_TIA rises
+    by 50 nA x 200 kOhm = 10 mV. Commissioning sets VTH from measured levels, so only the
+    drift between commissioning and a run counts; taking all of it as drift, the weakest
+    white's room to the band on the dark side falls from 0.275 V to 0.265 V and the lick
+    residual still leaves design.pd_lick_margin_v. On PD_BIAS (882 Ohm Thevenin) the same
+    50 nA is 44 uV."""
+    shift = SHEET["iesd"] * RF
+    assert shift == pytest.approx(0.010, abs=1e-6)
+    # Commissioned with none, run with all of it. The rooms _lick_kick_room() measures:
+    # the dark level up to VIN1, the white level down to VIN2.
+    vth = commissioned_vth(IPH_MIN, iesd=0.0)
+    lo, hi = band(vth)
+    room_dark = hi - tia_level(0.0)
+    room_white = tia_level(IPH_MIN) - lo                     # the leakage widens this one
+    assert room_dark == pytest.approx(0.265, abs=0.003)
+    kick = D["lick_dv_v"] * D["pd_lick_residual_pf"] / D["pd_cf_pf"]
+    assert min(room_dark, room_white) - kick >= D["pd_lick_margin_v"]     # 0.115 V >= 0.1 V
+    rth = 1 / (1 / SHEET["rb1"] + 1 / SHEET["rb2"])
+    assert SHEET["iesd"] * rth == pytest.approx(44e-6, abs=1e-6)
+    # The bench agrees: dark and settled, the leakage lifts PD_TIA by `shift`...
+    dark = _case(0.0, vth, tstop=60e-6)["tia"][-1]
+    dark0 = _case(0.0, vth, tstop=60e-6, iesd=0.0)["tia"][-1]
+    assert dark - dark0 == pytest.approx(shift, abs=0.5e-3)
+    # ...and the lick edges, patch dark, still give no PD_COMP edge with the margin kept.
+    w = _case(0.0, vth, **lick(), **LICK_DARK)
+    assert edges(w) == []
+    assert max(w["tia"]) < hi - D["pd_lick_margin_v"]
+
+
+def test_the_esd_clamp_leakage_drift_skews_the_two_latencies_by_under_a_microsecond():
+    """For the record: under that full drift the band is 10 mV off centre, so at the weakest
+    white the rise comes earlier and the fall later than as commissioned. The two differ by
+    ~0.6 us (of ~5 us). Commissioning at the running temperature removes it."""
+    vth = commissioned_vth(IPH_MIN, iesd=0.0)
+    (t_r, _), (t_f, _) = edges(_case(IPH_MIN, vth, **STEP))
+    assert abs((t_r - T_ON) - (t_f - T_OFF)) < 1e-6
 
 
 def _lick_kick_room(iph_white: float) -> float:

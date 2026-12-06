@@ -132,8 +132,9 @@ def test_a_weak_pulldown_sits_at_the_bnc_side(nl, refs):
     centre = nl.net_of(refs["DOSE_BNC"], "1")
     (rpd,) = resistor_to(nl, centre, "GND")
     assert ohms(nl.comps[rpd][0]) == D["dose_bnc_pulldown_kohm"] * 1e3
-    # The centre pin: the connector, the series resistor and the pull-down only.
-    assert len({r for r, _ in nl.nets[centre]}) == 3
+    # The centre pin: the connector, the series resistor, the pull-down and the TVS (R46).
+    (rs,) = resistor_to(nl, "DOSE_5V", centre)
+    assert {r for r, _ in nl.nets[centre]} == {refs["DOSE_BNC"], rs, rpd, refs["DOSE_TVS"]}
 
 
 def test_no_path_from_the_mcu_to_the_dose_bnc_bypasses_the_buffer(nl, refs):
@@ -168,8 +169,9 @@ def test_witness_front_end_bnc_100_ohm_bat54s_pullup_schmitt(nl, refs):
     assert nl.comps[j][1] == "Connector:Conn_Coaxial"
     assert nl.net_of(j, "2") == "GND"
     centre = nl.net_of(j, "1")
-    (rs,) = [r for r, _ in nl.nets[centre] if r != j]
+    (rs,) = [r for r, _ in nl.nets[centre] if r not in (j, refs["WITNESS_ESD"])]
     assert nl.comps[rs] == ("100", "Device:R")
+    assert {r for r, _ in nl.nets[centre]} == {j, rs, refs["WITNESS_ESD"]}
     node = other_end(nl, rs, centre)
     d = refs["WITNESS_CLAMP"]
     assert nl.comps[d] == ("BAT54S-7-F", "Diode:BAT54S")
@@ -208,6 +210,41 @@ def test_barcode_pi_gpio17_to_buffer_to_100_ohm_to_bnc_and_to_mcu_gpio20(nl, ref
     assert nl.net_of(j, "2") == "GND"
     (rs,) = resistor_to(nl, drv, nl.net_of(j, "1"))
     assert ohms(nl.comps[rs][0]) == D["barcode_series_ohm"]
+
+
+# --- ESD at each BNC (ruling R46) -------------------------------------------------
+
+ESD321 = {k: str(v) for k, v in P["esd321"]["pins_dya"].items()}
+
+
+@pytest.mark.parametrize("bnc,clamp", [("WITNESS_BNC", "WITNESS_ESD"),
+                                       ("BARCODE_BNC", "BARCODE_ESD")])
+def test_each_3v3_bnc_has_an_esd321_from_its_centre_to_the_shell(nl, refs, bnc, clamp):
+    """VRWM 3.6 V >= the 3.35 V the line reaches; <= 50 nA across temperature."""
+    d, j = refs[clamp], refs[bnc]
+    assert nl.comps[d] == ("ESD321DYAR", "Device:D_TVS")
+    assert nl.net_of(d, ESD321["IO"]) == nl.net_of(j, "1")
+    assert nl.net_of(d, ESD321["GND"]) == "GND"
+    s = g.build()[0]
+    assert s.sch.footprints[d] == "Diode_SMD:D_SOD-523"
+    assert P["esd321"]["vrwm_v"] >= 3.3 * 1.015
+    assert P["esd321"]["vhold_typ_v"] > 3.3 * 1.015     # a strike cannot latch it on
+
+
+def test_the_dose_bnc_has_a_cdsod323_t08lc_from_its_centre_to_the_shell(nl, refs):
+    """Bidirectional, VWM 8 V: above the 5.25 V the AHCT buffer can drive (dose_out.cir)."""
+    d, j = refs["DOSE_TVS"], refs["DOSE_BNC"]
+    assert nl.comps[d] == ("CDSOD323-T08LC", "Device:D_TVS")
+    assert {nl.net_of(d, "1"), nl.net_of(d, "2")} == {nl.net_of(j, "1"), "GND"}
+    assert g.build()[0].sch.footprints[d] == "Diode_SMD:D_SOD-323"
+    assert P["cdsod323_t08lc"]["vwm_v"] > 5.25
+
+
+def test_barcode_bnc_centre_is_the_connector_the_100_ohm_and_the_clamp(nl, refs):
+    centre = nl.net_of(refs["BARCODE_BNC"], "1")
+    parts = sorted(nl.comps[r] for r, _ in nl.nets[centre])
+    assert parts == sorted([nl.comps[refs["BARCODE_BNC"]], ("100", "Device:R"),
+                            ("ESD321DYAR", "Device:D_TVS")])
 
 
 # --- parts that every IC and every BNC carries -----------------------------------

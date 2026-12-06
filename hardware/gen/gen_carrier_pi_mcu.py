@@ -31,8 +31,12 @@ R1/R2 on Pimoroni's sheet 1), so none are fitted here. CC1 and CC2 each get Rd =
 GND (usb_typec.rd_kohm, Type-C R2.0 Table 4-25; 1 %, inside the +-10 % row that lets a sink
 read the source's current). VBUS_HOST lands on the receptacle's four VBUS pins and on the
 top of the VBUS_SENSE divider, nothing else: never joined to +5V, so the host's 5 V cannot
-back-feed the Pi and the Pi cannot drive the host's VBUS. part-selection.md chose no USB ESD
-part, so none is fitted. The shield joins GND [call].
+back-feed the Pi and the Pi cannot drive the host's VBUS. The shield joins GND [call].
+
+USB ESD (ruling R46, superseding part-selection's "none"). TI TPD2E2U06DRLR (tpd2e2u06;
+SLLSEG9C) on USB_DP and USB_DM at the receptacle: 2 channels to GND, 1.5 pF typical, 1.9 pF
+max (cl_*), VRWM 5.5 V, 10 nA at 2.5 V, IEC 61000-4-2 +-25 kV contact. 1.9 pF is nothing to
+a 12 Mb/s full-speed line. Pins (DRL): 1, 2 NC, 3 IO1, 4 GND, 5 IO2.
 
 VBUS_SENSE (ruling R34). The carrier is a self-powered device, and TinyUSB forces VBUS
 detect, so without a sense line the D+ pull-up stays on while the host is off (USB 2.0
@@ -130,6 +134,7 @@ FP_PI = "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical"
 FP_USB = "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"
 FP_SW = "Button_Switch_SMD:SW_SPST_PTS645Sx43SMTR92"
 FP_SWD = "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
+FP_ESD_USB = "Package_TO_SOT_SMD:SOT-553"   # TI DRL (SOT-5X3)
 FP_PGA2350 = ""  # no stock footprint; Task 13 makes one (pad names A1..J10 = pin numbers)
 
 # Layout (mm, top-left origin; every value a multiple of 1.27 after GRID()).
@@ -195,6 +200,13 @@ def build() -> tuple[Sheet, dict]:
         "A8": None, "B8": None,
         "A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "SH": "GND",
     })
+    # USB ESD at the receptacle (R46).
+    tp = {k: str(v) for k, v in PARAMS["tpd2e2u06"]["pins_drl"].items()}
+    esd, pins = s.place("Power_Protection", "TPD2E2U06DRL", "U", "TPD2E2U06DRLR",
+                        162.56, Y_USB, FP_ESD_USB)
+    s.wire(esd, 162.56, Y_USB, pins, {tp["IO1"]: "USB_DP", tp["IO2"]: "USB_DM",
+                                      tp["GND"]: "GND", tp["NC1"]: None, tp["NC2"]: None})
+    refs["USB_ESD"] = esd
     refs["RD"] = [s.two_pin("Device", "R", "R", R_RD, x, Y_USB, cc, "GND", FP_R)
                   for x, cc in zip(X_CC, ("USB_CC1", "USB_CC2"))]
     # VBUS_SENSE divider (ruling R34): VBUS_HOST -> 47k -> VBUS_SENSE -> 68k -> GND, GPIO25.
@@ -221,6 +233,7 @@ def build() -> tuple[Sheet, dict]:
         "Module powered from the Pi's +5V on VB. Module 3V3 and Pi 3V3 left open: both are regulator outputs.",
         "USB: module pads straight to USB-C (27.4R series is on the module). Rd 5.1k on CC1, CC2 (Type-C Table 4-25).",
         "VBUS_HOST: receptacle and the 47k/68k VBUS_SENSE divider to GPIO25 (R34) only; never +5V, no back-feed.",
+        "USB ESD (R46): TPD2E2U06 on USB_DP, USB_DM at the receptacle (1.5 pF, +-25 kV contact).",
         "PGA2350 GND pads A1 A10 B2 B9 J1 J10 from Pimoroni's pinout diagram; bench: check continuity first.",
     ], X_NOTE, Y_NOTE)
     return s, refs

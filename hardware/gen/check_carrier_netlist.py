@@ -58,10 +58,15 @@ SINK_TYPES = frozenset({"input", "bidirectional"})
 # a path. Pin numbers from datasheet-params.toml.
 _TLP = PARAMS["tlp291"]["pins"]
 _FET = PARAMS["ao3400a"]["pins"]
+_TPD = PARAMS["tpd2e2u06"]["pins_drl"]
 GROUPS: dict[str, list[frozenset[str]]] = {
     "Isolator:TLP291": [frozenset({str(_TLP["ANODE"]), str(_TLP["CATHODE"])}),
                         frozenset({str(_TLP["EMITTER"]), str(_TLP["COLLECTOR"])})],
     "wl-touchtrain:AO3400A": [frozenset({str(_FET["D"]), str(_FET["S"])})],
+    # The USB ESD array (R46): each data line has its own clamp to GND; D+ and D- are not
+    # joined (SLLSEG9C: CCROSS 0.03 pF). Its symbol types every pin passive.
+    "Power_Protection:TPD2E2U06DRL": [frozenset({str(_TPD["IO1"]), str(_TPD["GND"])}),
+                                      frozenset({str(_TPD["IO2"]), str(_TPD["GND"])})],
 }
 
 

@@ -162,7 +162,8 @@ DOSE_NETS = {
                 ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2"),            # RWD_CMD tap, A
                 ("Device:R", "100", "*")],
     "DOSE_BNC": [("Connector:Conn_Coaxial", "DOSE OUT BNC Amphenol RF 112404", "1"),
-                 ("Device:R", "100", "*"), ("Device:R", "47k", "*")],
+                 ("Device:R", "100", "*"), ("Device:R", "47k", "*"),
+                 ("Device:D_TVS", "CDSOD323-T08LC", "1")],           # R46, its other pin GND
 }
 
 
@@ -400,8 +401,9 @@ _TLP_PINS = {k: str(v) for k, v in chk.PARAMS["tlp291"]["pins"].items()}
 _B54 = {k: str(v) for k, v in chk.PARAMS["bat54s"]["pins_sot23_bat54"].items()}
 _CAMJ = ("Connector_Generic:Conn_01x02", "CAMERA EXPOSURE IN (LED only)")
 CAMERA_NETS = {
-    "CAM_IN_P": [(*_CAMJ, "1"), _R("1k 1% 1W")],
+    "CAM_IN_P": [(*_CAMJ, "1"), _R("1k 1% 1W"), ("Device:D_TVS", "CDSOD323-T24LC", "1")],
     "CAM_IN_N": [(*_CAMJ, "2"), _R("4.7k"), ("Diode:BAT54W", "BAT54-7-F", _B54["A"]),
+                 ("Device:D_TVS", "CDSOD323-T24LC", "2"),             # R46, across the pair
                  ("Isolator:TLP291", "TLP291(GB-TP,SE", _TLP_PINS["CATHODE"])],
     "CAM_LED_A": [_R("1k 1% 1W"), _R("4.7k"), ("Diode:BAT54W", "BAT54-7-F", _B54["K"]),
                   ("Isolator:TLP291", "TLP291(GB-TP,SE", _TLP_PINS["ANODE"])],

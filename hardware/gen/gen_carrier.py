@@ -20,7 +20,7 @@ assert len(SHEET_NAMES) == 5
 STOCK_LIBS = [
     "Device", "power", "74xGxx", "Amplifier_Operational", "Analog_ADC", "Comparator",
     "Connector", "Connector_Generic", "Diode", "Interface_USB", "Isolator",
-    "Sensor_Optical", "Transistor_FET", "Regulator_Linear", "Switch",
+    "Sensor_Optical", "Transistor_FET", "Regulator_Linear", "Switch", "Power_Protection",
 ]
 
 

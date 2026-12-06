@@ -100,6 +100,12 @@ def ctr_needed_pct(i_led: float) -> float:
 
 # --- the dose drive ------------------------------------------------------------
 
+# Our CDSOD323-T08LC on DOSE_BNC (ruling R46). Bourns gives ID <= 2 uA at VWM 8 V and 25 C
+# only. ASSUMED hot: x16 (doubling every 10 K from 25 C to wl-juicer's 66 C), drawn from the
+# line, in the ON cases where it costs current. In the released and unplugged cases it is
+# left at 0: it can only draw the line down, which helps those.
+T08 = P["cdsod323_t08lc"]
+ILEAK_TVS_HOT = T08["id_max_ua_vwm"] * 16 * 1e-6                 # 32 uA, ASSUMED
 LEAK_OE = P["rp2350"]["iin_max_ua"] + AHCT["ii_max_ua"]          # 2 uA into DOSE_OE
 LEAK_5V = AHCT["ioz_max_ua"] + LVC["ii_max_ua"]                   # 7.5 uA into DOSE_5V
 
@@ -134,14 +140,29 @@ def test_dose_on_current_bounded_worst_case():
     the carrier, is >= 4.5 V under load (no Raspberry Pi document found that states a
     minimum; firmware/README.md bench row 10 measures it); (2) wl-juicer's R14 and R15 are
     1 % parts (its generator names values and footprints, not a tolerance)."""
-    r = dose(**BOUNDED)
+    r = dose(**BOUNDED, ileak_tvs=ILEAK_TVS_HOT)
     i = r["iled_on"]
     assert i > J["input_switch_max_ma"] * 1e-3
     assert r["iled_idle"] < 10e-6                            # LOW before the pulse
-    # For the record: ~0.613 mA, ~23 % over the requirement, CTR needed ~8.2 %.
+    # For the record: ~0.613 mA, ~23 % over the requirement, CTR needed ~8.2 %. Our T08LC's
+    # 32 uA (assumed hot) costs ~0.8 uA: the 100 Ohm from a stiff 3.8 V barely moves.
     assert i == pytest.approx(0.613e-3, abs=0.003e-3)
     assert (i / (J["input_switch_max_ma"] * 1e-3) - 1) == pytest.approx(0.225, abs=0.01)
     assert ctr_needed_pct(i) == pytest.approx(8.16, abs=0.1)
+
+
+def test_our_dose_tvs_costs_the_led_almost_nothing():
+    """R46. The T08LC at the BNC: VWM 8 V against the <= 5.25 V the buffer can put there, so
+    it never conducts in use; its leakage is drawn through our 100 Ohm from a stiff source.
+    A full 1 mA of leakage (500 x Bourns' 25 C maximum) still leaves the bounded case above
+    wl-juicer's 0.5 mA row."""
+    base = dose(**BOUNDED)["iled_on"]
+    hot = dose(**BOUNDED, ileak_tvs=ILEAK_TVS_HOT)["iled_on"]
+    assert 0 <= base - hot < 1e-6
+    assert dose(**BOUNDED, ileak_tvs=1e-3)["iled_on"] > J["input_switch_max_ma"] * 1e-3
+    assert T08["vwm_v"] > AHCT["vcc_max_v"]
+    most = dose(voh=AHCT["vcc_max_v"])
+    assert most["v5_max"] < T08["vbr_min_v_1ma"]
 
 
 def test_dose_on_current():
@@ -254,12 +275,15 @@ def witness(**kw) -> dict[str, float]:
 def test_witness_reads_fault_when_unplugged():
     """Nothing on the BNC: the 10 kOhm pull-up holds the node above VT+ max at the low rail,
     against every leakage drawn out of it, and the buffer output is HIGH (Fault)."""
-    r = witness(vrail=RAIL_3V3_MIN, rcoax=1e9, ileak_in=7e-6)
+    r = witness(**ESD321, vrail=RAIL_3V3_MIN, rcoax=1e9, ileak_in=7e-6)
     assert r["vin"] > VT_POS_MAX
     assert r["vy"] == pytest.approx(3.3)
 
 
 NX, TVS = P["nexperia_bat54"], P["cdsod323_t08l"]
+# Our ESD321 at the witness BNC (ruling R46): 1.1 pF, <= 50 nA across temperature.
+ESD321 = dict(cesd=P["esd321"]["cline_max_pf"] * 1e-12,
+              iesd=P["esd321"]["ileak_max_na_vrwm_temp"] * 1e-9)
 LEAK_OURS = LVC["ii_max_ua"] + P["bat54s"]["ir_max_ua_25v"]          # 7 uA, our side
 
 
@@ -285,7 +309,7 @@ def test_witness_reads_high_when_the_juicer_releases_it():
     """Juicer powered, U9 off (a dose, or a fault), at 25 C: IC(off) 10 uA (p.4, at VCE 48 V),
     D3 (Nexperia BAT54, Table 7: 2 uA) and TVS2 (2 uA at VWM) still read HIGH."""
     leak = (TLP["ic_off_max_ua"] + NX["ir_max_ua_25v_25c"] + TVS["id_max_ua_vwm"]) * 1e-6
-    r = witness(vrail=RAIL_3V3_MIN, armed=0, ioff=leak, ileak_in=LEAK_OURS * 1e-6)
+    r = witness(**ESD321, vrail=RAIL_3V3_MIN, armed=0, ioff=leak, ileak_in=LEAK_OURS * 1e-6)
     assert r["vin"] > VT_POS_MAX
     assert r["vy"] == pytest.approx(3.3)
 
@@ -300,7 +324,8 @@ def test_witness_reads_high_when_released_at_66c():
     The node clears VT+ max with this sum. How much the unsourced terms may grow is
     test_witness_released_66c_headroom_for_the_record."""
     leak = iceo_66c_interpolated() + d3_66c_scaled() + TVS["id_max_ua_vwm"]
-    r = witness(vrail=RAIL_3V3_MIN, armed=0, ioff=leak * 1e-6, ileak_in=LEAK_OURS * 1e-6)
+    r = witness(**ESD321, vrail=RAIL_3V3_MIN, armed=0, ioff=leak * 1e-6,
+                ileak_in=LEAK_OURS * 1e-6)
     assert r["vin"] > VT_POS_MAX
     assert r["vy"] == pytest.approx(3.3)
     assert r["vin"] == pytest.approx(2.991, abs=0.005)
@@ -318,7 +343,8 @@ def test_witness_released_66c_headroom_for_the_record():
     rows = (TLP["iceo_max_ua_85c"]
             + NX["ir_typ_ua_3v3_85c"] * NX["ir_max_ua_25v_25c"] / NX["ir_typ_ua_25v_25c"]
             + TVS["id_max_ua_vwm"])
-    r = witness(vrail=RAIL_3V3_MIN, armed=0, ioff=rows * 1e-6, ileak_in=LEAK_OURS * 1e-6)
+    r = witness(**ESD321, vrail=RAIL_3V3_MIN, armed=0, ioff=rows * 1e-6,
+                ileak_in=LEAK_OURS * 1e-6)
     assert r["vin"] == pytest.approx(2.351, abs=0.01)
     assert r["vin"] < VT_POS_MAX
     r_max = (RAIL_3V3_MIN - VT_POS_MAX) / ((rows + LEAK_OURS) * 1e-6)

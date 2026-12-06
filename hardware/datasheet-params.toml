@@ -611,7 +611,66 @@ id_max_ua_vwm = 2.0
 esd_contact_min_kv = 8.0         # IEC 61000-4-2 contact, min
 ppp_w_8_20us = 350.0
 bidirectional = true             # note 1: suffix C = bidirectional
-feeds = ["Task 11 scales (ch1 BNC), ch1_esd.cir"]
+cj_typ_pf = 1.0                  # Typical Capacitance @ 0 V, 1 MHz
+feeds = ["Task 11 scales (ch1 BNC), ch1_esd.cir", "Task 12 R46: dose BNC (J6), FM_5V (M12 pin 3); dose_out.cir"]
+
+[cdsod323_t24lc]
+part = "Bourns CDSOD323-T24LC, bidirectional TVS, SOD-323, across the camera input (ruling R46)"
+document = "Bourns CDSOD323-TxxLC TVS Diode Series data sheet"   # same document and hash as [cdsod323_t08lc]
+revised = "REV. 04/25/23"
+retrieved = "2026-12-06"
+url = "https://www.bourns.com/docs/Product-Datasheets/CDSOD323-TxxLC.pdf"
+sha256 = "6d0c7007c5fa91b1e226652b743f35fd69b49e412e5deb11a49203fcb408ee30"
+vwm_v = 24.0                     # p.2 Electrical Characteristics, T24LC; note 2: both directions
+vbr_min_v_1ma = 26.7
+vc_max_v_1a = 43.0               # Maximum Clamping Voltage @ IP = 1 A
+vc_typ_v_6a = 56.0               # Typical Clamping Voltage @ 8/20 us @ IPP 6 A
+id_max_ua_vwm = 1.0
+cj_typ_pf = 1.0
+esd_contact_min_kv = 8.0         # p.1, IEC 61000-4-2 contact, min (whole series)
+ppp_w_8_20us = 350.0
+bidirectional = true
+feeds = ["Task 12 R46: camera input J11, CAM_IN_P to CAM_IN_N (floating)"]
+
+[esd321]
+part = "TI ESD321DYAR, 1-channel unidirectional ESD diode (snapback), SOD-523 DYA (ruling R46)"
+document = "TI ESD321 data sheet SLVSEN8C"
+revised = "JULY 2018 - REVISED JUNE 2025"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/esd321.pdf"
+sha256 = "a1483d13a4f0a3f46225b11d34eb42e86f72b68c8c9d7cc7753a3c72315475da"
+pins_dya = { GND = 1, IO = 2 }   # Table 4-2, DYA (SOD-523)
+vin_max_v = 3.6                  # s5.4 Recommended Operating Conditions, VIN max
+vrwm_v = 3.6                     # s5.6: VRWM 3.6 V with IIO < 50 nA across the operating temperature range
+ileak_max_na_vrwm_temp = 50.0    # s5.6, VRWM test condition (and s6.3: "50nA (maximum, across operating temperature range) with a bias of 3.6V")
+ileak_max_na_3v6_25c = 10.0      # s5.6, ILEAKAGE at 3.6 V, 25 C
+vbr_min_v = 4.5                  # s5.6 VBRF, IIO = 1 mA
+vhold_typ_v = 5.1                # s5.6 VHOLD (snapback holding voltage)
+vclamp_typ_v_16a_tlp = 6.8       # s5.6, IPP 16 A, 100 ns TLP, I/O to GND
+vclamp_typ_v_6a_surge = 6.3      # s5.6, IPP 6 A, 8/20 us
+cline_typ_pf = 0.9               # s5.6, VIO = 0 V, 1 MHz
+cline_max_pf = 1.1
+esd_contact_kv = 30.0            # s5.3, IEC 61000-4-2 contact
+ipp_a_8_20us = 6.0               # s5.1
+feeds = ["Task 12 R46: witness BNC (J7), barcode BNC (J8), PD_K, PD_BIAS (J9), LICK_RAW (J10); witness_in.cir, pd_comp.cir, pd_loop.cir"]
+
+[tpd2e2u06]
+part = "TI TPD2E2U06DRLR, 2-channel ESD array, SOT-5X3 DRL, USB 2.0 D+/D- (ruling R46)"
+document = "TI TPD2E2U06 data sheet SLLSEG9C"
+revised = "JUNE 2013 - REVISED DECEMBER 2019"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/tpd2e2u06.pdf"
+sha256 = "a133b86ea3d3c3d34667339b92d3b5e98d541d10e9775d63e7cdfa153794f4ed"
+pins_drl = { NC1 = 1, NC2 = 2, IO1 = 3, GND = 4, IO2 = 5 }   # s5 Pin Functions
+vrwm_v = 5.5                     # s6.5, IIO < 10 uA
+cl_typ_pf = 1.5                  # s6.5, f = 1 MHz, VBIAS 2.5 V
+cl_max_pf = 1.9
+ileak_max_na_2v5 = 10.0          # s6.5, VIO = 2.5 V
+vbr_min_v = 6.5                  # s6.5, IIO = 1 mA
+vclamp_typ_v_5a_tlp = 12.4       # s6.5, IO to GND, IPP 5 A TLP
+esd_contact_kv = 25.0            # s6.2, IEC 61000-4-2 contact
+ipp_a_8_20us = 5.5               # s6.1
+feeds = ["Task 12 R46: USB_DP, USB_DM at J2"]
 
 [usb4105]
 part = "GCT USB4105-GF-A, USB 2.0 Type-C receptacle"

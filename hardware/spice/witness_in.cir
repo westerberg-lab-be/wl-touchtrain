@@ -11,6 +11,9 @@
 *   `vrail` is +3V3 (AP2112K-3.3, +-1.5 %: 3.2505-3.3495 V). `ileak_in` is drawn OUT of
 *   WIN (positive) or sourced INTO it (negative): the LVC1G17 II 5 uA plus the BAT54S
 *   IR 2 uA, each in its worst direction for the case.
+*   At the BNC, on WC, our ESD321 to GND (ruling R46): `cesd` (1.1 pF max) and `iesd`, the
+*   leakage it draws (<= 50 nA across temperature, SLVSEN8C s5.6). It can only draw: the
+*   tests pass it in the released (HIGH) cases and 0 in the LOW cases, where it would help.
 *   The buffer is behavioural, at its guaranteed thresholds (SCES351Y s5.5; part-selection
 *   s6): output 3.3 V at or above VT+ max 2.74 V, 0 V at or below VT- min 0.89 V, and
 *   1.65 V (undetermined) between, so a level in the band fails the tests.
@@ -41,6 +44,8 @@
 .param isink=0.00315
 .param vsat=0.3
 .param ioff=1.4e-05
+.param iesd=0
+.param cesd=0
 
 .model BAT54 D(IS=9.9e-8 N=1.34 RS=1 CJO=10p BV=30)
 .model TVS D(IS=1e-12 N=1 RS=0.5 CJO=1p BV=8.5 IBV=1m)
@@ -52,6 +57,9 @@ DHI WIN VDD BAT54
 DLO 0 WIN BAT54
 ILK WIN 0 {ileak_in}
 RS WIN WC 100
+* our ESD321 at J7 (ruling R46): `cesd` and the leakage `iesd` it draws from WC to GND
+CESD WC 0 {cesd+1e-18}
+IESD WC 0 {iesd}
 VLOOP WC WC2 0
 RCOAX WC2 J5C {rcoax}
 BY VY 0 V = V(WIN) >= 2.74 ? 3.3 : (V(WIN) <= 0.89 ? 0 : 1.65)

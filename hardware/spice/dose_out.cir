@@ -7,6 +7,10 @@
 *   MCU pad -> DOSE_MCU (10k pull-down) -> buffer A;  MCU pad -> DOSE_OE (10k pull-down) -> OE
 *   SN74AHCT1G126 (OE active high, ruling R19) -> DOSE_5V -> 100 Ohm -> DOSE_BNC (47k to 0)
 *   DOSE_5V also feeds the RWD_CMD tap, an SN74LVC1G17 input (its leakage is in ileak_5v).
+*   DOSE_BNC has our own CDSOD323-T08LC to the shell at the connector (ruling R46): the
+*   wl-juicer TVS model below (BV 8.5 V, 1 pF; the T08LC's VBR min and typical CJ, Bourns
+*   REV. 04/25/23) plus `ileak_tvs` drawn from the line (Bourns: ID <= 2 uA at VWM 8 V,
+*   25 C only; the tests pass an ASSUMED hot figure).
 * The buffer is behavioural: an ideal source of `voh` while A is above VIL max, through a
 * switch closed while OE is above VIL max (0.8 V, SCLS380L s5.3: the worst-case reading of
 * "enabled"), plus its off-state leakage IOZ 2.5 uA (s5.5) sourced into the line. `voh`
@@ -51,6 +55,7 @@
 .param rpdb=47000
 .param r14=100
 .param r15=3600
+.param ileak_tvs=0
 
 .model BAT54 D(IS=9.9e-8 N=1.34 RS=1 CJO=10p BV=30)
 .model IRED D(IS={led_is} N=2 RS=2 CJO=20p BV=5 IBV=10u)
@@ -80,6 +85,9 @@ RSER DOSE_5V DOSE_BNC {rser}
 RPDB DOSE_BNC 0 {rpdb}
 RCOAX DOSE_BNC J4C {rcoax}
 CCOAX DOSE_BNC 0 300p
+* our CDSOD323-T08LC at J6 (R46) and its leakage
+DTVS0 0 DOSE_BNC TVS
+ITVS0 DOSE_BNC 0 {ileak_tvs}
 
 * -- wl-juicer's input (efd5a27) ----------------------------------------------------
 R14 J4C P {r14}

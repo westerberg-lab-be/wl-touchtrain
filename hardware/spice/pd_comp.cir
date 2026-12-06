@@ -32,6 +32,12 @@
 * `tlr`. The defaults put both edges after tstop with no coupling, so the other cases are
 * unaffected.
 *
+* THE ESD CLAMPS (ruling R46): a TI ESD321 from PD_K to GND and another from PD_BIAS to GND,
+* at the photodiode connector. Each is `cesd` (1.1 pF, the SLVSEN8C s5.6 maximum) and, in
+* pd_comp.cir, draws `iesd` from its line to GND (50 nA, s5.6: VRWM 3.6 V with IIO < 50 nA
+* across the operating temperature range; the lines sit at 0.39 V, so this is a bound).
+* Drawn out of PD_K it reads as photocurrent: it lifts PD_TIA by iesd x Rf, 10 mV.
+*
 * PD_BIAS: +3V3 -> rb1 -> PD_BIAS -> rb2 -> GND, cb to GND. 0.388 V. It is the TIA's IN+
 * and the photodiode's anode, so the diode sits at zero bias, and when the TIA saturates
 * the forward-biased diode holds IN- at about PD_BIAS - 0.35 V, above (V-) - 0.1 V.
@@ -94,6 +100,8 @@
 .param ledge=1e-07
 .param tlf=1
 .param tlr=2
+.param cesd=0
+.param iesd=0
 
 .param te={max(tramp,tr)}
 .param toff={ton+te+twhite}
@@ -116,6 +124,12 @@ CDPD BIAS K {cd}
 CCABLE K 0 {ccable}
 CCONN K 0 {cconn}
 .model DBPW D(IS={isat} N=1 RS=10)
+
+* -- the ESD321s at the connector (R46) -------------------------------------------------
+CESDK K 0 {cesd+1e-18}
+IESDK K 0 {iesd}
+CESDB BIAS 0 {cesd+1e-18}
+IESDB BIAS 0 {iesd}
 
 * -- LICK_RAW, coupled into PD_K and PD_BIAS by what is left between the two cables ----
 BLCK LCK 0 V = {ldv}*(1 - min(max((time-{tlf})/{ledge},0),1) + min(max((time-{tlr})/{ledge},0),1))

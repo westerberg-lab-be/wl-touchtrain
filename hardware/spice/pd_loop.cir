@@ -11,6 +11,9 @@
 * BPW34's CD, the cable `ccable`, the connector `cconn`, the OPA376's input capacitance), Rf,
 * and R1 into the comparator's IN+ (R2 returns to the comparator's output, an AC ground).
 *
+* THE ESD CLAMPS (ruling R46): an ESD321 from PD_K to GND and one from PD_BIAS to GND, each
+* `cesd` (1.1 pF max, SLVSEN8C s5.6). PD_K's adds to the load Cf sees.
+*
 * THE OPA376 (TI SBOS406G): open-loop gain `a0` (120 dB, s6.7 minimum) with its dominant pole
 * placed for GBW `gbw` (5.5 MHz, s6.7); open-loop output impedance `rout`, 150 Ohm (s6.7, RO,
 * typical; s7.3.3 names it as the source of the capacitive-load pole). Figure 1's phase leaves
@@ -37,6 +40,7 @@
 .param rb2=1000
 .param cb=1e-06
 .param vcc=3.3
+.param cesd=0
 
 .param vb={vcc*rb2/(rb1+rb2)}
 .param ra=1000
@@ -49,6 +53,8 @@ CB BIAS 0 {cb}
 CDPD BIAS K {cd}
 CCABLE K 0 {ccable}
 CCONN K 0 {cconn}
+CESDK K 0 {cesd+1e-18}
+CESDB BIAS 0 {cesd+1e-18}
 
 * -- OPA376 inputs and the linear amplifier: a0 / (1 + s a0/(2 pi gbw)) / (1 + s/(2 pi fp2))^2
 CCMP BIAS 0 {ccm}

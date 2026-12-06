@@ -165,10 +165,33 @@ def usb(nl):
     return refs[0]
 
 
-def test_usb_data_goes_straight_to_the_module(nl, u, usb):
+@pytest.fixture(scope="module")
+def usb_esd(nl):
+    (e,) = nl.refs("Power_Protection:TPD2E2U06DRL")
+    return e
+
+
+TPD = {k: str(v) for k, v in P["tpd2e2u06"]["pins_drl"].items()}
+
+
+def test_usb_data_goes_straight_to_the_module(nl, u, usb, usb_esd):
+    """No series part: the receptacle, the module and the ESD array (R46) only."""
     pads = P["pga2350"]["pads"]
-    assert nl.nets["USB_DP"] == {(u, pads["USB_DP"]), (usb, "A6"), (usb, "B6")}
-    assert nl.nets["USB_DM"] == {(u, pads["USB_DM"]), (usb, "A7"), (usb, "B7")}
+    assert nl.nets["USB_DP"] == {(u, pads["USB_DP"]), (usb, "A6"), (usb, "B6"),
+                                 (usb_esd, TPD["IO1"])}
+    assert nl.nets["USB_DM"] == {(u, pads["USB_DM"]), (usb, "A7"), (usb, "B7"),
+                                 (usb_esd, TPD["IO2"])}
+
+
+def test_usb_esd_is_a_low_capacitance_array_to_gnd(nl, usb_esd):
+    """R46: TPD2E2U06DRLR. 1.9 pF max per line is nothing to 12 Mb/s full speed; VRWM 5.5 V
+    is above the 3.6 V a USB 2.0 data line can reach."""
+    t = P["tpd2e2u06"]
+    assert nl.comps[usb_esd] == ("TPD2E2U06DRLR", "Power_Protection:TPD2E2U06DRL")
+    assert nl.net_of(usb_esd, TPD["GND"]) == "GND"
+    for nc in ("NC1", "NC2"):
+        assert nl.net_of(usb_esd, TPD[nc]).startswith("unconnected-")
+    assert t["cl_max_pf"] < 5.0 and t["vrwm_v"] > 3.6
 
 
 @pytest.mark.parametrize("cc", ["A5", "B5"])

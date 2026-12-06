@@ -86,6 +86,29 @@ CAM_FRAME LOW. Constant-current drive is not used: s9.2 opened no CCR datasheet.
     symbol; Diode:BAT54W has the same pin numbering (1 A, 2 NC, 3 K) and is drawn here with
     the SOT-23 footprint.
 
+ESD AT THE CONNECTORS (ruling R46; Task 12 review). Every conductor that leaves the carrier
+gets a clamp at its connector:
+  - PD_K, PD_BIAS (XLR, J "PHOTODIODE"): TI ESD321DYAR to GND (esd321; SLVSEN8C): 0.9 pF
+    typical, 1.1 pF max (cline_*), <= 50 nA at 3.6 V across temperature
+    (ileak_max_na_vrwm_temp). PD_K is the TIA's summing node: the clamp's leakage, drawn
+    from it, is read as photocurrent, so it moves PD_TIA by at most 50 nA x 200 kOhm = 10 mV
+    (against the 150 mV band and the 0.275 V room at the weakest white; commissioning sets
+    VTH from levels that already contain the leakage at that temperature, so only its drift
+    counts). Its 1.1 pF joins PD_K's ~349 pF: the loop keeps >= 45 deg (pd_loop.cir). On
+    PD_BIAS (882 Ohm Thevenin, 1 uF) the same 50 nA is 44 uV.
+  - LICK_RAW (M12 pin 5): ESD321DYAR (0-3.3 V; holding voltage 5.1 V, above the line).
+  - FM_5V (M12 pin 3): Bourns CDSOD323-T08LC (VWM 8 V, cdsod323_t08lc), the part on the
+    BNCs; a supply, so its <= 2 uA does not matter.
+  - THE CAMERA (J "CAMERA EXPOSURE IN"): Bourns CDSOD323-T24LC (cdsod323_t24lc), bidirectional,
+    VWM 24 V, VBR >= 26.7 V, ACROSS the pair (CAM_IN_P to CAM_IN_N), so the input stays
+    floating and the isolation test still holds. It takes a differential strike: behind it
+    the 1 kOhm, the BAT54 and the LED see the clamp (43 V at 1 A, vc_max_v_1a), 42 mA into
+    the 1 kOhm. A common-mode strike, the whole input against carrier GND, it does not take:
+    that stands on the TLP291's barrier, BVS 3750 Vrms (tlp291), about 5.3 kV peak, below an
+    8 kV contact discharge. Recorded in hardware/carrier/review.md (J11).
+  ESD321 pins: DYA 1 GND, 2 IO (esd321.pins_dya). Every clamp is drawn with KiCad's two-pin
+  Device:D_TVS (numbered, not polarised); pad 1 against the ESD321's GND is Task 13's check.
+
 BYPASS. 100 nF X7R on every IC's VCC (sn74lvc1g17.bypass_uf, SCES351Y s8.3; opa376.bypass_uf;
 tlv3201.bypass_uf).
 
@@ -149,6 +172,9 @@ FP_FRONT = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_8-G-3.81_1x08_P3.81mm_Hor
 FP_PD = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_3-G-3.81_1x03_P3.81mm_Horizontal"
 FP_PTC = "Fuse:Fuse_1812_4532Metric"           # Bourns MF-MSMF, 1812
 FP_CAM = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_2-G-3.81_1x02_P3.81mm_Horizontal"
+FP_SOD323 = "Diode_SMD:D_SOD-323"              # Bourns CDSOD323-T08LC, -T24LC
+FP_SOD523 = "Diode_SMD:D_SOD-523"              # TI ESD321DYAR (DYA)
+ESD321 = {k: str(v) for k, v in PARAMS["esd321"]["pins_dya"].items()}
 
 Y_PD, Y_LICK, Y_CAM = 76.2, 190.5, 292.1
 X_NOTE, Y_NOTE = 342.9, 30.48
@@ -156,6 +182,13 @@ X_NOTE, Y_NOTE = 342.9, 30.48
 
 def bypass(s: Sheet, x: float, y: float, rail: str) -> str:
     return s.two_pin("Device", "C", "C", C_BYPASS, x, y, rail, "GND", FP_C)
+
+
+def esd321(s: Sheet, x: float, y: float, line: str) -> str:
+    """TI ESD321DYAR from `line` to GND, pins as the DYA package numbers them (R46)."""
+    ref, pins = s.place("Device", "D_TVS", "D", "ESD321DYAR", x, y, FP_SOD523)
+    s.wire(ref, x, y, pins, {ESD321["IO"]: line, ESD321["GND"]: "GND"})
+    return ref
 
 
 def lvc1g17(s: Sheet, x: float, y: float, a: str, yout: str,
@@ -183,6 +216,12 @@ def build() -> tuple[Sheet, dict]:
             FM["LICK_OUT"]: "LICK_RAW"}
     s.wire(j, x, y, pins, {n: nets.get(n) for n in pins})   # 1, 2, 4, 6: no-connect
     refs["FRONT"] = j
+    # ESD at the two connectors (R46).
+    refs["PD_K_ESD"] = esd321(s, 60.96, 27.94, "PD_K")
+    refs["PD_BIAS_ESD"] = esd321(s, 60.96, 43.18, "PD_BIAS")
+    refs["LICK_ESD"] = esd321(s, 60.96, 63.5, "LICK_RAW")
+    refs["FM_5V_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", 60.96, 91.44,
+                                  "FM_5V", "GND", FP_SOD323)
     refs["FM_FUSE"] = s.two_pin("Device", "Polyfuse", "F", "MF-MSMF014", 45.72, Y_PD + 38.1,
                                 "+5V", "FM_5V", FP_PTC)
 
@@ -249,6 +288,8 @@ def build() -> tuple[Sheet, dict]:
                       x, y, FP_CAM)
     s.wire(j, x, y, pins, {"1": "CAM_IN_P", "2": "CAM_IN_N"})
     refs["CAM_J"] = j
+    refs["CAM_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T24LC", 45.72, 309.88,
+                                "CAM_IN_P", "CAM_IN_N", FP_SOD323)      # R46: across, floating
     refs["CAM_RS"] = s.two_pin("Device", "R", "R", ohm(D["cam_in_rs_ohm"]) + " 1% 1W",
                                55.88, Y_CAM - 12.7, "CAM_IN_P", "CAM_LED_A", FP_R2512)
     refs["CAM_RSH"] = s.two_pin("Device", "R", "R", ohm(D["cam_in_rsh_ohm"]),
@@ -286,6 +327,8 @@ def build() -> tuple[Sheet, dict]:
         "D_r is a BAT54-7-F (SOT-23: 1 A, 2 NC, 3 K) drawn with KiCad's BAT54W symbol (same numbering).",
         "Layout (Task 13): LED-side copper (CAM_IN_P, CAM_IN_N, CAM_LED_A) kept clear of GND; PD_K short and guarded.",
         "Layout (Task 13, R44): PD_K short and guarded; unshielded PD_K and LICK_RAW runs <= 5 cm, >= 10 mm apart, over GND.",
+        "ESD (R46): ESD321 on PD_K, PD_BIAS, LICK_RAW (<= 50 nA: <= 10 mV on PD_TIA); T08LC on FM_5V; T24LC across CAM_IN_P/N.",
+        "Camera: the T24LC takes differential strikes only; common mode stands on the TLP291 barrier (3750 Vrms).",
     ], X_NOTE, Y_NOTE)
     return s, refs
 

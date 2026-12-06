@@ -142,7 +142,7 @@ def test_front_module_5v_is_fused_and_reaches_only_the_connector(nl, refs):
     f, j = refs["FM_FUSE"], refs["FRONT"]
     assert nl.comps[f] == ("MF-MSMF014", "Device:Polyfuse")
     assert {nl.net_of(f, "1"), nl.net_of(f, "2")} == {"+5V", "FM_5V"}
-    assert {r for r, _ in nl.nets["FM_5V"]} == {f, j}
+    assert {r for r, _ in nl.nets["FM_5V"]} == {f, j, refs["FM_5V_TVS"]}     # + R46 clamp
     assert (j, FM["LICK_5V"]) in nl.nets["FM_5V"]
     assert not any(r == j for r, _ in nl.nets["+5V"])
     fuse, bb = P["mf_msmf014"], P["adafruit_breakbeam"]
@@ -202,8 +202,10 @@ def test_tia_feedback_is_rf_parallel_cf(nl, refs):
     assert value_si(nl.comps[rf][0]) == D["pd_rf_kohm"] * 1e3
     assert value_si(nl.comps[cf][0]) == pytest.approx(D["pd_cf_pf"] * 1e-12)
     assert "C0G" in nl.comps[cf][0]
-    # PD_K: the photodiode connector, the TIA's inverting input, Rf and Cf. Nothing else.
-    assert {r for r, _ in nl.nets["PD_K"]} == {refs["PD_J"], refs["TIA"], rf, cf}
+    # PD_K: the photodiode connector, the TIA's inverting input, Rf, Cf and the connector's
+    # ESD clamp (R46). Nothing else.
+    assert {r for r, _ in nl.nets["PD_K"]} == {refs["PD_J"], refs["TIA"], rf, cf,
+                                               refs["PD_K_ESD"]}
 
 
 def test_pd_bias_is_a_stiff_divider_held_by_a_capacitor(nl, refs):
@@ -219,7 +221,8 @@ def test_pd_bias_is_a_stiff_divider_held_by_a_capacitor(nl, refs):
     # Above the BPW34's open-circuit voltage (350 mV at Ik 47 uA) less the 0.1 V the
     # OPA376's input may go below V-, so the forward-biased diode keeps IN- in range.
     assert vb >= P["bpw34"]["vo_mv_1mw"] * 1e-3 - P["opa376"]["vcm_below_vminus_v"]
-    assert {r for r, _ in nl.nets["PD_BIAS"]} == {refs["PD_J"], refs["TIA"], top, bot, cb}
+    assert {r for r, _ in nl.nets["PD_BIAS"]} == {refs["PD_J"], refs["TIA"], top, bot, cb,
+                                                  refs["PD_BIAS_ESD"]}
 
 
 def test_comparator_is_the_tlv3201_noninverting_with_external_hysteresis(nl, refs):
@@ -274,7 +277,7 @@ def test_lick_front_end_pullup_100_ohm_bat54s_schmitt(nl, refs, pi):
     assert value_si(nl.comps[rpu][0]) == P["adafruit_breakbeam"]["pullup_suggested_kohm"] * 1e3
     (rs,) = two_pin_between(nl, "LICK_RAW", "LICK_IN")
     assert value_si(nl.comps[rs][0]) == D["lick_series_ohm"]
-    assert {r for r, _ in nl.nets["LICK_RAW"]} == {refs["FRONT"], rpu, rs}
+    assert {r for r, _ in nl.nets["LICK_RAW"]} == {refs["FRONT"], rpu, rs, refs["LICK_ESD"]}
     d = refs["LICK_CLAMP"]
     assert nl.comps[d] == ("BAT54S-7-F", "Diode:BAT54S")
     assert nl.net_of(d, B54S["COM"]) == "LICK_IN"
@@ -314,6 +317,39 @@ def test_camera_led_side_series_r_shunt_and_reverse_diode(nl, refs):
     assert nl.comps[u] == ("TLP291(GB-TP,SE", "Isolator:TLP291")
     assert nl.net_of(u, TLP["ANODE"]) == "CAM_LED_A"
     assert nl.net_of(u, TLP["CATHODE"]) == "CAM_IN_N"
+
+
+def test_camera_input_has_a_t24lc_across_the_pair_and_nothing_to_carrier_ground(nl, refs):
+    """R46: a bidirectional CDSOD323-T24LC from CAM_IN_P to CAM_IN_N at the connector. VWM
+    24 V covers the 24 V input either way round; across the pair it leaves the input
+    floating (the isolation walk below still passes)."""
+    d = refs["CAM_TVS"]
+    assert nl.comps[d] == ("CDSOD323-T24LC", "Device:D_TVS")
+    assert {nl.net_of(d, "1"), nl.net_of(d, "2")} == {"CAM_IN_P", "CAM_IN_N"}
+    t = P["cdsod323_t24lc"]
+    assert t["bidirectional"] and t["vwm_v"] >= D["cam_in_vin_max_v"]
+    assert g.build()[0].sch.footprints[d] == "Diode_SMD:D_SOD-323"
+
+
+ESD321 = {k: str(v) for k, v in P["esd321"]["pins_dya"].items()}
+
+
+@pytest.mark.parametrize("net,key", [("PD_K", "PD_K_ESD"), ("PD_BIAS", "PD_BIAS_ESD"),
+                                     ("LICK_RAW", "LICK_ESD")])
+def test_low_voltage_connector_lines_have_an_esd321_to_gnd(nl, refs, net, key):
+    """R46: 0.9 pF, <= 50 nA across temperature. PD_K's figure is in test_spice_pd.py."""
+    d = refs[key]
+    assert nl.comps[d] == ("ESD321DYAR", "Device:D_TVS")
+    assert nl.net_of(d, ESD321["IO"]) == net
+    assert nl.net_of(d, ESD321["GND"]) == "GND"
+    assert g.build()[0].sch.footprints[d] == "Diode_SMD:D_SOD-523"
+
+
+def test_fm_5v_has_a_t08lc_to_gnd(nl, refs):
+    d = refs["FM_5V_TVS"]
+    assert nl.comps[d] == ("CDSOD323-T08LC", "Device:D_TVS")
+    assert {nl.net_of(d, "1"), nl.net_of(d, "2")} == {"FM_5V", "GND"}
+    assert P["cdsod323_t08lc"]["vwm_v"] > 5.25
 
 
 def test_camera_series_resistor_is_rated_for_24v(refs):
