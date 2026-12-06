@@ -778,10 +778,11 @@ git commit -m "Carrier sheets: Pi/MCU code bus, power and status light"
   - `test_dose_low_with_oe_released`: with `DOSE_OE` floating at the MCU (reset), the LED
     current is < 10 µA.
   - `test_dose_on_current`: with OE enabled and the input HIGH, the LED current is
-    ≥ 0.84 mA at the worst-case rail and the buffer's guaranteed VOH, and ≤ the opto's absolute
+    ≥ 0.68 mA at the worst-case rail and the buffer's guaranteed VOH (3.8 V at −8 mA,
+    SCLS380L §5.5, the guaranteed row covering this load; ruling R25), and ≤ the opto's absolute
     maximum (≈ 1.03 mA nominal at 5.0 V). The TLP291 guarantees no CTR near 1 mA (datasheet
     2014-09-22 p.2 guarantees rank Y at 5 mA only), so the test also records the CTR the
-    juicer's 100 kΩ collector load needs at that current (≈ 6.0 % at 0.84 mA) against the p.6
+    juicer's 100 kΩ collector load needs at that current (≈ 7.4 % at 0.68 mA) against the p.6
     reference curve, marked typical. wl-juicer verifies the switching current per board in its
     own §12 bench row (ruling R20).
   - `test_witness_reads_fault_when_unplugged`: with no source on the BNC, the buffer output is
