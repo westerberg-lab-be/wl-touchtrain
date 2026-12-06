@@ -1,9 +1,9 @@
 schema: 1
 slug: wl-touchtrain
 class: device
-lifecycle: scaffolded
+lifecycle: active
 visibility: private
-remote: https://github.com/jakewesterberg/wl-touchtrain.git
+remote: https://github.com/westerberg-lab-be/wl-touchtrain.git
 
 summary: >-
   The cage-side touchscreen kiosk monkeys train on, as a physical device: panel,
@@ -13,10 +13,25 @@ summary: >-
   and the fluid it delivers counts toward the same daily figure as rig work,
   which wl-works holds.
 
-# No runs_on, builds_on, third_party, requires, publishes or consumes: the
-# repository holds no design yet. Every package named in the summary is a real
-# edge and none is designed, and declaring one would put a guess into the graph
-# other packages read as fact.
+status:
+  phase: >-
+    Design only: the kiosk design spec is written and its plans are being
+    executed. The first code is the bridge frame codec
+    (wl_touchtrain/bridge/protocol.py, protocol version 1); nothing is
+    designed in hardware, ordered or built.
+  next: >-
+    The carrier board, the bridge firmware and the interface note for wl-xcon,
+    per docs/superpowers/plans/.
+  describes: "9f05d7d"
+
+# runs_on, builds_on, third_party and requires are declared from the design
+# (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md). The roles
+# `host` and `sync` of machine class `kiosk` (added 2026-11-20, wl-stack
+# docs/naming.md) run this package's software. No publishes or consumes yet:
+# the bridge frame codec is a wire contract with wl-xcon, to be written in an
+# interface note rather than declared here as a software artifact. The packages
+# the summary names that are still not requires edges (wl-xcon, wl-xtasks,
+# wl-juicer, wl-works) stay out until a dependency on them exists in code.
 #
 # The wl-juicer edge is the one with a known shape. wl-juicer takes one BNC in,
 # a rising edge per dose, and gives one BNC out, the witness line that is "the
@@ -27,7 +42,38 @@ summary: >-
 # wl-juicer's manifest calls that line an electrical contract, to be written in
 # an interface note of the kind wl-shook keeps, so no requires edge is expected
 # for it here either.
-#
-# The kiosk host's machine class is `kiosk`, added 2026-11-20 (wl-stack
-# docs/naming.md); roles `host` and `sync` are expected and are this repo's to
-# confirm. Nothing is declared in runs_on until a design exists.
+
+runs_on: [kiosk/host, kiosk/sync]
+builds_on: [dws]
+
+# The recorder on the kiosk runs wl-sync's reduced sync module.
+requires:
+  - name: wl-sync
+    for: the reduced sync module the kiosk recorder runs
+
+third_party:
+  - name: kicad
+    constraint: ">=10"
+    where: dws
+    why: >-
+      The carrier board's schematic and layout are KiCad sources, and the floor
+      matches wl-juicer and wl-sync, which generate KiCad 10's modern (property
+      ...) form; one floor in the lab, not two.
+  - name: ngspice
+    where: dws
+    why: >-
+      Hand-written testbenches in hardware/spice/ (comparators, front ends)
+      answer circuit questions on the carrier before a board is ordered; the
+      design spec's repository layout reserves that directory.
+  - name: arm-none-eabi-gcc
+    where: dws
+    why: Builds the bridge firmware for the RP2350B on the carrier board.
+  - name: pico-sdk
+    constraint: "2.x"
+    where: dws
+    why: >-
+      The RP2350 is supported only from pico-sdk 2.0; 1.x has no RP2350
+      targets.
+  - name: cmake
+    where: dws
+    why: pico-sdk's build system.
