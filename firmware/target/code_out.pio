@@ -1,0 +1,41 @@
+;
+; code_out -- put a 16-bit event code on base..base+15 and strobe base+16, for wl-xsync.
+;
+; THE CONTRACT (wl-sync wl_sync/rp1/backend.py:1017-1027, start_strobed_capture): the
+; code is stable before the strobe rises and held >= 2.5 us after it; the strobe is
+; high >= 1 us and low >= 1 us; rises are >= 6 us apart. This plan's values: setup
+; 1 us, high 3 us, hold 4 us from the rise, and a minimum period of 10 us.
+;
+; THE CLOCK. code_out.c sets clkdiv = clk_sys / 2 MHz, which is 75 at the RP2350's
+; default 150 MHz: one cycle is 0.5 us. Each value below is a whole cycle above the
+; plan's, so the plan still holds with clk_sys 1 % fast (tests/test_code_out_pio.py).
+;
+;   setup   3 cycles   1.5 us   out pins -> strobe rises
+;   high    7 cycles   3.5 us
+;   period 21 cycles  10.5 us   rise to rise, with the FIFO never empty
+;   hold   18 cycles   9.0 us   rise -> the next word, at the minimum period
+;   low    14 cycles   7.0 us   fall -> the next rise, at the minimum period
+;
+; IDLE. With the TX FIFO empty the PULL stalls. A stall advances nothing and its
+; side-set holds the strobe low, so the pins keep the last word and the strobe stays
+; low until the next put (RP2350 datasheet 11.2.5). A word put while the machine is
+; stalled reaches the pins one cycle later.
+;
+; CONFIGURATION (code_out.c): OUT pins base..base+15, count 16; side-set pin base+16,
+; one bit, not optional, levels; OUT shifts right with autopull off, so `out pins, 16`
+; takes the word's low 16 bits; TX FIFO joined, 8 deep; all 17 pins outputs, low.
+;
+; SYNTAX. Only what both pico-sdk's pioasm and adafruit_pioasm accept: `;` comments,
+; no labels, no `.define`, no `% c-sdk` block. The wrap needs no jump.
+; firmware/target/code_out.pio.hex is the assembled words, in pioasm's `-o hex` form.
+;
+
+.program code_out
+.side_set 1
+
+.wrap_target
+    pull block          side 0          ; wait for a word; a stall holds every pin
+    out pins, 16        side 0 [2]      ; the word on the data lines: 3 cycles of setup
+    nop                 side 1 [6]      ; strobe high for 7 cycles
+    nop                 side 0 [9]      ; strobe low; with the PULL, 11 cycles to the next word
+.wrap
