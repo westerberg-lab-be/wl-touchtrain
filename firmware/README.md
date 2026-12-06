@@ -245,3 +245,9 @@ These paths run only on hardware and are not tested here. Each needs a row in
 8. **Inputs.** `WITNESS` reads HIGH when wl-juicer's witness line is HIGH (polarity through the
    buffer); `BARCODE` edges keep `recorder_ok` true.
 9. **Light.** Each pattern's timing by eye or scope; dark when the MCU is held in reset.
+10. **+5V at the dose buffer, under load (ruling R37).** Scope `+5V` at the SN74AHCT1G126's VCC
+    pin while a `Dose(3)` drives wl-juicer's input, with the Pi 5 under its usual load. Pass:
+    ≥ 4.5 V throughout, including the pulse edges. The bounded dose current (0.613 mA against
+    wl-juicer's 0.5 mA) uses the buffer's VOH 3.8 V row, which holds only at VCC ≥ 4.5 V, and no
+    Raspberry Pi document found states a minimum for the Pi 5's +5V
+    (`design.dose_vcc_min_v`; `hardware/part-selection.md` §5).

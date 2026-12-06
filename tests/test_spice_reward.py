@@ -70,8 +70,32 @@ def dose(**kw) -> dict[str, float]:
 
 def led_is_for(vf: float, i: float, n: float = 2.0, rs: float = 2.0) -> float:
     """Saturation current that puts the dose LED at `vf` volts at `i` amps (same N and RS as
-    wl-juicer's IRED model), so the floor case holds the LED at wl-juicer s4.1's 1.2 V."""
+    wl-juicer's IRED model). The model's VF then rises with current above `i`."""
     return i / math.exp((vf - i * rs) / (n * VT))
+
+
+# The bounded LED forward voltage (ruling R37): TLP291 p.3 VF max 1.4 V is stated at IF 10 mA,
+# 25 C; p.5's IF-VF curves rise with IF, so it bounds VF at our ~0.6 mA. The lab's cold
+# corner (wl-juicer spec s6.4: 25 +- 15 C, so 10 C) adds 15 K x 1.9 mV/K, read off p.5's
+# dVF/dTa-IF curve near 0.6 mA (a reference curve, not a guarantee): 1.4285 V.
+COLD_K = 25.0 - J["lab_ambient_min_c"]
+VF_BOUNDED = TLP["vf_max_v_10ma"] + COLD_K * abs(TLP["vf_dvdt_mv_c_06ma"]) * 1e-3
+TOL = D["dose_r_tol_pct"] / 100
+# Pinned at the 0.5 mA requirement, so the model's VF is at least VF_BOUNDED at every current
+# the bounded case can reach (it can only be higher).
+BOUNDED = dict(voh=AHCT["voh_min_v_vcc4v5_ioh8ma"],
+               led_is=led_is_for(VF_BOUNDED, J["input_switch_max_ma"] * 1e-3),
+               rser=D["dose_series_ohm"] * (1 + TOL),
+               rpdb=D["dose_bnc_pulldown_kohm"] * 1e3 * (1 - TOL),
+               r14=J["input_series_ohm"] * (1 + TOL),
+               r15=J["input_led_ohm"] * (1 + TOL))
+NOMINAL_VF = dict(voh=AHCT["voh_min_v_vcc4v5_ioh8ma"],
+                  led_is=led_is_for(J["input_led_vf_v"], 0.68e-3))
+
+
+def ctr_needed_pct(i_led: float) -> float:
+    """wl-juicer's R16 (100 kOhm to +5 V) needs 50 uA from U6's collector."""
+    return 100 * (5.0 / (J["input_collector_pullup_kohm"] * 1e3)) / i_led
 
 
 # --- the dose drive ------------------------------------------------------------
@@ -97,10 +121,34 @@ def test_dose_line_reads_low_with_the_juicer_unplugged():
     assert r["v5_max"] < VT_NEG_MIN - 0.5                   # 7.5 uA x 47k = 0.35 V
 
 
+def test_dose_on_current_bounded_worst_case():
+    """Ruling R37. The requirement is wl-juicer s12's per-board row: its input switches at
+    <= 0.5 mA, at ambient and at the hot soak (spec s12, wl-juicer-build efd5a27).
+
+    The bounded case: the buffer at its guaranteed VOH 3.8 V (SCLS380L s5.5, IOH -8 mA, VCC
+    4.5 V, -40 to 125 C); the LED at VF_BOUNDED (TLP291 p.3 max plus the 10 C cold corner);
+    our 100 Ohm and wl-juicer's R14 100 Ohm and R15 3.6 kOhm at +1 %; our 47 kOhm at -1 %
+    (the most it takes from the line).
+
+    ASSUMPTIONS, stated because no source gives them: (1) the buffer's VCC, the Pi 5's +5V at
+    the carrier, is >= 4.5 V under load (no Raspberry Pi document found that states a
+    minimum; firmware/README.md bench row 10 measures it); (2) wl-juicer's R14 and R15 are
+    1 % parts (its generator names values and footprints, not a tolerance)."""
+    r = dose(**BOUNDED)
+    i = r["iled_on"]
+    assert i > J["input_switch_max_ma"] * 1e-3
+    assert r["iled_idle"] < 10e-6                            # LOW before the pulse
+    # For the record: ~0.613 mA, ~23 % over the requirement, CTR needed ~8.2 %.
+    assert i == pytest.approx(0.613e-3, abs=0.003e-3)
+    assert (i / (J["input_switch_max_ma"] * 1e-3) - 1) == pytest.approx(0.225, abs=0.01)
+    assert ctr_needed_pct(i) == pytest.approx(8.16, abs=0.1)
+
+
 def test_dose_on_current():
-    """OE enabled, input HIGH, the buffer at its guaranteed 3.8 V (SCLS380L s5.5, IOH -8 mA,
-    VCC 4.5 V: the worst-case rail, R25), the LED at wl-juicer's 1.2 V: >= 0.68 mA."""
-    floor = dose(voh=AHCT["voh_min_v_vcc4v5_ioh8ma"], led_is=led_is_for(J["input_led_vf_v"], 0.68e-3))
+    """NOMINAL VF (wl-juicer s4.1 arithmetic): the buffer at its guaranteed 3.8 V, the LED
+    at wl-juicer s4.1's 1.2 V, nominal resistors: >= 0.68 mA (R25). This is not a worst case:
+    the LED's VF is pinned at its nominal value (ruling R37; the bounded case is above)."""
+    floor = dose(**NOMINAL_VF)
     assert floor["iled_on"] >= D["dose_led_floor_ma"] * 1e-3
     assert floor["iled_idle"] < 10e-6                        # LOW before the pulse
     # Nominal (VOH ~5 V, the IRED model of bnc_loops.py) and the most it can be (VCC 5.5 V,
@@ -113,19 +161,20 @@ def test_dose_on_current():
 
 
 def test_dose_ctr_needed_against_the_gb_guarantee():
-    """wl-juicer's R16 (100 kOhm to +5 V) needs 50 uA. At our floor current that is CTR
-    ~7.4 %. Rank GB guarantees IC/IF(sat) >= 30 % at IF = 1 mA, VCE 0.4 V (TLP291
-    2014-09-22 p.4, Coupled Electrical Characteristics, Rank GB row). Our floor lies BELOW
-    that 1 mA test point, so the guarantee does not reach it: wl-juicer's s12 per-board row
-    (switches at <= 0.5 mA) is the proof, and our floor is above that row."""
-    i = dose(voh=AHCT["voh_min_v_vcc4v5_ioh8ma"],
-             led_is=led_is_for(J["input_led_vf_v"], 0.68e-3))["iled_on"]
-    need_pct = 100 * (5.0 / (J["input_collector_pullup_kohm"] * 1e3)) / i
-    assert need_pct == pytest.approx(J["input_ctr_needed_pct_068ma"], abs=0.1)
-    assert need_pct == pytest.approx(D["dose_ctr_needed_pct"], abs=0.1)
-    assert need_pct < TLP["ctr_sat_min_pct_gb_1ma"]
-    assert i < 1.0e-3                                        # below the guarantee point
-    assert i > J["input_switch_max_ma"] * 1e-3               # above wl-juicer's s12 row
+    """wl-juicer's R16 (100 kOhm to +5 V) needs 50 uA. At the nominal-VF current that is CTR
+    ~7.4 % (wl-juicer s4.1's own figure); at the bounded worst case ~8.2 %. Rank GB
+    guarantees IC/IF(sat) >= 30 % at IF = 1 mA, VCE 0.4 V (TLP291 2014-09-22 p.4, Coupled
+    Electrical Characteristics, Rank GB row). Both currents lie BELOW that 1 mA test point,
+    so the guarantee does not reach them: wl-juicer's s12 per-board row (switches at <= 0.5
+    mA) is the proof, and the bounded case is above that row."""
+    i = dose(**NOMINAL_VF)["iled_on"]
+    assert ctr_needed_pct(i) == pytest.approx(J["input_ctr_needed_pct_068ma"], abs=0.1)
+    assert ctr_needed_pct(i) == pytest.approx(D["dose_ctr_needed_pct"], abs=0.1)
+    worst = dose(**BOUNDED)["iled_on"]
+    for cur in (i, worst):
+        assert ctr_needed_pct(cur) < TLP["ctr_sat_min_pct_gb_1ma"]
+        assert cur < 1.0e-3                                  # below the guarantee point
+        assert cur > J["input_switch_max_ma"] * 1e-3         # above wl-juicer's s12 row
 
 
 def test_dose_line_falls_within_microseconds_and_the_low_meets_5_ms():
@@ -148,49 +197,54 @@ def vsat(hot: bool) -> float:
     return J["witness_vce_sat_worst_v"] * (J["witness_vce_sat_k_66c"] if hot else 1.0)
 
 
-def sink(hot: bool) -> float:
+K_AGE = D["witness_k_age"]                    # 0.25: the design case (ruling R38(b))
+K_AGE_REPORTED = D["witness_k_age_reported"]  # 0.5: reported beside it, not designed to
+
+
+def sink(hot: bool, k_age: float = K_AGE) -> float:
     """U9's derated sink capability, amps: the GB CTR floor (>= 100 % at IF = 5 mA, p.2;
     no credit for the rise to 6.3 mA) at wl-juicer's weakest drive, times the IC-Ta
-    reference factor at 66 C, times the LED-ageing factor [call]."""
+    reference factor at 66 C, times the LED-ageing factor (x0.25 design case, R38(b))."""
     return (TLP["ctr_min_pct_gb_5ma"] / 100 * J["witness_if_worst_ma"] * 1e-3
-            * k_temp(hot) * D["witness_k_age"])
+            * k_temp(hot) * k_age)
 
 
-def saturated_limit(hot: bool) -> float:
+def saturated_limit(hot: bool, k_age: float = K_AGE) -> float:
     """The most U9 may be asked for and still sit inside Toshiba's VCE(sat) <= 0.3 V
     guarantee: its forced ratio IC/IF = 0.3 (2.4 mA at 8 mA, p.4), at the weakest drive,
     scaled by the same temperature and ageing factors as the CTR."""
-    return 0.3 * J["witness_if_worst_ma"] * 1e-3 * k_temp(hot) * D["witness_k_age"]
+    return 0.3 * J["witness_if_worst_ma"] * 1e-3 * k_temp(hot) * k_age
 
 
 R_LOOP = D["witness_series_ohm"] + J["witness_series_ohm"]           # our 100 + wl-juicer's R20
 
 
-def floor_ohms() -> dict[str, float]:
+def floor_ohms(k_age: float = K_AGE) -> dict[str, float]:
     """The pull-up floor, ohms, from each constraint at the hot corner (the binding one).
     A pull-up of R asks I = (rail - VCE) / (R + R_LOOP)."""
     v = RAIL_3V3_MAX - vsat(True)
     low_limit = (LOW_REQ - vsat(True)) / R_LOOP
     return {
-        "sink": v / sink(True) - R_LOOP,
-        "saturation": v / saturated_limit(True) - R_LOOP,
+        "sink": v / sink(True, k_age) - R_LOOP,
+        "saturation": v / saturated_limit(True, k_age) - R_LOOP,
         "low_level": v / low_limit - R_LOOP,
     }
 
 
 def test_witness_pullup_floor_is_derived_and_10k_clears_it():
-    """R21, R35, R36: our floor from the derated sink is the largest of the three
-    constraints; the adopted floor is never below wl-juicer's 4.7 kOhm (R-L64); our 10 kOhm
-    clears it."""
+    """R21, R35, R36, R38: the fitted pull-up (10 kOhm) must clear max(our derived floor,
+    wl-juicer's 4.7 kOhm). Our derived floor, at the x0.25 ageing design case and 66 C, is
+    set by keeping U9 in saturation: ~8.2 kOhm. It is the larger of the two, so it binds."""
     f = floor_ohms()
     derived = max(f.values())
-    adopted = max(derived, J["witness_pullup_floor_kohm"] * 1e3)
-    assert adopted >= 4.7e3
-    assert D["witness_pullup_kohm"] * 1e3 >= adopted
+    required = max(derived, J["witness_pullup_floor_kohm"] * 1e3)
+    assert D["witness_pullup_kohm"] * 1e3 >= required
     assert J["witness_pullup_floor_kohm"] == 4.7
-    # Record: the binding constraint is staying in saturation, ~4.0 kOhm.
+    assert required == derived                               # ours binds, not wl-juicer's
     assert max(f, key=f.get) == "saturation"
-    assert 3.5e3 < derived < 4.7e3
+    assert derived == pytest.approx(8.24e3, abs=0.05e3)
+    # Reported beside it (R38(b)): at x0.5 the derived floor would be ~4.0 kOhm.
+    assert max(floor_ohms(K_AGE_REPORTED).values()) == pytest.approx(4.02e3, abs=0.05e3)
 
 
 def witness(**kw) -> dict[str, float]:
@@ -205,40 +259,111 @@ def test_witness_reads_fault_when_unplugged():
     assert r["vy"] == pytest.approx(3.3)
 
 
+NX, TVS = P["nexperia_bat54"], P["cdsod323_t08l"]
+LEAK_OURS = LVC["ii_max_ua"] + P["bat54s"]["ir_max_ua_25v"]          # 7 uA, our side
+
+
+def iceo_66c_interpolated() -> float:
+    """uA. TLP291 p.3's guaranteed hot row (ICEO <= 50 uA at Ta 85 C, VCE 48 V), carried
+    down to 66 C along p.6's ICEO-Ta reference curve, which is a straight line on its log
+    axis from 0 to 110 C (0.0435 decades per K): 50 x 10^(-0.0435 x 19) = 7.5 uA. The
+    interpolation uses a reference curve; the guaranteed row itself is 50 uA."""
+    return TLP["iceo_max_ua_85c"] * 10 ** (-TLP["iceo_dec_per_c"] * (85 - J["interior_max_c"]))
+
+
+def d3_66c_scaled() -> float:
+    """uA. wl-juicer's D3 is a Nexperia BAT54,215. Its data sheet guarantees only IR <= 2 uA
+    at VR 25 V, 25 C (Table 7). Fig 2 (typical) gives 0.42 uA at 25 C and 24 uA at 85 C at
+    VR 3.3 V; log-interpolated to 66 C that is ~6.7 uA typical, scaled by Table 7's
+    max/typical at 25 V, 25 C (2 / 1.6) to ~8.3 uA. Typical curve x a ratio: not a guarantee."""
+    lo, hi = NX["ir_typ_ua_3v3_25c"], NX["ir_typ_ua_3v3_85c"]
+    typ = lo * (hi / lo) ** ((J["interior_max_c"] - 25) / 60)
+    return typ * NX["ir_max_ua_25v_25c"] / NX["ir_typ_ua_25v_25c"]
+
+
 def test_witness_reads_high_when_the_juicer_releases_it():
-    """Juicer powered, U9 off (a dose, or a fault): IC(off) 10 uA (p.4, at VCE 48 V), the
-    BAT54 D3 and TVS2 leakage (2 uA each) still read HIGH."""
-    leak = (TLP["ic_off_max_ua"] + P["bat54s"]["ir_max_ua_25v"]
-            + P["cdsod323_t08l"]["id_max_ua_vwm"]) * 1e-6
-    r = witness(vrail=RAIL_3V3_MIN, armed=0, ioff=leak, ileak_in=7e-6)
+    """Juicer powered, U9 off (a dose, or a fault), at 25 C: IC(off) 10 uA (p.4, at VCE 48 V),
+    D3 (Nexperia BAT54, Table 7: 2 uA) and TVS2 (2 uA at VWM) still read HIGH."""
+    leak = (TLP["ic_off_max_ua"] + NX["ir_max_ua_25v_25c"] + TVS["id_max_ua_vwm"]) * 1e-6
+    r = witness(vrail=RAIL_3V3_MIN, armed=0, ioff=leak, ileak_in=LEAK_OURS * 1e-6)
     assert r["vin"] > VT_POS_MAX
     assert r["vy"] == pytest.approx(3.3)
 
 
+def test_witness_reads_high_when_released_at_66c():
+    """R38(c). The same release with wl-juicer's interior at 66 C and the +3V3 rail at its
+    low end. U9's dark current is iceo_66c_interpolated() (7.5 uA), D3's is d3_66c_scaled()
+    (8.3 uA). TVS2: Bourns gives ID <= 2 uA at VWM 8 V and 25 C only and no temperature
+    data, so ASSUMED: its leakage at 3.3 V and 66 C does not exceed that 2 uA. Our side,
+    on the carrier at lab ambient (<= 40 C, assumed): LVC II 5 uA + BAT54S 2 uA.
+
+    The node clears VT+ max with this sum. How much the unsourced terms may grow is
+    test_witness_released_66c_headroom_for_the_record."""
+    leak = iceo_66c_interpolated() + d3_66c_scaled() + TVS["id_max_ua_vwm"]
+    r = witness(vrail=RAIL_3V3_MIN, armed=0, ioff=leak * 1e-6, ileak_in=LEAK_OURS * 1e-6)
+    assert r["vin"] > VT_POS_MAX
+    assert r["vy"] == pytest.approx(3.3)
+    assert r["vin"] == pytest.approx(2.991, abs=0.005)
+
+
+def test_witness_released_66c_headroom_for_the_record():
+    """R38(c), reported not designed around. (1) The juicer-side leakage that puts our node
+    exactly at VT+ max, 10 kOhm, low rail: ~44 uA. (2) With only the guaranteed rows taken
+    at face value -- ICEO 50 uA (p.3, 85 C) and D3 on Fig 2's 85 C curve x 1.25 (30 uA),
+    TVS 2 uA -- the node sits at ~2.35 V, BELOW VT+ max 2.74 V: the HIGH is then not proven.
+    No pull-up both clears the x0.25 floor (8.24 kOhm) and holds that case HIGH (it needs
+    <= ~5.7 kOhm)."""
+    budget = (RAIL_3V3_MIN - VT_POS_MAX) / (D["witness_pullup_kohm"] * 1e3) * 1e6 - LEAK_OURS
+    assert budget == pytest.approx(44.0, abs=0.5)
+    rows = (TLP["iceo_max_ua_85c"]
+            + NX["ir_typ_ua_3v3_85c"] * NX["ir_max_ua_25v_25c"] / NX["ir_typ_ua_25v_25c"]
+            + TVS["id_max_ua_vwm"])
+    r = witness(vrail=RAIL_3V3_MIN, armed=0, ioff=rows * 1e-6, ileak_in=LEAK_OURS * 1e-6)
+    assert r["vin"] == pytest.approx(2.351, abs=0.01)
+    assert r["vin"] < VT_POS_MAX
+    r_max = (RAIL_3V3_MIN - VT_POS_MAX) / ((rows + LEAK_OURS) * 1e-6)
+    assert r_max < max(floor_ohms().values())
+
+
+def low(rpu_k: float, hot: bool, k_age: float = K_AGE) -> dict[str, float]:
+    return witness(vrail=RAIL_3V3_MAX, rpu=rpu_k * 1e3, isink=sink(hot, k_age),
+                   vsat=vsat(hot), ileak_in=-LEAK_OURS * 1e-6)
+
+
 @pytest.mark.parametrize("hot", [False, True], ids=["25C", "66C"])
-@pytest.mark.parametrize("rpu_k", [10.0, 4.7])
-def test_witness_reads_low_when_sunk(hot, rpu_k):
-    """U9 sinking, at Toshiba's 0.3 V VCE(sat) guarantee (25 C) and scaled to 66 C
-    (x1.20), its sink derated, the +3V3 rail at its +1.5 % high end, leakage sourced into
-    our node: the LOW at the buffer input sits under VT- min 0.89 V less the 0.15 V guard."""
-    r = witness(vrail=RAIL_3V3_MAX, rpu=rpu_k * 1e3, isink=sink(hot), vsat=vsat(hot),
-                ileak_in=-7e-6)
+def test_witness_reads_low_when_sunk(hot):
+    """The fitted 10 kOhm, U9 sinking at Toshiba's 0.3 V VCE(sat) guarantee (25 C) and
+    scaled to 66 C (x1.20), its sink derated at the x0.25 ageing design case (R38(b)), the
+    +3V3 rail at its +1.5 % high end, leakage sourced into our node: the LOW at the buffer
+    input sits under VT- min 0.89 V less the 0.15 V guard, and the loop current stays inside
+    the saturation limit the floor is derived from."""
+    r = low(D["witness_pullup_kohm"], hot)
     assert r["vin"] <= LOW_REQ
     assert r["vy"] == pytest.approx(0.0)
-    # The loop current stays inside the saturation limit the floor is derived from.
     assert r["iloop"] <= saturated_limit(hot)
     # Our LOW is no worse than wl-juicer's own worst case at its 5.25 V rail (its s2.3).
-    if rpu_k == 10.0:
-        worst = J["witness_low_worst_66c_10k_v" if hot else "witness_low_worst_25c_10k_v"]
-        assert r["vin"] <= worst + 0.005
+    worst = J["witness_low_worst_66c_10k_v" if hot else "witness_low_worst_25c_10k_v"]
+    assert r["vin"] <= worst + 0.005
+
+
+@pytest.mark.parametrize("hot", [False, True], ids=["25C", "66C"])
+def test_witness_4k7_leaves_saturation_at_the_design_ageing(hot):
+    """wl-juicer's 4.7 kOhm floor is its floor, not our design (R38(b)). At x0.25 a 4.7 kOhm
+    pull-up asks U9 for more than the saturation limit at both temperatures, so no LOW
+    figure is claimed for it at x0.25; its LOWs are reported at x0.5 only."""
+    assert low(4.7, hot)["iloop"] > saturated_limit(hot)
 
 
 def test_witness_low_numbers_for_the_record():
-    """The four figures the counterpart note quotes, pinned so the note cannot drift."""
-    got = {(rpu, hot): witness(vrail=RAIL_3V3_MAX, rpu=rpu * 1e3, isink=sink(hot),
-                               vsat=vsat(hot), ileak_in=-7e-6)["vin"]
-           for rpu in (10.0, 4.7) for hot in (False, True)}
-    assert got[(10.0, False)] == pytest.approx(0.363, abs=0.003)
-    assert got[(10.0, True)] == pytest.approx(0.4225, abs=0.003)
-    assert got[(4.7, False)] == pytest.approx(0.430, abs=0.003)
-    assert got[(4.7, True)] == pytest.approx(0.4885, abs=0.003)
+    """The figures the counterpart note quotes, pinned so the note cannot drift.
+    10 kOhm at the x0.25 design case; 10 kOhm and 4.7 kOhm at x0.5, reported."""
+    g = {(rpu, hot, k): low(rpu, hot, k)
+         for rpu in (10.0, 4.7) for hot in (False, True) for k in (K_AGE, K_AGE_REPORTED)}
+    assert g[(10.0, False, K_AGE)]["vin"] == pytest.approx(0.366, abs=0.003)
+    assert g[(10.0, True, K_AGE)]["vin"] == pytest.approx(0.425, abs=0.003)
+    assert g[(10.0, True, K_AGE)]["iloop"] == pytest.approx(0.299e-3, abs=0.003e-3)
+    assert saturated_limit(True) == pytest.approx(0.354e-3, abs=0.001e-3)
+    assert g[(10.0, False, K_AGE_REPORTED)]["vin"] == pytest.approx(0.363, abs=0.003)
+    assert g[(10.0, True, K_AGE_REPORTED)]["vin"] == pytest.approx(0.4225, abs=0.003)
+    assert g[(4.7, False, K_AGE_REPORTED)]["vin"] == pytest.approx(0.430, abs=0.003)
+    assert g[(4.7, True, K_AGE_REPORTED)]["vin"] == pytest.approx(0.4885, abs=0.003)

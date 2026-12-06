@@ -54,18 +54,28 @@ R15 3.6 kΩ → U6 LED → `RWD_RTN`, with D2 and TVS1 across it):
 |---|---|---|
 | **`DOSE_OE` floating** (MCU in reset or unflashed), `DOSE_MCU` driven HIGH, every leakage sourced into the line (RP2350 IIN 1 µA + buffer II 1 µA into OE; buffer IOZ 2.5 µA + our tap's II 5 µA into the line), your TVS1 leakage included | **0.27 nA** (limit 10 µA). `DOSE_OE` sits at 20 mV against VIL 0.8 V; the line at 0.34 V | `test_dose_low_with_oe_released` |
 | Same, with your box unplugged | the line at 0.35 V, under our tap's 0.89 V threshold | `test_dose_line_reads_low_with_the_juicer_unplugged` |
-| **ON, worst case:** VOH 3.8 V (the guaranteed row above), the LED at your §4.1's 1.2 V | **0.682 mA** (floor 0.68 mA, ruling R25) | `test_dose_on_current` |
+| **ON, bounded worst case** (ruling R37): VOH 3.8 V (the guaranteed row above, VCC 4.5 V); the LED at **1.4285 V**, TLP291 VF max 1.4 V (p.3, at IF 10 mA, 25 °C, which bounds VF at 0.6 mA since VF rises with IF) plus 15 K × 1.9 mV/K for your §6.4's 10 °C cold end (p.5 ΔVF/ΔTa reference curve); our 100 Ω and your R14 and R15 at +1 %; our 47 kΩ at −1 % | **0.613 mA**: 23 % over your §12's 0.5 mA | `test_dose_on_current_bounded_worst_case` |
+| ON, nominal VF (your §4.1 arithmetic): VOH 3.8 V, the LED at your §4.1's 1.2 V | 0.682 mA (R25's 0.68 mA) | `test_dose_on_current` |
 | ON, nominal: VOH 5.0 V, your IRED model | 1.02 mA | `test_dose_on_current` |
 | ON, the most it can be: VOH = VCC max 5.5 V | 1.15 mA (IF max 50 mA, TLP291 p.3) | `test_dose_on_current` |
 | 100 µs after the command falls | 0 (−8 nA) | `test_dose_line_falls_within_microseconds_and_the_low_meets_5_ms` |
 
-**What our floor asks of U6.** Your R16 (100 kΩ to +5 V) needs 50 µA, which at our 0.682 mA is
-**CTR ≥ 7.3 %**. Rank GB guarantees IC/IF(sat) ≥ 30 % at IF = 1 mA, VCE 0.4 V (TLP291
-2014-09-22, p.4, Coupled Electrical Characteristics, Rank GB row). **0.68 mA lies below that
-1 mA guarantee point, so the guarantee does not reach our floor.** Your §12 per-board input
-row is the proof: each board must switch at ≤ 0.5 mA, at ambient and at the hot soak. Our floor
-is above 0.5 mA, so a board that passes your row switches on our worst case
-(`test_dose_ctr_needed_against_the_gb_guarantee`).
+Two assumptions sit under the bounded case, because no source gives them: the buffer's VCC (the
+Pi 5's +5V) is ≥ 4.5 V under load (no Raspberry Pi document we found states a minimum; we
+measure it on the bench), and your R14 and R15 are 1 % parts (your generator names values, not
+a tolerance).
+
+**What our drive asks of U6.** Your R16 (100 kΩ to +5 V) needs 50 µA: **CTR ≥ 8.2 %** at the
+bounded 0.613 mA, and 7.3 % at the nominal-VF 0.682 mA. Rank GB guarantees IC/IF(sat) ≥ 30 % at
+IF = 1 mA, VCE 0.4 V (TLP291 2014-09-22, p.4, Coupled Electrical Characteristics, Rank GB row).
+**Both currents lie below that 1 mA guarantee point, so the guarantee does not reach them.**
+Your §12 per-board input row is the proof: each board must switch at ≤ 0.5 mA, at ambient and at
+the hot soak. Our bounded worst case is above 0.5 mA, so a board that passes your row switches
+on it (`test_dose_ctr_needed_against_the_gb_guarantee`).
+
+**One wording change we ask for.** Your §4.1 calls 0.68 mA "the kiosk's guaranteed worst-case
+drive". It is the nominal-VF figure (your 1.2 V LED); the datasheet-bounded worst case is
+**0.613 mA, CTR ≥ 8.2 %**, as above. Please change that line to the bounded figure.
 
 ## 2. Timing: your 5 ms rule against our 50 ms
 
@@ -92,35 +102,50 @@ the lab's front end, 100 Ω → BAT54S → buffer, as your §2.3 asks for wl-syn
 (SCES351Y §5.5), less the same 0.15 V guard you use: a requirement of **≤ 0.74 V**. U9's sink is
 derated as below. Leakage into our node is sourced in its worst direction.
 
-| Pull-up | 25 °C (VCE(sat) 0.30 V) | 66 °C (0.36 V) | Yours, at 5.25 V (your §2.3) |
-|---|---|---|---|
-| **10 kΩ, fitted** | **0.363 V** | **0.4225 V** | 0.399 / 0.458 V |
-| 4.7 kΩ, your floor | 0.430 V | 0.4885 V | 0.505 / 0.564 V |
+| Pull-up | U9 ageing | 25 °C (VCE(sat) 0.30 V) | 66 °C (0.36 V) | Yours, at 5.25 V (your §2.3) |
+|---|---|---|---|---|
+| **10 kΩ, fitted** | **CTR × 0.25 (our design case)** | **0.365 V** | **0.425 V** | 0.399 / 0.458 V |
+| 10 kΩ | × 0.5 (reported) | 0.363 V | 0.4225 V | |
+| 4.7 kΩ, your floor | × 0.5 (reported) | 0.430 V | 0.4885 V | 0.505 / 0.564 V |
 
-All four sit under 0.74 V; the 10 kΩ case keeps 0.32 V at 66 °C
+The fitted 10 kΩ keeps 0.31 V under 0.74 V at 66 °C at the design ageing
 (`test_witness_reads_low_when_sunk`, `test_witness_low_numbers_for_the_record`). Our LOW is below
-yours because our rail is lower.
+yours because our rail is lower. At × 0.25, 4.7 kΩ would ask U9 for more than it can give inside
+the VCE(sat) guarantee (0.61 mA against 0.354 mA at 66 °C), so we claim no LOW for 4.7 kΩ at
+that ageing (`test_witness_4k7_leaves_saturation_at_the_design_ageing`).
 
 **Our derived floor.** U9's sink, from the GB CTR floor at its weakest drive, derated:
 100 % (p.2, at IF 5 mA; no credit for the rise to 6.3 mA) × 6.3 mA (your `bnc_loops.py`
-ISINK_WORST) × 0.75 (p.7 IC–Ta, 25 → 66 °C, as your §2.3 reads it) × 0.5 (LED ageing: our
-[call]; Toshiba publishes no CTR-against-hours figure for the TLP291) = **2.36 mA**. The floor is
-the largest of three constraints at 66 °C:
+ISINK_WORST) × 0.75 (p.7 IC–Ta, 25 → 66 °C, as your §2.3 reads it) × **0.25** (LED ageing, our
+design case; Toshiba publishes no CTR-against-hours figure for the TLP291) = **1.18 mA**. The
+floor is the largest of three constraints at 66 °C:
 
-| Constraint | Floor |
-|---|---|
-| U9 can sink what the pull-up asks (2.36 mA) | 1.07 kΩ |
-| **U9 stays inside the VCE(sat) guarantee's forced ratio** (IC/IF ≤ 0.3, the 2.4 mA at 8 mA test point, scaled by the same 0.75 × 0.5) | **4.02 kΩ** |
-| The LOW stays ≤ 0.74 V | 1.37 kΩ |
+| Constraint | Floor at × 0.25 (design) | At × 0.5 (reported) |
+|---|---|---|
+| U9 can sink what the pull-up asks (1.18 mA) | 2.33 kΩ | 1.07 kΩ |
+| **U9 stays inside the VCE(sat) guarantee's forced ratio** (IC/IF ≤ 0.3, the 2.4 mA at 8 mA test point, scaled by the same 0.75 and ageing factor: 0.354 mA) | **8.24 kΩ** | 4.02 kΩ |
+| The LOW stays ≤ 0.74 V | 1.37 kΩ | 1.37 kΩ |
 
-**Derived 4.0 kΩ, below your 4.7 kΩ, so 4.7 kΩ is the floor we hold. Our 10 kΩ clears it**
-(`test_witness_pullup_floor_is_derived_and_10k_clears_it`). At 10 kΩ the loop asks 0.30 mA.
+**The fitted pull-up must clear max(our derived floor, your 4.7 kΩ) = max(8.24 kΩ, 4.7 kΩ).
+Our derived floor binds, and our 10 kΩ clears it**
+(`test_witness_pullup_floor_is_derived_and_10k_clears_it`). At 10 kΩ and 66 °C the loop asks
+0.299 mA, against the 0.354 mA limit.
 
 **Our HIGH.**
 - Unplugged, at the low rail of 3.2505 V and with every leakage drawn out of the node, the node
   is at **3.18 V**, above the buffer's VT+ maximum of 2.74 V (`test_witness_reads_fault_when_unplugged`).
-- Your box powered with U9 off (a dose, or a fault), drawing IC(off) 10 µA (p.4) plus D3's
-  2 µA and TVS2's 2 µA: **3.03 V** (`test_witness_reads_high_when_the_juicer_releases_it`).
+- Your box powered with U9 off (a dose, or a fault), at 25 °C, drawing IC(off) 10 µA (p.4) plus
+  D3's 2 µA (Nexperia BAT54 Table 7) and TVS2's 2 µA: **3.03 V**
+  (`test_witness_reads_high_when_the_juicer_releases_it`).
+- The same at your 66 °C interior: U9's ICEO 7.5 µA (TLP291 p.3's guaranteed 50 µA at 85 °C,
+  carried down p.6's ICEO–Ta reference curve), D3 8.3 µA (Nexperia Fig 2 typical, interpolated
+  to 66 °C and scaled by Table 7's max/typical), TVS2 2 µA (assumed: Bourns gives no temperature
+  data): **2.99 V**, 0.25 V above VT+ max (`test_witness_reads_high_when_released_at_66c`).
+- **Not proven on the unscaled hot rows.** Taking ICEO at its 85 °C guarantee (50 µA) and D3 on
+  Fig 2's 85 °C curve × 1.25 (30 µA), the node falls to **2.35 V, below VT+ max 2.74 V**
+  (`test_witness_released_66c_headroom_for_the_record`). Your side may draw at most about 44 µA
+  in all at 66 °C. If you hold a guaranteed hot leakage for U9, D3 or TVS2, or can measure them
+  at the hot soak, that would settle it.
 
 ## 4. Your TVSs
 
@@ -130,8 +155,8 @@ REV. 04/25/23, p.1, which we hold as `[cdsod323_t08l]`). Both benches include th
 2.75 MΩ leakage shunt:
 - **Dose line.** The released case above includes TVS1, and the LED stays at 0.27 nA. In the ON
   case its leakage costs under 0.2 %.
-- **Witness line.** TVS2's 2 µA is in the released-HIGH case (3.03 V). It does nothing
-  measurable to the LOW.
+- **Witness line.** TVS2's 2 µA is in the released-HIGH cases (3.03 V at 25 °C, 2.99 V at
+  66 °C, where its 2 µA is our assumption). It does nothing measurable to the LOW.
 - **Our drive.** Its 8.0 V standoff sits above everything we put on the line: the buffer's VCC
   maximum is 5.5 V, and our witness pull-up rail is 3.35 V.
 
@@ -146,12 +171,12 @@ We fit no TVS on our side. Our witness input has its BAT54S, and our dose output
 | OE pulled to its disabled level, input pulled down, BNC-side pull-down | `::test_dose_oe_is_pulled_to_its_disabled_level`, `::test_dose_mcu_is_the_mcu_pad_the_buffer_input_and_a_pulldown`, `::test_a_weak_pulldown_sits_at_the_bnc_side` |
 | No path from the MCU to the BNC around the buffer | `::test_no_path_from_the_mcu_to_the_dose_bnc_bypasses_the_buffer` |
 | LOW through reset and boot (< 10 µA in your LED) | `test_spice_reward.py::test_dose_low_with_oe_released`, `::test_dose_line_reads_low_with_the_juicer_unplugged` |
-| ≥ 0.68 mA ON; CTR needed against the GB row | `::test_dose_on_current`, `::test_dose_ctr_needed_against_the_gb_guarantee` |
+| ON: bounded worst case > 0.5 mA, nominal VF ≥ 0.68 mA; CTR needed against the GB row | `::test_dose_on_current_bounded_worst_case`, `::test_dose_on_current`, `::test_dose_ctr_needed_against_the_gb_guarantee` |
 | ≥ 5 ms LOW between commands | `::test_dose_line_falls_within_microseconds_and_the_low_meets_5_ms` |
 | The front end: 100 Ω, BAT54S, 10 kΩ to +3V3, Schmitt buffer | `test_sheet_reward.py::test_witness_front_end_bnc_100_ohm_bat54s_pullup_schmitt` |
-| The pull-up floor (≥ 4.7 kΩ) and our 10 kΩ | `test_spice_reward.py::test_witness_pullup_floor_is_derived_and_10k_clears_it` |
-| The LOW at 25 °C and 66 °C, 10 kΩ and 4.7 kΩ | `::test_witness_reads_low_when_sunk`, `::test_witness_low_numbers_for_the_record` |
-| Unplugged reads Fault; released reads HIGH | `::test_witness_reads_fault_when_unplugged`, `::test_witness_reads_high_when_the_juicer_releases_it` |
+| The pull-up floor, max(ours 8.24 kΩ, your 4.7 kΩ), and our 10 kΩ | `test_spice_reward.py::test_witness_pullup_floor_is_derived_and_10k_clears_it` |
+| The LOW at 25 °C and 66 °C, 10 kΩ at × 0.25 and × 0.5, 4.7 kΩ at × 0.5 | `::test_witness_reads_low_when_sunk`, `::test_witness_4k7_leaves_saturation_at_the_design_ageing`, `::test_witness_low_numbers_for_the_record` |
+| Unplugged reads Fault; released reads HIGH at 25 °C and 66 °C | `::test_witness_reads_fault_when_unplugged`, `::test_witness_reads_high_when_the_juicer_releases_it`, `::test_witness_reads_high_when_released_at_66c`, `::test_witness_released_66c_headroom_for_the_record` |
 
 ## 6. Pending wl-juicer commit
 

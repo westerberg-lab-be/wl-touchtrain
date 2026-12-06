@@ -17,15 +17,19 @@
 *
 * WL-JUICER'S SIDE, at wl-juicer-build efd5a27 (its spec s2.3; hardware/spice/bnc_loops.py):
 *   J5 -> FB2 (~0 Ohm DC) -> R20 100 -> WITNESS_DRV (W) -> U9 collector; U9 emitter on
-*   WIT_RTN (= 0). D3 BAT54 and TVS2 CDSOD323-T08L across it (anodes on WIT_RTN), TVS2 with
+*   WIT_RTN (= 0). D3 BAT54 (Nexperia BAT54,215) and TVS2 CDSOD323-T08L across it (anodes on WIT_RTN), TVS2 with
 *   wl-juicer's 2.75 MOhm leakage shunt. U9 is TLP291(GB,E).
 *   U9 is modelled as wl-juicer models it: a sink of capacity `isink` above a saturation
 *   knee `vsat`, I = isink * tanh((V_CE - vsat) / 20 mV). The test supplies both, per case:
 *     vsat 0.30 V at 25 C (TLP291 p.4 guarantee), x1.20 at 66 C (p.7 reference curve);
 *     isink = GB CTR floor (100 % at IF 5 mA, p.2) x the weakest drive 6.3 mA x the IC-Ta
-*     factor (1.0 at 25 C, 0.75 at 66 C, p.7) x the LED-ageing factor (0.5, [call]).
-*   armed=0 is U9 off: then `ioff` stands for IC(off) <= 10 uA (p.4) plus D3's and TVS2's
-*   leakage, all drawn from the line.
+*     factor (1.0 at 25 C, 0.75 at 66 C, p.7) x the LED-ageing factor (0.25, the design
+*     case of ruling R38(b); 0.5 is reported beside it).
+*   armed=0 is U9 off: then `ioff` stands for U9's off-state current plus D3's (Nexperia
+*   BAT54,215) and TVS2's leakage, all drawn from the line. At 25 C: IC(off) <= 10 uA (p.4)
+*   + 2 + 2 uA. At 66 C (R38(c)): ICEO 7.5 uA (p.3's 85 C row carried down p.6's curve)
+*   + D3 8.3 uA (Nexperia Fig 2 typical x Table 7 max/typ) + TVS2 2 uA (assumed; Bourns
+*   gives no temperature data). The case sums are in tests/test_spice_reward.py.
 *
 * Measured (operating point): the buffer input VIN, its output VY, and the loop current.
 

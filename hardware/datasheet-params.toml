@@ -270,6 +270,8 @@ vf_max_mv_30ma = 500.0
 vf_max_mv_100ma = 800.0
 ir_max_ua_25v = 2.0
 ct_pf = 10.0
+ir_typ_ua_25v_25c = 0.22         # Figure 2 Typical Reverse Characteristics, read at VR 25 V (typical)
+ir_typ_ua_25v_75c = 5.5          # Figure 2, TA 75 C, VR 25 V (typical)
 feeds = ["Task 10 witness_in.cir", "Task 11 sensors front ends"]
 
 [tlp291]
@@ -297,6 +299,10 @@ vce_sat_max_v_8ma = 0.3          # p.4, IC 2.4 mA, IF 8 mA, every rank, Ta 25 C
 ctr_sat_typ_pct_1ma = 60.0       # p.4, IF 1 mA, VCE 0.4 V, typical (no rank)
 vr_led_max_v = 5.0               # p.3 Absolute Maximum Ratings (= vr_max_v)
 veco_max_v = 7.0                 # p.3 Absolute Maximum Ratings
+iceo_max_ua_25c = 0.08           # p.3 Electrical Characteristics, dark current, VCE 48 V
+iceo_max_ua_85c = 50.0           # p.3, VCE 48 V, Ta 85 C (the guaranteed hot row)
+vf_dvdt_mv_c_06ma = -1.9         # p.5 dVF/dTa-IF reference curve, read about -1.85 near IF 0.6 mA (not guaranteed)
+iceo_dec_per_c = 0.0435          # p.6 ICEO-Ta reference curve slope (VCE 48 V line, 0 to 110 C; not guaranteed)
 note = "The 2014-09-22 copy is watermarked Not Recommended for New Design; the current orderable is the (SE series (DigiKey TLP291(GB,SE Active)"
 feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-juicer's U6/U9 are TLP291(GB,E), wl-juicer efd5a27)"]
 
@@ -314,6 +320,20 @@ id_max_ua_vwm = 2.0              # maximum leakage at VWM
 cp_typ_pf = 1.0                  # 0 V, 1 MHz
 esd_contact_min_kv = 8.0         # IEC 61000-4-2
 feeds = ["Task 10 dose_out.cir, witness_in.cir (leakage on wl-juicer's side)"]
+
+[nexperia_bat54]
+part = "Nexperia BAT54,215 (wl-juicer's D2/D3 reverse clamps; modelled by Task 10)"
+document = "Nexperia BAT54 series product data sheet (BAT54_SER)"
+revised = "Rev. 5, 5 October 2012"
+retrieved = "2026-12-06"
+url = "nexperia.com returned 403; copy from static.chipdip.ru/lib/782/DOC042782419.pdf (Arrow download stamp, Nexperia copyright)"
+sha256 = "33d72ddf054a43306960a36be84d33dd8dcefb25f8d1760cc21c03a94e7b65fd"
+ir_max_ua_25v_25c = 2.0          # Table 7, VR 25 V, Tamb 25 C
+ir_typ_ua_25v_25c = 1.6          # Fig 2 (typical), curve (3) 25 C, read at VR 25 V
+ir_typ_ua_25v_85c = 55.0         # Fig 2 (typical), curve (2) 85 C, read at VR 25 V
+ir_typ_ua_3v3_25c = 0.42         # Fig 2 (typical), curve (3) 25 C, read at VR 3.3 V
+ir_typ_ua_3v3_85c = 24.0         # Fig 2 (typical), curve (2) 85 C, read at VR 3.3 V
+feeds = ["Task 10 witness_in.cir (R38(c): D3's leakage at 66 C)"]
 
 [ao3400a]
 part = "AO3400A, light low-side switch"
@@ -568,7 +588,7 @@ loadcell_excitation_v = 3.3        # s3: = ADS1220 AVDD, ratiometric
 loadcell_excitation_ma = 8.0       # s3: 3.3 V / 415 Ohm
 dose_loop_ohm = 3800.0             # s5: our 100 + wl-juicer's 100 + 3600
 dose_led_vf_v = 1.2                # s5: wl-juicer spec s4.1's figure
-dose_led_floor_ma = 0.68           # s5, ruling R25: (3.8 - 1.2) / 3800
+dose_led_floor_ma = 0.68           # s5, ruling R25: (3.8 - 1.2) / 3800, NOMINAL VF; bounded worst case 0.613 mA (R37)
 dose_ctr_needed_pct = 7.4          # s5: 0.05 mA (5 V / 100 kOhm at wl-juicer) / 0.68 mA
 dose_oe_pulldown_kohm = 10.0       # s5 [call]
 witness_pullup_kohm = 10.0         # s7
@@ -596,7 +616,11 @@ witness_series_ohm = 100.0         # spec s6.3 front end: 100 Ohm -> BAT54S -> b
 barcode_series_ohm = 100.0         # Task 10 [call]: the house panel series value
 barcode_pulldown_kohm = 100.0      # Task 10 [call]: holds the barcode buffer input while Pi GPIO17 is an input
 witness_low_guard_v = 0.15         # Task 10 [call]: the guard band wl-juicer uses below V_IL (its spec s2.3)
-witness_k_age = 0.5                # Task 10 [call]: CTR left after LED ageing; no Toshiba figure (part-selection s15)
+witness_k_age = 0.25               # ruling R38(b): the design case for the floor and the LOW; no primary source (part-selection s15.2)
+witness_k_age_reported = 0.5       # R38(b): reported beside the design case, not designed to
+dose_r_tol_pct = 1.0               # R37: resistor tolerance in the bounded dose case (ours and wl-juicer's R14, R15: assumed 1 %)
+dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. ASSUMED for the Pi 5 +5V (no Raspberry Pi minimum found); bench row in firmware/README.md
+carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambient 25 +- 15 C (wl-juicer spec s6.4's lab figure)
 
 # ---------------------------------------------------------------------------
 # wl-juicer's side of the two BNC loops, read at wl-juicer-build efd5a27 (Step 9f merged).
@@ -623,6 +647,8 @@ witness_vce_sat_worst_v = 0.30     # spec s2.3: TLP291 p.4 guarantee, Ta 25 C
 witness_vce_sat_k_66c = 1.20       # spec s2.3: p.7 VCE(sat)-Ta reference curve, 25 -> 66 C (IF 1 mA curve)
 witness_ic_k_66c = 0.75            # spec s2.3: p.7 IC-Ta reference curve, 25 -> 66 C (IF 1 mA curve)
 interior_max_c = 66.0              # spec s2.3 / s5: the box's interior limit
+lab_ambient_min_c = 10.0           # spec s6.4 (cited in s2.3): lab ambient 25 +- 15 C
+clamp_mpn = "BAT54,215"            # D2, D3: Nexperia (gen_juicer_interface.py CLAMP_MPN)
 witness_pullup_floor_kohm = 4.7    # spec s2.3, ruling R-L64 (was 3.3 kOhm)
 witness_pullup_recommended_kohm = 10.0
 witness_low_req_v = 0.65           # spec s2.3: wl-sync's LVC541A V_IL 0.8 V less 0.15 V

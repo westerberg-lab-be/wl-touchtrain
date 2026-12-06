@@ -29,11 +29,17 @@ default, and nothing the MCU's pads do while not running firmware can turn it on
     the buffer Hi-Z and wl-juicer unplugged it holds the line, and the RWD_CMD tap, LOW
     against the worst leakage sourced in (IOZ 2.5 uA, sn74ahct1g126.ioz_max_ua, plus the
     tap's II 5 uA, sn74lvc1g17.ii_max_ua): 7.5 uA x 47k = 0.35 V, under the tap's VT- min
-    0.89 V (sn74lvc1g17.vt_neg_min_v_3v). It costs the dose floor 2 uA: 0.682 mA, not 0.684
-    (dose_out.cir). 100 kOhm would leave the tap 0.14 V of margin; 47 kOhm leaves 0.54 V.
-  - The LED current this drives at wl-juicer (dose_out.cir, tests/test_spice_reward.py):
-    >= 0.68 mA at the buffer's guaranteed VOH 3.8 V (s5.5, IOH -8 mA, VCC 4.5 V,
-    -40 to 125 C; sn74ahct1g126.voh_min_v_vcc4v5_ioh8ma; R25), about 1.02 mA at 5 V.
+    0.89 V (sn74lvc1g17.vt_neg_min_v_3v). It costs the LED about 2 uA: 0.682 mA, not 0.684,
+    in the nominal-VF case (dose_out.cir). 100 kOhm would leave the tap 0.14 V of margin; 47 kOhm leaves 0.54 V.
+  - The LED current this drives at wl-juicer (dose_out.cir, tests/test_spice_reward.py),
+    all at the buffer's guaranteed VOH 3.8 V (s5.5, IOH -8 mA, VCC 4.5 V, -40 to 125 C;
+    sn74ahct1g126.voh_min_v_vcc4v5_ioh8ma). The requirement is wl-juicer s12's "switches at
+    <= 0.5 mA" (efd5a27). Bounded worst case (ruling R37): 0.613 mA, 23 % over it, with
+    the LED at TLP291 VF max 1.4 V plus the 10 C cold corner (tlp291.vf_max_v_10ma,
+    tlp291.vf_dvdt_mv_c_06ma), 1 % resistors (design.dose_r_tol_pct) and the 47k's draw.
+    Nominal VF (wl-juicer s4.1 arithmetic, VF 1.2 V): 0.682 mA (R25's 0.68 mA). About
+    1.02 mA at 5 V. VCC >= 4.5 V at the buffer is ASSUMED (design.dose_vcc_min_v; no
+    Raspberry Pi document states the Pi 5's +5V minimum; firmware/README.md bench row 10).
     With DOSE_OE released: under 1 nA.
   - Firmware (firmware/target/dose.c) drives both pins LOW, latch first, before the clocks
     run, and again after the SDK's early resets; it never enters a core power-down, whose
@@ -49,10 +55,15 @@ THE WITNESS (spec s6.3; rulings R21, R35, R36). Witness BNC -> 100 Ohm
 pin 1 anode to GND, pin 2 cathode to +3V3, pin 3 common on the node), 10 kOhm to +3V3
 (design.witness_pullup_kohm), SN74LVC1G17 input. Its output is WITNESS, which pi_mcu fans to
 Pi GPIO23 and MCU GPIO19. Unplugged, the pull-up reads HIGH: a fault, as wl-juicer's decoder
-wants. wl-juicer's floor is >= 4.7 kOhm, 10 kOhm recommended (its spec s2.3, ruling R-L64,
-efd5a27); our own floor, derived from its derated sink in tests/test_spice_reward.py, is
-~4.0 kOhm, so 4.7 kOhm binds and 10 kOhm clears it. Worst LOW at our pin (witness_in.cir):
-0.363 V at 25 C, 0.4225 V at 66 C, against VT- min 0.89 V.
+wants. The fitted pull-up (10 kOhm) must clear max(our derived floor, wl-juicer's 4.7 kOhm)
+(ruling R38(a)). wl-juicer's floor is >= 4.7 kOhm, 10 kOhm recommended (its spec s2.3,
+ruling R-L64, efd5a27). Our derived floor, from its sink at the x0.25 ageing design case
+(design.witness_k_age, R38(b)) and 66 C in tests/test_spice_reward.py, is ~8.2 kOhm (set by
+keeping U9 in saturation); it is the larger, so it binds, and 10 kOhm clears it. (At x0.5 it
+would be ~4.0 kOhm, reported only.) LOW at our pin at x0.25 (witness_in.cir): 0.365 V at
+25 C, 0.425 V at 66 C, against VT- min 0.89 V. Released HIGH at 66 C: 2.99 V against VT+
+max 2.74 V with the leakages interpolated to 66 C; on the unscaled 85 C rows it would be
+2.35 V (part-selection s15.4).
 
 THE BARCODE (spec s3.2, s6.2: "keep barcode_out on a connector as insurance"; also the MCU's
 "recorder alive" input, s10). Pi GPIO17 (BARCODE) -> SN74LVC1G17 on +3V3 -> BARCODE_DRV ->
@@ -194,10 +205,10 @@ def build() -> tuple[Sheet, dict]:
         "reward (plan Task 10). Values and their sources: gen_carrier_reward.py docstring.",
         "Every level is referenced to the BNC shell, which is our GND (wl-juicer returns each loop to its own shell).",
         "Dose: DOSE_MCU (10k down) -> SN74AHCT1G126 A; DOSE_OE (10k down: OE active high, R19) -> OE; +5V.",
-        "Dose: Y = DOSE_5V -> 100R -> BNC, 47k down at the BNC side. OE released: LED < 1 nA. On: >= 0.68 mA (R25).",
+        "Dose: Y = DOSE_5V -> 100R -> BNC, 47k down at the BNC side. OE released: LED < 1 nA. On: >= 0.61 mA bounded (R37).",
         "RWD_CMD: DOSE_5V -> SN74LVC1G17 (+3V3, 5 V-tolerant input) -> Pi GPIO22. A disabled enable reads LOW.",
         "Witness: BNC -> 100R -> BAT54S (GND, +3V3) + 10k to +3V3 -> SN74LVC1G17 -> WITNESS (Pi GPIO23, MCU GPIO19).",
-        "Witness floor: wl-juicer >= 4.7k (R-L64); ours derived ~4.0k; 10k fitted. Worst LOW 0.42 V at 66 C.",
+        "Witness: 10k fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 4.7k) (R38). LOW 0.43 V at 66 C.",
         "Barcode: Pi GPIO17 (BARCODE, 100k down; MCU GPIO20 on it) -> SN74LVC1G17 (+3V3) -> 100R -> BNC.",
         "BNCs: Amphenol RF 112404, BNC_TEConnectivity_1478204_Vertical. 100 nF on every IC.",
     ], X_NOTE, Y_NOTE)

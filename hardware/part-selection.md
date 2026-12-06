@@ -392,20 +392,37 @@ IOH = −8 mA, VCC 4.5 V, −40 to 125 °C** (SCLS380L §5.5). The 4.4 V row is 
 4.4 V row, which was wrong. With wl-juicer's 1.2 V LED figure (its §4.1) and 3800 Ω in the
 loop (100 + 100 + 3600):
 
-- **floor:** (3.8 − 1.2) / 3800 = **0.68 mA** (ruling R25). SPICE with the BNC-side
-  47 kΩ pull-down and wl-juicer's TVS leakage gives 0.682 mA (`hardware/spice/dose_out.cir`);
+- **bounded worst case (ruling R37): 0.613 mA** in SPICE. VOH 3.8 V; the LED at **1.4285 V**,
+  the TLP291's VF max of 1.4 V (p.3, stated at IF 10 mA and 25 °C; p.5's IF–VF curves rise
+  with IF, so it bounds VF at 0.6 mA) plus 15 K × 1.9 mV/K for the lab's 10 °C cold end
+  (wl-juicer spec §6.4's 25 ± 15 °C; p.5's ΔVF/ΔTa–IF reference curve near 0.6 mA);
+  our 100 Ω and wl-juicer's R14 100 Ω and R15 3.6 kΩ at +1 %; our 47 kΩ at −1 %
+  (`tlp291.vf_max_v_10ma`, `tlp291.vf_dvdt_mv_c_06ma`, `wl_juicer.lab_ambient_min_c`,
+  `design.dose_r_tol_pct`). Against wl-juicer §12's requirement, "switches at ≤ 0.5 mA"
+  (efd5a27), the margin is **23 %** (`test_dose_on_current_bounded_worst_case`);
+- **nominal VF (wl-juicer §4.1 arithmetic):** (3.8 − 1.2) / 3800 = **0.68 mA** (ruling R25).
+  SPICE with the BNC-side 47 kΩ pull-down and wl-juicer's TVS leakage gives 0.682 mA
+  (`hardware/spice/dose_out.cir`). The LED is at its nominal 1.2 V here, so this is not a
+  worst case;
 - nominal at 5 V: 1.02 mA in SPICE (wl-juicer §4.1's 1.03 mA counts only its own 100 Ω);
 - the most it can be, VOH = VCC max 5.5 V: 1.15 mA, against the TLP291's 50 mA IF.
 
-**What the floor must switch.** U6's phototransistor has R16, 100 kΩ, to wl-juicer's +5 V
-(its §4.1). It needs 5 V / 100 kΩ = 0.05 mA, so at 0.68 mA the CTR needed is **≈ 7.4 %**.
+**Assumptions in the bounded case.** (1) **VCC ≥ 4.5 V at the buffer**, which the 3.8 V VOH
+row needs. The buffer runs from the Pi 5's +5V, and no Raspberry Pi document found states a
+minimum for it, so this is assumed (`design.dose_vcc_min_v`) and measured on the bench
+(`firmware/README.md`, bench row 10: +5V at the buffer, under load). (2) wl-juicer's R14 and
+R15 are **1 %** parts: its generator names values and footprints, not a tolerance.
+
+**What the drive must switch.** U6's phototransistor has R16, 100 kΩ, to wl-juicer's +5 V
+(its §4.1). It needs 5 V / 100 kΩ = 0.05 mA, so the CTR needed is **≈ 7.4 %** at the
+nominal-VF 0.68 mA and **≈ 8.2 %** at the bounded 0.613 mA.
 Rank GB is guaranteed at **IF = 1 mA: saturated CTR IC/IF(sat) ≥ 30 % at VCE 0.4 V**, and
 VCE(sat) ≤ 0.3 V at IC 0.2 mA (TLP291 datasheet 2014-09-22, p.4, Coupled Electrical
 Characteristics, Rank GB rows; `tlp291.ctr_sat_min_pct_gb_1ma`). **0.68 mA lies below that
-1 mA guarantee point**, so the guarantee does not reach our floor. wl-juicer's spec §12
+1 mA guarantee point** (and so does 0.613 mA), so the guarantee does not reach them. wl-juicer's spec §12
 per-board row is the proof: on every board, "it switches at ≤ 0.5 mA", at lab ambient and at
-the hot soak. Our floor is above 0.5 mA, so a board that passes that row switches on our worst
-case (`tests/test_spice_reward.py::test_dose_ctr_needed_against_the_gb_guarantee`).
+the hot soak. Our bounded worst case, 0.613 mA, is above 0.5 mA, so a board that passes that
+row switches on it (`tests/test_spice_reward.py::test_dose_ctr_needed_against_the_gb_guarantee`).
 
 **Timing.** wl-juicer's input turns off in about 2 ms (TLP291 p.7 switching time at
 RL = 100 kΩ, its §4.1), so it needs **≥ 5 ms LOW between commands** (its §3.1). The bridge
@@ -482,17 +499,25 @@ results: at 4.7 kΩ, **0.505 V at 25 °C and 0.564 V at 66 °C**; at 10 kΩ, **0
 
 **Ours, to +3V3 (plan Task 10, `hardware/spice/witness_in.cir`).** Our pull-up rail is at most
 3.3495 V (AP2112K ±1.5 %), not 5.25 V. Our threshold is the LVC1G17's VT− minimum, 0.89 V
-(§6), less the same 0.15 V guard: a LOW of ≤ 0.74 V. With U9's sink derated (§15):
+(§6), less the same 0.15 V guard: a LOW of ≤ 0.74 V. With U9's sink derated (§15.2), the
+design case being LED ageing × 0.25 (ruling R38(b)), and × 0.5 reported beside it:
 
-| Pull-up | LOW at 25 °C | LOW at 66 °C | Margin to 0.74 V at 66 °C |
-|---|---|---|---|
-| **10 kΩ (fitted)** | 0.363 V | 0.4225 V | 0.32 V |
-| 4.7 kΩ (the floor) | 0.430 V | 0.4885 V | 0.25 V |
+| Pull-up | Ageing | LOW at 25 °C | LOW at 66 °C | Margin to 0.74 V at 66 °C |
+|---|---|---|---|---|
+| **10 kΩ (fitted)** | **× 0.25 (design)** | **0.365 V** | **0.425 V** | **0.31 V** |
+| 10 kΩ | × 0.5 (reported) | 0.363 V | 0.4225 V | 0.32 V |
+| 4.7 kΩ (wl-juicer's floor) | × 0.5 (reported) | 0.430 V | 0.4885 V | 0.25 V |
 
-Our own floor, derived from the derated sink, is **4.0 kΩ** (§15). That is below wl-juicer's
-4.7 kΩ, so the floor we hold to is 4.7 kΩ, and the fitted 10 kΩ clears it. Unplugged, the
-node sits at 3.18 V at the low rail, above VT+ max 2.74 V, so it reads Fault. With wl-juicer
-powered and U9 off, IC(off) and the clamps' leakage still leave 3.03 V.
+At × 0.25, 4.7 kΩ asks U9 for 0.61–0.63 mA, more than the 0.35–0.47 mA it can give and stay
+inside the VCE(sat) guarantee, so no LOW is claimed for 4.7 kΩ at the design ageing. 4.7 kΩ is
+wl-juicer's floor, not our design.
+
+**The fitted pull-up (10 kΩ) must clear max(our derived floor, wl-juicer's 4.7 kΩ)** (ruling
+R38(a)). Our derived floor at × 0.25 and 66 °C is **8.24 kΩ** (§15.2), the larger, so it
+binds; 10 kΩ clears it. (At × 0.5 it would be 4.0 kΩ; reported only.) Unplugged, the node
+sits at 3.18 V at the low rail, above VT+ max 2.74 V, so it reads Fault. With wl-juicer
+powered and U9 off, the node is 2.99 V at 66 °C with the leakages interpolated to 66 °C, but
+2.35 V, below VT+ max, on the unscaled 85 °C rows (§15.4).
 
 **The earlier "never below 2.2 kΩ" was unsourced.** No wl-juicer document states it. Ruling R21
 removed it from this repository's spec. 10 kΩ is kept.
@@ -784,7 +809,9 @@ JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
    starts only after the ADS1220's first conversion. The interface note (§7) states this.
    `policy.py`'s `adc_drdy` is the ADS131M02's.
 2. **R19, `DOSE_OE_N` → `DOSE_OE`** (active high, pulled down). The plan carries it.
-3. **R25, the dose LED-current floor is 0.68 mA** (§5), and the CTR needed is ≈ 7.4 %.
+3. **R25, the dose LED-current floor is 0.68 mA** (§5), and the CTR needed is ≈ 7.4 %. That is the
+   nominal-VF figure; R37 adds the bounded worst case, 0.613 mA (CTR ≈ 8.2 %), against wl-juicer
+   §12's 0.5 mA.
    wl-juicer's §12 row will accept ≤ 0.5 mA.
 4. **R26, the camera input is isolated and driven from the camera side** (§9.2).
 5. **R20/R21** (wl-juicer's opto part and the witness floor) are reflected in §5 and §7.
@@ -915,11 +942,12 @@ under `[wl_juicer]`, read at wl-juicer-build efd5a27.
 | Bypass | 100 nF X7R, 0603, one per IC | SCLS380L §8.3, SCES351Y §8.3 ("0.1 µF") |
 | BNCs | Amphenol RF 112404 ×3, `BNC_TEConnectivity_1478204_Vertical` | §11; plan Global Constraints |
 | wl-juicer's TVS (modelled, not fitted here) | Bourns CDSOD323-T08L: VWM 8.0 V, VBR ≥ 8.5 V, ID ≤ 2 µA at VWM, 1.0 pF typ | Bourns CDSOD323-TxxLC data sheet REV. 04/25/23, p.1 (`[cdsod323_t08l]`) |
+| wl-juicer's D3 clamp (modelled, not fitted here) | Nexperia BAT54,215: IR ≤ 2 µA at VR 25 V, 25 °C (Table 7); Fig 2 typical IR at 25/85/125 °C | Nexperia BAT54 series product data sheet Rev. 5, 2012-10-05 (`[nexperia_bat54]`); nexperia.com refused the download (403), copy from a distributor mirror, hashed |
 
 **The 47 kΩ.** With the buffer Hi-Z and the juicer unplugged, the line and the `RWD_CMD` tap
 are held only by this resistor, against IOZ 2.5 µA plus the tap's II 5 µA: 0.35 V, under the
 LVC1G17's VT− minimum of 0.89 V. 100 kΩ would give 0.75 V, 0.14 V from the threshold. It costs
-the dose floor 2 µA (0.682 mA in SPICE, not 0.684 mA).
+the LED about 2 µA (0.682 mA in SPICE, not 0.684 mA, in the nominal-VF case).
 
 **The barcode buffer is 3.3 V, not 5 V [call].** A lab receiver uses the house front end,
 100 Ω → BAT54S to its own +3V3. A 5 V drive through our 100 Ω and theirs would push about
@@ -929,7 +957,7 @@ the dose floor 2 µA (0.682 mA in SPICE, not 0.684 mA).
 MCU", but the pin table and the `pi_mcu` sheet put both pins on one net, and no 5 V is
 involved, so no buffer is needed there.
 
-### 15.2 The witness pull-up floor, derived (rulings R21, R35, R36)
+### 15.2 The witness pull-up floor, derived (rulings R21, R35, R36, R38)
 
 U9's sink, from the GB CTR floor at the witness LED's weakest current, derated:
 
@@ -939,20 +967,23 @@ U9's sink, from the GB CTR floor at the witness LED's weakest current, derated:
 | LED current | 6.3 mA, the weakest drive | wl-juicer efd5a27, `bnc_loops.py` ISINK_WORST (`wl_juicer.witness_if_worst_ma`) |
 | Temperature, 25 → 66 °C | IC × 0.75 | TLP291 p.7 IC–Ta reference curve (IF 1 mA, the steeper), as wl-juicer's §2.3 reads it (`wl_juicer.witness_ic_k_66c`). Reference, not guaranteed |
 | VCE(sat), 25 → 66 °C | 0.30 V × 1.20 = 0.36 V | TLP291 p.4 guarantee (25 °C) and p.7 VCE(sat)–Ta reference curve, as wl-juicer §2.3 (`wl_juicer.witness_vce_sat_k_66c`) |
-| LED ageing | CTR × 0.5 **[call]** | **No Toshiba figure.** The TLP291 datasheet gives no CTR-against-hours curve. Toshiba's FAQ opto-009 says LED degradation dominates and is to be estimated from LED data and reflected in the initial IF; Renesas R08AN0015 (Rev.1.00, 2024-08-30) says such data is supplied per request, for a given IF and Ta. Half the initial CTR is a [call]. wl-juicer's §12 re-measures the witness headroom after 1000 h armed. `design.witness_k_age` |
+| LED ageing | CTR × 0.25, **the design case** (ruling R38(b)); × 0.5 reported beside it | **No Toshiba figure.** The TLP291 datasheet gives no CTR-against-hours curve. Toshiba's FAQ opto-009 says LED degradation dominates and is to be estimated from LED data and reflected in the initial IF; Renesas R08AN0015 (Rev.1.00, 2024-08-30) says such data is supplied per request, for a given IF and Ta. R38(b) sets a quarter of the initial CTR as the design case. wl-juicer's §12 re-measures the witness headroom after 1000 h armed. `design.witness_k_age`, `design.witness_k_age_reported` |
 
-Sink at 66 °C: 1.00 × 6.3 mA × 0.75 × 0.5 = **2.36 mA**. A pull-up R asks
+Sink at 66 °C: 1.00 × 6.3 mA × 0.75 × 0.25 = **1.18 mA** (× 0.5: 2.36 mA). A pull-up R asks
 I = (rail − VCE(sat)) / (R + 200 Ω), at the rail's +1.5 % end of 3.3495 V. The floor is the
 largest R needed by three constraints, at 66 °C (the binding corner):
 
 | Constraint | Current limit | Floor |
 |---|---|---|
-| U9 can sink it | 2.36 mA | 1.07 kΩ |
-| **U9 stays inside the VCE(sat) guarantee** (forced ratio IC/IF ≤ 0.3, the p.4 test point of 2.4 mA at 8 mA, scaled by the same 0.75 × 0.5) | 0.71 mA | **4.02 kΩ** |
-| LOW ≤ VT− min 0.89 V − 0.15 V guard | 1.9 mA | 1.37 kΩ |
+| Constraint | Current limit (× 0.25) | Floor (× 0.25, design) | Floor (× 0.5, reported) |
+|---|---|---|---|
+| U9 can sink it | 1.18 mA | 2.33 kΩ | 1.07 kΩ |
+| **U9 stays inside the VCE(sat) guarantee** (forced ratio IC/IF ≤ 0.3, the p.4 test point of 2.4 mA at 8 mA, scaled by the same 0.75 and ageing factor) | 0.354 mA | **8.24 kΩ** | 4.02 kΩ |
+| LOW ≤ VT− min 0.89 V − 0.15 V guard | 1.9 mA | 1.37 kΩ | 1.37 kΩ |
 
-**Derived floor 4.0 kΩ < wl-juicer's 4.7 kΩ, so 4.7 kΩ is the floor we hold, and our 10 kΩ
-clears it.** At 10 kΩ the loop asks 0.30 mA, 42 % of the saturation limit.
+**The fitted pull-up must clear max(our derived floor, wl-juicer's 4.7 kΩ) = max(8.24 kΩ,
+4.7 kΩ) = 8.24 kΩ: our derived floor binds, and the fitted 10 kΩ clears it** (rulings R38(a),
+R38(b)). At 10 kΩ and 66 °C the loop asks 0.299 mA, 84 % of the 0.354 mA saturation limit.
 (`tests/test_spice_reward.py::test_witness_pullup_floor_is_derived_and_10k_clears_it`.)
 
 ### 15.3 TLP291 document status
@@ -963,4 +994,24 @@ comment, citing its spec §14) names the current orderable as the (SE series (TL
 TLP291(GB-TP,SE, Active at DigiKey on 2026-12-06), and says its tables are confirmed against
 these before BOM lock. That is wl-juicer's part to order. Our camera input (§9.2) uses
 the same part and inherits the same check.
+
+### 15.4 The released HIGH at 66 °C (ruling R38(c))
+
+With wl-juicer powered and U9 off, every leakage on its side is drawn through our 10 kΩ. The
+node must stay above the LVC1G17's VT+ max, 2.74 V, at the +3V3 rail's low end, 3.2505 V: at
+most 51 µA in all, 44 µA once our own 7 µA (LVC1G17 II 5 µA, BAT54S 2 µA, the carrier at lab
+ambient ≤ 40 °C, assumed) is taken out. wl-juicer's interior is at 66 °C.
+
+| Leak at 66 °C | Interpolated (asserted) | Unscaled guaranteed rows (reported) | Source |
+|---|---|---|---|
+| U9 ICEO | 7.5 µA | 50 µA | TLP291 p.3, **ICEO ≤ 50 µA at Ta 85 °C, VCE 48 V** (the guaranteed hot row; `tlp291.iceo_max_ua_85c`). Carried down 19 K along p.6's ICEO–Ta reference curve, a straight line on its log axis from 0 to 110 °C at 0.0435 decade/K (`tlp291.iceo_dec_per_c`): × 0.149. The curve is a reference, not a guarantee |
+| D3, Nexperia BAT54,215 | 8.3 µA | 30 µA | Nexperia BAT54 series Rev. 5, 2012-10-05 (`[nexperia_bat54]`). **Table 7 guarantees only IR ≤ 2 µA at VR 25 V, 25 °C.** Fig 2 (typical): 0.42 µA at 25 °C and 24 µA at 85 °C at VR 3.3 V; log-interpolated to 66 °C, 6.7 µA; × Table 7's max/typ at 25 V (2 / 1.6). The 85 °C column takes Fig 2's 85 °C curve × 1.25 |
+| TVS2, CDSOD323-T08L | 2 µA (assumed) | 2 µA (assumed) | Bourns REV. 04/25/23 p.1: ID ≤ 2 µA at VWM 8 V, 25 °C. **No temperature data.** Assumed not to exceed 2 µA at 3.3 V and 66 °C |
+| **Node** | **2.99 V, clears 2.74 V by 0.25 V** | **2.35 V, below 2.74 V** | `test_witness_reads_high_when_released_at_66c`, `test_witness_released_66c_headroom_for_the_record` |
+
+The interpolated column leaves 26 µA of the 44 µA budget unused, so TVS2 could leak up to
+about 28 µA at 66 °C before the node falls to 2.74 V. **On the unscaled rows the HIGH is not
+proven.** No pull-up satisfies both: that case needs ≤ 5.7 kΩ, and the × 0.25 floor is 8.24 kΩ.
+This is reported, not redesigned (R38(c)); wl-juicer's own D3 and TVS2 choices and a measured
+ICEO at temperature would settle it.
 
