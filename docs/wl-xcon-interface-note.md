@@ -2,8 +2,10 @@
 
 **Written 2026-12-06. Protocol version 1. Note revision 2** (2026-12-06: §7's scale row filled
 from part selection; §3's deadline split into the bridge's guarantee and the host's threshold;
-dose counts only; automatic re-arm; the first heartbeat after reset; cut pulses; Status. No byte
-and no behaviour of protocol 1 changed). The kiosk's carrier board has a
+dose counts only; automatic re-arm; the first heartbeat after reset; a started pulse always
+completes (ruling R24); `State.armed` defined (R27); Status. No byte changed. R24 changes only when
+the dose line falls after a loss or a close; the wire and the host-visible counts are unchanged,
+so the protocol version stays 1). The kiosk's carrier board has a
 bridge MCU on USB. It strobes wl-xcon's event codes onto the recorder, drives wl-juicer's dose
 line, streams the scale ADC and runs the room-facing status light. wl-xcon owns the port: it
 implements this protocol as `dio.Card`'s first hardware form (the DIO "Hardware" form) and never
@@ -50,7 +52,7 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 | Integrity | CRC-16/CCITT-FALSE over `ver` through the end of the payload |
 | Largest frame on the wire | 21 bytes (`Scale`) |
 | Answer deadline | the bridge answers every host frame within **20 ms** of the host's `write()`. The host's fault threshold is a wl-xcon setting, larger, and unmeasured (§3). Answers are matched by `seq` |
-| Heartbeat | host sends every **250 ms**. At **≥ 1 s** without one the MCU drops the dose enable |
+| Heartbeat | host sends every **250 ms**. At **≥ 1 s** without one the MCU disarms and clears its queue; a pulse already started completes (§4) |
 | Dose pulse | **10 ms HIGH, then ≥ 50 ms LOW**, one per dose. The bridge carries **dose counts only**; volume comes from wl-juicer's calibration (§4) |
 | Dose queue | **15** pulses, the same depth as wl-juicer's own queue |
 | Re-arm after heartbeat loss | heartbeats resumed, then `Session(open=False)`, then `Session(open=True)`. wl-xcon may do it automatically (§4) |
@@ -155,7 +157,7 @@ Every other type value is unassigned.
 
 | Bit | Flag | Meaning |
 |---|---|---|
-| 0 | `armed` | the dose enable is up |
+| 0 | `armed` | the bridge is **accepting `Dose`** (§4). This is not the `DOSE_OE` line: for up to 10 ms after a heartbeat loss or a close, `armed` is 0 while `DOSE_OE` stays up to finish a pulse already started |
 | 1 | `session` | a session is open |
 | 2 | `hb_ok` | a host heartbeat arrived within the last 1 s |
 | 3 | `recorder_ok` | a `barcode_out` edge arrived within the last 2.5 s |
@@ -246,8 +248,8 @@ duplicate on the record.
 
 | Host sends | `Ack` means | `Nack` reasons | wl-xcon's response to a `Nack` |
 |---|---|---|---|
-| `Session(open=True)` | the session is open, and the MCU has started the scale ADCs (§5, §7) | `BAD_ARG`: a session is already open. The ADC is **not** restarted, so sample indices never silently restart | fault: host bug |
-| `Session(open=False)` | the session is closed. Dose enable down, a pulse in progress cut (§4), pulses not yet started discarded, ADCs stopped. Also `Ack`ed when already closed | — | — |
+| `Session(open=True)` | the session is open, and the MCU has started the scale ADC sequence: the ch0 ADC now, the ch1 ADC after the ch0 ADC's first conversion (§5, §7) | `BAD_ARG`: a session is already open. The ADC is **not** restarted, so sample indices never silently restart | fault: host bug |
+| `Session(open=False)` | the session is closed and disarmed. Pulses not yet started are discarded, a pulse in progress runs to its full 10 ms and `DOSE_OE` drops when it falls (§4), and the ADCs are stopped. Also `Ack`ed when already closed | — | — |
 | `Heartbeat` | the 1 s heartbeat deadline is renewed, and an open session not yet armed is armed, unless its heartbeat loss has latched (§4) | — | — |
 | `Code(word)` | the word was put on GPIO0–15 and strobed, and **the strobe has fallen** | — | — |
 | `Dose(k)` | **k pulses are queued.** This is not delivery: see §4 | `NOT_OPEN`, `NOT_ARMED` | fault. No dose is issued. wl-xcon should never send a `Dose` the bridge cannot take |
@@ -279,7 +281,9 @@ It is **diagnostic only** (§6).
 otherwise. During a session it sends `Scale` frames (§7). Both arrive interleaved with answers,
 so the host reads the port continuously.
 
-**An MCU reset** leaves it closed and disarmed, with the dose line LOW throughout. USB
+**An MCU reset** leaves it closed and disarmed, with the dose line LOW from the reset on. A
+pulse HIGH at the reset is cut by the hardware pull-down, and that one dose is ambiguous (§4).
+USB
 re-enumerates, so the port closes under wl-xcon. That is a fault. Recovery is a new `Hello` and a
 new `Session(open=True)`, after which the scale index restarts at 0 (§7).
 
@@ -323,7 +327,7 @@ witnessed at 15 or fewer.
 |---|---|
 | `Nack(K_RANGE)` | `k` is outside 1–15 (§3, malformed frames). Nothing is queued |
 | `Nack(NOT_OPEN)` | no session is open. Nothing is queued |
-| `Nack(NOT_ARMED)` | a session is open but the dose enable is down: no heartbeat has arrived since the open, or the heartbeat deadline has passed (below). Nothing is queued |
+| `Nack(NOT_ARMED)` | a session is open but not armed: no heartbeat has arrived since the open, or the heartbeat deadline has passed (below). Nothing is queued. This holds even while a started pulse is still finishing |
 | `Nack(QUEUE_FULL)` | pulses already queued + `k` > 15. **Nothing of this `Dose` is queued, and the pulses already queued are kept** |
 | `Ack` | all k pulses are queued |
 
@@ -332,29 +336,37 @@ witnessed at 15 or fewer.
 outcome is unknown: it is a fault, and the witness is the record. In every case where welfare
 charged a dose that was not queued, reconciling the charge is wl-xcon's.
 
-**Arming.** The dose enable comes up when both are true:
+**Arming.** *Armed* means the bridge accepts `Dose` (and `State.armed` reports it). The bridge
+is armed when both are true:
 
 - a session is open, and
 - a `Heartbeat` has arrived after the `Session(open=True)` was `Ack`ed.
 
-It stays up while heartbeats keep arriving within 1 s of each other. The enable is held off in
+It stays armed while heartbeats keep arriving within 1 s of each other. The dose buffer's enable,
+`DOSE_OE`, follows *armed*, with one exception: when the bridge disarms while a pulse is HIGH,
+`DOSE_OE` stays up until that pulse falls (below). The enable is held off in
 hardware by a pull resistor, independent of the MCU, so power-up, MCU reset, Pi boot and host
 boot all leave the line LOW (spec §6.5).
 
 **Host silence** (wl-xcon's condition 4). At **1 s** without a heartbeat:
 
-- the MCU drops the dose enable, so the line stays LOW;
-- the queue is cleared: pulses that have not started are discarded;
-- a pulse already HIGH at that instant is **cut LOW at once** (below);
-- every `Dose` after that is answered `Nack(NOT_ARMED)`.
+- the MCU disarms: `State.armed` goes to 0 and every `Dose` after that is answered
+  `Nack(NOT_ARMED)`;
+- the queue is cleared at once: pulses that have not started are discarded and never start;
+- **a pulse already HIGH is not cut.** It runs its full 10 ms, and `DOSE_OE` drops on the tick
+  that pulse falls. With no pulse HIGH, `DOSE_OE` drops at once.
 
-**A cut pulse is a delivered dose.** The same cut happens at `Session(open=False)`. The pulse's
-rising edge has already left the board, and wl-juicer's input is edge-triggered (its §2.1, §3),
-so **wl-juicer counts that dose and delivers it**. Only the HIGH time is shortened, and pulse
-width carries no information to wl-juicer. wl-xcon's reconciliation should expect it: a dose
-`Ack`ed before the loss or the close whose pulse had started is delivered and **will be
-witnessed**. The doses still queued on the bridge are not. The next pulse after a re-arm still
-waits 50 ms from the cut.
+**A started pulse always completes** (ruling R24). The same rule holds at `Session(open=False)`.
+Every edge the bridge sends is a full 10 ms pulse, so wl-juicer's opto input sees each one
+unambiguously, and **wl-juicer counts that dose and delivers it**. wl-xcon's reconciliation
+should expect it: a dose `Ack`ed before the loss or the close whose pulse had started is
+delivered and **will be witnessed**. The doses still queued on the bridge are not. The next
+pulse after a re-arm still waits 50 ms LOW from that pulse's fall.
+
+**Only an MCU reset can cut a pulse.** A power loss, a RUN-pin reset or a watchdog reset
+releases the dose buffer's enable and input to their hardware pull-downs, so a pulse HIGH at
+that instant ends early. **That one dose is ambiguous**: wl-juicer may or may not have counted
+it, and its witness on `rwd_dlvr` decides. The record is the witness, as it is for every dose.
 
 Doses already in wl-juicer's own queue may still complete. They are witnessed, so they are on the
 record.
@@ -402,8 +414,8 @@ heartbeat latches the loss (§4). A heartbeat exactly 1 s after the last one is 
 - **send it after the recorder's session is open**, so the recorder sees every `scale_drdy`
   edge and every code of the bridge session;
 - for the same reason, send `Session(open=False)` before the recorder's session closes. Close
-  stops the ADCs, drops the dose enable, cuts a pulse in progress (§4) and discards pulses not
-  yet started.
+  stops the ADCs, disarms and discards pulses not yet started. A pulse in progress completes
+  its 10 ms first (§4).
 
 **The status light** is driven by the MCU, independent of the host (spec §10). It is reported
 in `State.light`. The rule, first match wins:
@@ -519,7 +531,8 @@ them, keyed by `HelloAck.board_rev`. A new board revision adds a row and changes
 |---|---|---|---|---|---|
 | 1 | ch0: TI **ADS1220**; ch1: TI **ADS131M02**. Both 24-bit two's complement | **128** (ch1 at gain 1) | ch0: the load cell's own excitation, **ratiometric** (+3.3 V nominal); ch1: the ADS131M02's internal **1.2 V** | **4.98** nominal, measured per board | **250 SPS** (ch1 ADC, sets `index`); ch0 updates at **20 SPS** |
 
-Every value is from `hardware/datasheet-params.toml`, and the reasons are in
+Every value is from `hardware/datasheet-params.toml`: the parts' values from their datasheet
+tables, and the divider (82.5 kΩ / 22.1 kΩ, ratio 4.98) from its `[design]` table. The reasons are in
 `hardware/part-selection.md` §4. Sources:
 
 - ADS1220: TI SBAS501D (revised May 2026). Gain and data rate: §6.5 and Table 7-1. Reference

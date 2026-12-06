@@ -23,24 +23,37 @@ document. The numbers that Tasks 8–11 compute with are in
 
 ## 1. The headline finding
 
-**The ADS131M02 fails ch0, the drip-catch load cell. The load cell moves to a TI ADS1220, read
-ratiometrically. The ADS131M02 stays for ch1, the mass module.**
+**The ADS131M02 is rejected for ch0, the drip-catch load cell. The load cell moves to a TI
+ADS1220, read ratiometrically. The ADS131M02 stays for ch1, the mass module.**
 
 The check is a 50 mg step (one nominal 50 µL dose, spec §9.3) seen at ≥ 5σ between two 1 s
-plateau means. On the chosen cell (Tedea 1004, 0.6 kg, 0.9 mV/V) at 3.3 V excitation, one dose
-is **0.2475 µV**.
+plateau means. **The 5σ threshold is a [call]**, not a datasheet value. On the chosen cell
+(Tedea 1004, 0.6 kg, 0.9 mV/V) at 3.3 V excitation, one dose is **0.2475 µV**.
 
 | ADC, setting | Noise (source) | σ of a 1 s mean difference | One dose | Verdict |
 |---|---|---|---|---|
-| ADS131M02, gain 4, 250 SPS | 1.56 µVrms (SBAS853A Table 7-1) | 0.140 µV | **1.77σ** | **fail** |
-| ADS131M02, gain 128, 250 SPS, 2.5 V excitation | 0.42 µVrms (Table 7-1) | 0.0376 µV | 0.1875 µV = **4.99σ** | fail, and not ratiometric |
+| ADS131M02, gain 4, 250 SPS, 3.3 V excitation | 1.56 µVrms (SBAS853A Table 7-1) | 0.140 µV | **1.77σ** | fails the [call] |
+| ADS131M02, gain 32–128, 250 SPS, 2.5 V excitation | 0.42 µVrms (Table 7-1) | 0.0376 µV | 0.1875 µV = **4.99σ** | fails the [call], just |
+| ADS131M02, gain 32–128, 250 SPS, 2.6–2.95 V excitation | 0.42 µVrms (Table 7-1) | 0.0376 µV | 0.195–0.221 µV = **5.2–5.9σ** | passes the [call]; rejected for the reasons below |
 | **ADS1220, gain 128, 20 SPS, ratiometric 3.3 V** | 0.09 µVrms (SBAS501D Table 7-1) | 0.0285 µV | **8.7σ** (7.7σ at the cell's minimum 0.8 mV/V) | **pass** |
 
-Why gain 4 is the most the ADS131M02 can use here: at gain ≥ 8 its absolute input range is
-AGND − 1.3 V to AVDD − 1.8 V (SBAS853A §6.3), which is 1.5 V at AVDD = 3.3 V. A bridge excited
-from 3.3 V sits at 1.65 V common-mode. A 2.5 V excitation would bring the common mode to 1.25 V
-and allow gain 128, but it gives 4.99σ, it is not a pass, and the ADS131M02 has no external
-reference input, so the bridge could not be read ratiometrically.
+**Why the ADS131M02 is rejected for ch0.** It is not noise alone. The first version of this
+document called it a noise failure, but its excitation search stopped at 2.5 V. Between 2.6 and
+2.95 V, at gain 32–128, the ADS131M02 clears 5σ by 4–18 %. It is rejected because of how it
+would have to be wired to get there:
+
+- **It cannot be read ratiometrically.** The ADS131M02 has only its internal 1.2 V reference
+  (SBAS853A §6.5: ±0.1 %, 7.5 typ and 20 max ppm/°C) and no reference input pins (Table 5-1).
+  The bridge's excitation would come from a separate regulator, and any drift in that regulator
+  or in the reference shows up directly as a gain error. Read ratiometrically on the ADS1220,
+  both cancel (SBAS501D §9.1.3).
+- **Its common-mode headroom would be thin.** At gain ≥ 8 the absolute input range is
+  AGND − 1.3 V to AVDD − 1.8 V (SBAS853A §6.3), which is 1.5 V at AVDD = 3.3 V. A bridge excited
+  at 2.95 V sits at 1.475 V, 25 mV inside that limit, and the limit itself moves with AVDD's
+  tolerance. At 3.3 V excitation (1.65 V common mode) only gain ≤ 4 is legal, and that gives
+  1.77σ.
+- **Its pass margin over the [call] would be small** (1.04–1.18×), and it rests on the
+  white-noise assumption below.
 
 The σ column assumes white noise, so that a mean of *n* samples has σ/√*n*, and two means
 differ by √2 times that. **This is an assumption, not a datasheet value.** Low-frequency (1/f)
@@ -53,8 +66,8 @@ noise would make it optimistic. The bench (plan Task 14) measures it.
 - `ADC_DRDY` stays the ADS131M02's. It is the sample-index master and still goes to the
   recorder's `scale_drdy`. The ADS1220's data-ready goes to the MCU only.
 - `Scale.ch0` becomes the latest ADS1220 conversion, held between its 20 SPS updates. This is a
-  change in what ch0 means, not in the frame. The interface note states it (§7). **It needs a
-  controller ruling** (§13).
+  change in what ch0 means, not in the frame. The interface note states it (§7), under ruling
+  R18.
 
 ---
 
@@ -235,8 +248,18 @@ to AGND.
 **ch0 of the ADS131M02 is unused.** §9.1.1 says unused analogue inputs float or go to AGND. Tie
 them to AGND.
 
-**Why 250 SPS:** it is the lowest rate the part offers (Table 8-2), so it has the lowest noise.
-250 edges/s on `scale_drdy` and 250 frames/s of 21 bytes on USB are both small.
+**Why 250 SPS:** it is the lowest rate in high-resolution mode at the 8.192 MHz CLKIN
+(Table 8-2, OSR 16384), and the lowest-noise row of Table 7-1. It is not the lowest rate the
+part offers. §6.5 lists 125 SPS in low-power mode (fCLKIN 4.096 MHz) and 62.5 SPS in
+very-low-power mode (2.048 MHz). Table 7-1's noise figures are for HR mode at 8.192 MHz, so those
+rates have no noise figure in an opened table, and they are not chosen. ch1 does not need them:
+one dose is already 52 times the noise at 250 SPS. 250 edges/s on `scale_drdy` and 250 frames/s
+of 21 bytes on USB are both small.
+
+**Global-chop mode** (§8.4.3.2) lowers offset drift from 300 to 200 nV/°C typ (§6.5), at the
+cost of a lower output rate and its own timing (Figure 8-16). It is not needed: ch1's offset is
+a fixed few µV against the mass module's 50 mV dead band. It stays available to Task 6 if the
+bench shows drift.
 
 ### 4.2 ch0, the load cell: TI ADS1220 (the replacement)
 
@@ -321,11 +344,21 @@ jlcsearch: **not found**.
 
 The buffer runs on 5 V. A 1G125's OE pull-up to 5 V would put 5 V on an MCU pin that may be
 unpowered, where the RP2350's limit is 3.63 V (Table 1680, §2). A 1G126's OE pull-down to ground
-puts nothing on the pin. It also agrees with the RP2350's own reset state, a pull-down on every
-GPIO (Table 1674). **So the default-off pull is a pull-down, and the part is the 1G126.**
+puts nothing on the pin. It also agrees with the RP2350's own reset state: at first power-up
+every Bank 0 pad is high-impedance and pulled low (RP2350 Datasheet §9.3, Table 1674). **So the
+default-off pull is a pull-down, and the part is the 1G126.**
+
+**The caveat for Task 6: the pull-down does not cover every MCU state.** The RP2350's pads pass
+through isolation latches (§9.7). When the switched core domain powers down, "all Bank 0 and
+Bank 1 pads maintain the output state they held immediately before the power down", and after
+power-up they stay latched until software clears each pad's ISO bit (§9.3, §9.7). A `DOSE_OE`
+driven HIGH when the core powers down therefore stays driven HIGH. The external 10 kΩ pull-down
+cannot override a driven output. **Task 6 must either never enter a switched-core power-down
+state, or drive `DOSE_OE` LOW (and `DOSE_MCU` LOW) before it does.** The pull-down covers
+power-up, an unpowered MCU, and a pad that is not driven.
 
 **This renames a plan net.** The plan's `DOSE_OE_N` (active low) becomes **`DOSE_OE`**
-(active high). Tasks 6 and 10 and the plan's net table use the old name. The policy's `dose_oe`
+(active high), under ruling R19, now in the plan. The policy's `dose_oe`
 output is already active high (`wl_touchtrain/bridge/policy.py`). See §13.
 
 | Check | Value | Source |
@@ -334,23 +367,50 @@ output is already active high (`wl_touchtrain/bridge/policy.py`). See §13.
 | VIH, VIL | 2.0 V min, 0.8 V max (TTL levels) | §5.3 |
 | Input range | 0–5.5 V, at any VCC 0–5.5 V | §5.3, §5.5 (II ±1 µA at VCC 0–5.5 V) |
 | **VIH margin** | RP2350 VOH 2.62 V min − 2.0 V = **0.62 V** | RP2350 Table 1683 |
-| VOH | 4.4 V min at −50 µA; 3.8 V min at −8 mA, VCC 4.5 V, −40 to 125 °C | §5.5 |
+| VOH, VCC 4.5 V | 4.4 V min at IOH −50 µA (no-load row, **not** for the dose load); **3.8 V min at IOH −8 mA**, −40 to 125 °C (the row that covers the dose load) | §5.5 |
 | Off-state leakage | IOZ ±2.5 µA | §5.5 |
 | Extra supply current at a 3.4 V input | ΔICC 1.35 mA per input | §5.5 |
 | tpd, A to Y, CL 15 pF | 5.5 ns max at 25 °C; 7 ns max at −40 to 125 °C | §5.6 |
 | Pins (DBV) | 1 OE, 2 A, 3 GND, 4 Y, 5 VCC | §4 |
 
-**LED current into wl-juicer.** wl-juicer's input is 100 Ω → BAT54S clamp → 3.6 kΩ → TLP291
-LED (wl-juicer spec §4.1). The carrier adds its own 100 Ω (plan Task 10). With an LED forward
-voltage of 1.2 V (wl-juicer §4.1's figure):
+**What the dose line drives at wl-juicer.** wl-juicer's spec §4.1 draws the input as 100 Ω →
+BAT54S clamp → 3.6 kΩ → "optocoupler LED (TLP2361-class)" → GND. **That part name is stale.**
+wl-juicer's board generator, `hardware/gen/gen_juicer_interface.py` on branch `wl-juicer-build`
+(f27b281), places the input opto as U1 with `place_tlp291()` from `_place_input_chain()`. Its
+value is `TLP291{TLP291_RANK}`, with `TLP291_RANK = "(Y,E)"`, and the docstring calls it "substituted for
+'TLP2361-class'". The witness driver U4 is the same part. wl-juicer-c1 confirmed this on
+2026-12-06 and is correcting its spec.
 
-- at VOH ≈ 4.9 V: (4.9 − 1.2) / 3800 Ω = **0.97 mA**;
-- at the datasheet floor, VOH 4.4 V: **0.84 mA**.
+**The return path (wl-juicer Step 9f, in progress).** In the generator at f27b281, U1's LED
+cathode returns to wl-juicer's box GND. wl-juicer-c1 confirmed on 2026-12-06 that this is a
+defect: box 0 V reaches the BNC shells only through 1 MΩ ∥ 10 nF. Their Step 9f fix moves both
+couplers' cable sides to their own BNC shell, which is our DGND through the coax. After the fix
+the dose loop is: our buffer → our 100 Ω → coax centre → their ferrite (FB1) → their 100 Ω (R1)
+→ 3.6 kΩ (R2) → TLP291(Y,E) LED → their BNC shell → coax shield → our DGND. **The values do not
+change.** That topology is wl-juicer-c1's statement. It is not yet in a committed wl-juicer
+document (checked: `main`, `wl-juicer-build` and `step9f` at f27b281). Task 10 holds its
+counterpart note until it lands.
 
-wl-juicer §4.1's 1.03 mA counts only its own 100 Ω. Plan Task 10's SPICE band is 0.9–1.2 mA, and
-**the 4.4 V floor falls below it.** wl-juicer states no minimum current. Its own generator
-(`hardware/gen/gen_juicer_interface.py`) notes that the TLP291 has no guaranteed CTR at 1.03 mA.
-See §13.
+**LED current.** The buffer's guaranteed row that covers this load is **VOH ≥ 3.8 V at
+IOH = −8 mA, VCC 4.5 V, −40 to 125 °C** (SCLS380L §5.5). The 4.4 V row is guaranteed only at
+−50 µA, so it does not apply to a ~0.7–1 mA load. The first version of this document used the
+4.4 V row, which was wrong. With wl-juicer's 1.2 V LED figure (its §4.1) and 3800 Ω in the
+loop (100 + 100 + 3600):
+
+- **floor:** (3.8 − 1.2) / 3800 = **0.68 mA** (ruling R25);
+- nominal, VOH ≈ 4.9 V at VCC 5 V: (4.9 − 1.2) / 3800 = 0.97 mA. The 4.9 V figure is an
+  estimate, not a datasheet row;
+- wl-juicer §4.1's 1.03 mA counts only its own 100 Ω.
+
+**What the floor must switch.** U1's phototransistor has a 100 kΩ collector pull-up to +5 V in
+the generator (its docstring: "1.03 mA LED current this demands CTR >= 4.9%"). It needs
+5 V / 100 kΩ = 0.05 mA, so at 0.68 mA the CTR needed is **≈ 7.4 %**. Toshiba guarantees
+CTR ≥ 50 % for rank Y only at IF = 5 mA, VCE = 5 V (TLP291 datasheet 2014-09-22, CTR rank
+table). There is no guaranteed figure at 0.68 mA. **wl-juicer's stated acceptance:** its §12
+per-board row will require "REWARD_IN switches at ≤ 0.5 mA LED current" (wl-juicer-c1,
+2026-12-06, landing with Step 9f; not yet in a committed wl-juicer document). Our floor of
+0.68 mA is above that row's 0.5 mA, so a board that passes wl-juicer's row switches on our
+worst case.
 
 **Power-up:** OE pulled down (10 kΩ, [call]); A pulled down; a weak pull-down at the BNC side
 (plan Task 10). With OE low, Y is high-impedance and at most IOZ = 2.5 µA can flow, below Task
@@ -402,19 +462,28 @@ DigiKey: BAT54S-7-F Active.
 
 **Witness:** BNC → 100 Ω → BAT54S (to +3V3 and GND) → node with a **10 kΩ pull-up to +3V3**
 → 74LVC1G17. With nothing connected, the node reads HIGH, which is a fault, as plan Task 10
-wants. When wl-juicer's TLP291 transistor sinks 0.33 mA (3.3 V / 10 kΩ), the node sits at the
-transistor's saturation voltage plus 33 mV across our 100 Ω. The TLP291's VCE(sat) is 0.3 V max
-for the GB rank at IC 0.2 mA, IF 1 mA (Toshiba TLP291 datasheet 2014-09-22). wl-juicer fits rank
-Y. **Its saturation voltage at our 0.33 mA is UNVERIFIED** from that rank's row. wl-juicer's
-generator says its witness driver gives about 4 mA at worst-case 50 % CTR, "an order of magnitude
-over the ~0.5mA a 10k external pull-up would ever need sunk".
+wants. Every level is referenced to the BNC shell, which is our DGND.
 
-**The "never below 2.2 kΩ" floor was not found.** The brief asked to verify "10 kΩ, never below
-2.2 kΩ" against wl-juicer. Its spec §2.3 says the pull-up value is "wl-sync's to choose", citing
-10 kΩ and 1 kΩ precedents. Its interface note to wl-sync (`docs/wl-sync-interface-note.md`)
-says the receiver chooses. No wl-juicer document on `main`, `wl-juicer-build` or `origin/main`
-states 2.2 kΩ. This repository's spec §3.5 carries the floor, but its source is unknown. 10 kΩ
-is kept.
+**What sinks it.** wl-juicer's witness driver is U4, a TLP291(Y,E), "the same part as U1, wired in
+the OPPOSITE sense" (`gen_juicer_interface.py`, `wl-juicer-build` f27b281). Its LED runs at
+"(5V - 1.2V) / 470 ohm = ~8.1mA". Behind the phototransistor, the generator puts its 100 Ω (R8)
+and ferrite (FB2) in series to the BNC. The generator says the driver gives about 4 mA at
+worst-case 50 % CTR, "an order of magnitude over the ~0.5mA a 10k external pull-up would ever
+need sunk". Our 10 kΩ asks for 0.33 mA.
+
+**The LOW level and the floor, as wl-juicer states them** (wl-juicer-c1, 2026-12-06, with its
+Step 9f return-path fix, which returns the coupler's cable side to wl-juicer's BNC shell):
+
+- the LOW at our node is ≈ 0.15 V with a 10 kΩ pull-up, and ≈ 0.35 V at 3.3 kΩ, simulated
+  against the shell;
+- wl-juicer's spec states a witness pull-up floor of **≥ 3.3 kΩ**.
+
+Neither is yet in a committed wl-juicer document (checked: `main`, `wl-juicer-build` and `step9f`
+at f27b281). 0.15 V is 0.74 V below the LVC1G17's VT− floor of 0.89 V (§6). Plan Task 10 derives
+our own floor from the derated sink and checks it against wl-juicer's.
+
+**The earlier "never below 2.2 kΩ" was unsourced.** No wl-juicer document states it. Ruling R21
+removed it from this repository's spec. 10 kΩ is kept.
 
 ---
 
@@ -511,58 +580,96 @@ output is pulled up on the carrier with 10 kΩ to **+3V3**, then 100 Ω → BAT5
 **Alternative:** a sealed industrial through-beam sensor (M8 or M12 body, NPN output). None was
 opened. This is the likely replacement if the hobby part fails in the cage.
 
-### 9.2 Camera exposure output: Toshiba TLP291 (GB rank) opto
+### 9.2 Camera exposure input: an isolated opto LED, driven from the camera side
 
-**The brief's premise does not hold for the Basler ace 2 Basic.** Basler's a2A1920-160ucBAS
-documentation (version 139, released 19 November 2026, document AW001406) lists the M8 6-pin
-I/O connector as:
+**Ruling R26.** The exposure input is isolated and driven from the camera side:
 
-- pin 1 reserved;
-- pin 2 Line 1, opto-coupled **input**;
-- pin 3 opto ground;
-- pins 4 and 5, Lines 2 and 3, GPIO;
-- pin 6 GPIO ground.
+- the connector carries the opto LED's **anode and cathode** and nothing else;
+- the LED side has a series resistor, a shunt and a reverse diode, sized for camera outputs of
+  3.3–24 V;
+- the carrier side is the **phototransistor only**, pulled up to +3V3.
 
-**There is no opto-coupled output.** The exposure signal has to come out on a GPIO line
-configured as an output. The page is marked as a draft of a model that is not yet in series
-production.
+No carrier rail reaches the camera, and no camera rail reaches the carrier. The first version of
+this section powered the LED from the carrier's +3V3. That did not isolate, and a 24 V output
+would have driven the LED backwards from the camera side. The camera is chosen in the host plan
+(ruling R22).
 
-**GPIO as an output** (same page):
+**The camera outputs this has to accept.**
 
-| Property | Value |
-|---|---|
-| Safe operating range | 3.3–24 VDC |
-| Internal pull-up | ≈ 650 Ω, with open collector |
-| Residual voltage | ≈ 0.4 V at 50 mA, 25 °C |
-| Leakage | < 60 µA |
-| Maximum load current | 50 mA |
+- **Basler ace 2 Basic a2A1920-160ucBAS** (Basler documentation AW001406, version 139, 19
+  November 2026; marked as a draft of a model not yet in series production):
+  - the M8 6-pin connector has **no opto-coupled output**. Pin 2 (Line 1) is an opto
+    *input*; pins 4 and 5 (Lines 2 and 3) are GPIO; pin 6 is GPIO ground;
+  - a GPIO used as an output: 3.3–24 VDC safe range, "≈ 650 Ω, with open collector" internal
+    pull-up, residual ≈ 0.4 V at 50 mA, leakage < 60 µA, 50 mA maximum load.
+- **FLIR Blackfly S** (wl-sync's `hardware/datasheet-params.toml`, `[flir_bfs_gpio]`, from
+  FLIR's GPIO page): opto output, open collector, 24 V and 25 mA maximum. Its LOW level in
+  FLIR's own table is 0.87–1.46 V (1.46 V at 3.3 V and 200 Ω).
 
-**The circuit:** +3V3 → R → TLP291 LED → camera Line 2 (open collector) → camera GPIO ground.
-The opto keeps the camera's ground off the carrier.
+**Define V_in** as the voltage the camera side puts across our two input pins when its output
+is active. For an open-collector output pulled to V_ext, V_in = V_ext − the output's LOW level.
+**The design range is V_in = 2.9–24 V.** 2.9 V is a 3.3 V supply less Basler's 0.4 V residual.
 
-- **Input current, 5 mA [call]:** inside the 50 mA maximum and inside the TLP291's 50 mA IF
-  rating. It is the IF at which Toshiba states the CTR ranks.
-- R = (3.3 − 1.25 − 0.4) V / 5 mA = **330 Ω**, using VF 1.25 V typ at 10 mA (Toshiba
-  2014-09-22).
-- **Supply is +3V3, not +5 V.** The internal 650 Ω pull-up's rail is not stated by Basler. If it
-  is 3.3 V, a 5 V LED supply would forward-bias the LED through the pull-up while the output is
-  off. **UNVERIFIED.**
+**Parts and values.**
 
-**TLP291** (Toshiba datasheet 2014-09-22; LCSC **C55144**, TLP291(GB-TP,SE, extended; DigiKey
-TLP291(GB,SE Active):
+| Ref | Part | Role |
+|---|---|---|
+| R_s | 1.0 kΩ 1 %, rated ≥ 1 W (2512) [call] | sets I_F |
+| R_sh | 4.7 kΩ across the LED [call] | holds the LED off against output leakage |
+| D_r | BAT54 (single), antiparallel to the LED | reverse protection |
+| U | TLP291, rank **GB** | the isolator |
+| R_pu | 22 kΩ to +3V3, carrier side [call] | collector pull-up, then 74LVC1G17 → `CAM_FRAME` |
 
-- CTR at IF 5 mA, VCE 5 V: Y 50–150 %, GR 100–300 %, GB 100–400 %;
-- VCE(sat) ≤ 0.3 V (GB) at IC 0.2 mA, IF 1 mA;
-- switching: ton 2 µs, ts 30 µs, toff 60 µs typ at RL 1.9 kΩ, IF 16 mA.
+**The arithmetic.** TLP291 figures are from the Toshiba datasheet dated 2014-09-22. BAT54 figures
+are from Diodes DS11005 Rev. 35-2. VF is 1.1 min, 1.25 typ and 1.4 max at 10 mA.
 
-**Its turn-off is slow** for frame timing: tens of µs, longer with a 10 kΩ pull-up. A fixed
-delay is calibratable. A varying one is not. A logic-output opto (TLP2361 class, which wl-juicer
-also considered) is the alternative if the bench shows jitter.
+- **Least LED current**, at V_in = 2.9 V with VF taken at its 1.4 V maximum:
+  - I(R_s) = (2.9 − 1.4) / 1010 Ω = 1.49 mA;
+  - R_sh takes at most 1.4 / 4.7 kΩ = 0.30 mA;
+  - **I_F ≥ 1.19 mA**. That is above the 1 mA at which Toshiba guarantees rank GB's
+    saturated CTR (≥ 30 % at IF = 1 mA, VCE = 0.4 V).
+- **Most LED current**, at V_in = 24 V with VF taken at its 1.1 V minimum (VF rises with current,
+  so 1.1 V is a floor above 10 mA):
+  - (24 − 1.1) / 990 Ω = **23.1 mA** (less R_sh's 0.23 mA);
+  - that is within the TLP291's 50 mA IF rating, Basler's 50 mA and the BFS's 25 mA;
+  - R_s dissipates 23.1² mA² × 1.0 kΩ = **0.53 W**, so it is rated ≥ 1 W.
+- **One resistor covers the range**, because 2.9–24 V spans 8.3× and the allowed current spans
+  1–25 mA (25×). A constant-current diode or CCR would cut R_s's dissipation. None was opened,
+  so none is chosen (**UNVERIFIED** alternative).
+- **Off state.** Toshiba specifies the phototransistor's IC(off) ≤ 10 µA at VF = 0.7 V,
+  VCE = 48 V. R_sh keeps the LED below 0.7 V for any camera-side leakage up to
+  0.7 V / 4.7 kΩ = 149 µA. Basler's < 60 µA gives 0.28 V. On the carrier side, 10 µA × 22 kΩ =
+  0.22 V, so the node stays at ≥ 3.08 V, above the LVC1G17's VT+ ceiling of 2.74 V (§6).
+- **On state, carrier side.** The pull-up needs (3.3 − 0.4) / 22 kΩ = 0.13 mA. Rank GB's
+  guaranteed saturated CTR at IF = 1 mA gives ≥ 0.30 mA at VCE 0.4 V, so the node is ≤ 0.4 V,
+  under VT− 0.89 V. **The CTR guarantee is stated at IF = 1 mA only.** Applying it at
+  ≥ 1.19 mA assumes CTR does not fall as IF rises above 1 mA. Rank Y has no saturated-CTR
+  minimum, so GB is required.
+- **Reverse polarity.** With 24 V applied backwards, D_r conducts (24 − 0.5) / 1.0 kΩ ≈ 24 mA,
+  inside the BAT54's 200 mA IO. The LED sees at most the BAT54's VF, ≤ 0.5 V at 30 mA, against
+  its 5 V VR rating. In normal use D_r is reverse-biased at ≤ 1.4 V, and its IR is ≤ 2 µA even
+  at 25 V.
 
-**Alternative camera:** a FLIR Blackfly S has an opto-isolated output. wl-sync's
-`hardware/datasheet-params.toml` (`flir_bfs_gpio`) records 24 V and 25 mA maximum. If the camera
-is a BFS, the opto on the carrier is unnecessary. **The camera is not chosen** (spec §8.2, D15:
-"Basler ace 2 or FLIR BFS class").
+**Cases outside the range, and UNVERIFIED cases.**
+
+- **A BFS on a 3.3 V external supply** gives V_in = 3.3 − 1.46 = 1.84 V. That is below 2.9 V, and
+  I_F would be ≈ 0.14 mA. **Run a BFS's output from ≥ 5 V**: FLIR's 5 V row gives a 0.87 V LOW,
+  so V_in is 4.13 V.
+- **The Basler's internal ≈ 650 Ω pull-up goes to a rail Basler does not state.** If an external
+  V_ext above that rail is wired through our input to the line, current flows through our LED
+  into the pull-up while the output is *off*. The LED could light in the off state. Use of the
+  ace 2 Basic GPIO with this input is **UNVERIFIED until the bench checks it**, with V_ext ≤
+  that rail or the GPIO used in its sourcing sense.
+- **Polarity:** an active camera output lights the LED and pulls `CAM_FRAME` LOW. The recorder
+  records both edges either way.
+- **Speed.** Toshiba gives ton 2 µs, ts 30 µs and toff 60 µs typ at RL 1.9 kΩ, IF 16 mA. With
+  22 kΩ the turn-off is slower. A fixed delay is calibratable; a varying one is not. A
+  logic-output opto is the alternative if the bench shows jitter. None was opened, so it is
+  **UNVERIFIED**.
+
+**TLP291 (GB):** LCSC **C55144**, TLP291(GB-TP,SE, extended; DigiKey TLP291(GB,SE Active. CTR at
+IF 5 mA, VCE 5 V: Y 50–150 %, GR 100–300 %, GB 100–400 %. Isolation 3750 Vrms. The PCB keeps
+the LED side's copper apart from DGND; the clearance is Task 13's.
 
 ---
 
@@ -615,7 +722,7 @@ Task 9), so the light is dark through boot.
 |---|---|---|---|---|
 | Dose out, witness in, barcode out, mass module in | Amphenol RF **112404** BNC, 50 Ω, PCB vertical (×4) | DigiKey Active, 15136 in stock. Land pattern: wl-shook verified it against KiCad `Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical` (`wl-shook/docs/wl-sync-bnc-warning.md`) | Amphenol's drawing **did not download** (the site served HTML): ratings **UNVERIFIED** | C3172567, extended, 57 in stock |
 | Front module | Phoenix Contact **1556854**, SACC-DSIV-M12FS-8CON-L180: M12, 8-pos, A-coded female, rear mount, M12 × 1 with locking nut | Rated 30 V (≥ 12 V), 2 A at 40 °C, IP67, coding A, IEC 61076-2-101, solder pins | Phoenix online-catalog PDF, 11.11.2013 | panel part, not assembled |
-| Camera I/O | Basler M8 6-pin cable to open leads, wired to a carrier header | Camera side M8 6-pin male, A-coded (IEC 61076-2-104); ≥ 0.14 mm², shielded twisted pair; ≤ 10 m | Basler page (§9.2) | — |
+| Camera exposure in | 2-pos terminal carrying only the opto LED's anode and cathode (§9.2, R26), wired from the camera's own I/O cable (a Basler M8 6-pin, for example) | Basler: camera side M8 6-pin male, A-coded (IEC 61076-2-104); ≥ 0.14 mm², shielded twisted pair; ≤ 10 m | Basler page (§9.2) | not checked |
 | 12 V in | 2-pos pluggable terminal block, Phoenix MC 1,5/2-G-3,81 (**1803277**) [call] | DigiKey Active | Phoenix's PDF **did not download**: ratings **UNVERIFIED** | not checked |
 | Host USB | GCT **USB4105-GF-A**, USB 2.0 Type-C receptacle | 5 A on VBUS pins collectively; 48 V DC rating | GCT drawing Rev A3, 27/02/23 | C3020560, extended |
 | Pi | 2×20, 2.54 mm socket mating the Pi 5's header, e.g. Samtec ESQ-120-xx-G-D (elevated) [call] | 5.7 A per pin (2 pins powered); stack height set by the enclosure | Samtec ESW/ESQ catalog page | not checked |
@@ -658,21 +765,19 @@ JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
 
 ---
 
-## 13. What this changes, and what needs a ruling
+## 13. What this changes, and the rulings it led to
 
-**Needs a controller ruling:**
+**Ruled** (progress ledger, 2026-12-06):
 
-1. **Two ADCs, and what `Scale.ch0` means.** ch0 is now the ADS1220's latest conversion, held
-   between its 20 SPS updates, while `index` and `scale_drdy` stay on the ADS131M02's 250 SPS
-   data-ready. Proposed rule for Task 6: at `Session(open=True)` the firmware starts the ADS1220
-   first and releases the ADS131M02 only after the ADS1220's first conversion, so sample 0
-   already carries a ch0. The interface note (§7) states this rule. `policy.py` is unchanged: its
-   `adc_drdy` is the ADS131M02's.
-2. **`DOSE_OE_N` → `DOSE_OE`** (active high, pulled down). Tasks 6 and 10 and the plan's net
-   table name the old net.
-3. **The dose LED current band.** Task 10's SPICE band (0.9–1.2 mA) excludes the 0.84 mA that
-   the buffer's guaranteed VOH (4.4 V) gives. Either widen the band, citing this, or ask
-   wl-juicer for a minimum.
+1. **R18, two ADCs.** ch0 is the ADS1220's latest conversion, held between its 20 SPS updates.
+   `index` and `scale_drdy` stay on the ADS131M02's 250 SPS data-ready, and the ADS131M02
+   starts only after the ADS1220's first conversion. The interface note (§7) states this.
+   `policy.py`'s `adc_drdy` is the ADS131M02's.
+2. **R19, `DOSE_OE_N` → `DOSE_OE`** (active high, pulled down). The plan carries it.
+3. **R25, the dose LED-current floor is 0.68 mA** (§5), and the CTR needed is ≈ 7.4 %.
+   wl-juicer's §12 row will accept ≤ 0.5 mA.
+4. **R26, the camera input is isolated and driven from the camera side** (§9.2).
+5. **R20/R21** (wl-juicer's opto part and the witness floor) are reflected in §5 and §7.
 
 **Plan changes for the sheets (Task 11, `scales`):**
 
@@ -695,5 +800,9 @@ JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
 - The white-noise assumption behind every σ in §1.
 - The ch1 divider ratio has to be measured per board (§4.1).
 - The Basler GPIO pull-up rail and the break-beam's polarity are unknown (§9).
+- **Task 6 must keep `DOSE_OE` from being latched HIGH** across a switched-core power-down
+  (RP2350 §9.7; §5 here).
+- wl-juicer's Step 9f return path, its ≥ 3.3 kΩ witness floor and its ≤ 0.5 mA acceptance row
+  are wl-juicer-c1's statements, not yet in a committed wl-juicer document (§5, §7).
 - The Basler page is a draft of a model not yet in production.
 - Patlite's order code and lifecycle are unverified (§10.1).

@@ -205,8 +205,8 @@ vcc_max_v = 5.5
 vih_min_v = 2.0                  # s5.3
 vil_max_v = 0.8
 vi_max_v = 5.5                   # s5.3
-voh_min_v_50ua = 4.4             # s5.5, VCC 4.5 V, IOH -50 uA
-voh_min_v_8ma = 3.8              # s5.5, VCC 4.5 V, IOH -8 mA, -40 to 125 C
+voh_min_v_vcc4v5_ioh50ua = 4.4   # s5.5: no-load row only; NOT valid for the ~0.7-1 mA dose load
+voh_min_v_vcc4v5_ioh8ma = 3.8    # s5.5, -40 to 125 C: the guaranteed row covering the dose load (R25)
 ioz_max_ua = 2.5                 # s5.5
 pins_dbv = { OE = 1, A = 2, GND = 3, Y = 4, VCC = 5 }
 oe_default = "pull-down to GND"  # s7.1: 'OE should be tied to GND through a pulldown resistor'
@@ -244,10 +244,12 @@ url = "https://www.diodes.com/assets/Datasheets/ds11005.pdf"
 sha256 = "60fc13d1c6e1086759bfbb91871c1a4648db7464461d3904a539d5c52a668bfa"
 lcsc = "C571351 (extended)"
 vrrm_v = 30.0
+io_ma = 200.0                    # Maximum Ratings (BAT54 family, incl. single BAT54)
 ifrm_ma = 300.0
 vf_max_mv_0ma1 = 240.0
 vf_max_mv_1ma = 320.0
 vf_max_mv_10ma = 400.0
+vf_max_mv_30ma = 500.0
 vf_max_mv_100ma = 800.0
 ir_max_ua_25v = 2.0
 ct_pf = 10.0
@@ -269,8 +271,12 @@ ctr_max_pct_gb_5ma = 400.0
 ctr_min_pct_y_5ma = 50.0         # rank Y (wl-juicer's)
 ctr_sat_min_pct_gb_1ma = 30.0    # IF 1 mA, VCE 0.4 V
 vce_sat_max_v_gb = 0.3           # IC 0.2 mA, IF 1 mA
+vf_min_v_10ma = 1.1              # Electrical Characteristics
+vr_max_v = 5.0                   # Absolute Maximum Ratings, LED reverse voltage
+ic_off_max_ua = 10.0             # IC(off) at VF = 0.7 V, VCE = 48 V
+ic_off_vf_v = 0.7
 toff_typ_us = 60.0               # RL 1.9 kOhm, VCC 5 V, IF 16 mA
-feeds = ["Task 11 sensors (camera)", "Task 10 (wl-juicer's witness transistor)"]
+feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-juicer's U1/U4 are TLP291(Y,E))"]
 
 [ao3400a]
 part = "AO3400A, light low-side switch"
@@ -363,7 +369,7 @@ load_max_ma = 50.0
 io_connector = "M8 6-pin male, A-coded, IEC 61076-2-104"
 pins = { reserved = 1, line1_opto_in = 2, opto_gnd = 3, line2_gpio = 4, line3_gpio = 5, gpio_gnd = 6 }
 feeds = ["Task 11 sensors (camera)"]
-note = "No opto-coupled output on this model. Page marked draft, model not in series production."
+note = "No opto-coupled output on this model. Page marked draft, model not in series production. The internal pull-up's rail is not stated: an external V_ext above it can light the carrier's input LED in the off state (part-selection s9.2); bench-check before use."
 
 [adafruit_breakbeam]
 part = "Adafruit 2168 IR break-beam, 5 mm"
@@ -425,3 +431,30 @@ lcsc = "C3020560 (extended)"
 vbus_a = 5.0                     # s4.1, VBUS pins collectively
 rated_v_dc = 48.0                # s4.2
 feeds = ["Task 9 pi_mcu"]
+
+# ---------------------------------------------------------------------------
+# Design values derived from the parameters above (not datasheet values).
+# Each is computed in hardware/part-selection.md, at the section named.
+# ---------------------------------------------------------------------------
+
+[design]
+ch1_divider_top_kohm = 82.5        # s4.1, 0.1 % [call]
+ch1_divider_bottom_kohm = 22.1     # s4.1, 0.1 % [call]
+ch1_series_ohm = 100.0             # s4.1 (plan Task 11)
+ch1_divider_ratio_nominal = 4.98   # s4.1: with ADS131M02 Zin 330 kOhm (Eq. 4); 5.01 with 300 kOhm; measured per board
+ch1_input_kohm = 103.0             # s4.1: 82.5 + (22.1 || 330)
+loadcell_excitation_v = 3.3        # s3: = ADS1220 AVDD, ratiometric
+loadcell_excitation_ma = 8.0       # s3: 3.3 V / 415 Ohm
+dose_loop_ohm = 3800.0             # s5: our 100 + wl-juicer's 100 + 3600
+dose_led_vf_v = 1.2                # s5: wl-juicer spec s4.1's figure
+dose_led_floor_ma = 0.68           # s5, ruling R25: (3.8 - 1.2) / 3800
+dose_ctr_needed_pct = 7.4          # s5: 0.05 mA (5 V / 100 kOhm at wl-juicer) / 0.68 mA
+dose_oe_pulldown_kohm = 10.0       # s5 [call]
+witness_pullup_kohm = 10.0         # s7
+cam_in_vin_min_v = 2.9             # s9.2: 3.3 V less Basler's 0.4 V residual
+cam_in_vin_max_v = 24.0            # s9.2
+cam_in_rs_ohm = 1000.0             # s9.2, 1 %, rated >= 1 W
+cam_in_rsh_ohm = 4700.0            # s9.2, across the LED
+cam_in_if_min_ma = 1.19            # s9.2, at 2.9 V, VF 1.4 V
+cam_in_if_max_ma = 23.1            # s9.2, at 24 V, VF 1.1 V
+cam_in_pullup_kohm = 22.0          # s9.2, carrier side, to +3V3
