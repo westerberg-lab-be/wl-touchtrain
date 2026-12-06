@@ -307,7 +307,8 @@ These paths run only on hardware and are not tested here. Each needs a row in
       (`hardware/part-selection.md` §16.4); scope `PD_TIA` during a few toggles and record
       the peak.
     - **Latency (ruling R44).** Scope `PD_COMP` against a full-screen toggle: the delay is
-      about 3.5–5.5 µs on both edges (Rf·Cf = 4.4 µs; about 7.7 µs on the 25 m limit), and the
+      about 4.3–5.7 µs on both edges at the 2.3 m run (Rf·Cf = 4.4 µs plus the 1 kΩ × `PD_K`
+      pole of ruling R49, 0.42 µs; about 11.6 µs on the 25 m limit), and the
       two should match within 0.5 µs. Record both per rig. If the white saturates the TIA
       (`PD_TIA` at the rail), the fall comes about 12 µs after the rise's delay: expected, and
       constant for that rig. If the fall is much later still, the threshold is set for a

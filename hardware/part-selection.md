@@ -1066,8 +1066,9 @@ citations next to the parts.
 | Its pins | 1 GND (the drain; the shield's only bond), 2 `PD_K`, 3 `PD_BIAS` [call] | §16.4 |
 | Photodiode cable | Belden 8761: one 22 AWG pair, foil shield 100 %, drain; 150 pF/m conductor to other + shield | `[belden_8761]` (Rev. 0.537, 2026-02-20) |
 | Front-module +5V | Bourns MF-MSMF014 PTC, 1812: +5V → `FM_5V` | ruling R41, §16.3 |
-| TIA | OPA376AIDBVR on +3V3; −IN `PD_K`, +IN `PD_BIAS` | §8.2; `opa376.pins_dbv` (SBOS406G §5) |
-| Rf ‖ Cf | 200 kΩ ‖ **22 pF** C0G; Rf Cf = 4.4 µs | `design.pd_rf_kohm`, `pd_cf_pf`; the smallest E12 value above the loop's floor (6.8 pF, 45°) and the lick residual's (18.9 pF): ruling R44, §16.4 |
+| TIA | OPA376AIDBVR on +3V3; −IN `PD_INN`, +IN `PD_BIAS` | §8.2; `opa376.pins_dbv` (SBOS406G §5) |
+| `PD_K` → −IN | **1 kΩ 0603** (`PD_K` → `PD_INN`); J9 and its ESD321 on `PD_K` | ruling R49, `design.pd_k_series_ohm`: bounds −IN current behind the ESD321 to ≤ 8.7 mA against the 10 mA absolute maximum (SBOS406G §6.1, `opa376.iin_abs_max_ma`) |
+| Rf ‖ Cf | 200 kΩ ‖ **22 pF** C0G, `PD_TIA` to `PD_INN`; Rf Cf = 4.4 µs | `design.pd_rf_kohm`, `pd_cf_pf`; the smallest E12 value above the loop's floor (4.7 pF with R49's 1 kΩ; 6.8 pF before it) and the lick residual's (18.9 pF): ruling R44, §16.4 |
 | `PD_BIAS` | 7.5 kΩ / 1 kΩ from +3V3, 1 µF: 0.388 V [call] | `design.pd_bias_*`; below |
 | Comparator | TLV3201AIDBVR on +3V3, R1 10 kΩ, R2 220 kΩ: 150 mV band [call] | §8.3; SBOS561C §8.1.2.2 Eq. 4–6; `design.pd_hys_*` |
 | Threshold | 8.2 kΩ + 10 kΩ trimmer + 3.3 kΩ, 100 nF on the wiper [call] | `design.pd_vth_*`; trimmer Bourns 3314J class, **no datasheet opened** |
@@ -1098,28 +1099,33 @@ backlight ripple (`design.pd_ripple_frac`, `pd_ripple_hz`, ±5 % at 5 kHz; `pd_r
 1 kHz) is ASSUMED as well.
 
 **`pd_comp.cir` and `pd_loop.cir` results** (`tests/test_spice_pd.py`, ruling R44's model: RO
-150 Ω, 2.3 m of 8761, Cf 22 pF, 5 ns step cap around edges; each case with the threshold set by
-the commissioning rule unless stated):
+150 Ω, 2.3 m of 8761, Cf 22 pF, 5 ns step cap around edges; with R46's ESD321 at `PD_K` and
+`PD_BIAS` (1.1 pF, 50 nA, the commissioning rule including the leakage) and R49's 1 kΩ from
+`PD_K` to −IN; each case with the threshold set by the commissioning rule unless stated. The
+1 kΩ puts `PD_K`'s ~420 pF behind a resistor: a pole of 0.42 µs at 2.3 m and 3.8 µs at 25 m in
+the signal, and more phase margin in the loop):
 
 | Case | Result | Note |
 |---|---|---|
-| Loop gain, 2.3 m | **81° phase margin**, crossover 266 kHz | `pd_loop.cir`; ≥ 45° asserted |
-| Loop gain, 25 m (`design.pd_cable_len_max_m`) | 49°, 42 kHz | 43° at 35 m: the limit is real |
-| Loop gain, Cf 6.8 pF / 5.6 pF, 2.3 m | 45.5° / 38.6° | the loop's floor is 6.8 pF |
-| Loop gain, round 1 (3.3 nF, M12 570 pF) | 22° with RO 150 Ω; 59° with the old 10 Ω | the negative control: the review's finding |
-| 1 µA small-signal step, 2.3 m / 25 m | 0.1 % / 19 % overshoot; settled to 1 % in 18 µs / 53 µs | |
-| Step 0 → 2 µA, 100 µs white | 1 rise (+5.20 µs), 1 fall (+5.22 µs) | TIA 0.388 → 0.789 V; band 0.513–0.663 V; first-order prediction 5.12 µs |
-| Step 0 → 10 µA | 1 rise (+3.75 µs), 1 fall (+3.76 µs) | band 1.313–1.463 V; prediction 3.39 µs, plus 0.36 µs of loop and comparator, both edges |
-| Step 0 → 50 µA (TIA saturated) | 1 rise (+1.45 µs), 1 fall (+13.2 µs) | −IN min +0.044 V; the fall waits ~9 µs for Rf to recharge `PD_K` from the forward-biased diode |
-| 50 µA, threshold set for 2 µA | 1 rise (+0.56 µs), 1 fall (+22.1 µs) | a brighter screen than commissioned |
-| 2 µA on 25 m of 8761 | 1 rise (+7.73 µs), 1 fall (+7.77 µs) | |
+| Loop gain, 2.3 m | **121° phase margin**, crossover 361 kHz | `pd_loop.cir`; ≥ 45° asserted (81°, 266 kHz before R49) |
+| Loop gain, 25 m (`design.pd_cable_len_max_m`) | 119°, 67 kHz | 127° at 100 m: with R49 the cable no longer sets a stability limit (49° at 25 m and 43° at 35 m before it) |
+| Loop gain, Cf 4.7 pF / 3.9 pF, 2.3 m | 48.9° / 43.2° | the loop's floor is 4.7 pF (6.8 pF before R49) |
+| Loop gain, round 1 (3.3 nF, M12 570 pF, no series R) | 22° with RO 150 Ω | the negative control: the review's finding |
+| 1 µA small-signal step, 2.3 m / 25 m | 0.08 % / 6.8 % overshoot; settled to 1 % in 18 µs / 42 µs | |
+| Step 0 → 2 µA, 100 µs white | 1 rise (+5.74 µs), 1 fall (+5.75 µs) | TIA 0.398 → 0.798 V; band 0.523–0.673 V; two-pole prediction (Rf Cf, 1 kΩ × C(`PD_K`)) 5.56 µs |
+| Step 0 → 10 µA | 1 rise (+4.27 µs), 1 fall (+4.28 µs) | band 1.323–1.473 V; prediction 3.83 µs, plus 0.44 µs of loop and comparator, both edges |
+| Step 0 → 50 µA (TIA saturated) | 1 rise (+1.69 µs), 1 fall (+13.3 µs) | −IN min +0.060 V; the fall waits for Rf to recharge `PD_K` from the forward-biased diode |
+| 50 µA, threshold set for 2 µA | 1 rise (+0.69 µs), 1 fall (+22.1 µs) | a brighter screen than commissioned |
+| 2 µA on 25 m of 8761 | 1 rise (+11.56 µs), 1 fall (+11.62 µs) | the 3.8 µs pole at 25 m |
 | 5 ms ramps, ±5 % ripple at 5 kHz and at 1 kHz, 2 µA and 10 µA | 1 rise, 1 fall | Rf Cf passes the ripple unfiltered |
 | 5 ms ramp, ±25 % ripple at 1 kHz, 2 µA | 1 rise, 1 fall | |
 | Same, no external hysteresis (R2 → 1 TΩ) | 4 edges | the negative control: the bench sees chatter |
-| 5 ms ramp, no ripple, 10 µA | trip at 1.464 V and 1.312 V | Eq. 4 and 5 give 1.463 V and 1.313 V |
-| Lick edges through the 1 pF residual, patch dark, commissioned at 2 and 10 µA | no edge; `PD_TIA` peaks 0.509 V | 0.154 V below VIN1 at 2 µA |
-| Same, patch white | 1 rise for the light, no fall; dips to 0.668 V (2 µA), 2.269 V (10 µA) | 0.155 V above VIN2 at 2 µA |
-| Same residual with Cf 6.8 pF, patch dark | peaks 0.629 V, 34 mV from VIN1 | the negative control: the margin is gone |
+| 5 ms ramp, no ripple, 10 µA | trip at 1.474 V and 1.323 V | Eq. 4 and 5 give 1.473 V and 1.323 V |
+| Lick edges through the 1 pF residual, patch dark, commissioned at 2 and 10 µA | no edge; `PD_TIA` peaks 0.503 V | 0.170 V below VIN1 at 2 µA |
+| Same, patch white | 1 rise for the light, no fall; dips to 0.693 V (2 µA), 2.294 V (10 µA) | 0.170 V above VIN2 at 2 µA |
+| Same residual with Cf 6.8 pF, patch dark | peaks 0.602 V, 71 mV from VIN1 | the negative control: the margin is gone |
+| ESD321 leakage drift: commissioned with none, run with 50 nA | +10 mV on `PD_TIA`; lick peak 0.503 V, 0.160 V below VIN1; edges skew 0.6 µs | R46; `test_the_esd_clamp_leakage_*` |
+| −IN current behind the ESD321 at an 8 kV contact strike (arithmetic) | ≤ 8.7 mA (unpowered), 5.4 mA (powered), 7.9 mA (negative) | R49; 10 mA absolute maximum |
 
 ### 16.2 `scales`: parts and values
 
@@ -1228,23 +1234,26 @@ already fitted at the 12 V input) → `FM_5V` → J pin 3.
 - **The phase margin.** `pd_loop.cir` breaks the loop between the amplifier's ideal output and
   RO, where the break is exact, and `tests/test_spice_pd.py` asserts ≥ 45°
   (`design.pd_pm_min_deg`). A 1 µA step at a 5 ns step cap checks the same thing in time.
-- **Cf = 22 pF C0G**, the smallest E12 value above two floors. The loop's floor is **6.8 pF**
-  (45.5° at 2.3 m; 5.6 pF gives 38.6°). The lick residual's floor is **18.9 pF**: the coupled
+- **Cf = 22 pF C0G**, the smallest E12 value above two floors. The loop's floor was **6.8 pF**
+  (45.5° at 2.3 m; 5.6 pF gives 38.6°); with R49's 1 kΩ it is 4.7 pF (48.9°). The lick residual's floor is **18.9 pF**: the coupled
   charge moves `PD_TIA` by at most ΔV·Cres/Cf = 3.3 V × 1 pF / Cf, whatever the edge, and that
   must leave `design.pd_lick_margin_v` (0.1 V) of the 0.275 V from the dark level to VIN1 (and
   from the white level to VIN2) at the weakest commissioned white. At 22 pF: 0.15 V by that bound,
-  0.12 V simulated; 81° of phase margin at 2.3 m. At 6.8 pF the same residual leaves 34 mV, so the
+  0.17 V simulated with R49; 121° of phase margin at 2.3 m. At 6.8 pF the same residual leaves 71 mV, so the
   smallest stable value is not used (`test_negative_control_at_the_loop_floor_cf_the_residual_eats_the_margin`).
-- **The photodiode delay.** Rf·Cf = 4.4 µs. With the band commissioned, both `PD_COMP` edges
-  follow the light by **5.2 µs at 2 µA and 3.75 µs at 10 µA**, equal each way within 0.04 µs.
+- **The photodiode delay.** Rf·Cf = 4.4 µs, and since ruling R49 a second pole, 1 kΩ × the
+  ~420 pF at `PD_K` = 0.42 µs at 2.3 m. With the band commissioned, both `PD_COMP` edges
+  follow the light by **5.7 µs at 2 µA and 4.3 µs at 10 µA**, equal each way within 0.02 µs.
   A white that saturates the TIA (above 14.5 µA) is the exception: at 50 µA the rise comes at
-  1.45 µs and the fall at 13.2 µs, because Rf must first recharge `PD_K` from the forward-biased
+  1.7 µs and the fall at 13.3 µs, because Rf must first recharge `PD_K` from the forward-biased
   photodiode. Bench row 12 records both delays. R43's 0.5–0.8 ms no longer applies, and there is
   nothing left for the controller to accept on latency.
-- **The length limit.** With Cf 22 pF the loop keeps 45° to about 30 m of 8761 (42.7° at 35 m).
-  **The declared limit is 25 m, pigtail included** (`design.pd_cable_len_max_m`: 49°, 42 kHz
-  crossover, 19 % small-signal overshoot, edges at +7.7 µs, still equal each way). The 8761's
-  capacitance is nominal; 25 m leaves 20 % for it. R43's 2 m limit lapses.
+- **The length limit.** Before R49 the loop kept 45° to about 30 m of 8761 (42.7° at 35 m), and
+  the 45° floor set the limit. **The declared limit stays 25 m, pigtail included**
+  (`design.pd_cable_len_max_m`). With R49's 1 kΩ the loop has 119° there (67 kHz crossover,
+  7 % small-signal overshoot) and more than 120° at 100 m, so the cable no longer sets a
+  stability limit. What it sets instead is the delay: 1 kΩ × C(`PD_K`) is 3.8 µs at 25 m, and
+  the 2 µA edges come at +11.6 µs, still equal each way. R43's 2 m limit lapses.
 - **The lick residual (ASSUMED, 1 pF; `design.pd_lick_residual_pf`).** Its basis: the two
   cables are separately shielded and both shields are at GND, so cable-to-cable coupling is
   negligible. What remains is the unshielded ends: solder cups, wire tails and headers at each

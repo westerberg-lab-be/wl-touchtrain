@@ -10,8 +10,10 @@ yet. Each finding has one of these dispositions:
   the end.
 
 No circuit was changed in the first pass of this task. Fix round 1 (rulings R46, R47, R48)
-fitted ESD protection at every conductor that leaves the board (K1, K2, J11); nothing else in
-the circuit changed. The figures below are from that round.
+fitted ESD protection at every conductor that leaves the board (K1, K2, J11). Fix round 2
+(rulings R49, R50, R51) put 1 kΩ between `PD_K` and the OPA376's −IN, moved `LICK_RAW` to the
+T08LC, and made the camera's common-mode strike a Task 13 layout requirement. The figures
+below are from those rounds.
 
 ## 1. What was run
 
@@ -30,6 +32,12 @@ with `python3 <kicad-happy>/skills/kicad/scripts/analyze_schematic.py
 hardware/carrier/carrier.kicad_sch --output schematic.json`.
 
 ## 2. Schematic analyzer findings
+
+Reference designators in §2–§4 are the first-pass analyzer's (commit 4408e2f). The fix rounds
+added parts, and later references moved. U2 is now the TPD2E2U06, so every U from U2 on in
+pi_mcu and after is one higher. D references moved with the ESD parts. In sensors and scales,
+every R from R40 on is one higher: R40 is now R49's 1 kΩ, and the comparator's hysteresis input
+is R41.
 
 ### Errors and warnings
 
@@ -62,7 +70,7 @@ hardware/carrier/carrier.kicad_sch --output schematic.json`.
 | EP-AUD | J9 (photodiode): none; J10 (front module): partial | **Fixed (K1).** An ESD321 on PD_K, PD_BIAS and LICK_RAW; a CDSOD323-T08LC on FM_5V. |
 | EP-AUD | J2 (USB): none | **Fixed (K2).** TPD2E2U06DRLR on USB_DP and USB_DM. |
 | EP-AUD | J1 (Pi header), J3 (SWD) | **Explained.** J1 is board-to-board inside the enclosure. J3 is a bench debug header. |
-| EP-AUD | J11 (camera): none | **Fixed for a differential strike (ruling R46); common mode open.** The first pass called this "explained" because the barrier's rating is the TLP291's. That was wrong. The TLP291's guaranteed isolation is BVS 3750 Vrms for 1 minute (p.3, Note 3; `tlp291.bvs_min_vrms_1min`), about 5.3 kV peak, which is below an 8 kV contact discharge. Its 10 kV figure is a typical, for 1 s, in oil (`tlp291.bvs_typ_v_1s_oil`), and is not a rating. A CDSOD323-T24LC now sits across the pair, CAM_IN_P to CAM_IN_N, at the connector. It is bidirectional, VWM 24 V (the input's maximum), VBR ≥ 26.7 V, and clamps at 43 V at 1 A. That leaves about 42 mA through the 1 kΩ, so the LED and the BAT54 never see the strike. Across the pair, the input stays floating, and the isolation walk still passes. A common-mode strike, with the whole input against carrier GND, still stands on the barrier alone: see §8. |
+| EP-AUD | J11 (camera): none | **Differential strike: fixed (ruling R46). Common-mode strike: deferred to Task 13 as a layout requirement (ruling R50).** The first pass called this "explained" because the barrier's rating is the TLP291's. That was wrong. **The ratings:** the TLP291's guaranteed isolation is BVS 3750 Vrms for 1 minute (p.3, Note 3; `tlp291.bvs_min_vrms_1min`), about 5.3 kV peak. Its highest permissible transient overvoltage is VTR 6000 Vpk (the EN 60747 isolation characteristics table, `tlp291.vtr_vpk`). That table is stated for the EN 60747-5-5 Option (V4) parts; the fitted TLP291(GB-TP,SE is not a V4 part, so for it the figure is indicative, not certified. Its 10 kV figure is a typical, for 1 s, in oil (`tlp291.bvs_typ_v_1s_oil`), not a rating. **Differential:** a CDSOD323-T24LC now sits across the pair, CAM_IN_P to CAM_IN_N, at the connector. It is bidirectional, VWM 24 V (the input's maximum), VBR ≥ 26.7 V, 43 V at 1 A and 56 V typical at 6 A (8/20 µs). At an ESD current its clamp rises further: about 80–100 mA through the 1 kΩ for tens of ns. That is inside the LED's 1 A pulsed IFP (p.3) and the BAT54's 600 mA IFSM, so the conclusion holds: the LED and the BAT54 survive the strike. Across the pair the input stays floating, and the isolation walk still passes. **Common mode:** a strike on both conductors at once, against carrier GND, puts about 7.8 kV across the barrier from an 8 kV contact discharge (the re-review's figure: the floating input's stray capacitance to ground is small beside the barrier's). That exceeds VTR 6000 Vpk. Where the barrier then breaks down is not designed, and it could land on U12 (CAM_FRAME's buffer, now U12) and reach a Pi GPIO. **No part is added (R50).** The fix is a PCB spark gap from CAM_IN_P and from CAM_IN_N to carrier GND, about 0.2 mm, at the connector. A gap that size fires well below 6 kV, conducts nothing in normal use, and keeps the input floating. See §4 and §8. |
 | EP-AUD | J5 (light), J13 (load cell): none | **Deferred to Task 13.** J5's three sink lines go to AO3400A drains (30 V VDS, `ao3400a.vds_max_v`). J13's signals sit behind 1 kΩ + 100 nF CCM, and its EXC+ is +3V3 itself (O3). Neither cable leaves the kiosk enclosure. Task 13 decides on the connector-area ground and stitching. Neither is a schematic defect. |
 | EP-AUD | X1 (CDC6C oscillator): none | **Explained (false positive).** The analyzer classified the oscillator as a connector. |
 | LS-DET, PD-DET, AD-DET, TR-DET, DI-DET, PR-DET, DC-DET | Detections | Informational; they match the design. AU-DET calls the TLV3201 an "audio codec": a misclassification with no effect. |
@@ -85,6 +93,13 @@ schematic that the layout must carry:
   choke.
 - ESD clamps (R46) at J6-J11 and J2: Task 13 places each within a few mm of its connector pin,
   with its ground pad straight to the plane at the shell.
+- **The camera's spark gaps (R50, a Task 13 requirement).** Two PCB spark gaps of about
+  0.2 mm, one from CAM_IN_P and one from CAM_IN_N to carrier GND, at J11. They limit a
+  common-mode strike below the TLP291's 6000 Vpk VTR, so the barrier never breaks down at an
+  undesigned point. They are copper only: no netlist change, no part. Solder mask must be
+  open over the gap.
+- **The 1 kΩ on PD_K (R49).** Keep it next to the OPA376's −IN, with J9's ESD321 on the
+  connector side. The `PD_INN` node (−IN, Rf, Cf, the 1 kΩ) stays small and guarded.
 - Cables that leave the board:
   - the M12 to the front module (shielded, Phoenix 1407285 class);
   - Belden 8761 to the photodiode (drain on carrier GND only);
@@ -166,7 +181,7 @@ the root schematic. They assert:
 
 | # | Gap | Disposition |
 |---|---|---|
-| K1 | No ESD protection on our three reward BNCs (J6 dose, J7 witness, J8 barcode), on PD_K or on LICK_RAW. The BAT54S on WITNESS_IN (and on LICK_IN) steers a strike into +3V3, and the AP2112K cannot sink current. | **Fixed (ruling R46).** The first pass's figures were: an 8 kV contact discharge is 1.2 µC; it would lift +3V3 about 0.34 V; and the BAT54S would see about 19 A. Each line now has a clamp at its connector, cited in `datasheet-params.toml` with a sha256. **J6 dose:** a CDSOD323-T08LC, VWM 8 V, above the 5.25 V the buffer can reach; it clamps 13.4 V at 1 A. **J7 witness, J8 barcode, PD_K, PD_BIAS, LICK_RAW:** a TI ESD321DYAR, VRWM 3.6 V at ≤ 50 nA across temperature, 1.1 pF max, holding voltage 5.1 V (so a strike cannot latch it on), 6.8 V at 16 A TLP. Behind the ESD321, the 100 Ω passes (6.8 − 3.6) V / 100 Ω ≈ 32 mA into the BAT54S, inside its 300 mA IFRM. **FM_5V:** a T08LC. **SPICE with the clamps' capacitance and leakage:** dose bounded 0.612 mA, with a 32 µA hot TVS leakage (ASSUMED: Bourns gives 2 µA at 25 °C only, ×16); 0.613 mA without; > 0.5 mA, and even 1 mA of leakage leaves it above. Dose OE-released 0.3 nA (< 10 µA). Witness released HIGH at 66 °C: 2.990 V (−0.5 mV, against VT+ 2.74 V); its LOWs are unchanged (the clamp can only draw the line down). PD loop: 80.9° (80.9° without), and 49.1° at the 25 m cable limit (≥ 45°). PD_K leakage: 50 nA × 200 kΩ = 10 mV on PD_TIA. If the rig is commissioned with none and run with all of it, the dark side's room to the band falls from 0.275 V to 0.265 V, the lick margin is 0.115 V (≥ 0.1 V; the bench gives 0.144 V), and the two latencies skew by 0.6 µs. PD_BIAS: 50 nA × 882 Ω = 44 µV. The ch1 window is untouched: its J12 TVS was already there and nothing on ch1 changed (`test_spice_ch1_esd.py` passes). |
+| K1 | No ESD protection on our three reward BNCs (J6 dose, J7 witness, J8 barcode), on PD_K or on LICK_RAW. The BAT54S on WITNESS_IN (and on LICK_IN) steers a strike into +3V3, and the AP2112K cannot sink current. | **Fixed (ruling R46).** The first pass's figures were: an 8 kV contact discharge is 1.2 µC; it would lift +3V3 about 0.34 V; and the BAT54S would see about 19 A. Each line now has a clamp at its connector, cited in `datasheet-params.toml` with a sha256. **J6 dose:** a CDSOD323-T08LC, VWM 8 V, above the 5.25 V the buffer can reach; it clamps 13.4 V at 1 A. **J7 witness, J8 barcode, PD_K, PD_BIAS:** a TI ESD321DYAR, VRWM 3.6 V at ≤ 50 nA across temperature, 1.1 pF max, holding voltage 5.1 V (so a strike cannot latch it on), 6.8 V at 16 A TLP. Behind the ESD321, the 100 Ω passes (6.8 − 3.6) V / 100 Ω ≈ 32 mA into the BAT54S, inside its 300 mA IFRM. **FM_5V and LICK_RAW:** a T08LC. LICK_RAW had an ESD321 in fix round 1. Ruling R51 moved it: LICK_RAW (M12 pin 5) and FM_5V (pin 3) share the cable, and a short between them would hold an ESD321 (VBRF 4.5 V min) in breakdown through the polyfuse, at up to about 0.7 W in a SOD-523. The T08LC (VWM 8 V) stays off at 5 V. The lick front end itself tolerates 5 V on LICK_RAW (`test_the_lick_front_end_tolerates_5v_on_lick_raw`): see §8 for what the short costs +3V3. **PD_K behind 1 kΩ (ruling R49):** with no series resistor, the OPA376's −IN diode conducts from about V+ + 0.5 V, below the ESD321's VBRF, and took roughly 0.6–1.5 A of an 8 kV strike, against a 10 mA absolute maximum (SBOS406G §6.1). The 1 kΩ from `PD_K` to −IN (Rf and Cf on the −IN side) bounds it. At the IEC 8 kV first peak with its +15 %, the ESD321 clamps at about 9.2 V positive and 8.4 V negative (16 A TLP figures carried up the published RDYN). That gives 5.4 mA powered, 8.7 mA unpowered and 7.9 mA negative (`test_the_series_resistor_bounds_the_in_minus_current_at_the_clamp`). **SPICE with the clamps' capacitance and leakage:** dose bounded 0.612 mA, with a 32 µA hot TVS leakage (ASSUMED: Bourns gives 2 µA at 25 °C only, ×16); 0.613 mA without; > 0.5 mA, and even 1 mA of leakage leaves it above. Dose OE-released 0.3 nA (< 10 µA). Witness released HIGH at 66 °C: 2.990 V (−0.5 mV, against VT+ 2.74 V); its LOWs are unchanged (the clamp can only draw the line down). PD loop: 80.9° with the clamps in fix round 1, 49.1° at 25 m. With R49's 1 kΩ it is 121° at 2.3 m and 119° at 25 m. The resistor adds a signal pole of 0.42 µs at 2.3 m and 3.8 µs at 25 m. The edges now come 5.7 µs (2 µA) and 4.3 µs (10 µA) after the light, and 11.6 µs at 25 m, still the same each way. PD_K leakage: 50 nA × 200 kΩ = 10 mV on PD_TIA. If the rig is commissioned with none and run with all of it, the dark side's room to the band falls from 0.275 V to 0.265 V, the lick margin is 0.115 V (≥ 0.1 V; the bench gives 0.160 V with R49), and the two latencies skew by 0.6 µs. PD_BIAS: 50 nA × 882 Ω = 44 µV. The ch1 window is untouched: its J12 TVS was already there and nothing on ch1 changed (`test_spice_ch1_esd.py` passes). |
 | K2 | No USB ESD (J2: USB_DP, USB_DM, VBUS_HOST) | **Fixed (ruling R46).** TI TPD2E2U06DRLR at J2, IO1 on USB_DP and IO2 on USB_DM, GND pin 4: 1.5 pF typical and 1.9 pF max per line, nothing at 12 Mb/s full speed; 0.03 pF line to line; VRWM 5.5 V; 10 nA at 2.5 V; ±25 kV contact (SLLSEG9C §6.2, §6.5). The netlist walk treats its two lines as separate clamps to GND, not as one node. For VBUS_HOST, see UC-002. |
 | K3 | The ADS1220 Kelvin reference (REFP0/REFN0 routed from the load-cell connector's EXC pins) exists only as a note | **Deferred to Task 13.** Task 13 adds a net-tie, or a DRC rule area, so that DRC enforces it rather than a note. |
 | K4 | The CDC6C footprint is a stand-in (`Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm` for TI's DLE land pattern) | **Deferred to Task 13.** Compare the pads with SNAS843D's DLE land pattern, or draw a footprint from it. The pin order (1 OE, 2 GND, 3 OUT, 4 VDD) already matches (`cdc6c_8m192.pins`). |
@@ -220,21 +235,22 @@ the root schematic. They assert:
 
 ## 8. Open items for the controller
 
-K1, K2 and O1 were closed in fix round 1. What remains for a circuit decision:
+K1, K2 and O1 were closed in fix round 1. Fix round 2 closed the PD_K strike current (R49) and
+placed the camera's common-mode strike with Task 13 (R50). Left:
 
-1. **The camera input against a common-mode strike.** The T24LC takes a strike between
-   CAM_IN_P and CAM_IN_N. A strike on both conductors at once, against carrier GND, meets
-   only the TLP291's barrier: 3750 Vrms guaranteed (5.3 kV peak), below an 8 kV contact
-   discharge. A clamp to carrier GND would end the isolation that R22 and R26 chose. Options:
-   accept it (the camera's lead is short and inside the rig); a part with a higher rated
-   barrier; or a Y-capacitor or spark gap from the camera's return to chassis at Task 13.
-2. **PD_K has no series resistor before the OPA376's IN−.** The ESD321 clamps 6.8 V at 16 A
-   TLP. The OPA376's input diodes conduct to the rails from 0.5 V beyond them, and SBOS406G
-   (§6.1 note 2, §7.3.5) limits input current to 10 mA. Part of the strike that the ESD321 is
-   still clamping goes into IN−. PD_K's 0.4 nF of cable and connector slows the edge, but
-   nothing bounds that share. A series resistor inside the loop (Figure 24) would bound it,
-   but it adds noise and phase. That is a topology decision, and it needs the loop re-run.
-   PD_BIAS is the same, but its 1 µF to GND holds the pin.
+1. **Task 13 requirement (R50): the camera's spark gaps.** About 0.2 mm, CAM_IN_P and
+   CAM_IN_N each to carrier GND, at J11, mask open. Without them, a common-mode 8 kV strike puts
+   about 7.8 kV across the TLP291, above its 6000 Vpk VTR, and the breakdown point is
+   undesigned. Not a netlist item: Task 13's layout review must check that they exist.
+2. **A short from FM_5V to LICK_RAW in the M12 cable back-feeds +3V3.** The front end
+   survives it. The 10 kΩ pull-up passes 0.2 mA. The 100 Ω and the BAT54S's upper diode pass
+   ≤ 20 mA (5.25 V taken, the diode drop at 0), under its 200 mA IO. LICK_IN stays within 0.5 V
+   of +3V3, well inside the SN74LVC1G17's 5.5 V input. But that ≤ 20 mA goes into +3V3, and
+   the AP2112K cannot sink. Whether the rail holds depends on the carrier's own +3V3 load,
+   which no cited figure bounds. This is the same mechanism as the first pass's K1 figure, now
+   as a steady fault rather than a strike. Possible remedies: a larger series resistor (the
+   lick edge is slow), or a clamp to GND on LICK_IN in place of the diode to +3V3. That is a
+   circuit decision.
 3. **The ESD321's pad 1 at layout.** Every clamp is drawn with KiCad's two-pin `Device:D_TVS`,
    whose pins are numbered, not polarised. The ESD321's pin 1 is GND and pin 2 is IO
    (`esd321.pins_dya`, Table 4-2). Task 13 must check the SOD-523 footprint's pad 1 against it.
