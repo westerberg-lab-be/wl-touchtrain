@@ -357,7 +357,7 @@ It runs `wl-xsync record`, **unforked**, with its session endpoint. Pi 5 rather 
 | 22 | `rwd_cmd` | bridge MCU (copy of the dose drive) | reward commanded |
 | 23 | `rwd_dlvr` | wl-juicer witness, through the front end | reward delivered; 10 kΩ pull-up to 3.3 V |
 | 24 | **`lick`** (needs naming; slot today named `stim_trig`) | IR lick sensor, conditioned | |
-| 25 | **`scale_drdy`** (needs naming; slot today named `acc_trig`) | ADC data-ready, via MCU | one edge per scale sample (§9.3) |
+| 25 | **`scale_drdy`** (needs naming; slot today named `acc_trig`) | ADC data-ready, wired directly (also to the MCU) | one edge per scale sample (§9.3) |
 | 27 | `cam_frame_beh` | face camera exposure output, opto-isolated | |
 | 18, 19, 21, 26 | spare | | |
 
@@ -554,9 +554,12 @@ Gravimetric calibration happens in the installed tubing, per fluid.
 - After every session **staff** flush the line using wl-juicer's own PRIME/PURGE buttons (DPZ
   practice of a hot-water flush), so the buttons must be reachable at the back box. The host
   does **not** flush by sending dose pulses: those would be witnessed doses on the record.
-  Whether hot water is acceptable through wl-juicer's pump tube and head is an **ask** of
-  wl-juicer (§14). wl-juicer's own 5–10 mL PRIME before each session also applies. [call]
-- Tubing is changed on a schedule: two weeks to start, as XBI does.
+  **Flush water ≤ 45 °C** (wl-juicer, 2026-12-06): the PharMed tube is rated to 135 °C, but the
+  pump head is not yet chosen, the PE line has no documented rating, and the ABD05 air sensor,
+  when fitted, is rated +5 to +45 °C. Hotter flushing waits on wl-juicer choosing a head and line
+  with documented ratings, which it now carries as a requirement. A flush reads as "not armed"
+  on the witness, never as doses. Tubes are replaced on wl-juicer's revolution count (`revs=`),
+  not on a calendar. wl-juicer's own 5–10 mL PRIME before each session also applies. [call]
 - The drip tray and catch cup are removable without tools.
 
 ---
@@ -657,7 +660,7 @@ its DIO "Hardware" form (which owns the USB port and logs send times), and Appen
 | wl-xcon (lead) | The multi-animal session/welfare design (D6) | PI + `xcon` |
 | wl-juicer | **Counterpart note**: this carrier meets §2.3's asks (inbound front end and 10 kΩ pull-up on the witness) and §2.1's drive (5 V, 100 Ω, LOW through boot) | owed by this repo |
 | wl-juicer | Mass module build (D14 depends on it); status connector choice (its Task 10) | dependency |
-| wl-juicer | Is a hot-water flush through the pump tube and head acceptable, and at what temperature? (§9.4) | ask |
+| wl-juicer | ~~Hot-water flush?~~ Answered 2026-12-06: ≤ 45 °C until a head and line with ratings are chosen (§9.4) | answered |
 | wl-works | Readings (`state`, reservoir drop, drip catch, light state) and the evidence of §9 for the queued brainstorm; Appendix C content via wl-xcon | owed / ask |
 | wl-stack | `hosts.yaml` entries `wl-kiosk-host0` (Fedora 44) and `wl-kiosk-sync0` (Pi OS); roles `host`, `sync` confirmed | ask |
 | this repo | `wl.yaml`: `runs_on: [kiosk/host, kiosk/sync]`, `builds_on: [dws]`, `third_party` (KiCad ≥10, ngspice, arm-none-eabi-gcc, CadQuery, onnxruntime…), `requires: [wl-sync/wl-xsync]`, `lifecycle` past `scaffolded`; then `wl-check` | owed |
