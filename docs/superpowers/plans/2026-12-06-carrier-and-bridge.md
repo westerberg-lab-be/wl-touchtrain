@@ -399,8 +399,8 @@ git commit -m "The wl-xcon interface note, protocol v1, with conformance vectors
   - `light_for(session: bool, hb_ok: bool, recorder_ok: bool, witness_fault: bool) -> LightPattern`.
   - Constants:
     `HEARTBEAT_TIMEOUT_US = 1_000_000`, `DOSE_HIGH_US = 10_000`, `DOSE_LOW_MIN_US = 50_000`,
-    `DOSE_QUEUE = 15`, `RECORDER_TIMEOUT_US = 2_500_000`, `WITNESS_FAULT_US = 1_000_000`.
-    The last is wl-juicer's T_fault at its largest preset, 4 revolutions: 800 ms + 200 ms.
+    `DOSE_QUEUE = 15`, `RECORDER_TIMEOUT_US = 2_500_000`, `WITNESS_FAULT_US = 1_450_000`.
+    The last is wl-juicer's own bound on its largest legal T_fault plus 50 ms (wl-juicer spec §2.2.1), which covers 4 revolutions at its 300 ms fallback (ruling R13).
 
 - [ ] **Step 1: Write the failing tests**
 
