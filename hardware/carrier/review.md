@@ -236,21 +236,22 @@ the root schematic. They assert:
 ## 8. Open items for the controller
 
 K1, K2 and O1 were closed in fix round 1. Fix round 2 closed the PD_K strike current (R49) and
-placed the camera's common-mode strike with Task 13 (R50). Left:
+placed the camera's common-mode strike with Task 13 (R50). Fix round 3 closed the LICK_RAW
+short (R52). Left:
 
 1. **Task 13 requirement (R50): the camera's spark gaps.** About 0.2 mm, CAM_IN_P and
    CAM_IN_N each to carrier GND, at J11, mask open. Without them, a common-mode 8 kV strike puts
    about 7.8 kV across the TLP291, above its 6000 Vpk VTR, and the breakdown point is
    undesigned. Not a netlist item: Task 13's layout review must check that they exist.
-2. **A short from FM_5V to LICK_RAW in the M12 cable back-feeds +3V3.** The front end
-   survives it. The 10 kΩ pull-up passes 0.2 mA. The 100 Ω and the BAT54S's upper diode pass
-   ≤ 20 mA (5.25 V taken, the diode drop at 0), under its 200 mA IO. LICK_IN stays within 0.5 V
-   of +3V3, well inside the SN74LVC1G17's 5.5 V input. But that ≤ 20 mA goes into +3V3, and
-   the AP2112K cannot sink. Whether the rail holds depends on the carrier's own +3V3 load,
-   which no cited figure bounds. This is the same mechanism as the first pass's K1 figure, now
-   as a steady fault rather than a strike. Possible remedies: a larger series resistor (the
-   lick edge is slow), or a clamp to GND on LICK_IN in place of the diode to +3V3. That is a
-   circuit decision.
+2. **A short from FM_5V to LICK_RAW in the M12 cable. Fixed (ruling R52).** LICK_RAW's series
+   resistor is now 1 kΩ (was 100 Ω). The short back-feeds at most (5.25 − 3.25) V / 1 kΩ =
+   2.0 mA through the BAT54S, with the diode drop taken as 0 (about 1.7 mA at 0.3 V), plus
+   0.2 mA through the 10 kΩ pull-up: ≤ 2.2 mA into +3V3, against about 20 mA at 100 Ω. LICK_IN
+   stays within 0.32 V of +3V3 (DS11005, VF at 1 mA), inside the SN74LVC1G17's 5.5 V input.
+   The lick edge is unaffected. 1 kΩ × 27.5 pF (the buffer's CI 4.5 pF typical, the BAT54S at
+   2 × 10 pF max, 3 pF of trace assumed) is 28 ns, against a beam break of milliseconds. The
+   LOW moves 7 mV (7 µA of leakage). A strike that the T08LC clamps at 13.4 V puts ≤ 10 mA into
+   the BAT54S (`test_the_lick_series_resistor_leaves_the_edge_and_the_low_alone`).
 3. **The ESD321's pad 1 at layout.** Every clamp is drawn with KiCad's two-pin `Device:D_TVS`,
    whose pins are numbered, not polarised. The ESD321's pin 1 is GND and pin 2 is IO
    (`esd321.pins_dya`, Table 4-2). Task 13 must check the SOD-523 footprint's pad 1 against it.

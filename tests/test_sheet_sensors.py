@@ -280,13 +280,14 @@ def test_pd_comp_is_the_comparator_output_its_feedback_and_pi_gpio20_only(nl, re
 
 # --- the lick front end --------------------------------------------------------------------
 
-def test_lick_front_end_pullup_100_ohm_bat54s_schmitt(nl, refs, pi):
+def test_lick_front_end_pullup_1k_bat54s_schmitt(nl, refs, pi):
     """part-selection s9.1: the open collector is pulled up on the carrier with 10 kOhm to
-    +3V3, then 100 Ohm -> BAT54S -> 74LVC1G17 -> LICK. The 5 V never reaches the signal."""
+    +3V3, then 1 kOhm (ruling R52; was 100 Ohm) -> BAT54S -> 74LVC1G17 -> LICK. The 5 V never
+    reaches the signal."""
     (rpu,) = two_pin_between(nl, "+3V3", "LICK_RAW")
     assert value_si(nl.comps[rpu][0]) == P["adafruit_breakbeam"]["pullup_suggested_kohm"] * 1e3
     (rs,) = two_pin_between(nl, "LICK_RAW", "LICK_IN")
-    assert value_si(nl.comps[rs][0]) == D["lick_series_ohm"]
+    assert value_si(nl.comps[rs][0]) == D["lick_series_ohm"] == 1000.0
     assert {r for r, _ in nl.nets["LICK_RAW"]} == {refs["FRONT"], rpu, rs, refs["LICK_TVS"]}
     d = refs["LICK_CLAMP"]
     assert nl.comps[d] == ("BAT54S-7-F", "Diode:BAT54S")
@@ -367,20 +368,42 @@ def test_the_m12_lines_have_a_t08lc_to_gnd(nl, refs, net, key):
 
 
 def test_the_lick_front_end_tolerates_5v_on_lick_raw(nl, refs):
-    """R51: a short from FM_5V (5.25 V taken) to LICK_RAW. The pull-up passes 0.2 mA back
-    into +3V3. The 100 Ohm and the BAT54S's upper diode hold LICK_IN within 0.5 V of +3V3
-    (DS11005 VF <= 500 mV at 30 mA), at <= 20 mA (the drop taken as 0), under its 200 mA IO.
-    The SN74LVC1G17's input takes 5.5 V at any VCC (SCES351Y s5.3), so even LICK_RAW itself
-    would be in range. What it costs: those <= 20 mA go into +3V3 (review.md)."""
+    """R51, R52: a short from FM_5V (5.25 V taken) to LICK_RAW. The pull-up passes 0.2 mA
+    back into +3V3. The 1 kOhm and the BAT54S's upper diode pass <= (5.25 - 3.25) / 1k =
+    2.0 mA (the diode drop taken as 0; ~1.7 mA at a 0.3 V drop) and hold LICK_IN within 0.32 V
+    of +3V3 (DS11005 VF <= 320 mV at 1 mA). The SN74LVC1G17's input takes 5.5 V at any VCC
+    (SCES351Y s5.3), so even LICK_RAW itself would be in range. All the short costs +3V3 is
+    <= 2.2 mA of back-feed, which the AP2112K cannot sink: at 100 Ohm it was ~20 mA."""
     v5, v33 = 5.25, 3.3 * 0.985
     (rpu,) = two_pin_between(nl, "+3V3", "LICK_RAW")
     (rs,) = two_pin_between(nl, "LICK_RAW", "LICK_IN")
     i_pu = (v5 - v33) / value_si(nl.comps[rpu][0])
     i_d = (v5 - v33) / value_si(nl.comps[rs][0])
     assert i_pu < 0.25e-3
-    assert i_d < 20.0e-3 < P["bat54s"]["io_ma"] * 1e-3
-    assert 3.3 * 1.015 + P["bat54s"]["vf_max_mv_30ma"] * 1e-3 < P["sn74lvc1g17"]["vi_max_v"]
+    assert i_d == pytest.approx(2.0e-3, abs=0.01e-3)
+    assert i_d < P["bat54s"]["io_ma"] * 1e-3
+    assert i_pu + i_d < 2.25e-3                      # the whole back-feed into +3V3
+    assert (v5 - v33 - 0.3) / value_si(nl.comps[rs][0]) == pytest.approx(1.7e-3, abs=0.01e-3)
+    assert 3.3 * 1.015 + P["bat54s"]["vf_max_mv_1ma"] * 1e-3 < P["sn74lvc1g17"]["vi_max_v"]
     assert v5 < P["sn74lvc1g17"]["vi_max_v"]
+
+
+def test_the_lick_series_resistor_leaves_the_edge_and_the_low_alone(nl):
+    """R52: the 1 kOhm into LICK_IN's capacitance, the buffer's CI 4.5 pF (SCES351Y s5.5,
+    typical: no maximum is given), the BAT54S's two diodes at 10 pF max each (DS11005 CT, VR 1 V)
+    and 3 pF of trace (ASSUMED), is 1 kOhm x 27.5 pF = 28 ns, against a beam break that
+    lasts milliseconds (and the 10 kOhm pull-up's own rise into the M12 cable, slower than
+    that). The LOW: the buffer's II 5 uA and the BAT54S's IR 2 uA through 1 kOhm, 7 mV, against
+    VT- min 0.89 V. A strike the T08LC clamps at 13.4 V (1 A) puts <= 10 mA into the BAT54S."""
+    (rs,) = two_pin_between(nl, "LICK_RAW", "LICK_IN")
+    r = value_si(nl.comps[rs][0])
+    c = (P["sn74lvc1g17"]["ci_typ_pf"] + 2 * P["bat54s"]["ct_pf"] + D["lick_in_trace_pf"]) * 1e-12
+    assert r * c == pytest.approx(27.5e-9, abs=0.1e-9)
+    assert r * c < 1e-6
+    drop = (P["sn74lvc1g17"]["ii_max_ua"] + P["bat54s"]["ir_max_ua_25v"]) * 1e-6 * r
+    assert drop < 0.01 < P["sn74lvc1g17"]["vt_neg_min_v_3v"]
+    i_strike = (P["cdsod323_t08lc"]["vc_max_v_1a"] - 3.3 * 1.015 - 0.25) / r
+    assert i_strike < 10.5e-3 < P["bat54s"]["ifrm_ma"] * 1e-3
 
 
 def test_camera_series_resistor_is_rated_for_24v(refs):

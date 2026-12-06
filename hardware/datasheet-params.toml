@@ -251,6 +251,7 @@ lifecycle = "Active (DigiKey)"
 vcc_min_v = 1.65                 # s5.3
 vcc_max_v = 5.5
 vi_max_v = 5.5                   # s5.3, any VCC
+ci_typ_pf = 4.5                  # s5.5, CI, VI = VCC or GND, VCC 3.3 V (typical; no max given)
 vt_pos_min_v_3v = 1.48           # s5.5, VCC 3 V
 vt_pos_max_v_3v = 1.92
 vt_pos_max_v_4v5 = 2.74          # s5.5, VCC 4.5 V (upper bound used for a 3.3 V +-10 % rail)
@@ -284,7 +285,7 @@ vf_max_mv_10ma = 400.0
 vf_max_mv_30ma = 500.0
 vf_max_mv_100ma = 800.0
 ir_max_ua_25v = 2.0
-ct_pf = 10.0
+ct_pf = 10.0                     # Electrical Characteristics, Total Capacitance, max, VR 1 V, 1 MHz (per diode)
 ir_typ_ua_25v_25c = 0.22         # Figure 2 Typical Reverse Characteristics, read at VR 25 V (typical)
 ir_typ_ua_25v_75c = 5.5          # Figure 2, TA 75 C, VR 25 V (typical)
 pins_sot23_bat54 = { A = 1, NC = 2, K = 3 }    # p.1 SOT23 (Standard) top-view drawings: BAT54 single, anode on pin 1, cathode on pin 3
@@ -847,7 +848,8 @@ fm_5v_load_ma = 40.0               # R41: lick emitter 20 mA (adafruit_breakbeam
 pd_ripple_frac = 0.05              # s16 ASSUMPTION: backlight PWM ripple on the photocurrent, +-5 % (panel unknown)
 pd_ripple_hz = 5000.0              # s16 ASSUMPTION: its frequency
 pd_ripple_hz_low = 1000.0          # R40 ASSUMPTION: a slower PWM (with tau 4.4 us the TIA passes both unfiltered)
-lick_series_ohm = 100.0            # s9.1, spec s6.3: 100 Ohm -> BAT54S -> buffer
+lick_series_ohm = 1000.0           # R52 (was 100, s9.1, spec s6.3): a FM_5V-to-LICK_RAW short back-feeds <= (5.25 - 3.25)/1k = 2.0 mA into +3V3, not ~20 mA; tau 1k x 27.5 pF = 28 ns
+lick_in_trace_pf = 3.0             # R52 ASSUMPTION: LICK_IN copper, for the 1 kOhm time constant
 # Task 11, scales sheet (part-selection s16).
 loadcell_pins = { EXC_P = 1, EXC_N = 2, SIG_P = 3, SIG_N = 4, SHIELD = 5 }  # [call]; Tedea 1004 green, black, red, white, spiral shield (tedea_1004.wiring)
 lc_rf_ohm = 1000.0                 # s16 [call]: RF1, RF2 of SBAS501D Figure 9-11

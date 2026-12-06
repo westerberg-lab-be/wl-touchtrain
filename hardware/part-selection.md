@@ -628,7 +628,7 @@ datasheet exists.
 | Range | 25 cm (3 mm), 50 cm (5 mm) |
 
 **Front end:** emitter and receiver powered from +5 V over the front-module cable. The receiver's
-output is pulled up on the carrier with 10 kΩ to **+3V3**, then 100 Ω → BAT54S → 74LVC1G17 →
+output is pulled up on the carrier with 10 kΩ to **+3V3**, then 1 kΩ (ruling R52; 100 Ω before it) → BAT54S → 74LVC1G17 →
 `LICK`. The open collector never needs 5 V on the signal line.
 
 **UNVERIFIED:**
@@ -1072,7 +1072,7 @@ citations next to the parts.
 | `PD_BIAS` | 7.5 kΩ / 1 kΩ from +3V3, 1 µF: 0.388 V [call] | `design.pd_bias_*`; below |
 | Comparator | TLV3201AIDBVR on +3V3, R1 10 kΩ, R2 220 kΩ: 150 mV band [call] | §8.3; SBOS561C §8.1.2.2 Eq. 4–6; `design.pd_hys_*` |
 | Threshold | 8.2 kΩ + 10 kΩ trimmer + 3.3 kΩ, 100 nF on the wiper [call] | `design.pd_vth_*`; trimmer Bourns 3314J class, **no datasheet opened** |
-| Lick | 10 kΩ to +3V3, 100 Ω, BAT54S-7-F, SN74LVC1G17 | §9.1; `adafruit_breakbeam.pullup_suggested_kohm`, `design.lick_series_ohm` |
+| Lick | 10 kΩ to +3V3, 1 kΩ (R52: a FM_5V short back-feeds ≤ 2.2 mA; 28 ns into LICK_IN), BAT54S-7-F, SN74LVC1G17 | §9.1; `adafruit_breakbeam.pullup_suggested_kohm`, `design.lick_series_ohm` |
 | Camera LED side | 1.0 kΩ 1 % 2512 ≥ 1 W, 4.7 kΩ shunt, BAT54-7-F antiparallel | §9.2; `design.cam_in_*`; DS11005 p.1 (`bat54s.pins_sot23_bat54`) |
 | Camera opto | TLP291(GB-TP,SE on `SOIC-4_4.55x2.6mm_P1.27mm` | §9.2, §15.3; Toshiba 11-3C1 drawing (`tlp291.package`, `tlp291.pins`) |
 | Camera carrier side | 22 kΩ to +3V3, SN74LVC1G17 → `CAM_FRAME` | §9.2; `design.cam_in_pullup_kohm` |

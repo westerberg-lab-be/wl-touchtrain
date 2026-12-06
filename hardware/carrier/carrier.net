@@ -3524,7 +3524,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "b19ac37e-5896-4f0a-ba18-4365b9377e26")
+			(tstamps "093113db-35e2-489c-9b52-12ca661ff826")
 			(units
 				(unit
 					(name "A")
@@ -3578,7 +3578,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "830c81ee-39c4-4708-8a94-6c6b3fb42670")
+			(tstamps "29565e33-b05e-4768-b6fd-3c0b6bf36719")
 			(units
 				(unit
 					(name "A")
@@ -3632,7 +3632,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "9114efc2-c653-4f0e-b90e-9d9c36565f96")
+			(tstamps "310d5fc7-7dfe-4129-9746-5bd849843299")
 			(units
 				(unit
 					(name "A")
@@ -3686,7 +3686,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "a278c3b4-36bd-423e-9c37-0418a3b1cc4b")
+			(tstamps "c51e6b37-6cf4-41e5-bd77-8ab4d42969b2")
 			(units
 				(unit
 					(name "A")
@@ -3740,7 +3740,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "b6466e5e-fa6f-4ce4-a65c-3fde8f17407d")
+			(tstamps "d3ef6f2a-228b-4323-a9f4-ad2ef4cfa0af")
 			(units
 				(unit
 					(name "A")
@@ -3794,7 +3794,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "1b87f5d0-1ade-4643-9663-0b4407957d31")
+			(tstamps "49cb1f10-5069-4c63-aff7-45b9bed370f4")
 			(units
 				(unit
 					(name "A")
@@ -3848,7 +3848,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "30ae3a52-3db2-488e-b61c-3d57729b08aa")
+			(tstamps "81db83ab-0a5a-44bf-bf24-3abc174ca035")
 			(units
 				(unit
 					(name "A")
@@ -3902,7 +3902,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "ddb5be65-fa7b-4855-a485-7b2776d31a61")
+			(tstamps "2e9460b0-5093-4eb2-b6a8-a13eabdaa604")
 			(units
 				(unit
 					(name "A")
@@ -3956,7 +3956,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "d151eda8-3937-49c7-a6b9-875868253627")
+			(tstamps "ac32f16f-6363-433c-a1ec-2942201186e3")
 			(units
 				(unit
 					(name "A")
@@ -4010,7 +4010,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "f0f74b1f-456f-4817-88bc-449465c1d4e9")
+			(tstamps "3550418d-35cc-44c0-9ad0-c17f7953f7c1")
 			(units
 				(unit
 					(name "A")
@@ -4064,7 +4064,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "72e72e32-df72-4ee6-83b7-5de4310cf336")
+			(tstamps "42a3d197-f19f-4867-8f5a-f0e486867cfe")
 			(units
 				(unit
 					(name "A")
@@ -4118,7 +4118,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "2d082d55-f078-43ec-8407-f012fc1adeb9")
+			(tstamps "4f4b2e8f-c145-4a48-89d1-7a8226d451da")
 			(units
 				(unit
 					(name "A")
@@ -4175,7 +4175,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "c3dcd313-1c9e-4862-b98d-5ffdf26c355b")
+			(tstamps "9a0728c2-fa75-4441-92ac-bb52aebae89b")
 			(units
 				(unit
 					(name "A")
@@ -4229,7 +4229,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "1cc8dad1-98be-4516-ac23-c3f11544756f")
+			(tstamps "56b684cc-890d-4b04-b9ab-11e2dc207e14")
 			(units
 				(unit
 					(name "A")
@@ -4286,7 +4286,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "c72e3653-d64b-414d-a36d-d8a9e27b048a")
+			(tstamps "ff2b0280-8eaf-473c-95eb-081c50471b7e")
 			(units
 				(unit
 					(name "A")
@@ -4340,7 +4340,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "06ecfaa2-bbf1-446d-8a37-1570e8a75185")
+			(tstamps "0d01728a-cb6a-426b-95dd-07140ce917f0")
 			(units
 				(unit
 					(name "A")
@@ -4397,7 +4397,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "692bac28-feee-463b-ad21-b3cde4c31ff7")
+			(tstamps "0c9af607-9112-4535-829b-6f13415a54ed")
 			(units
 				(unit
 					(name "A")
@@ -4469,7 +4469,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "47a84961-1b12-4db2-a042-53ada477795f")
+			(tstamps "01519984-a1f9-469d-bd0e-247064ea98d4")
 			(units
 				(unit
 					(name "A")
@@ -4523,7 +4523,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "bcb3a8e2-b215-470f-9c57-6d494101ca70")
+			(tstamps "56a77c35-ba9c-434b-a472-98d9dc7d7dbf")
 			(units
 				(unit
 					(name "A")
@@ -4577,7 +4577,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "f8ba61b7-84ca-4dcd-9a7e-f3c224e40d9f")
+			(tstamps "db40cfff-a258-48e3-9f1b-a22a46553b40")
 			(units
 				(unit
 					(name "A")
@@ -4631,7 +4631,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "75b59850-6413-4191-8d82-2f90d21ef679")
+			(tstamps "c453e9ab-e870-45d5-b375-a62a9459ea5c")
 			(units
 				(unit
 					(name "A")
@@ -4685,7 +4685,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "e3dd6fbd-448b-43ff-bed4-8d1f136d7993")
+			(tstamps "dde92e6c-309c-41b9-af16-9ec304657d1c")
 			(units
 				(unit
 					(name "A")
@@ -4739,7 +4739,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "b1a8659e-5ae8-4aa5-b2f4-a5d1a2b1793c")
+			(tstamps "85bb3128-3719-4832-81dd-fa378cfa367b")
 			(units
 				(unit
 					(name "A")
@@ -4793,7 +4793,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "16694d8b-527e-4723-9f3c-b6452986673a")
+			(tstamps "bb817da1-5dd2-4b1f-b06f-b1cfc0f411bb")
 			(units
 				(unit
 					(name "A")
@@ -4847,7 +4847,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "ce136d1b-3ba4-4ba1-ba21-d7d4e0508797")
+			(tstamps "266e8d17-3df0-4c88-ab2c-b8fca1a9743a")
 			(units
 				(unit
 					(name "A")
@@ -4901,7 +4901,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "c051756e-8e84-4902-9adc-63871003cac1")
+			(tstamps "428adb68-2d60-4928-bb24-3b539b2a0f48")
 			(units
 				(unit
 					(name "A")
@@ -4955,7 +4955,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "edb1989b-8ceb-4a52-ad17-bc86c27c8d3e")
+			(tstamps "8c23b8a0-8fbf-4819-98d5-edd67bc1e429")
 			(units
 				(unit
 					(name "A")
@@ -4972,7 +4972,7 @@
 		)
 		(comp
 			(ref "R46")
-			(value "100")
+			(value "1k")
 			(footprint "Resistor_SMD:R_0603_1608Metric")
 			(fields
 				(field
@@ -5009,7 +5009,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "db3486d4-6a0c-4c07-83b6-66ef43d2701f")
+			(tstamps "f5bcb863-9f06-44f9-b212-107fce6c5cbe")
 			(units
 				(unit
 					(name "A")
@@ -5063,7 +5063,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "8e945f42-cce2-4fb3-809b-600bd0c7f3ac")
+			(tstamps "93b2f330-e92b-4289-833e-be7c15e42f1d")
 			(units
 				(unit
 					(name "A")
@@ -5117,7 +5117,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "b117480c-f30a-4cac-b4de-86e456429f2c")
+			(tstamps "d79a22fb-0223-4987-ab2b-b614d5f35b06")
 			(units
 				(unit
 					(name "A")
@@ -5171,7 +5171,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "470739c3-f362-4c61-b6b3-ed2e374532bd")
+			(tstamps "d2dc5f3d-ee7d-456f-bc7d-75ddb81ea0e6")
 			(units
 				(unit
 					(name "A")
@@ -5225,7 +5225,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "c2eba3a2-8f2f-4575-a1e6-fa09b7c9f5b6")
+			(tstamps "e76f9ab9-0d33-4142-8741-f69840eab316")
 			(units
 				(unit
 					(name "A")
@@ -5282,7 +5282,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "e4ffd18b-b4fd-45cf-9ff9-dbd7137ced38")
+			(tstamps "1f1c1b7c-6c44-4708-8927-de0f9e49fbdd")
 			(units
 				(unit
 					(name "A")
@@ -5341,7 +5341,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "5549e7c1-a38b-4c03-a026-16a9866e8593")
+			(tstamps "3f2bb880-c4d5-4fc4-a731-040b51ed92ca")
 			(units
 				(unit
 					(name "A")
@@ -5404,7 +5404,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "943fbbb5-19b3-4c44-9a0b-3c3ed00dde04")
+			(tstamps "fe95aa0a-b026-455e-a5f3-804239284779")
 			(units
 				(unit
 					(name "A")
@@ -5467,7 +5467,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "aab499c5-f27b-4569-84d0-4a99fbdfa52d")
+			(tstamps "edc0a4ec-2171-40df-ba84-35b3f34dc4e9")
 			(units
 				(unit
 					(name "A")
@@ -5527,7 +5527,7 @@
 				(names "/sensors/")
 				(tstamps "/43a333d1-6b03-46db-8fa2-855fcdb022d0/")
 			)
-			(tstamps "0d50126f-0cda-422a-83e9-934deb3614d4")
+			(tstamps "70902a9e-6eb5-452a-9c78-7571c4796edd")
 			(units
 				(unit
 					(name "A")

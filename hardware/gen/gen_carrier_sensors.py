@@ -74,9 +74,14 @@ tests/test_spice_pd.py).
 
 THE LICK FRONT END (part-selection s9.1, spec s6.3). Adafruit 2168's receiver is an open
 collector: 10 kOhm to +3V3 on the carrier (adafruit_breakbeam.pullup_suggested_kohm) on
-LICK_RAW, 100 Ohm (design.lick_series_ohm) to LICK_IN, BAT54S-7-F (pin 1 anode to GND, pin 2
-cathode to +3V3, pin 3 common on LICK_IN; bat54s.pins_sot23_bat54s), SN74LVC1G17 on +3V3 ->
-LICK -> Pi GPIO24. The 5 V supply never reaches the signal.
+LICK_RAW, 1 kOhm (design.lick_series_ohm; ruling R52, was 100 Ohm) to LICK_IN, BAT54S-7-F (pin 1
+anode to GND, pin 2 cathode to +3V3, pin 3 common on LICK_IN; bat54s.pins_sot23_bat54s),
+SN74LVC1G17 on +3V3 -> LICK -> Pi GPIO24. The 5 V supply never reaches the signal. The 1 kOhm
+into LICK_IN's 27.5 pF (the buffer's CI 4.5 pF typical, the BAT54S's two diodes at 10 pF max
+each, 3 pF of trace ASSUMED) is a 28 ns time constant, against a beam break of milliseconds and
+the 10 kOhm pull-up's own rise into the M12 cable; the buffer's and the clamp's leakage
+(<= 7 uA) drop 7 mV across it. A strike that the T08LC clamps at 13.4 V (1 A) puts at most
+(13.4 - 3.6) V / 1 kOhm = 10 mA into the BAT54S.
 
 THE CAMERA EXPOSURE INPUT (rulings R22, R26; part-selection s9.2). Isolated and driven from
 the camera side. A 2-pole MC 1,5/2-G-3,81 carries only CAM_IN_P (the LED's anode side) and
@@ -109,11 +114,11 @@ gets a clamp at its connector:
     two share the M12 cable, and a short between them would hold an ESD321 (VBRF 4.5 V min)
     in breakdown from FM_5V through the polyfuse, up to ~0.7 W in a SOD-523. The T08LC does
     not conduct at 5 V. 5 V on LICK_RAW is otherwise tolerated: the 10 kOhm pull-up passes
-    0.2 mA back into +3V3; the 100 Ohm and the BAT54S hold LICK_IN at most 0.5 V above +3V3
-    (bat54s.vf_max_mv_30ma), passing <= 20 mA (FM_5V taken at 5.25 V, the diode drop at 0),
-    under its 200 mA io_ma; the SN74LVC1G17 takes 5.5 V at its input at any VCC
-    (sn74lvc1g17.vi_max_v). Those <= 20 mA are sourced into +3V3, which the AP2112K cannot
-    sink: see hardware/carrier/review.md.
+    0.2 mA back into +3V3; the 1 kOhm (ruling R52) and the BAT54S hold LICK_IN at most 0.32 V
+    above +3V3 (bat54s.vf_max_mv_1ma), passing <= 2.0 mA (FM_5V taken at 5.25 V, the rail at
+    3.25 V, the diode drop at 0); the SN74LVC1G17 takes 5.5 V at its input at any VCC
+    (sn74lvc1g17.vi_max_v). So the short back-feeds <= 2.2 mA into +3V3, which the AP2112K
+    cannot sink; at 100 Ohm it was ~20 mA.
   - THE CAMERA (J "CAMERA EXPOSURE IN"): Bourns CDSOD323-T24LC (cdsod323_t24lc), bidirectional,
     VWM 24 V, VBR >= 26.7 V, ACROSS the pair (CAM_IN_P to CAM_IN_N), so the input stays
     floating and the isolation test still holds. It takes a differential strike: behind it
@@ -340,7 +345,7 @@ def build() -> tuple[Sheet, dict]:
         "Comparator: TLV3201, R1 10k from PD_TIA, R2 220k from OUT: 150 mV band (SBOS561C Eq. 6). PD_COMP -> Pi GPIO20.",
         "Threshold: 8.2k + 10k trimmer + 3.3k, wiper on IN-. Set VTH = ((Vdark+Vwhite)/2 + 75 mV) / (1 + 10/220).",
         "Photocurrent at full white ASSUMED 2-50 uA (no screen luminance opened). hardware/spice/pd_comp.cir: one edge each way.",
-        "Lick: LICK_RAW 10k to +3V3 -> 100R -> BAT54S -> SN74LVC1G17 -> LICK (Pi GPIO24). 5 V never on the signal.",
+        "Lick: LICK_RAW 10k to +3V3 -> 1k (R52) -> BAT54S -> SN74LVC1G17 -> LICK (Pi GPIO24). 5 V never on the signal.",
         "Camera (R22, R26): isolated, driven from the camera side, 2.9-24 V. 1k 2512 + 4.7k shunt + BAT54 reverse -> TLP291 GB.",
         "Camera, carrier side: phototransistor to GND, 22k to +3V3 -> SN74LVC1G17 -> CAM_FRAME (Pi GPIO27). Active = LOW.",
         "D_r is a BAT54-7-F (SOT-23: 1 A, 2 NC, 3 K) drawn with KiCad's BAT54W symbol (same numbering).",
