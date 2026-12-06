@@ -13,6 +13,7 @@
 #include "plat_light.h"
 #include "plat_rx.h"
 #include "plat_tx.h"
+#include "plat_vbus.h"
 
 static unsigned failures;
 static unsigned checks;
@@ -1283,6 +1284,84 @@ static void test_r32(void)
     }
 }
 
+/* ---- Ruling R34: VBUS_SENSE gates the D+ pull-up ------------------------------ */
+
+static void test_vbus(void)
+{
+    plat_vbus_t v;
+    const uint32_t D = PLAT_VBUS_DEBOUNCE_US;
+
+    /* From reset: off, and staying off while VBUS is absent. */
+    plat_vbus_init(&v, 1000);
+    CHECK(!v.on, "off from reset");
+    for (uint32_t t = 1000; t < 1000 + 3 * D; t += 37) {
+        CHECK(plat_vbus_step(&v, false, t) == PLAT_VBUS_NONE, "no host: no connect");
+    }
+
+    /* VBUS comes: connect once, exactly when it has held D. */
+    uint32_t t0 = 100000;
+    CHECK(plat_vbus_step(&v, true, t0) == PLAT_VBUS_NONE, "first high sample");
+    CHECK(plat_vbus_step(&v, true, t0 + D - 1) == PLAT_VBUS_NONE, "held D - 1 us: not yet");
+    CHECK(plat_vbus_step(&v, true, t0 + D) == PLAT_VBUS_CONNECT && v.on, "held D: connect");
+    CHECK(plat_vbus_step(&v, true, t0 + 2 * D) == PLAT_VBUS_NONE, "connect is reported once");
+
+    /* Glitches shorter than D change nothing, either way. */
+    uint32_t t = t0 + 3 * D;
+    CHECK(plat_vbus_step(&v, false, t) == PLAT_VBUS_NONE, "dip starts");
+    CHECK(plat_vbus_step(&v, false, t + D - 1) == PLAT_VBUS_NONE, "dip of D - 1 us");
+    CHECK(plat_vbus_step(&v, true, t + D - 1 + 1) == PLAT_VBUS_NONE && v.on, "dip ignored");
+    CHECK(plat_vbus_step(&v, true, t + 3 * D) == PLAT_VBUS_NONE && v.on, "still on");
+
+    /* Chatter restarts the clock: a level counts only after D unbroken. */
+    t += 4 * D;
+    for (unsigned k = 0; k < 21; k++) {     /* low and high in turn, ending high */
+        CHECK(plat_vbus_step(&v, (k & 1u) != 0 ? false : true, t + k * (D / 4)) ==
+                  PLAT_VBUS_NONE,
+              "chatter %u", k);
+    }
+    CHECK(v.on, "chatter: unchanged");
+
+    /* VBUS goes: disconnect once, after D. */
+    t += 40 * D;
+    CHECK(plat_vbus_step(&v, false, t) == PLAT_VBUS_NONE, "VBUS falls");
+    CHECK(plat_vbus_step(&v, false, t + D) == PLAT_VBUS_DISCONNECT && !v.on, "disconnect");
+    CHECK(plat_vbus_step(&v, false, t + 5 * D) == PLAT_VBUS_NONE, "disconnect once");
+
+    /* Across the 32-bit microsecond wrap. */
+    plat_vbus_init(&v, 0xFFFFF000u);
+    CHECK(plat_vbus_step(&v, true, 0xFFFFF000u) == PLAT_VBUS_NONE, "high before the wrap");
+    CHECK(plat_vbus_step(&v, true, 0xFFFFF000u + D - 1) == PLAT_VBUS_NONE, "wrap: not yet");
+    CHECK(plat_vbus_step(&v, true, 0xFFFFF000u + D) == PLAT_VBUS_CONNECT, "wrap: connect");
+
+    /* Randomised: the debounced level is the last level that held D unbroken,
+     * and each change is reported exactly once. */
+    plat_vbus_init(&v, 0);
+    bool level = false, model_on = false;
+    uint32_t since = 0;
+    t = 0;
+    for (unsigned k = 0; k < 200000; k++) {
+        t += 1u + rnd() % 3000u;
+        if (rnd() % 8u == 0) {
+            level = !level;
+        }
+        bool was_raw = v.raw;
+        int a = plat_vbus_step(&v, level, t);
+        if (level != was_raw) {
+            since = t;
+        }
+        int want = PLAT_VBUS_NONE;
+        if (level == was_raw && level != model_on && t - since >= D) {
+            model_on = level;
+            want = level ? PLAT_VBUS_CONNECT : PLAT_VBUS_DISCONNECT;
+        }
+        if (a != want || v.on != model_on) {
+            CHECK(false, "random step %u: got %d want %d", k, a, want);
+            break;
+        }
+    }
+    CHECK(true, "random debounce");
+}
+
 int main(void)
 {
     test_crc();
@@ -1300,6 +1379,7 @@ int main(void)
     test_start_valid_and_reads();
     test_pairing();
     test_r32();
+    test_vbus();
     test_codes();
     test_light();
     printf("%u checks, %u failures\n", checks, failures);

@@ -99,8 +99,22 @@ main loop and a hung or stopped tick both reset the MCU. It pauses while a debug
 
 **USB** (`usb.c`). CDC-ACM, full speed, VID:PID `1209:0001`, product `wl-touchtrain bridge`, and
 the RP2350's unique chip ID as the serial number. A host opening the port (DTR up) starts clean:
-TX is cleared, and so is any half frame. While no host has the port open, frames are dropped and
-counted, not buffered.
+TX and RX are cleared, and so is any half frame. While no host has the port open, frames are
+dropped and counted, not buffered.
+
+*The D+ pull-up follows VBUS (ruling R34).* The bridge is self-powered, so USB 2.0 §7.1.5.1
+forbids pulling D+ up while the host does not power VBUS. `VBUS_SENSE` (GPIO25: `VBUS_HOST`
+through 47 kΩ / 68 kΩ) is an input with its pulls off. The pad's reset pull-down would drag a
+4.40 V VBUS below VIH.
+
+The main loop polls it, debounces it for 10 ms (`plat_vbus.c`), and calls `tud_connect` or
+`tud_disconnect`. D+ stays released from boot until VBUS has held for 10 ms. `tud_init` pulls
+D+ up itself, and `usb_init` releases it microseconds later.
+
+The RP2350's own VBUS DET input (GPIO25 F10, datasheet Table 677) is not used. TinyUSB forces
+the controller's VBUS detect on (`dcd_rp2040.c`, `FORCE_VBUS_DETECT 1`) and sets the pull-up in
+`dcd_connect` whatever VBUS is. This is USB plumbing only. When VBUS goes, the heartbeat stops,
+and the core latches the loss through its own 1 s timeout.
 
 **Host frames** (`plat_rx.c`). The stream is split on `0x00`, one frame to each tick at most, up
 to 8 waiting in a ring. The main loop reads from USB only while the ring has room, so the host is
@@ -180,7 +194,8 @@ Globals, read over SWD (`arm-none-eabi-gdb` or `openocd`, `print <name>`):
 | `tt_adc_start_aborts` | ch1 starts abandoned because a close came mid-start | as many as such closes |
 | `tt_adc_drdy_low_at_start` | ch1 starts that found `ADC_DRDY` low as the counter went on | 0 |
 | `tt_tick_fault` | the tick's timer could not be added | false |
-| `tt_usb_tx_drops` | frames not sent: port closed, or TX full | 0 while the host has the port open |
+| `tt_usb_tx_drops` | frames not sent: port closed, VBUS absent, or TX full | 0 while the host has the port open |
+| `tt_usb_vbus_changes` | debounced `VBUS_SENSE` changes (each a connect or a disconnect) | one per host power-up or power-down |
 
 ## Bench day (plan Task 14)
 
@@ -197,6 +212,13 @@ These paths run only on hardware and are not tested here. Each needs a row in
 4. **USB.** `lsusb` shows `1209:0001` and the product string; the serial is the chip ID; the
    udev rule makes `/dev/wl-touchtrain-bridge`. Then the host round-trip script for the note's
    20 ms answer deadline.
+   - **D+ with the host off (R34).** Power the carrier with the host PC off, or its USB cable
+     unplugged at the host end. Pass: D+ measures at or near 0 V, not pulled up to 3.3 V, and
+     `VBUS_SENSE` reads LOW.
+   - Then power the host. Pass: `VBUS_SENSE` is 2.6–3.1 V, D+ rises at least 10 ms later, and
+     the device enumerates.
+   - Then power the host off. Pass: D+ is released within ~10 ms, and
+     `tt_usb_vbus_changes` has counted both changes.
 5. **Codes.** The plan's code row (wl-xsync capture, flood test); `tt_code_refusals` stays 0.
 6. **Dose.** Scope a `Dose(3)`: three 10 ms pulses ≥ 50 ms apart on `DOSE_MCU`, `DOSE_OE` up
    around them, and `DOSE_OE` falling with the pulse after a close mid-pulse (R24).

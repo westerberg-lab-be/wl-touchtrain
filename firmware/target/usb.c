@@ -8,19 +8,39 @@
  *   speed           full speed; line coding is ignored
  *
  * The udev rule gives /dev/wl-touchtrain-bridge. Only wl-xcon opens it.
+ *
+ * THE D+ PULL-UP FOLLOWS VBUS (ruling R34). The bridge is self-powered, so
+ * USB 2.0 §7.1.5.1 forbids pulling D+ up while the host does not power
+ * VBUS. VBUS_SENSE (GPIO25, VBUS_HOST through 47k/68k) is polled here,
+ * debounced 10 ms (plat_vbus.c), and drives tud_connect/tud_disconnect.
+ * Not the RP2350's own VBUS DET input (GPIO25 has it, function F10 in the
+ * datasheet's §9.4 Table 677): TinyUSB forces the controller's VBUS
+ * detect on (dcd_rp2040.c: FORCE_VBUS_DETECT 1, "won't work if change to
+ * 0"), which overrides that input, and its dcd_connect sets the pull-up
+ * whatever VBUS is. tud_init itself pulls D+ up (dcd_init calls
+ * dcd_connect), so usb_init releases it at once, microseconds later, far
+ * inside a host's 100 ms attach debounce.
  */
 #include "usb.h"
 
 #include <string.h>
 
+#include "hardware/gpio.h"
+#include "hardware/timer.h"
 #include "pico/unique_id.h"
 #include "tusb.h"
+
+#include "pins.h"
+#include "plat_vbus.h"
 
 #define USB_VID 0x1209u
 #define USB_PID 0x0001u
 
 /* Counters for the bench (firmware/README.md): read over SWD. */
 volatile uint32_t tt_usb_tx_drops;      /* frames not sent: port closed or TX full */
+volatile uint32_t tt_usb_vbus_changes;  /* debounced VBUS_SENSE changes, each acted on */
+
+static plat_vbus_t vbus;
 
 enum { ITF_NUM_CDC = 0, ITF_NUM_CDC_DATA, ITF_NUM_TOTAL };
 
@@ -103,7 +123,17 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 void usb_init(void)
 {
     pico_get_unique_board_id_string(serial, sizeof serial);
+
+    /* VBUS_SENSE: an input with no pulls. The pad's reset pull-down (36k
+     * min) against the 47k/68k divider would pull a 4.40 V VBUS from
+     * 2.58 V down to 1.47 V, below VIH. */
+    gpio_init(PIN_VBUS_SENSE);
+    gpio_set_dir(PIN_VBUS_SENSE, GPIO_IN);
+    gpio_disable_pulls(PIN_VBUS_SENSE);
+    plat_vbus_init(&vbus, time_us_32());
+
     tud_init(0);
+    tud_disconnect();                   /* until VBUS has held 10 ms */
 }
 
 static bool was_connected;
@@ -111,6 +141,15 @@ static bool was_connected;
 void usb_poll(plat_splitter_t *sp, plat_rx_ring_t *ring)
 {
     tud_task();
+
+    int v = plat_vbus_step(&vbus, gpio_get(PIN_VBUS_SENSE), time_us_32());
+    if (v == PLAT_VBUS_CONNECT) {
+        tud_connect();
+        tt_usb_vbus_changes++;
+    } else if (v == PLAT_VBUS_DISCONNECT) {
+        tud_disconnect();
+        tt_usb_vbus_changes++;
+    }
 
     /* A host opening the port (DTR up) starts clean: nothing it did not ask
      * for is waiting in TX, nothing sent before the open is waiting in RX,
@@ -137,7 +176,9 @@ void usb_poll(plat_splitter_t *sp, plat_rx_ring_t *ring)
 
 bool usb_send(const uint8_t *frame, size_t n)
 {
-    if (!tud_cdc_connected() || tud_cdc_write_available() < n) {
+    /* With VBUS gone the stack never hears the unplug (VBUS detect is
+     * forced on), so its DTR state can be stale: check VBUS too. */
+    if (!vbus.on || !tud_cdc_connected() || tud_cdc_write_available() < n) {
         tt_usb_tx_drops++;
         return false;
     }

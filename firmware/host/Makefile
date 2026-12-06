@@ -69,8 +69,8 @@ $(BUILD)/bc_tick_san: $(SRC) $(HDR) Makefile bc_tickrun.c | $(BUILD)
 # The platform's pure C: everything in firmware/target/ that does not touch the
 # SDK, built with the core's warnings.
 TARGET  := ../target
-PLAT_SRC := $(TARGET)/plat_rx.c $(TARGET)/plat_tx.c $(TARGET)/plat_adc.c $(TARGET)/plat_light.c
-PLAT_HDR := $(TARGET)/plat_rx.h $(TARGET)/plat_tx.h $(TARGET)/plat_adc.h $(TARGET)/plat_light.h
+PLAT_SRC := $(TARGET)/plat_rx.c $(TARGET)/plat_tx.c $(TARGET)/plat_adc.c $(TARGET)/plat_light.c $(TARGET)/plat_vbus.c
+PLAT_HDR := $(TARGET)/plat_rx.h $(TARGET)/plat_tx.h $(TARGET)/plat_adc.h $(TARGET)/plat_light.h $(TARGET)/plat_vbus.h
 
 plat: $(BUILD)/plat_test $(BUILD)/plat_test_san
 
