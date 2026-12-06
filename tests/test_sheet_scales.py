@@ -308,14 +308,28 @@ def test_tvs_leakage_error_is_the_leakage_times_the_source_resistance():
 # --- ch0: the load cell, ratiometric -------------------------------------------------------
 
 def test_loadcell_connector_excitation_is_the_ads1220_reference(nl, refs):
-    """s4.2: REFP0/REFN0 taken from the bridge's excitation at the connector, AVDD to GND."""
+    """s4.2: REFP0/REFN0 taken from the bridge's excitation at the connector, AVDD to GND.
+
+    Task 13 (review K3, Kelvin): the reference is its own net from the connector's EXC pins,
+    joined to +3V3 and GND only by a net tie at J13. Without the ties the reference would be
+    just another +3V3/GND node and nothing would stop the router from feeding REFP0 off the
+    plane, which puts supply-current drops inside the ratiometric loop."""
     j, lc = refs["LC_J"], refs["LC"]
     assert nl.comps[j][1] == "Connector_Generic:Conn_01x05"
-    assert nl.net_of(j, LCJ["EXC_P"]) == nl.net_of(lc, LC["REFP0"]) == nl.net_of(lc, LC["AVDD"])
-    assert nl.net_of(j, LCJ["EXC_N"]) == nl.net_of(lc, LC["REFN0"]) == "GND"
-    assert nl.net_of(lc, LC["AVDD"]) == "+3V3"
+    assert nl.net_of(j, LCJ["EXC_P"]) == nl.net_of(lc, LC["AVDD"]) == "+3V3"
+    assert nl.net_of(j, LCJ["EXC_N"]) == "GND"
+    assert nl.net_of(lc, LC["REFP0"]) == "LC_REFP"
+    assert nl.net_of(lc, LC["REFN0"]) == "LC_REFN"
+    for tie, (a, b) in (("LC_NT_P", ("+3V3", "LC_REFP")), ("LC_NT_N", ("GND", "LC_REFN"))):
+        nt = refs[tie]
+        assert nl.comps[nt][1] == "Device:NetTie_2"
+        assert {nl.net_of(nt, "1"), nl.net_of(nt, "2")} == {a, b}
+    # Each reference net is the tie, the ADC pin and the filter capacitor: nothing else.
+    for net, pin in (("LC_REFP", "REFP0"), ("LC_REFN", "REFN0")):
+        assert sorted(r for r, _ in nl.nets[net]) == sorted(
+            [refs["LC"], refs["LC_CREF"], refs["LC_NT_P" if net == "LC_REFP" else "LC_NT_N"]])
     assert nl.net_of(j, LCJ["SHIELD"]) == "GND"
-    (cref,) = [c for c in caps_between(nl, "+3V3", "GND") if c == refs["LC_CREF"]]
+    (cref,) = [c for c in caps_between(nl, "LC_REFP", "LC_REFN") if c == refs["LC_CREF"]]
     assert value_si(nl.comps[cref][0]) == pytest.approx(D["lc_cref_uf"] * 1e-6)
 
 

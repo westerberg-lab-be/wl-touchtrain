@@ -34,5 +34,18 @@ def test_fp_lib_table_names_every_footprint_library_a_sheet_uses():
         used |= set(re.findall(r'\(property "Footprint" "([^":]+):', sheet.read_text()))
     for lib in used:
         assert f'(name "{lib}")' in table, lib
+        if lib == "wl-touchtrain":   # Task 13: the carrier's own footprints, in hardware/lib
+            assert (REPO / "hardware" / "lib" / "wl-touchtrain.pretty").is_dir()
+            continue
         assert (Path("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
                 / f"{lib}.pretty").is_dir(), lib
+
+
+def test_fp_lib_table_points_the_custom_footprint_library_at_hardware_lib():
+    # Task 13: PGA2350, the CDC6C's DLE land and the R50 spark gap live in
+    # hardware/lib/wl-touchtrain.pretty, beside the custom symbols.
+    table = gen_carrier.fp_lib_table()
+    assert ('(lib (name "wl-touchtrain") (type "KiCad") '
+            '(uri "${KIPRJMOD}/../lib/wl-touchtrain.pretty")') in table
+    for name in ["PGA2350", "TI_DLE0004A_VSON-4_2.5x3.2mm", "SparkGap_0.2mm"]:
+        assert (REPO / "hardware" / "lib" / "wl-touchtrain.pretty" / f"{name}.kicad_mod").is_file()

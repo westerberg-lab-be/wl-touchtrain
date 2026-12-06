@@ -512,3 +512,18 @@ def test_no_sensor_net_is_an_isolated_label():
                 if v["type"] == "isolated_pin_label" for it in v["items"]]
     for net in SENSOR_NETS:
         assert not any(f"'{net}'" in d for d in isolated), (net, isolated)
+
+
+# --- Task 13: the two 2-pole connectors cannot be swapped (review K6) --------------------------
+
+def test_camera_connector_is_a_different_pitch_from_the_12v_input(refs):
+    """K6: J4 (+12V) and J11 (camera LED) are both 2-pole. J11 is Phoenix MSTBA 2,5/2-G-5,08
+    (1757242), whose plug MSTB 2,5/2-ST-5,08 is 5.08 mm pitch (phoenix-1757019.pdf); the 12 V
+    plug is MC 1,5/2-ST-3,81, 3.81 mm. Neither plug enters the other header."""
+    import gen_carrier_power_light as pl
+    s, refs = g.build()
+    assert g.FP_CAM == ("Connector_Phoenix_MSTB:"
+                        "PhoenixContact_MSTBA_2,5_2-G-5,08_1x02_P5.08mm_Horizontal")
+    assert s.sch.footprints[refs["CAM_J"]] == g.FP_CAM
+    twelve = pl.build()[0].sch.footprints[pl.build()[1]["J12V"]]
+    assert "P3.81mm" in twelve and "P5.08mm" in g.FP_CAM

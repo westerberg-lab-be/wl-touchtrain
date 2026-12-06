@@ -135,7 +135,7 @@ FP_USB = "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"
 FP_SW = "Button_Switch_SMD:SW_SPST_PTS645Sx43SMTR92"
 FP_SWD = "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
 FP_ESD_USB = "Package_TO_SOT_SMD:SOT-553"   # TI DRL (SOT-5X3)
-FP_PGA2350 = ""  # no stock footprint; Task 13 makes one (pad names A1..J10 = pin numbers)
+FP_PGA2350 = "wl-touchtrain:PGA2350"  # Task 13: gen_touchtrain_footprints.py (pads A1..J10 = pin numbers)
 
 # Layout (mm, top-left origin; every value a multiple of 1.27 after GRID()).
 X_U, Y_U = 60.96, 101.6

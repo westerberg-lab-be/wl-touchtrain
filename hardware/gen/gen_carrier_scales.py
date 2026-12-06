@@ -71,17 +71,17 @@ ch1, THE MASS MODULE: TI ADS131M02IPWR (SBAS853A), TSSOP-20 (ads131m02.pins_tsso
     cdc6c_8m192.pins: 1 OE, 2 GND, 3 CLK, 4 VDD). CLK -> ADC_CLK -> CLKIN only. OE tied to +3V3
     ("E" option: active high; Table 8-1). 1 uF bypass (cdc6c_8m192.bypass_uf; s9.3). No series
     termination: the output is 50 Ohm (cdc6c_8m192.rout_ohm) and Figure 8-1 shows none; keep
-    the trace short (Task 13). Footprint: Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm, whose pin
-    order (1 OE, 2 GND, 3 OUT, 4 VDD) matches; its pads against TI's DLE land pattern are
-    Task 13's check.
+    the trace short (Task 13). Footprint: wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm, TI's
+    own land pattern (SNAS843D p.56), which replaced the Abracon ASE stand-in at Task 13 (K4).
 
 ch0, THE LOAD CELL: TI ADS1220IPWR (SBAS501D), TSSOP-16 (ads1220.pins_tssop), ratiometric
 (part-selection s4.2): gain 128, 20 SPS.
   - Connector [call]: MC 1,5/5-G-3,81 (design.loadcell_pins): 1 EXC+ (+3V3; Tedea 1004 green),
     2 EXC- (GND; black), 3 SIG+ (red), 4 SIG- (white), 5 the cable's spiral shield to GND
     (tedea_1004.wiring). Five poles, so it cannot be mistaken for the 4-pole light connector.
-  - Reference: REFP0 on +3V3 (= EXC+), REFN0 on GND (= EXC-), AVDD on +3V3. 100 nF across
-    REFP0-REFN0 (CDIF2 of Figure 9-11, which gives no value; design.lc_cref_uf [call]). The
+  - Reference: REFP0 on LC_REFP, REFN0 on LC_REFN, AVDD on +3V3. Task 13 (Kelvin, K3):
+    LC_REFP and LC_REFN are their own nets, tied to +3V3 (= EXC+) and GND (= EXC-) by net ties
+    that the board places on J13's EXC pads. 100 nF across REFP0-REFN0 (CDIF2 of Figure 9-11, which gives no value; design.lc_cref_uf [call]). The
     two must be routed from the connector's EXC pins (Task 13).
   - Signal: SIG+ -> 1 kOhm -> AIN1, SIG- -> 1 kOhm -> AIN2 (RF1, RF2; design.lc_rf_ohm), 1 uF
     C0G across AIN1-AIN2 (CDIF1; design.lc_cdif_uf), 100 nF C0G from each to GND (CCM1, CCM2;
@@ -112,7 +112,7 @@ CONTRACT_NETS = {"ADC_DRDY", "ADC_SCLK", "ADC_MOSI", "ADC_MISO", "ADC_CS_N", "AD
                  "LC_CS_N", "LC_DRDY"}
 CONSUMED_NETS = {"+3V3", "GND"}
 LOCAL_NETS = {"ADC_CLK", "ADC_CAP", "MASS_BNC", "MASS_R", "MASS_DIV", "MASS_AINP", "MASS_AINN",
-              "LC_SIG_P", "LC_SIG_N", "LC_AINP", "LC_AINN"}
+              "LC_SIG_P", "LC_SIG_N", "LC_AINP", "LC_AINN", "LC_REFP", "LC_REFN"}
 
 D = PARAMS["design"]
 A = PARAMS["ads131m02"]
@@ -128,7 +128,8 @@ FP_C0805 = "Capacitor_SMD:C_0805_2012Metric"
 FP_C1206 = "Capacitor_SMD:C_1206_3216Metric"
 FP_M02 = "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm"
 FP_LC = "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
-FP_OSC = "Oscillator:Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm"
+FP_OSC = "wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm"   # SNAS843D land pattern (Task 13, K4)
+FP_NETTIE = "NetTie:NetTie-2_SMD_Pad0.5mm"
 FP_SOD323 = "Diode_SMD:D_SOD-323"              # Bourns CDSOD323-T08LC
 FP_BNC = "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical"   # Amphenol RF 112404
 FP_LCJ = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_5-G-3.81_1x05_P3.81mm_Horizontal"
@@ -203,7 +204,7 @@ def build() -> tuple[Sheet, dict]:
     x, y = 152.4, Y_LC
     u, pins = s.place("wl-touchtrain", "ADS1220", "U", "ADS1220IPWR", x, y, FP_LC)
     nets = {"SCLK": "ADC_SCLK", "CS": "LC_CS_N", "CLK": "GND", "DGND": "GND", "AVSS": "GND",
-            "AIN3_REFN1": None, "AIN2": "LC_AINN", "REFN0": "GND", "REFP0": "+3V3",
+            "AIN3_REFN1": None, "AIN2": "LC_AINN", "REFN0": "LC_REFN", "REFP0": "LC_REFP",
             "AIN1": "LC_AINP", "AIN0_REFP1": None, "AVDD": "+3V3", "DVDD": "+3V3",
             "DRDY": "LC_DRDY", "DOUT_DRDY": "ADC_MISO", "DIN": "ADC_MOSI"}
     s.wire(u, x, y, pins, {LC[k]: n for k, n in nets.items()})
@@ -212,7 +213,14 @@ def build() -> tuple[Sheet, dict]:
                                   "+3V3", "GND")
     refs["BYPASS"]["LC_DVDD"] = c(s, L["bypass_uf"] * 1e-6, "X7R", 215.9, Y_LC - 38.1,
                                   "+3V3", "GND")
-    refs["LC_CREF"] = c(s, D["lc_cref_uf"] * 1e-6, "X7R", 228.6, Y_LC - 38.1, "+3V3", "GND")
+    refs["LC_CREF"] = c(s, D["lc_cref_uf"] * 1e-6, "X7R", 228.6, Y_LC - 38.1, "LC_REFP",
+                        "LC_REFN")
+    # Kelvin (Task 13, review K3): the reference nets meet +3V3 and GND only at these ties,
+    # which the board places on J13's EXC pads.
+    refs["LC_NT_P"] = s.two_pin("Device", "NetTie_2", "NT", "NetTie_2", 241.3, Y_LC - 38.1,
+                                "+3V3", "LC_REFP", FP_NETTIE)
+    refs["LC_NT_N"] = s.two_pin("Device", "NetTie_2", "NT", "NetTie_2", 254.0, Y_LC - 38.1,
+                                "GND", "LC_REFN", FP_NETTIE)
 
     j, pins = s.place("Connector_Generic", "Conn_01x05", "J", "LOAD CELL (Tedea 1004)",
                       25.4, Y_LC, FP_LCJ)
@@ -239,9 +247,10 @@ def build() -> tuple[Sheet, dict]:
         "ch1 sustained: -7.97 V (SBAS853A s6.1 pin window / 4.98) .. +8 V (the TVS's VWM) at the BNC; outside that is out of scope (R42).",
         "ch1 BNC: CDSOD323-T08LC bidirectional TVS to the shell (VWM 8 V): +-8 kV contact keeps the pins within +-0.24 V.",
         "ADS131M02: AVDD, DVDD 1 uF each; CAP 220 nF; ch0 inputs to AGND; pins 7-10 NC.",
-        "ADS1220 (ch0, load cell, ratiometric): REFP0 = EXC+ = +3V3, REFN0 = EXC- = GND, AIN1/AIN2 (adc.c LC_REG0 MUX 0011b).",
+        "ADS1220 (ch0, load cell, ratiometric): REFP0 = LC_REFP = EXC+, REFN0 = LC_REFN = EXC-, AIN1/AIN2 (adc.c LC_REG0 MUX 0011b).",
+        "Kelvin (Task 13): LC_REFP/LC_REFN join +3V3/GND only at net ties NT on J13's EXC pins; route them from there.",
         "Load cell filter (SBAS501D Fig 9-11): 1k + 1k, 1 uF C0G across, 100 nF C0G each to GND: 76 Hz differential.",
-        "ADS1220: CLK to DGND (internal oscillator); AIN0, AIN3 float; AVDD, DVDD 100 nF each; 100 nF across REFP0-REFN0.",
+        "ADS1220: CLK to DGND (internal oscillator); AIN0, AIN3 float; AVDD, DVDD 100 nF each; 100 nF across LC_REFP-LC_REFN.",
         "Layout (Task 13): REFP0/REFN0 from the connector's EXC pins (Kelvin); MISO <= 10 ns; clock trace short.",
     ], X_NOTE, Y_NOTE)
     return s, refs

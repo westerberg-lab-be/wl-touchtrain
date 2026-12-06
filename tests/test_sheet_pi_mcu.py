@@ -280,3 +280,19 @@ def test_sheet_on_disk_carries_this_generators_labels():
 def test_root_erc_has_no_errors():
     errors = erc_violations("error")
     assert errors == [], [v["description"] for v in errors]
+
+
+# --- Task 13: the PGA2350's footprint ------------------------------------------------------
+
+def test_pga2350_footprint_is_the_generated_pad_ring_and_every_pin_has_a_pad(u):
+    """Task 13 item 8: the stand-in was no footprint at all. Every symbol pin number (A1..J10)
+    must name a pad of wl-touchtrain:PGA2350, and the pad count is the module's 64."""
+    import kicad_pcb
+    assert g.FP_PGA2350 == "wl-touchtrain:PGA2350"
+    pads = kicad_pcb.footprint_pads("wl-touchtrain", "PGA2350")
+    assert len(pads) == 64
+    sym = extract_symbol("wl-touchtrain", "PGA2350")
+    numbers = {p.number for p in unit_pins(sym, "PGA2350", 1).values()}
+    assert numbers <= set(pads), sorted(numbers - set(pads))
+    sheet, _ = g.build()
+    assert sheet.sch.footprints[u] == "wl-touchtrain:PGA2350"

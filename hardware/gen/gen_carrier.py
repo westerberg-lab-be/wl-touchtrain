@@ -45,7 +45,7 @@ FOOTPRINT_LIBS = [
     "Resistor_SMD", "Capacitor_SMD", "Diode_SMD", "Fuse", "Package_TO_SOT_SMD",
     "Connector_USB", "Connector_PinSocket_2.54mm", "Connector_PinHeader_2.54mm",
     "Connector_Phoenix_MC", "Button_Switch_SMD", "Connector_Coaxial",
-    "Package_SO", "Potentiometer_SMD", "Oscillator",
+    "Package_SO", "Potentiometer_SMD", "Connector_Phoenix_MSTB", "NetTie",
 ]
 
 
@@ -55,6 +55,13 @@ def fp_lib_table() -> str:
         f'(uri "${{KICAD10_FOOTPRINT_DIR}}/{n}.pretty") (options "") (descr ""))'
         for n in FOOTPRINT_LIBS
     ]
+    # Task 13: the carrier's own footprints (gen_touchtrain_footprints.py): the PGA2350, the
+    # CDC6C's DLE land (review K4) and the R50 spark gap.
+    rows.append(
+        '\t(lib (name "wl-touchtrain") (type "KiCad") '
+        '(uri "${KIPRJMOD}/../lib/wl-touchtrain.pretty") (options "") '
+        '(descr "wl-touchtrain custom footprints: PGA2350, TI DLE0004A, spark gap"))'
+    )
     return "(fp_lib_table\n\t(version 7)\n" + "\n".join(rows) + "\n)\n"
 
 

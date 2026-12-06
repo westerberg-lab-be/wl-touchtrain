@@ -15,7 +15,8 @@ What this module adds to kicad_sch.py (vendored, not edited here):
   every regeneration. The order is pi_mcu, power_light (Task 9), then the Task 10-11 sheets,
   each of which seeds past everything before it. If an earlier sheet gains a part, the
   sheets after it must be regenerated; Task 12's annotation check catches a miss.
-- ``Sheet``: a thin wrapper that refuses to put two different labels, or a label and a
+- ``Sheet``: (Task 13) writes each part's MPN, Manufacturer and BOM Comments from
+  carrier_parts.PARTS, and a thin wrapper that refuses to put two different labels, or a label and a
   no-connect, on one coordinate. A coincident point silently shorts two nets in this idiom,
   so the generator checks it rather than trusting the layout.
 """
@@ -24,6 +25,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from carrier_parts import props as part_props
 from kicad_sch import (
     Pin, Sch, find_max_refs, find_root_uuid, find_sheet_instance_path, merge_max_refs, pin_pos,
 )
@@ -81,7 +83,10 @@ class Sheet:
     def place(self, lib: str, sym: str, prefix: str, value: str, x: float, y: float,
               footprint: str = "", ref: str | None = None) -> tuple[str, dict[str, Pin]]:
         ref = ref or self.sch.next_ref(prefix)
-        pins = self.sch.place(lib, sym, ref, value, GRID(x), GRID(y), footprint=footprint)
+        # MPN, Manufacturer, BOM Comments from carrier_parts.PARTS (plan Task 13): every part
+        # carries its buying decision, or the generator stops here.
+        pins = self.sch.place(lib, sym, ref, value, GRID(x), GRID(y), footprint=footprint,
+                              extra_props=part_props(lib, sym, value))
         self.unwired |= {(ref, n) for n in pins}
         return ref, pins
 

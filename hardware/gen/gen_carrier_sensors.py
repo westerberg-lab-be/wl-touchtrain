@@ -84,8 +84,9 @@ the 10 kOhm pull-up's own rise into the M12 cable; the buffer's and the clamp's 
 (13.4 - 3.6) V / 1 kOhm = 10 mA into the BAT54S.
 
 THE CAMERA EXPOSURE INPUT (rulings R22, R26; part-selection s9.2). Isolated and driven from
-the camera side. A 2-pole MC 1,5/2-G-3,81 carries only CAM_IN_P (the LED's anode side) and
-CAM_IN_N (its cathode). LED side: R_s 1.0 kOhm 1 %, 2512, >= 1 W (design.cam_in_rs_ohm;
+the camera side. A 2-pole Phoenix MSTBA 2,5/2-G-5,08 (Task 13, review K6: 5.08 mm, so the
+12 V input's 3.81 mm MC plug cannot be pushed onto it) carries only CAM_IN_P (the LED's anode
+side) and CAM_IN_N (its cathode). LED side: R_s 1.0 kOhm 1 %, 2512, >= 1 W (design.cam_in_rs_ohm;
 0.53 W at 24 V) CAM_IN_P -> CAM_LED_A; R_sh 4.7 kOhm across the LED (design.cam_in_rsh_ohm);
 D_r a single BAT54 antiparallel to it (anode on CAM_IN_N, cathode on CAM_LED_A). TLP291 rank GB
 (Toshiba 2014-09-22; tlp291.pins: 1 anode, 2 cathode, 3 emitter, 4 collector) on Toshiba's
@@ -191,7 +192,8 @@ FP_TRIM = "Potentiometer_SMD:Potentiometer_Bourns_3314J_Vertical"
 FP_FRONT = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_8-G-3.81_1x08_P3.81mm_Horizontal"
 FP_PD = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_3-G-3.81_1x03_P3.81mm_Horizontal"
 FP_PTC = "Fuse:Fuse_1812_4532Metric"           # Bourns MF-MSMF, 1812
-FP_CAM = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_2-G-3.81_1x02_P3.81mm_Horizontal"
+# Task 13 (review K6): 5.08 mm MSTBA, so the 3.81 mm 12 V plug cannot mate it (phoenix-1757019.pdf)
+FP_CAM = "Connector_Phoenix_MSTB:PhoenixContact_MSTBA_2,5_2-G-5,08_1x02_P5.08mm_Horizontal"
 FP_SOD323 = "Diode_SMD:D_SOD-323"              # Bourns CDSOD323-T08LC, -T24LC
 FP_SOD523 = "Diode_SMD:D_SOD-523"              # TI ESD321DYAR (DYA)
 ESD321 = {k: str(v) for k, v in PARAMS["esd321"]["pins_dya"].items()}
