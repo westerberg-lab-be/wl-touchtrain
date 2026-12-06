@@ -1,0 +1,699 @@
+# Part selection: the carrier board
+
+Plan Task 4 (`docs/superpowers/plans/2026-12-06-carrier-and-bridge.md`). For each part this
+records the choice, the alternatives and the reason, and every check against an opened primary
+document. The numbers that Tasks 8–11 compute with are in
+[`datasheet-params.toml`](datasheet-params.toml), each with its source.
+
+**Rules this document keeps.**
+
+- A value is written only if it was read in a document that was opened. The document, its
+  revision and the table or figure are cited.
+- A value that could not be sourced is written **UNVERIFIED**, with the reason.
+- A choice made by judgement rather than by a datasheet is marked **[call]**.
+- The PDFs are not committed. They are vendor documents. Local copies were kept, git-ignored,
+  under `.superpowers/sdd/2026-12-06-carrier-and-bridge/datasheets/`, as wl-juicer keeps its own.
+  The SHA-256 of each copy is in `datasheet-params.toml`.
+- Distributor status was read from the DigiKey Product Information API v4 on 2026-12-06. JLCPCB
+  status was read from jlcsearch (the LCSC/JLCPCB parts library). "Basic" and "extended" are
+  JLCPCB's assembly classes. A part jlcsearch did not return is **not found**, which means
+  JLCPCB assembly is UNVERIFIED for it, not that it is unavailable.
+
+---
+
+## 1. The headline finding
+
+**The ADS131M02 fails ch0, the drip-catch load cell. The load cell moves to a TI ADS1220, read
+ratiometrically. The ADS131M02 stays for ch1, the mass module.**
+
+The check is a 50 mg step (one nominal 50 µL dose, spec §9.3) seen at ≥ 5σ between two 1 s
+plateau means. On the chosen cell (Tedea 1004, 0.6 kg, 0.9 mV/V) at 3.3 V excitation, one dose
+is **0.2475 µV**.
+
+| ADC, setting | Noise (source) | σ of a 1 s mean difference | One dose | Verdict |
+|---|---|---|---|---|
+| ADS131M02, gain 4, 250 SPS | 1.56 µVrms (SBAS853A Table 7-1) | 0.140 µV | **1.77σ** | **fail** |
+| ADS131M02, gain 128, 250 SPS, 2.5 V excitation | 0.42 µVrms (Table 7-1) | 0.0376 µV | 0.1875 µV = **4.99σ** | fail, and not ratiometric |
+| **ADS1220, gain 128, 20 SPS, ratiometric 3.3 V** | 0.09 µVrms (SBAS501D Table 7-1) | 0.0285 µV | **8.7σ** (7.7σ at the cell's minimum 0.8 mV/V) | **pass** |
+
+Why gain 4 is the most the ADS131M02 can use here: at gain ≥ 8 its absolute input range is
+AGND − 1.3 V to AVDD − 1.8 V (SBAS853A §6.3), which is 1.5 V at AVDD = 3.3 V. A bridge excited
+from 3.3 V sits at 1.65 V common-mode. A 2.5 V excitation would bring the common mode to 1.25 V
+and allow gain 128, but it gives 4.99σ, it is not a pass, and the ADS131M02 has no external
+reference input, so the bridge could not be read ratiometrically.
+
+The σ column assumes white noise, so that a mean of *n* samples has σ/√*n*, and two means
+differ by √2 times that. **This is an assumption, not a datasheet value.** Low-frequency (1/f)
+noise would make it optimistic. The bench (plan Task 14) measures it.
+
+**Consequences, for the plan and the controller** (§13 lists them all):
+
+- The `scales` sheet (plan **Task 11**; the brief says "Task 9", but the scales sheet is Task 11
+  in the plan) carries two ADCs on SPI0, with a second chip-select and a second data-ready.
+- `ADC_DRDY` stays the ADS131M02's. It is the sample-index master and still goes to the
+  recorder's `scale_drdy`. The ADS1220's data-ready goes to the MCU only.
+- `Scale.ch0` becomes the latest ADS1220 conversion, held between its 20 SPS updates. This is a
+  change in what ch0 means, not in the frame. The interface note states it (§7). **It needs a
+  controller ruling** (§13).
+
+---
+
+## 2. MCU module: Pimoroni PGA2350 (PIM722)
+
+**Choice:** Pimoroni PGA2350. It carries an RP2350B, 16 MB flash, 8 MB PSRAM, a crystal and a
+3.3 V regulator on a 25.4 × 25.4 mm, 64-pin, 2.54 mm pin-grid module (Pimoroni product page,
+retrieved 2026-12-06). The product page says it carries the "latest A4 stepping". DigiKey:
+Active.
+
+**Alternative:** RP2350B chip-down, the plan's fallback. It costs a QFN-80 and an
+external flash, crystal and regulator for no gain on this board.
+
+**JLCPCB:** not a JLCPCB part. It is hand-fitted or consigned.
+
+### Check 1: GPIO0–38 are on its pins
+
+Source: Pimoroni `pga2350.sch` (schematic dated 2024-08-29, modified 2025-08-13), connector U$1.
+Every GPIO the plan uses is on a pin:
+
+| GPIO | Pad | GPIO | Pad | GPIO | Pad | GPIO | Pad |
+|---|---|---|---|---|---|---|---|
+| 0 | B3 | 10 | F1 | 20 | J4 | 30 | J9 |
+| 1 | A2 | 11 | G2 | 21 | I4 | 31 | I9 |
+| 2 | B1 | 12 | G1 | 22 | J5 | 32 | I10 |
+| 3 | C2 | 13 | H2 | 23 | I5 | 33 | H9 |
+| 4 | C1 | 14 | H1 | 24 | J6 | 34 | H10 |
+| 5 | D2 | 15 | I2 | 25 | I6 | 35 | G9 |
+| 6 | D1 | 16 | I1 | 26 | J7 | 36 | G10 |
+| 7 | E2 | 17 | J2 | 27 | I7 | 37 | F9 |
+| 8 | E1 | 18 | J3 | 28 | J8 | 38 | F10 |
+| 9 | F2 | 19 | I3 | 29 | I8 | | |
+
+GPIO39–46 are also brought out (E9, E10, D9, D10, C9, C10, B10, A9). GPIO47 (B8) is the PSRAM
+chip-select by a cuttable trace (product page). It is not free.
+
+Pimoroni's pinout diagram labels GP32 SPI0 RX, GP33 SPI0 CSn, GP34 SPI0 SCK and GP35 SPI0 TX.
+That agrees with the plan's `ADC_MISO`, `ADC_CS_N`, `ADC_SCLK`, `ADC_MOSI` on 32–35.
+
+### Check 2: power, USB and SWD pins
+
+From the same schematic: VBUS A3, 3V3 B4, 3V3_EN A4, ADC_VREF B5, RUN A5, SWCLK B6, SWDIO B7,
+BOOTSEL A8, USB_DP A6, USB_DM A7.
+
+**GND pads are derived, not printed.** The schematic shows GND as one pin, "A1", with a ×6
+multiplier. The six pads left on the two-deep 10 × 10 ring after every named pad is placed are
+**A1, A10, B2, B9, J1, J10**. That matches the four corner GND labels on the pinout diagram, but
+**Task 8 must confirm all six against the mechanical drawing** before the footprint is made.
+
+Supply: the product page gives VB 3.0–5.5 V and the on-board 3.3 V regulator at 300 mA maximum.
+Its module notes say USB needs VB, GND, U+ and U−, and that 5 V goes to VB only.
+
+### Check 3: 5 V tolerance of inputs
+
+Source: Raspberry Pi *RP2350 Datasheet*, Release 9 (build 2026-11-19, f6dffdf503a8).
+
+- Table 1674 (QFN-80 pin list): **GPIO0–39 are type FT**. GPIO40–47 are analogue-capable and
+  **not** FT. Every GPIO resets with its pull-down enabled.
+- Table 1680: an FT pin tolerates **5.5 V only while IOVDD = 3.3 V**. At IOVDD = 0 V (unpowered)
+  the limit is **3.63 V**. A non-FT pin tolerates IOVDD + 0.5 V.
+- Table 1683: VIH 2.0 V min, VIL 0.8 V max, VOH 2.62 V min, VOL 0.5 V max. The pull-down is
+  36–113 kΩ and the pull-up 32–86 kΩ.
+
+**Design rule from this check:** no 5 V signal reaches an MCU pin through a pull-up or a driver
+that can be powered while the MCU is not. Every 5 V input reaches the MCU through a 3.3 V-powered
+Schmitt buffer (§6). This rule also chooses the dose buffer's polarity (§5). The plan's pins
+(0–38) are all FT, so a fault that does put 5 V on a powered pin is survived.
+
+The RP2350-E9 erratum (pad leakage with the pull-down enabled) applies to stepping A2 only and is
+fixed in A3. The module carries A4.
+
+---
+
+## 3. Load cell: VPG Tedea-Huntleigh 1004, 0.6 kg
+
+**Choice:** Tedea-Huntleigh 1004, 0.6 kg capacity, single-point aluminium cell.
+
+Source: VPG Tedea-Huntleigh document 12002, revision 13-Apr-2015, as served by Totalcomp (VPG's
+own link did not download). Read from its specification table:
+
+| Property | Value |
+|---|---|
+| Capacities offered | 0.3, 0.6, 1.2, 1.5, 3.0 kg |
+| Rated output | 0.9 ± 0.1 mV/V |
+| Zero balance | ± 0.04 mV/V |
+| Temperature effect on zero | 0.004 % R.O./°C (C3/JW) |
+| Temperature effect on output | 0.001–0.002 % applied load/°C |
+| Excitation | 10 V recommended, 15 V maximum |
+| Input / output resistance | 415 ± 20 Ω / 350 ± 3 Ω |
+| Safe / ultimate overload | 150 % / 250 % of R.C. |
+| Compensated range | +5 to +45 °C |
+| Protection | IP66 |
+| Wiring | +In green, −In black, +Out red, −Out white |
+
+**Capacity [call].** 0.6 kg is the largest 1004 capacity that passes the dose check. 1.2 kg
+halves the signal to 0.124 µV and gives 4.3σ. 0.6 kg holds the cup plus up to wl-juicer's 500 g
+daily ceiling of undrunk fluid (mass spec §3.3: 0 → 500 g). The cup's mass is not chosen, so the
+headroom is **UNVERIFIED**. A session in which a monkey drinks nothing and the full day's
+allowance drains to the catch is the case that sets it.
+
+**One dose against the cell:** 0.9 mV/V × 3.3 V × 50 mg / 600 g = **0.2475 µV**. At the rated
+output's minimum, 0.8 mV/V, it is 0.22 µV.
+
+**Excitation at 3.3 V,** not the recommended 10 V. The cell's maximum is 15 V and the datasheet
+sets no minimum. The ADS1220 reference cannot exceed AVDD (§4.2), so ratiometric reading fixes
+the excitation at AVDD. The current is 3.3 V / 415 Ω = **8.0 mA** from the analogue 3.3 V rail.
+
+**Drift is the cell's limit, not the ADC's noise.** Zero drift is 0.004 % × 2.97 mV = 0.119 µV/°C,
+which is **24 mg/°C, about half a dose per degree**. Spec §9.3 reads the drip catch at a
+session's start and end. A temperature change between those readings shows up as mass. The
+ADS1220's own offset drift adds 0.08 µV/°C typ, 0.3 max (SBAS501D §6.5), which is 16 mg/°C typ
+and 61 mg/°C at the maximum. Section 13 lists the mitigations.
+
+**Alternatives.**
+
+- **SparkFun TAL221 100 g.** Its rated output (0.6 ± 0.15 mV/V) was seen only in a search
+  snippet. No datasheet was opened, so it is **UNVERIFIED**. 100 g is too small for the catch.
+- **1004 at 0.3 kg.** It doubles the signal but cannot hold a full day of undrunk fluid.
+
+**Distributor:** DigiKey did not return `1004-00.6-JW00`. Lifecycle is **UNVERIFIED**. This is a
+cell bought from a load-cell distributor, not assembled.
+
+---
+
+## 4. Scale ADCs
+
+### 4.1 ch1, the mass module: TI ADS131M02 (kept)
+
+Source: TI SBAS853A, *ADS131M02*, January 2020, revised April 2021. DigiKey: ADS131M02IPWR
+Active. jlcsearch: **not found**.
+
+**Setting: gain 1, internal 1.2 V reference, OSR 16384, 250 SPS, HR mode, 8.192 MHz CLKIN.**
+
+| Check | Value | Source |
+|---|---|---|
+| Full scale at gain 1 | ±1.2 V | §6.3, VIN = ±VREF/Gain; §6.5 VREF 1.2 V |
+| Reference accuracy, drift | ±0.1 % at 25 °C; 7.5 typ, 20 max ppm/°C | §6.5 |
+| Absolute input at gain 1, 2, 4 | AGND − 1.3 V to AVDD | §6.3 |
+| Input impedance, gain ≤ 4 | 330 kΩ × 4.096 MHz / fMOD (Eq. 4); 300 kΩ typ in §6.5 | §8.3.3, §6.5 |
+| Input bias current, gain 1 | 0.6 µA typ | §6.5 |
+| Data rate | OSR 16384 → 250 SPS at 8.192 MHz HR | Table 8-2 |
+| Noise | 1.90 µVrms at 250 SPS, gain 1 | Table 7-1 |
+| One code | (2.4 / Gain) / 2²⁴ = 1.2 V / 2²³ = 0.143 µV at gain 1 | Eq. 10 |
+| Clip codes | 7FFFFFh and 800000h, 24-bit two's complement | Table 8-10 |
+| CLKIN | 8.192 MHz nominal (0.3–8.4 MHz) in HR mode; duty 40–60 % | §6.3 (fCLKIN, duty cycle) |
+| AVDD, DVDD | 2.7–3.6 V | §6.3 |
+
+**The divider.** ±5 V from the mass module through **82.5 kΩ over 22.1 kΩ** (0.1 % parts,
+[call]). The lower leg is in parallel with the ADC's input impedance:
+
+- with 330 kΩ (Eq. 4 at fMOD 4.096 MHz): 22.1 ∥ 330 = 20.71 kΩ; ratio (82.5 + 20.71) / 20.71 =
+  **4.983**;
+- with the 300 kΩ typical of §6.5: ratio **5.008**;
+- the 100 Ω series resistor moves the ratio by 0.1 %.
+
+So ±5.0 V reaches the pin as about **±1.004 V**. That is inside ±1.2 V full scale with 16 %
+headroom, and above the −1.3 V absolute minimum. The input resistance seen by the module is
+82.5 + 20.71 = **103 kΩ**, which meets "≥ 100 kΩ" (plan Task 11).
+
+**The ratio is a nominal 4.98 and must be measured on each board.** The datasheet gives the
+input impedance as a typical only, with no tolerance, and its two statements differ by 10 %.
+The ratio that decodes ch1 is measured at bring-up against a known voltage (plan Task 14) and
+recorded with the board.
+
+**Resolution:** one dose is 0.49 mV at the module (mass spec §3.3), which is 98 µV at the pin,
+**52 times** the 1.90 µVrms noise. The input bias current through the divider's 17.4 kΩ
+Thevenin resistance gives about 10 µV of offset at the pin. That is a fixed offset, far below
+the module's 50 mV dead band.
+
+**The plan's "100 Ω + clamp" must not be a BAT54S to ground on ch1.** §8.3.1 says the
+ADS131M02's inputs go below AGND by an internal charge pump, so "shunt diodes between the inputs
+and AGND cannot be used to clamp excessive negative input voltages". A clamp to ground would
+clip the mass module's whole negative band (−5 to −0.5 V means "alive but not valid"). The 82.5 kΩ
+upper leg already limits fault current: 24 V gives 0.29 mA, against ±10 mA absolute maximum
+(§6.1). If Task 11 wants a clamp, it goes at the divider tap to AVDD and to a negative rail, not
+to AGND.
+
+**ch0 of the ADS131M02 is unused.** §9.1.1 says unused analogue inputs float or go to AGND. Tie
+them to AGND.
+
+**Why 250 SPS:** it is the lowest rate the part offers (Table 8-2), so it has the lowest noise.
+250 edges/s on `scale_drdy` and 250 frames/s of 21 bytes on USB are both small.
+
+### 4.2 ch0, the load cell: TI ADS1220 (the replacement)
+
+Source: TI SBAS501D, *ADS1220*, revised May 2026. DigiKey: ADS1220IPWR Active. jlcsearch:
+**not found**.
+
+**Setting: gain 128, PGA enabled, 20 SPS, normal mode. REFP0/REFN0 taken from the bridge's
+excitation at the connector (ratiometric). Internal oscillator (CLK pin to DGND).**
+
+| Check | Value | Source |
+|---|---|---|
+| Noise | 0.09 µVrms (0.41 µVpp) at 20 SPS, gain 128 | Table 7-1 (internal 2.048 V reference; §7.1 says input-referred noise "only changes marginally" with an external reference) |
+| Full scale | ±VREF / Gain = ±3.3 / 128 = ±25.8 mV | §9.1.3 |
+| Bridge signal | (0.9 + 0.04) mV/V × 3.3 V ≈ 3.1 mV at capacity plus zero offset | §3 |
+| Reference input | VREF 0.75 V to AVDD − AVSS; REFPx up to AVDD + 0.1 V | §6.3 |
+| Common mode, Eq. 12 | VCM ≥ AVSS + 0.2 + ½ × 128 × 3.1 mV = 0.40 V | §8.3.2 |
+| Common mode, Eq. 13 | VCM ≤ AVDD − 0.2 − 0.198 = 2.90 V | §8.3.2 |
+| Common mode, Eq. 14 | VCM ≥ AVSS + ¼ (AVDD − AVSS) = 0.825 V | §8.3.2 |
+| Bridge common mode | 1.65 V: **inside 0.825–2.90 V** | — |
+| One code | (2 × VREF / Gain) / 2²⁴ (Eq. 15) | §8.5.2 |
+| Clip codes | 7FFFFFh and 800000h | Table 8-6 |
+| Conversion time at 20 SPS | 204768 tCLK = 49.99 ms at 4.096 MHz | Table 8-4 |
+| Internal oscillator | ±2 % (normal mode) | §6.5 |
+| Offset drift | 0.08 µV/°C typ, 0.3 max | §6.5 |
+| Data rates | 20, 45, 90, 175, 330, 600, 1000 SPS (normal) | §6.5 |
+| SCLK period | ≥ 150 ns | §6.6 |
+| SPI | mode 1 only (CPOL 0, CPHA 1); DOUT is high-impedance while CS is high | §8.5.1 |
+| AVDD | 2.3–5.5 V | §6.3 |
+
+**Ratiometric:** one code is a fixed fraction of the excitation, so the excitation's value and
+drift cancel. The bridge ratio is
+
+    ratio (V/V) = code / (128 × 2²³) = code × 9.313 × 10⁻¹⁰
+
+One dose is 7.5 × 10⁻⁸ V/V, which is **about 80 codes nominally**. Grams per code depend on the
+individual cell, so they are calibrated per cell (tare and reference mass), not set here.
+
+**Sharing SPI0 with the ADS131M02 works.** Both use SPI mode 1 (ADS131M02 §8.5.1, ADS1220
+§8.5.1), and both put DOUT in high impedance while their CS is high. The ADS1220 needs SCLK
+≤ 6.67 MHz (150 ns). The ADS131M02 allows a 40 ns period. The firmware sets the rate per
+chip-select.
+
+**Alternatives considered for ch0.**
+
+- **ADS131M02 at gain 128 with a 2.5 V excitation regulator:** 4.99σ, and not ratiometric (§1).
+- **One ADS1220 for both channels:** its inputs cannot go below AVSS − 0.1 V, so ±5 V would need a
+  level-shifting divider. Muxing would halve the rate and change the reference per conversion.
+  That is more new design than a second chip.
+- **ADS1220 with an external 4.096 MHz clock:** better 50/60 Hz rejection at 20 SPS (§6.5 NMRR
+  rows). Not needed for a reading taken at session start and end.
+
+### 4.3 ADC clock: TI CDC6CE008192ADLER, 8.192 MHz (for the ADS131M02)
+
+Source: TI SNAS843D, *CDC6Cx*, December 2024, revised January 2026. DigiKey: Active.
+
+| Check | Value | Source |
+|---|---|---|
+| Frequency | 8.192 MHz is a standard frequency option | §1 and Figure 4-1 |
+| Supply | 1.62–3.63 V | §6.4 |
+| Output | LVCMOS. Pin 1 OE (active high, or NC), 2 GND, 3 CLK, 4 VDD | Table 5-1, Figure 4-1 |
+| Duty cycle | 45–55 %. **Inside** the ADS131M02's 40–60 % | §6.6 |
+| Frequency stability | ±25 ppm (−40 to 105 °C, all effects) | §6.6 |
+| Start-up | < 3 ms | §1 |
+| Package | "DLE" = 3.2 × 2.5 mm VSON; "A" = −40 to 105 °C, normal mode; "R" = reel | Figure 4-1 |
+
+**JLCPCB:** **not found** under this MPN. The LCSC oscillator **C5452654**
+(SX2M8.192M20F30TNN, 2520 package, extended) was found, but LCSC served no datasheet for it, so
+its duty cycle is **UNVERIFIED** and it is not chosen.
+
+---
+
+## 5. Dose buffer: TI SN74AHCT1G126 (OE active high), not the 1G125
+
+Source: TI SCLS380L, *SN74AHCT1G126*, revised March 2024. DigiKey: SN74AHCT1G126DBVR Active.
+jlcsearch: **not found**.
+
+**The polarity decision.** TI writes the power-up rule for each part in its §7.1 Overview:
+
+- 1G126 (SCLS380L): "To ensure the high-impedance state during power up or power down, OE should
+  be tied to GND through a pulldown resistor".
+- 1G125 (SCLS378P, revised March 2024): OE "should be tied to VCC through a pullup resistor".
+
+The buffer runs on 5 V. A 1G125's OE pull-up to 5 V would put 5 V on an MCU pin that may be
+unpowered, where the RP2350's limit is 3.63 V (Table 1680, §2). A 1G126's OE pull-down to ground
+puts nothing on the pin. It also agrees with the RP2350's own reset state, a pull-down on every
+GPIO (Table 1674). **So the default-off pull is a pull-down, and the part is the 1G126.**
+
+**This renames a plan net.** The plan's `DOSE_OE_N` (active low) becomes **`DOSE_OE`**
+(active high). Tasks 6 and 10 and the plan's net table use the old name. The policy's `dose_oe`
+output is already active high (`wl_touchtrain/bridge/policy.py`). See §13.
+
+| Check | Value | Source |
+|---|---|---|
+| VCC | 4.5–5.5 V | SCLS380L §5.3 |
+| VIH, VIL | 2.0 V min, 0.8 V max (TTL levels) | §5.3 |
+| Input range | 0–5.5 V, at any VCC 0–5.5 V | §5.3, §5.5 (II ±1 µA at VCC 0–5.5 V) |
+| **VIH margin** | RP2350 VOH 2.62 V min − 2.0 V = **0.62 V** | RP2350 Table 1683 |
+| VOH | 4.4 V min at −50 µA; 3.8 V min at −8 mA, VCC 4.5 V, −40 to 125 °C | §5.5 |
+| Off-state leakage | IOZ ±2.5 µA | §5.5 |
+| Extra supply current at a 3.4 V input | ΔICC 1.35 mA per input | §5.5 |
+| tpd, A to Y, CL 15 pF | 5.5 ns max at 25 °C; 7 ns max at −40 to 125 °C | §5.6 |
+| Pins (DBV) | 1 OE, 2 A, 3 GND, 4 Y, 5 VCC | §4 |
+
+**LED current into wl-juicer.** wl-juicer's input is 100 Ω → BAT54S clamp → 3.6 kΩ → TLP291
+LED (wl-juicer spec §4.1). The carrier adds its own 100 Ω (plan Task 10). With an LED forward
+voltage of 1.2 V (wl-juicer §4.1's figure):
+
+- at VOH ≈ 4.9 V: (4.9 − 1.2) / 3800 Ω = **0.97 mA**;
+- at the datasheet floor, VOH 4.4 V: **0.84 mA**.
+
+wl-juicer §4.1's 1.03 mA counts only its own 100 Ω. Plan Task 10's SPICE band is 0.9–1.2 mA, and
+**the 4.4 V floor falls below it.** wl-juicer states no minimum current. Its own generator
+(`hardware/gen/gen_juicer_interface.py`) notes that the TLP291 has no guaranteed CTR at 1.03 mA.
+See §13.
+
+**Power-up:** OE pulled down (10 kΩ, [call]); A pulled down; a weak pull-down at the BNC side
+(plan Task 10). With OE low, Y is high-impedance and at most IOZ = 2.5 µA can flow, below Task
+10's 10 µA bound.
+
+---
+
+## 6. Input buffers: TI SN74LVC1G17 (Schmitt), at 3.3 V
+
+Source: TI SCES351Y, *SN74LVC1G17*, revised October 2025. DigiKey: SN74LVC1G17DBVR Active.
+jlcsearch: **not found**.
+
+Used for: `RWD_CMD` (the 5 V dose line, tapped), `WITNESS`, `LICK`, and `BARCODE`'s tap to the
+MCU.
+
+| Check | Value | Source |
+|---|---|---|
+| VCC | 1.65–5.5 V | §5.3 |
+| Input | 0–5.5 V at any VCC; Ioff ±10 µA at 5.5 V for partial power-down | §5.3, §5.5 |
+| VT+ at VCC 3 V | 1.48–1.92 V | §5.5 |
+| VT+ at VCC 4.5 V | 2.19–2.74 V | §5.5 |
+| VT− at VCC 3 V | 0.89–1.2 V | §5.5 |
+| Hysteresis at 3 V | 0.51–0.83 V | §5.5 |
+| VOH at 3 V | 2.4 V min at −16 mA | §5.5 |
+| tpd, CL 15 pF | 4.6 ns max at 3.3 V ± 0.3 V, −40 to 85 °C | §5.6 |
+
+The table gives thresholds at 3 V and 4.5 V, not at 3.3 V. For a 3.3 V ± 10 % supply the safe
+bounds are **VT− ≥ 0.89 V** (the 3 V row's minimum) and **VT+ ≤ 2.74 V** (the 4.5 V row's
+maximum). A 3.3 V pull-up clears 2.74 V. A low from a saturated opto transistor (≈ 0.4 V,
+§7) is 0.49 V below 0.89 V.
+
+The output goes to an MCU or Pi pin at 3.3 V, so no 5 V reaches either (§2's rule). The input
+takes the 5 V dose line directly.
+
+---
+
+## 7. Witness and the 5 V front ends: BAT54S, 100 Ω, 10 kΩ pull-up
+
+Source: Diodes Inc. DS11005, *BAT54/A/C/S*, Rev. 35-2 (© 2026). LCSC **C571351** (extended).
+DigiKey: BAT54S-7-F Active.
+
+| Check | Value | Source |
+|---|---|---|
+| VRRM | 30 V | Maximum Ratings |
+| IFRM / IFSM | 300 mA / 600 mA (< 1 s) | Maximum Ratings |
+| VF max | 240 mV at 0.1 mA; 320 mV at 1 mA; 400 mV at 10 mA; 800 mV at 100 mA | Electrical Characteristics |
+| IR | 2 µA at 25 V | Electrical Characteristics |
+| CT | 10 pF | Electrical Characteristics |
+
+**Witness:** BNC → 100 Ω → BAT54S (to +3V3 and GND) → node with a **10 kΩ pull-up to +3V3**
+→ 74LVC1G17. With nothing connected, the node reads HIGH, which is a fault, as plan Task 10
+wants. When wl-juicer's TLP291 transistor sinks 0.33 mA (3.3 V / 10 kΩ), the node sits at the
+transistor's saturation voltage plus 33 mV across our 100 Ω. The TLP291's VCE(sat) is 0.3 V max
+for the GB rank at IC 0.2 mA, IF 1 mA (Toshiba TLP291 datasheet 2014-09-22). wl-juicer fits rank
+Y. **Its saturation voltage at our 0.33 mA is UNVERIFIED** from that rank's row. wl-juicer's
+generator says its witness driver gives about 4 mA at worst-case 50 % CTR, "an order of magnitude
+over the ~0.5mA a 10k external pull-up would ever need sunk".
+
+**The "never below 2.2 kΩ" floor was not found.** The brief asked to verify "10 kΩ, never below
+2.2 kΩ" against wl-juicer. Its spec §2.3 says the pull-up value is "wl-sync's to choose", citing
+10 kΩ and 1 kΩ precedents. Its interface note to wl-sync (`docs/wl-sync-interface-note.md`)
+says the receiver chooses. No wl-juicer document on `main`, `wl-juicer-build` or `origin/main`
+states 2.2 kΩ. This repository's spec §3.5 carries the floor, but its source is unknown. 10 kΩ
+is kept.
+
+---
+
+## 8. Photodiode chain
+
+### 8.1 Photodiode (front module): Vishay BPW34
+
+Source: Vishay document 81521, Rev. 2.1, 23 August 2011. DigiKey: Active.
+
+| Check | Value |
+|---|---|
+| Reverse light current | 75 µA at 1 klx (illuminant A), VR 5 V |
+| Short-circuit current | 70 µA at 1 klx |
+| Capacitance | 70 pF at 0 V; 25 pF at 3 V |
+| Dark current | 2 nA at 10 V |
+| Spectral range; peak | 430–1100 nm; 900 nm |
+| Rise / fall | 100 ns |
+| Half-angle | ±65° |
+
+**The screen's light at the patch is UNVERIFIED.** The screen is not chosen. The 75 µA figure is
+for illuminant A, whose spectrum is not an LCD's. Task 11 sets the TIA gain (an Rf of about
+20 kΩ gives 1.5 V at 75 µA, as an order) and keeps the threshold on a trimmer, as the brief asks.
+
+**Alternative:** a visible-corrected photodiode (BPW21R class). No datasheet was opened, so it is
+**UNVERIFIED**.
+
+### 8.2 Transimpedance amplifier: TI OPA376
+
+Source: TI SBOS406G, revised December 2015. DigiKey: OPA376AIDBVR Active.
+
+| Check | Value |
+|---|---|
+| VOS | 5 µV typ, 25 µV max |
+| IB | 0.2 pA typ, 10 pA max |
+| Input noise | 7.5 nV/√Hz |
+| GBW | 5.5 MHz |
+| VCM | (V−) − 0.1 V to (V+) + 0.1 V |
+| Output swing | 10 mV typ, 20 mV max from the rails at 10 kΩ |
+| Supply | 2.2–5.5 V; IQ 760 µA typ, 950 max |
+
+It runs on +3V3, so the photodiode works at zero bias and the output stays inside the comparator's
+range. The photodiode's 70 pF plus the front-module cable's capacitance sit at the inverting
+input, so Task 11 sizes a feedback capacitor. **The cable's capacitance is UNVERIFIED** (the cable
+is not chosen).
+
+### 8.3 Comparator: TI TLV3201
+
+Source: TI SBOS561C, March 2012, revised May 2024. LCSC **C105188** (extended). DigiKey:
+TLV3201AIDBVR Active.
+
+| Check | 2.7 V table | 5 V table |
+|---|---|---|
+| VIO | 1 mV typ, 3 mV max | 1 mV typ, 3 mV max |
+| Internal hysteresis | 1.2 mV | 1.2 mV |
+| VCM | (VEE) − 0.2 to (VCC) + 0.2 | same |
+| VOL at 4 mA | 230 / 260 mV | 175 / 190 mV |
+| VOH from rail at 4 mA | 210 / 250 mV | 120 / 140 mV |
+| tPD, 20 mV overdrive | — | 47 / 50 ns |
+| Supply; IQ | 2.7–5.5 V; 40 / 50 µA | same |
+| Output | push-pull | push-pull |
+
+1.2 mV of internal hysteresis is too little for a slow LCD transition. **External positive
+feedback sets the hysteresis**, and Task 11's SPICE (`pd_comp.cir`) proves one clean edge. On
++3V3 the push-pull output drives Pi GPIO20 directly. Pins (DBV): 1 OUT, 2 GND, 3 IN+, 4 IN−,
+5 VCC (Figure 5-1).
+
+---
+
+## 9. Lick sensor and camera
+
+### 9.1 Lick: Adafruit 2168 IR break-beam (5 mm, 50 cm)
+
+Source: Adafruit product pages 2167 (3 mm) and 2168 (5 mm), retrieved 2026-12-06. No numbered
+datasheet exists.
+
+| Check | Value |
+|---|---|
+| Supply | 3.3–5.5 V |
+| Emitter current | 10 mA at 3.3 V, 20 mA at 5 V |
+| Receiver | open collector, sinks up to 100 mA, needs a pull-up (10 kΩ suggested) |
+| Response | < 2 ms |
+| Range | 25 cm (3 mm), 50 cm (5 mm) |
+
+**Front end:** emitter and receiver powered from +5 V over the front-module cable. The receiver's
+output is pulled up on the carrier with 10 kΩ to **+3V3**, then 100 Ω → BAT54S → 74LVC1G17 →
+`LICK`. The open collector never needs 5 V on the signal line.
+
+**UNVERIFIED:**
+
+- the output's polarity (LOW when the beam is broken, or when it is made) was not found in an
+  opened document. It is checked on the bench;
+- the part is **not sealed**. It sits at a spout that is licked and washed (spec §9.4).
+
+**Alternative:** a sealed industrial through-beam sensor (M8 or M12 body, NPN output). None was
+opened. This is the likely replacement if the hobby part fails in the cage.
+
+### 9.2 Camera exposure output: Toshiba TLP291 (GB rank) opto
+
+**The brief's premise does not hold for the Basler ace 2 Basic.** Basler's a2A1920-160ucBAS
+documentation (version 139, released 19 November 2026, document AW001406) lists the M8 6-pin
+I/O connector as:
+
+- pin 1 reserved;
+- pin 2 Line 1, opto-coupled **input**;
+- pin 3 opto ground;
+- pins 4 and 5, Lines 2 and 3, GPIO;
+- pin 6 GPIO ground.
+
+**There is no opto-coupled output.** The exposure signal has to come out on a GPIO line
+configured as an output. The page is marked as a draft of a model that is not yet in series
+production.
+
+**GPIO as an output** (same page):
+
+| Property | Value |
+|---|---|
+| Safe operating range | 3.3–24 VDC |
+| Internal pull-up | ≈ 650 Ω, with open collector |
+| Residual voltage | ≈ 0.4 V at 50 mA, 25 °C |
+| Leakage | < 60 µA |
+| Maximum load current | 50 mA |
+
+**The circuit:** +3V3 → R → TLP291 LED → camera Line 2 (open collector) → camera GPIO ground.
+The opto keeps the camera's ground off the carrier.
+
+- **Input current, 5 mA [call]:** inside the 50 mA maximum and inside the TLP291's 50 mA IF
+  rating. It is the IF at which Toshiba states the CTR ranks.
+- R = (3.3 − 1.25 − 0.4) V / 5 mA = **330 Ω**, using VF 1.25 V typ at 10 mA (Toshiba
+  2014-09-22).
+- **Supply is +3V3, not +5 V.** The internal 650 Ω pull-up's rail is not stated by Basler. If it
+  is 3.3 V, a 5 V LED supply would forward-bias the LED through the pull-up while the output is
+  off. **UNVERIFIED.**
+
+**TLP291** (Toshiba datasheet 2014-09-22; LCSC **C55144**, TLP291(GB-TP,SE, extended; DigiKey
+TLP291(GB,SE Active):
+
+- CTR at IF 5 mA, VCE 5 V: Y 50–150 %, GR 100–300 %, GB 100–400 %;
+- VCE(sat) ≤ 0.3 V (GB) at IC 0.2 mA, IF 1 mA;
+- switching: ton 2 µs, ts 30 µs, toff 60 µs typ at RL 1.9 kΩ, IF 16 mA.
+
+**Its turn-off is slow** for frame timing: tens of µs, longer with a 10 kΩ pull-up. A fixed
+delay is calibratable. A varying one is not. A logic-output opto (TLP2361 class, which wl-juicer
+also considered) is the alternative if the bench shows jitter.
+
+**Alternative camera:** a FLIR Blackfly S has an opto-isolated output. wl-sync's
+`hardware/datasheet-params.toml` (`flir_bfs_gpio`) records 24 V and 25 mA maximum. If the camera
+is a BFS, the opto on the carrier is unnecessary. **The camera is not chosen** (spec §8.2, D15:
+"Basler ace 2 or FLIR BFS class").
+
+---
+
+## 10. Light: Patlite LE-301 (12 V, R/A/G) and three AO3400A
+
+### 10.1 Signal light: Patlite LE, 3 tiers, 12 V AC/DC
+
+Source: Patlite LE series datasheet (PDF dated 2015-12-18 / 2016-02-12) and catalog page 65, as
+served by Wolf Automation.
+
+| Check | Value |
+|---|---|
+| Model code | LE-3**01**…: 3 tiers, "01" = AC/DC 12 V |
+| Signal-line current per tier at 12 V | R and Y 50 mA; G and C 40 mA; B 44 mA |
+| Input | NPN or PNP compatible |
+| Protection | IP54 (pole mount IP23) |
+| Suffix | W = direct mount; FB = built-in flashing and buzzer; none = steady |
+
+The **steady** version is chosen, because the MCU makes the flash patterns (GREEN_SLOW,
+RED_FAST, `light.py`). The largest current is 50 + 50 + 40 = **140 mA**, if all three tiers are on
+at once.
+
+**UNVERIFIED:** the exact order code (LE-301W-RYG?) and its lifecycle. DigiKey did not return it.
+Spec §10 allows ≤ 24 V.
+
+**Rejected:** Patlite LR4. patlite.com lists it at 24 V DC or AC only (LED unit 40 mA typ, 45 mA
+max), with no 12 V model.
+
+### 10.2 Low-side switches: AOS AO3400A
+
+Source: Alpha & Omega AO3400A datasheet, Rev 3.1, July 2023. LCSC **C20917** (**basic**).
+
+| Check | Value |
+|---|---|
+| VDS; VGS | 30 V; ±12 V |
+| ID | 5.7 A |
+| VGS(th) | 0.65 / 1.05 / 1.45 V |
+| RDS(on) | < 48 mΩ at VGS 2.5 V; < 32 mΩ at 4.5 V |
+| Ciss | 630 pF |
+
+The gate is driven from an RP2350 pin: VOH 2.62 V min (Table 1683) is above 2.5 V, the voltage
+at which RDS(on) is guaranteed. At 50 mA the drop is 2.4 mV. Each gate gets a pull-down (plan
+Task 9), so the light is dark through boot.
+
+---
+
+## 11. Connectors
+
+| Use | Part | Checked values | Source | JLCPCB |
+|---|---|---|---|---|
+| Dose out, witness in, barcode out, mass module in | Amphenol RF **112404** BNC, 50 Ω, PCB vertical (×4) | DigiKey Active, 15136 in stock. Land pattern: wl-shook verified it against KiCad `Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical` (`wl-shook/docs/wl-sync-bnc-warning.md`) | Amphenol's drawing **did not download** (the site served HTML): ratings **UNVERIFIED** | C3172567, extended, 57 in stock |
+| Front module | Phoenix Contact **1556854**, SACC-DSIV-M12FS-8CON-L180: M12, 8-pos, A-coded female, rear mount, M12 × 1 with locking nut | Rated 30 V (≥ 12 V), 2 A at 40 °C, IP67, coding A, IEC 61076-2-101, solder pins | Phoenix online-catalog PDF, 11.11.2013 | panel part, not assembled |
+| Camera I/O | Basler M8 6-pin cable to open leads, wired to a carrier header | Camera side M8 6-pin male, A-coded (IEC 61076-2-104); ≥ 0.14 mm², shielded twisted pair; ≤ 10 m | Basler page (§9.2) | — |
+| 12 V in | 2-pos pluggable terminal block, Phoenix MC 1,5/2-G-3,81 (**1803277**) [call] | DigiKey Active | Phoenix's PDF **did not download**: ratings **UNVERIFIED** | not checked |
+| Host USB | GCT **USB4105-GF-A**, USB 2.0 Type-C receptacle | 5 A on VBUS pins collectively; 48 V DC rating | GCT drawing Rev A3, 27/02/23 | C3020560, extended |
+| Pi | 2×20, 2.54 mm socket mating the Pi 5's header, e.g. Samtec ESQ-120-xx-G-D (elevated) [call] | 5.7 A per pin (2 pins powered); stack height set by the enclosure | Samtec ESW/ESQ catalog page | not checked |
+| Load cell | 4-pin header or terminal block | — | not chosen: **UNVERIFIED** | — |
+
+**The front-module connector:**
+
+- **Panel or PCB.** 1556854 is a panel feed-through with solder cups, wired to the board, not
+  soldered to it. The PCB-mount variant (1557549, -THR) appeared in a search but was not opened,
+  so it is **UNVERIFIED**.
+- **The shield.** An M12 A-coded 8-pin has no ninth pin for it. The shield bonds through the
+  coupling nut to the panel. Phoenix's sheet does not state the shield path: **UNVERIFIED**.
+- **Proposed allocation [call], for Task 11:** photodiode anode and cathode (2), lick +5 V, GND
+  and signal (3), and 3 spare. Every conductor is ≤ 5 V, inside the ≤ 12 V rule.
+
+**The Pi header's pin numbering** (Pi GPIO → header pin) is not repeated here. Task 9 reads it
+from Raspberry Pi's documentation or KiCad's `Connector:Raspberry_Pi_4` symbol. It is
+**UNVERIFIED** in this document.
+
+**USB-C on a device needs Rd on CC1 and CC2.** The value comes from the USB Type-C
+specification, which was not opened, so it is **UNVERIFIED** here. Task 9 sources it.
+
+---
+
+## 12. JLCPCB summary
+
+| Part | LCSC | Class |
+|---|---|---|
+| AO3400A | C20917 | basic |
+| TLP291 (GB) | C55144 | extended |
+| TLV3201 | C105188 | extended |
+| BAT54S | C571351 | extended |
+| Amphenol 112404 | C3172567 | extended (57 in stock) |
+| USB4105-GF-A | C3020560 | extended |
+| ADS131M02, ADS1220, SN74AHCT1G126, SN74LVC1G17, OPA376, CDC6CE008192, BPW34 | not found by MPN | **UNVERIFIED** |
+| PGA2350, load cell, signal light, M12, break-beam | modules or off-board | hand-fitted or wired |
+
+The LCSC website API (`wmsc.lcsc.com`) returned non-JSON on 2026-12-06. Passives are not listed;
+JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
+
+---
+
+## 13. What this changes, and what needs a ruling
+
+**Needs a controller ruling:**
+
+1. **Two ADCs, and what `Scale.ch0` means.** ch0 is now the ADS1220's latest conversion, held
+   between its 20 SPS updates, while `index` and `scale_drdy` stay on the ADS131M02's 250 SPS
+   data-ready. Proposed rule for Task 6: at `Session(open=True)` the firmware starts the ADS1220
+   first and releases the ADS131M02 only after the ADS1220's first conversion, so sample 0
+   already carries a ch0. The interface note (§7) states this rule. `policy.py` is unchanged: its
+   `adc_drdy` is the ADS131M02's.
+2. **`DOSE_OE_N` → `DOSE_OE`** (active high, pulled down). Tasks 6 and 10 and the plan's net
+   table name the old net.
+3. **The dose LED current band.** Task 10's SPICE band (0.9–1.2 mA) excludes the 0.84 mA that
+   the buffer's guaranteed VOH (4.4 V) gives. Either widen the band, citing this, or ask
+   wl-juicer for a minimum.
+
+**Plan changes for the sheets (Task 11, `scales`):**
+
+- new nets `LC_CS_N` and `LC_DRDY` on free FT pins, proposed **MCU GPIO23 and GPIO24**
+  (PGA2350 pads I5 and J6). `LC_DRDY` goes to the MCU only;
+- the ADS1220's REFP0/REFN0 go to the bridge's excitation at the connector; excitation is
+  +3V3_A, 8 mA;
+- the ADS131M02's ch0 inputs go to AGND;
+- ch1: 100 Ω, then 82.5 kΩ / 22.1 kΩ, with **no diode to AGND** (§4.1);
+- the oscillator feeds the ADS131M02's CLKIN only; the ADS1220 runs on its internal oscillator.
+
+**Concerns:**
+
+- **Cell temperature drift** (24 mg/°C) and the ADS1220's offset drift (16 typ, 61 max mg/°C)
+  are the limit on a start-to-end drip-catch reading, not noise. The datasheet offers two
+  mitigations: shorting the inputs (mux 1110b) to read the offset, and reversing the input
+  polarity (mux 0110b against 0000b) (SBAS501D §8.6.2, register 00h, MUX bits). Both change what the
+  stream carries, so they are not adopted here. The ADS1220 also has an internal temperature
+  sensor.
+- The white-noise assumption behind every σ in §1.
+- The ch1 divider ratio has to be measured per board (§4.1).
+- The Basler GPIO pull-up rail and the break-beam's polarity are unknown (§9).
+- The Basler page is a draft of a model not yet in production.
+- Patlite's order code and lifecycle are unverified (§10.1).
