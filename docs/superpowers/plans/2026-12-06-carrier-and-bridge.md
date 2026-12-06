@@ -796,14 +796,14 @@ git commit -m "Carrier sheets: Pi/MCU code bus, power and status light"
     and for LED ageing under hours of on-time (state each factor and its source). Compute the
     pull-up floor from the derated sink, and assert that 10 kΩ to +3V3 clears it and that
     VCE(sat) plus the 100 Ω drop sits below the buffer's VIL with margin (ruling R21).
-    wl-juicer's spec now states a floor of ≥ 3.3 kΩ (LOW ≈ 0.15 V at 10 kΩ, ≈ 0.35 V at
-    3.3 kΩ, simulated against the shell); the derived floor must not be below it. After
+    wl-juicer's floor is now ≥ 4.7 kΩ, with 10 kΩ recommended (ruling R36; wl-juicer R-L64 at
+    efd5a27). The derived floor must not be below it. After
     wl-juicer's Step 9f fix, both couplers' cable sides return to their own BNC shells (our
     DGND): reference every level here to the shell.
 
   **Ruling R35 (supersedes the part ranks and the input chain above, where they differ).**
-  wl-juicer's final BNC topology was sent by `wl-juicer-c1` on 2026-12-06. It is built and in
-  review there, and not yet committed. It is:
+  wl-juicer's final BNC topology was sent by `wl-juicer-c1` on 2026-12-06. It is now committed on wl-juicer-build at
+  efd5a27 (merged locally, not pushed): read it there. It is:
   - **Dose input:** our driver → our 100 Ω → coax → ferrite → 100 Ω → 3.6 kΩ → TLP291(GB,E)
     LED → J4 shell (our DGND). Rank GB is guaranteed at IF = 1 mA, saturated CTR ≥ 30 %, per
     Toshiba's TLP291 datasheet. `test_dose_on_current` asserts ≥ 0.68 mA. It records the needed
@@ -812,7 +812,9 @@ git commit -m "Carrier sheets: Pi/MCU code bus, power and status light"
   - **Witness:** U9 is TLP291(GB,E), with its emitter to the J5 shell, through 100 Ω and a
     ferrite. Derive the sink from the GB CTR floor at the witness LED current, derated as
     above. Include both 100 Ω resistors and VCE(sat) = 0.3 V. The derived pull-up floor must
-    not be below 3.3 kΩ. wl-juicer reports LOW 0.399 V at 10 kΩ to a 5.25 V rail. Ours pulls
+    not be below 4.7 kΩ (R36). wl-juicer reports a worst-case LOW at 10 kΩ to a 5.25 V rail of
+    0.399 V at 25 °C and 0.458 V at 66 °C, with VCE(sat) scaled by Toshiba's p.7 curve. Model both
+    temperatures. Ours pulls
     up to +3V3.
   - **Both lines:** a Bourns CDSOD323-T08L TVS from the line to its own shell (8 V standoff,
     ≤ 2 µA leakage, ≈ 1 pF). Include the leakage in `test_dose_low_with_oe_released` and the
