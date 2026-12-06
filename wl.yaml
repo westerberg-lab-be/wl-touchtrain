@@ -67,7 +67,20 @@ third_party:
       design spec's repository layout reserves that directory.
   - name: arm-none-eabi-gcc
     where: dws
-    why: Builds the bridge firmware for the RP2350B on the carrier board.
+    why: >-
+      Builds the bridge firmware for the RP2350B on the carrier board.
+      tests/test_c_core.py also cross-compiles the C core with it to show it
+      has no floats, allocator or recursion (skipped where it is missing).
+  - name: gcc
+    where: dws
+    why: >-
+      Builds the bridge's C core for the host (firmware/host/Makefile, as cc),
+      which tests/test_c_core.py loads with ctypes and holds to the Python
+      oracle's vectors. Any C11 compiler works; Apple's clang serves on
+      macOS. Its AddressSanitizer and UBSan run the decode fuzz.
+  - name: make
+    where: dws
+    why: Runs firmware/host/Makefile, which tests/test_c_core.py invokes.
   - name: pico-sdk
     constraint: "2.x"
     where: dws
