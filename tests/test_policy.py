@@ -314,34 +314,64 @@ def test_queue_counts_the_pulse_in_progress():
     assert len(rising_edges(trace.dose_mcu)) == DOSE_QUEUE + 1
 
 
-def test_pulse_in_progress_is_cut_at_heartbeat_loss_and_the_rest_discarded():
-    # Heartbeats until 250 ms, so the deadline is 1.25 s. Dose(15) at
-    # 525 ms puts its 13th rise at 525 + 12 * 60 = 1245 ms: HIGH at loss.
+def test_pulse_in_progress_completes_at_heartbeat_loss_and_the_rest_discarded():
+    # Ruling R24: a started pulse always runs its full 10 ms. Heartbeats until
+    # 250 ms, so the deadline is 1.25 s. Dose(15) at 525 ms puts its 13th rise
+    # at 525 + 12 * 60 = 1245 ms: HIGH at loss. A Dose mid-drain is refused.
     trace = run([Session(True), Heartbeat(), ("wait", 249_800), Heartbeat(),
-                 ("wait", 274_900), Dose(15)], until_us=2_000_000)
+                 ("wait", 274_900), Dose(15), ("wait", 725_900), Dose(1)],
+                until_us=2_000_000)
     t_loss = 250_000 + HEARTBEAT_TIMEOUT_US
-    rises = rising_edges(trace.dose_mcu)
+    mcu, oe = trace.dose_mcu, trace.dose_oe
+    rises, falls = rising_edges(mcu), falling_edges(mcu)
     assert len(rises) == 13 and rises[-1] == 1_245_000
-    assert falling_edges(trace.dose_mcu)[-1] == t_loss       # cut at 5 ms
-    assert not trace.dose_oe[t_loss]
+    assert falls[-1] == 1_245_000 + DOSE_HIGH_US                 # not cut
+    assert falling_edges(oe) == [falls[-1]]                      # enable held to the fall
+    assert all(oe[t] for t in range(t_loss, falls[-1], TICK_US))
+    assert not any(oe[t] for t in range(falls[-1], 2_000_000, TICK_US))
+    assert trace.series("light")[t_loss] == LightPattern.RED_FAST
+    assert Nack(5, NackReason.NOT_ARMED) in trace.answers         # at 1.251 s, mid-drain
 
 
-def test_close_cuts_a_pulse_in_progress_and_discards_the_queue():
+def test_close_completes_a_pulse_in_progress_and_discards_the_queue():
     trace = run([("wait", DOSE_LOW_MIN_US), Session(True), Heartbeat(), Dose(5),
                  ("wait", 4_700), Session(False)], heartbeats_every_us=250_000,
                 until_us=500_000)
     mcu, oe = trace.dose_mcu, trace.dose_oe
     assert rising_edges(mcu) == [50_200]
-    assert falling_edges(mcu) == [55_000]
-    assert not any(oe[t] for t in range(55_000, 500_000, TICK_US))
+    assert falling_edges(mcu) == [50_200 + DOSE_HIGH_US]
+    assert falling_edges(oe) == [50_200 + DOSE_HIGH_US]
+    assert not any(oe[t] for t in range(60_200, 500_000, TICK_US))
+    assert not trace.adc_run[55_000]
 
 
-def test_next_pulse_after_a_cut_still_waits_50ms_low():
+def test_next_pulse_after_a_close_still_waits_50ms_low():
     trace = run([("wait", DOSE_LOW_MIN_US), Session(True), Heartbeat(), Dose(1),
                  ("wait", 1_000), Session(False), Session(True), Heartbeat(), Dose(1)],
                 heartbeats_every_us=250_000, until_us=200_000)
     rises, falls = rising_edges(trace.dose_mcu), falling_edges(trace.dose_mcu)
-    assert falls[0] == 51_300 and rises[1] == falls[0] + DOSE_LOW_MIN_US
+    assert falls[0] == 60_200 and rises[1] == falls[0] + DOSE_LOW_MIN_US
+
+
+def test_every_completed_pulse_is_exactly_10ms_without_a_reset():
+    # Ruling R24. Each cycle opens, arms, doses, then interrupts the burst at
+    # a random instant, by a close or by heartbeat silence.
+    rng = random.Random(4)
+    script = []
+    for _ in range(30):
+        script += [Heartbeat(), Session(False), Session(True), Heartbeat(),
+                   Dose(rng.randrange(1, 16)), ("wait", rng.randrange(0, 300_000, 100))]
+        if rng.random() < 0.5:
+            script.append(Session(False))
+        else:
+            script.append(("wait", 1_000_000))       # heartbeat loss
+        script.append(("wait", rng.choice([0, 3_000, 60_000])))
+    trace = run(script)
+    widths = pulse_widths_us(trace.dose_mcu)
+    assert len(widths) > 30 and set(widths) == {DOSE_HIGH_US}
+    assert min(low_gaps_us(trace.dose_mcu)) >= DOSE_LOW_MIN_US
+    for o in trace.outs:
+        assert not (o.dose_mcu and not o.dose_oe)
 
 
 def test_first_pulse_after_reset_waits_50ms_low():

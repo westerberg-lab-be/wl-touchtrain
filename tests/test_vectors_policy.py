@@ -153,6 +153,22 @@ def test_scenarios_exercise_every_answer_and_light():
                      "bad_arg"}
 
 
+def test_every_high_run_is_exactly_10ms_unless_a_reset_falls_inside_it():
+    # Ruling R24: heartbeat loss and close never cut a started pulse; only
+    # an MCU reset (the hardware pull-down) does.
+    for sc in load()["scenarios"]:
+        ticks = expand_outputs(sc)
+        resets = {r["i"] for r in sc["inputs"] if r.get("reset")}
+        rise = None
+        for i, r in enumerate(ticks):
+            if r["dose_mcu"] and rise is None:
+                rise = i
+            elif not r["dose_mcu"] and rise is not None:
+                if not any(rise < k <= i for k in resets):
+                    assert (i - rise) * sc["tick_us"] == 10_000, (sc["name"], rise)
+                rise = None
+
+
 def test_invariants_hold_on_every_tick():
     for sc in load()["scenarios"]:
         for r in sc["outputs"]:

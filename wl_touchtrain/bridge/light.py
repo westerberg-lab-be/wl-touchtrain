@@ -2,7 +2,7 @@
 
 The note's table, first match wins:
 
-    RED_FAST    host heartbeat silent (> 1 s), even while idle
+    RED_FAST    host heartbeat silent (>= 1 s), even while idle
     RED_FAST    recorder silent: no barcode edge within 2.5 s
     RED_FAST    witness fault (HIGH >= 1.45 s), only while a session is open
     RED_FAST    session open but disarmed: the heartbeat was lost and the

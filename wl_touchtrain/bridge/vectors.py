@@ -341,11 +341,14 @@ def _fixed_scenarios() -> list[_Scenario]:
                   2_000_000, [Session(True), Heartbeat(), Dose(15)]),
         _scenario("host-crash-mid-burst",
                   "Review Focus 1: heartbeats stop after 250 ms with a 15-pulse burst under "
-                  "way. At 1.25 s the pulse that is HIGH is cut, the rest are discarded, a "
-                  "Dose is Nack(NOT_ARMED), and heartbeats that resume do not re-arm: the "
+                  "way. At 1.25 s the rest are discarded and the pulse that is HIGH runs its "
+                  "full 10 ms with the enable held to its fall (ruling R24); a "
+                  "Dose, even mid-drain, is Nack(NOT_ARMED), and heartbeats that resume do "
+                  "not re-arm: the "
                   "light stays red.",
                   2_200_000, [Session(True), Heartbeat()],
-                  at=[(525_000, Dose(15)), (1_400_000, Dose(1)), (1_600_000, Heartbeat()),
+                  at=[(525_000, Dose(15)), (1_251_000, Dose(1)), (1_400_000, Dose(1)),
+                      (1_600_000, Heartbeat()),
                       (1_850_000, Heartbeat()), (2_000_000, Dose(1)),
                       (2_100_000, Heartbeat())],
                   hb_every=hb, hb_until=250_001),
@@ -402,10 +405,10 @@ def _fixed_scenarios() -> list[_Scenario]:
                             ("wait", 63_000), ("reset",), Hello(), Dose(1), Session(True),
                             Heartbeat(), Dose(1)],
                   hb_every=hb, drdy_every=10_000),
-        _scenario("close-cuts-pulse-and-discards-queue",
-                  "Session(open=False) drops the enable, cuts a HIGH pulse, discards the "
-                  "queue and stops the ADC; after a reopen the next pulse still waits 50 ms "
-                  "LOW from the cut.",
+        _scenario("close-completes-pulse-and-discards-queue",
+                  "Session(open=False) discards the queue and stops the ADC; a HIGH pulse "
+                  "runs its full 10 ms and the enable drops at its fall (ruling R24); "
+                  "after a reopen the next pulse still waits 50 ms LOW from that fall.",
                   130_000, [("wait", 50_000), Session(True), Heartbeat(), Dose(5),
                             ("wait", 4_700), Session(False), Session(True), Session(False),
                             Session(True), Heartbeat(), Dose(1)], drdy_every=2_000),

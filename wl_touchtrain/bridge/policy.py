@@ -97,7 +97,8 @@ class Outputs:
     code_word: int | None           # a word to hand to the code PIO
     strobe: bool                    # True exactly when code_word is not None
     dose_mcu: bool                  # the dose line, before the buffer
-    dose_oe: bool                   # the dose buffer's enable
+    dose_oe: bool                   # the dose buffer's enable: armed, or a
+                                    # started pulse still finishing (R24)
     adc_run: bool                   # the scale ADC runs
     light: LightPattern
     # The index of the sample whose ADC_DRDY edge this tick counted. The
@@ -105,13 +106,12 @@ class Outputs:
     scale_index: int | None = None
 
 
-def _disarm(w: SimpleNamespace, now: int) -> None:
-    """Drop the enable: discard pulses not started, cut a pulse that is HIGH."""
+def _disarm(w: SimpleNamespace) -> None:
+    """Disarm: discard pulses not started. A pulse already HIGH is never cut
+    (ruling R24): it runs its full DOSE_HIGH_US, and DOSE_OE stays up until
+    it falls. Only an MCU reset cuts it, through the hardware pull-down."""
     w.armed = False
     w.queued = 0
-    if w.pulse_high:
-        w.pulse_high = False
-        w.fall_us = now
 
 
 def _nack_for(err: DecodeError) -> NackReason | None:
@@ -146,7 +146,7 @@ def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg]) -> int | None:
     elif isinstance(msg, Session):
         if w.session:
             w.session, w.hb_lost = False, False
-            _disarm(w, now)
+            _disarm(w)
         tx.append(Ack(seq, now))
     elif isinstance(msg, Heartbeat):
         w.last_hb_us = now
@@ -198,7 +198,7 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
         since = w.opened_us if w.last_hb_us is None else w.last_hb_us
         if now - since >= HEARTBEAT_TIMEOUT_US:
             w.hb_lost = True
-            _disarm(w, now)
+            _disarm(w)
 
     if w.code_ack_seq is not None:
         tx.append(Ack(w.code_ack_seq, now))
@@ -229,6 +229,7 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
         w.last_state, w.last_state_us = status, now
 
     out = Outputs(tx=tx, code_word=code_word, strobe=code_word is not None,
-                  dose_mcu=w.pulse_high, dose_oe=w.armed, adc_run=w.session,
+                  dose_mcu=w.pulse_high, dose_oe=w.armed or w.pulse_high,
+                  adc_run=w.session,
                   light=light, scale_index=scale_index)
     return BridgeState(**vars(w)), out
