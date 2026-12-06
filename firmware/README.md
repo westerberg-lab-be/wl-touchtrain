@@ -1,0 +1,191 @@
+# firmware
+
+The bridge MCU's firmware: a Pimoroni PGA2350 (RP2350B) on the kiosk carrier, between the
+kiosk host (USB) and the recorder, wl-juicer's dose input and the scale ADCs. The contract it
+implements is [`docs/wl-xcon-interface-note.md`](../docs/wl-xcon-interface-note.md).
+
+| Directory | What |
+|---|---|
+| `core/` | `bridge_core.{h,c}`: the frame codec and the policy tick, held to the Python oracle (`wl_touchtrain/bridge/`) by the vector files (`tests/test_c_core.py`) |
+| `host/` | `Makefile`: the core, and the target's pure platform C, built for the host and tested |
+| `target/` | the pico-sdk project: the platform layer around the core |
+
+## The boundary
+
+**No policy in `target/`. No `if` in `target/` decides whether a dose or a code may happen; that
+lives in `core/bridge_core.c`, where it is held to the oracle on every vector. If you find yourself
+writing an `if` in `target/` that decides whether a reward may happen, it belongs in the core, and
+in the oracle first.** (wl-juicer's rule for its own platform layer, `wl-juicer/firmware/README.md`
+"The boundary", carried over.)
+
+Every rising edge on `DOSE_MCU` while `DOSE_OE` is up is a real water delivery. The target samples
+the inputs, calls `bc_tick` every 100 µs, and applies what it returns:
+
+- `dose_mcu` and `dose_oe` go to the pins in one register write, unconditionally (`dose.c`);
+- a code word goes to the PIO only when the core sets `has_code_word`, and only from the tick;
+- the light shows the core's pattern (or `RED_FAST` while a platform fault is latched, below);
+- the core's messages are framed with the MCU's own header seq and sent.
+
+`tests/test_target_boundary.py` checks this statically: none of the core's policy names
+(`armed`, `hb_lost`, `queued`, `DOSE_HIGH`, `DOSE_LOW`, `NackReason`, `HEARTBEAT_TIMEOUT`,
+`QUEUE`, `k_range`) appear in `target/`; `now_us` is only ever assigned from `time_us_64()`, with
+no arithmetic on it; no condition mentions the dose; the code word is only handed to the PIO
+under the core's flag; there is no blocking PIO put; and nothing sleeps, goes dormant or touches
+POWMAN. It is a tripwire, not a proof.
+
+## Build
+
+Needs pico-sdk 2.x (2.3.1 here) at `PICO_SDK_PATH`, the Arm GNU Toolchain
+(`arm-none-eabi-gcc`, 15.3 here), and cmake and ninja, installed into the repository's venv
+(`.venv/bin/pip install cmake ninja`), not system-wide. The first configure downloads and builds
+picotool, which makes the UF2, unless one is installed; pioasm is built from the SDK's own tree.
+
+```
+export PICO_SDK_PATH=~/pico-sdk PATH=$PWD/.venv/bin:$PATH
+cmake -S firmware/target -B firmware/target/build -G Ninja -DPICO_BOARD=pimoroni_pga2350
+cmake --build firmware/target/build
+arm-none-eabi-size firmware/target/build/touchtrain_bridge.elf
+```
+
+Output: `firmware/target/build/touchtrain_bridge.uf2`. The Release build (the default) on
+2026-12-06, pico-sdk 2.3.1, arm-none-eabi-gcc 15.3.1:
+
+```
+   text	   data	    bss	    dec	    hex	filename
+  34800	      0	   5776	  40576	   9e80	firmware/target/build/touchtrain_bridge.elf
+```
+
+A Debug build (`-DCMAKE_BUILD_TYPE=Debug`, into `firmware/target/build-debug`) also keeps the
+longest tick in `tt_tick_max_us` (bench day, below).
+
+Flash: hold BOOTSEL on the PGA2350 while it powers up and copy the UF2 to the drive that
+appears, or `picotool load -x firmware/target/build/touchtrain_bridge.uf2`.
+
+## Tests on the host
+
+Everything that does not touch the hardware is pure C in `target/plat_*.c` and is tested on the
+host by `tests/test_plat.py` (`make -C firmware/host plat`, plain and under ASan and UBSan):
+
+| File | What | Tested |
+|---|---|---|
+| `plat_rx.c` | the CDC byte stream split on `0x00` into frames of ≤ 64 bytes for the tick; the frame ring | splitter, 64-byte bound, over-long verdicts, ring |
+| `plat_tx.c` | the MCU's header seq (u16 from 0, wrapping); the message ring | seq over 70 000 frames, ring |
+| `plat_adc.c` | the scale ADCs' start sequence (R18); pairing each sample with its core index | sequence, pairing, codes |
+| `plat_light.c` | the core's light pattern as tier levels | every pattern's timing |
+
+`tests/test_code_out_pio.py::test_pico_sdk_pioasm_assembles_the_same_words` compares
+`code_out.pio.hex` with pico-sdk's pioasm when `PIOASM` names it; the CMake build makes one:
+`PIOASM=firmware/target/build/pioasm/pioasm pytest tests/test_code_out_pio.py`.
+
+## How it runs
+
+**Two contexts.** The tick is a 100 µs repeating timer (the SDK's default alarm pool, fixed
+rate), at interrupt priority 0x40, the most urgent used here. It alone calls `bc_tick`, drives the
+dose pins and the light, and hands code words to the PIO. The main loop runs USB, the ADC start
+sequence, the sample pairing and the watchdog. The GPIO bank interrupt (the ADC reads and the
+barcode edges) runs at 0xC0, below the tick, so an SPI read never delays a tick; USB stays at the
+SDK default between them. They share only single-producer, single-consumer rings, and words that
+one side writes.
+
+**Reset safety** (`dose.c`). Through any reset, `DOSE_OE`'s pull-down on the carrier and the
+RP2350's own pad pull-downs (datasheet §9.3) hold the buffer disabled and the line LOW. The first
+runtime step after crt0 (`PICO_RUNTIME_INIT_EARLIEST`), before clocks, USB or `main`, drives both
+pins LOW as outputs, and again right after the SDK's early resets, which undo it. The firmware
+never powers the core down or makes it dormant: the pads' isolation latches would hold a HIGH dose
+line HIGH (§9.7).
+
+**Watchdog.** 50 ms, fed only from the main loop and only after it has seen a new tick, so a hung
+main loop and a hung or stopped tick both reset the MCU. It pauses while a debugger halts the core.
+
+**USB** (`usb.c`). CDC-ACM, full speed, VID:PID `1209:0001`, product `wl-touchtrain bridge`, and
+the RP2350's unique chip ID as the serial number. A host opening the port (DTR up) starts clean:
+TX is cleared, and so is any half frame. While no host has the port open, frames are dropped and
+counted, not buffered.
+
+**Host frames** (`plat_rx.c`). The stream is split on `0x00`, one frame to each tick at most, up
+to 8 waiting in a ring. The main loop reads from USB only while the ring has room, so the host is
+held off by USB flow control rather than dropped; the ring still counts any frame it refuses. A
+frame longer than 64 bytes (the longest valid one is 21) is never stored: its bytes run through a
+streaming copy of the core's COBS and CRC checks, and the tick is handed a short stand-in frame
+that `bc_decode_frame` gives the same verdict, with the same header seq and type. So it is
+answered as the oracle answers the whole frame, silence or the same `Nack`, and the core's decode
+cost per tick stays bounded.
+
+**Codes** (`code_out.c`, ruling R29). `code_out_try_put` is called only from the tick and never
+waits: it refuses a word if the PIO's TX FIFO is not empty, or before `code_out_init`.
+
+**Scale ADCs** (`adc.c`, `plat_adc.c`; note §7; part-selection §4). At each open, as the core's
+`adc_run` says: the ADS1220 (ch0, gain 128, 20 SPS, ratiometric on REFP0/REFN0) starts first;
+the ADS131M02 (ch1, gain 1, OSR 16384, 250 SPS) is woken from standby, and its FIFO and filter
+cleared by a sync pulse, only after the ADS1220's first conversion. At each close both stop. The
+ADS131M02 is reset and put into standby at boot, inside the 0.323 ms before its first default-rate
+conversion. Each `ADC_DRDY` falling edge is counted in hardware (PWM slice 2, channel B, as an
+edge counter): the tick hands the core one edge per tick, and that count is the edge's tag. The
+GPIO interrupt reads the conversion and tags it; the tick records the tag of each index the core
+assigns; the main loop pairs them by tag and sends `Scale(index, ch0, ch1, status)`. ch0 is the
+ADS1220's latest conversion. A read that finds an edge missed reads twice to empty the ADS131M02's
+two-sample FIFO, and the pairing sets status bit 0 (overrun) on the next `Scale`; the index
+always comes from the core.
+
+**Light** (`plat_light.c`, `light.c`). The note leaves blink timings to the firmware; spec §10 asks
+for a slow green blink, steady amber with a heartbeat blink, and fast red. `GREEN_SLOW`: green
+1 s on, 1 s off. `AMBER_IDLE`: amber, dark for 100 ms every 2 s. `RED_FAST`: red 125 ms on,
+125 ms off. A new pattern starts at its on phase.
+
+## Platform faults
+
+| Fault | Expected | What happens |
+|---|---|---|
+| `code_out_try_put` refuses a word (PIO TX FIFO not empty) | **Never expected.** The core hands at most one word per 100 µs tick and the PIO is done with a word 5 µs after the put (R29) | latched in `tt_code_fault`, counted in `tt_code_refusals`; the light shows `RED_FAST` until reset. The core still `Ack`s that `Code` on the next tick, so the record lacks a code the host thinks was strobed |
+
+## Counters for the bench
+
+Globals, read over SWD (`arm-none-eabi-gdb` or `openocd`, `print <name>`):
+
+| Symbol | Meaning | Expected |
+|---|---|---|
+| `tt_tick_max_us` | longest tick, µs (Debug builds only) | well under 100 |
+| `tt_code_fault`, `tt_code_refusals` | code words the PIO refused | 0 |
+| `tt_drdy_multi` | ticks that saw more than one `ADC_DRDY` edge | 0 |
+| `tt_adc_crc_errors` | ADS131M02 frames whose output CRC failed | 0 |
+| `tt_adc_double_reads` | ADS131M02 reads that found an edge missed | 0 |
+| `tt_adc_clock_readback` | the ADS131M02 CLOCK register after init | `0x031E` |
+| `tt_usb_tx_drops` | frames not sent: port closed, or TX full | 0 while the host has the port open |
+
+## Bench day (plan Task 14)
+
+These paths run only on hardware and are not tested here. Each needs a row in
+`docs/bench-day.md`.
+
+1. **Tick duration.** Debug build; run 10 min with a session open, the scale streaming and the
+   code flood test; read `tt_tick_max_us`. Pass: well under 100 µs. It is not measured yet.
+2. **Reset safety.** Scope `DOSE_MCU`, `DOSE_OE` and the dose BNC through power-on, the RUN
+   button and a watchdog reset (a Debug build that stops feeding it): no edge on the BNC. Part of
+   the plan's boot-safety row (100 cycles each).
+3. **Watchdog.** A hung main loop and a stopped tick each reset the MCU within 50 ms (needs a
+   fault-injection build; none is committed).
+4. **USB.** `lsusb` shows `1209:0001` and the product string; the serial is the chip ID; the
+   udev rule makes `/dev/wl-touchtrain-bridge`. Then the host round-trip script for the note's
+   20 ms answer deadline.
+5. **Codes.** The plan's code row (wl-xsync capture, flood test); `tt_code_refusals` stays 0.
+6. **Dose.** Scope a `Dose(3)`: three 10 ms pulses ≥ 50 ms apart on `DOSE_MCU`, `DOSE_OE` up
+   around them, and `DOSE_OE` falling with the pulse after a close mid-pulse (R24).
+7. **Scale ADCs.**
+   - `tt_adc_clock_readback` reads `0x031E`.
+   - `tt_adc_crc_errors` stays 0 over 10 min at the ADS131M02's 25 MHz SCLK. At that rate the
+     datasheet leaves no setup margin (§6.6/6.7: 40 ns period, DOUT valid ≤ 20 ns after the
+     rising edge, sampled on the falling edge 20 ns later). If it counts, lower `M02_SPI_HZ`.
+   - The GPIO interrupt fires on `ADC_DRDY` while the pin's function is PWM (the edge counter).
+     If no `Scale` arrives, this is the first thing to check.
+   - `ADC_DRDY` edge count = `Scale` count over 10 min (the plan's row); `tt_adc_double_reads`
+     and `tt_drdy_multi` stay 0.
+   - Scope `ADC_DRDY` through MCU reset, boot, open and close: no falling edge outside a run.
+     The datasheet does not say what DRDY does in reset or standby, or at the sync pulse after
+     wake-up. A close stops the ADC from the main loop, after the tick that closed: an edge in
+     between reaches the recorder but has no index. Measure that latency.
+   - ch1 starts about 50 ms after the open (the ADS1220's first conversion, Table 8-4).
+   - The load cell is wired to the ADS1220's AIN1 (+) and AIN2 (−), as `LC_REG0` assumes; plan
+     Task 11 has not drawn the scales sheet yet.
+8. **Inputs.** `WITNESS` reads HIGH when wl-juicer's witness line is HIGH (polarity through the
+   buffer); `BARCODE` edges keep `recorder_ok` true.
+9. **Light.** Each pattern's timing by eye or scope; dark when the MCU is held in reset.

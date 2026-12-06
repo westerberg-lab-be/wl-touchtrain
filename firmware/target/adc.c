@@ -1,0 +1,312 @@
+/*
+ * adc -- drive the ADS131M02 (ch1) and the ADS1220 (ch0) on SPI0. See adc.h.
+ *
+ * Every command, register and timing below is from the two datasheets as
+ * cited; part choices and settings are hardware/part-selection.md §4.
+ */
+#include "adc.h"
+
+#include <string.h>
+
+#include "hardware/gpio.h"
+#include "hardware/irq.h"
+#include "hardware/pwm.h"
+#include "hardware/spi.h"
+#include "hardware/sync.h"
+#include "pico/time.h"
+
+#include "pins.h"
+#include "plat_rx.h"
+
+#define ADC_SPI spi0
+
+/* SPI clocks, set per chip select (part-selection §4.2: both chips are SPI
+ * mode 1, CPOL 0 / CPHA 1, and tri-state DOUT while deselected). */
+#define M02_SPI_HZ 25000000u    /* ADS131M02 tc(SC) >= 40 ns at DVDD 2.7-3.6 V (§6.6) */
+#define LC_SPI_HZ 4000000u      /* ADS1220 SCLK period >= 150 ns (§6.6): <= 6.67 MHz */
+
+/* ---- ADS131M02 (SBAS853A) ------------------------------------------------------ */
+
+/* Commands (Table 8-11). */
+#define M02_NULL 0x0000u
+#define M02_STANDBY 0x0022u
+#define M02_WAKEUP 0x0033u
+#define M02_RREG(a) (0xA000u | ((uint16_t)(a) << 7))   /* 101a aaaa annn nnnn, one register */
+#define M02_WREG(a) (0x6000u | ((uint16_t)(a) << 7))   /* 011a aaaa annn nnnn, one register */
+
+/* Registers (Table 8-12) and the values written. */
+#define M02_REG_MODE 0x02u
+#define M02_REG_CLOCK 0x03u
+#define M02_REG_GAIN 0x04u
+/* MODE (Table 8-16): RESET flag cleared; WLENGTH 01b, 24-bit words (the
+ * default); TIMEOUT on; DRDY_SEL 00b; DRDY_HiZ 0, push-pull; DRDY_FMT 0, a
+ * level that falls when data are ready and rises when they are read
+ * (§8.5.1.5). Output CRC CCITT (CRC_TYPE 0), always on. */
+#define M02_MODE_VALUE 0x0110u
+/* CLOCK (Table 8-17): CH1_EN and CH0_EN; OSR[2:0] 111b; PWR 10b, high
+ * resolution. OSR 16384 at 8.192 MHz is 250 SPS (Table 8-2). Channel 0 is
+ * unused (its inputs to AGND, §9.1.1) but stays enabled so the frame and the
+ * DRDY timing stay the datasheet's default shape. */
+#define M02_CLOCK_VALUE 0x031Eu
+/* GAIN (Table 8-12): PGAGAIN1 = PGAGAIN0 = 000b, gain 1. */
+#define M02_GAIN_VALUE 0x0000u
+
+/* Frames: four 24-bit words (§8.5.1.7). Out: the previous command's
+ * response, channel 0, channel 1, CRC. */
+#define M02_WORD 3u
+#define M02_FRAME (4u * M02_WORD)
+
+/* SYNC/RESET low >= 2048 tCLKIN resets (§6.6: 250 us at 8.192 MHz); low for
+ * 1..2047 tCLKIN synchronises (§8.5.2). Registers are ready tREGACQ (5 us)
+ * after it rises (§6.7). */
+#define M02_RESET_LOW_US 1000u
+#define M02_REGACQ_US 10u
+#define M02_SYNC_LOW_US 2u      /* ~16 tCLKIN */
+
+/* ---- ADS1220 (SBAS501D) --------------------------------------------------------- */
+
+/* Commands (Table 8-7). */
+#define LC_RESET 0x06u
+#define LC_START 0x08u
+#define LC_POWERDOWN 0x02u
+#define LC_WREG_ALL 0x43u       /* 0100 rrnn: from register 0, four bytes */
+/* After RESET, wait 50 us + 32 tCLK (§8.5.3.1). */
+#define LC_RESET_WAIT_US 100u
+/* Register 0 (Table 8-10): MUX 0011b, AINP = AIN1, AINN = AIN2; GAIN 111b,
+ * 128; PGA enabled. The load cell's signal pair must reach AIN1 (+) and
+ * AIN2 (-): plan Task 11 wires it, and this value must match. */
+#define LC_REG0 0x3Eu
+/* Register 1 (Table 8-11): DR 000b, 20 SPS; MODE 00b, normal; CM 1,
+ * continuous conversion; TS 0; BCS 0. */
+#define LC_REG1 0x04u
+/* Register 2 (Table 8-13): VREF 01b, external on REFP0/REFN0 (ratiometric,
+ * part-selection §4.2); 50/60 00b, no FIR rejection (not chosen in part
+ * selection); PSW 0; IDAC off. */
+#define LC_REG2 0x40u
+/* Register 3 (Table 8-14): no IDAC routing; DRDYM 0, DRDY on its own pin. */
+#define LC_REG3 0x00u
+
+/* ---- State ------------------------------------------------------------------------ */
+
+plat_sample_ring_t adc_samples;
+
+static uint drdy_slice;
+static uint32_t spi_hz;                 /* the rate SPI0 is set to now */
+
+/* Written by the GPIO interrupt. */
+static volatile int32_t ch0_latest;
+static volatile uint32_t ch0_count;
+static volatile uint16_t m02_last_tag;  /* the tag of the last ch1 read */
+
+/* Counters for the bench (firmware/README.md): read over SWD. */
+volatile uint32_t tt_adc_crc_errors;     /* ch1 frames whose output CRC failed */
+volatile uint32_t tt_adc_double_reads;   /* ch1 reads that found an edge missed */
+volatile uint16_t tt_adc_clock_readback; /* the ADS131M02 CLOCK register after init */
+
+static void spi_rate(uint32_t hz)
+{
+    if (hz != spi_hz) {
+        spi_set_baudrate(ADC_SPI, hz);
+        spi_hz = hz;
+    }
+}
+
+/* One ADS131M02 frame: command word, one data word, two zero words. */
+static void m02_frame(uint16_t cmd, uint16_t data, uint8_t *rx)
+{
+    uint8_t tx[M02_FRAME];
+    memset(tx, 0, sizeof tx);
+    tx[0] = (uint8_t)(cmd >> 8);
+    tx[1] = (uint8_t)cmd;
+    tx[3] = (uint8_t)(data >> 8);
+    tx[4] = (uint8_t)data;
+    spi_rate(M02_SPI_HZ);
+    gpio_put(PIN_ADC_CS_N, false);
+    spi_write_read_blocking(ADC_SPI, tx, rx, M02_FRAME);
+    gpio_put(PIN_ADC_CS_N, true);
+}
+
+static void lc_bytes(const uint8_t *tx, uint8_t *rx, size_t n)
+{
+    spi_rate(LC_SPI_HZ);
+    gpio_put(PIN_LC_CS_N, false);
+    if (rx != NULL) {
+        spi_write_read_blocking(ADC_SPI, tx, rx, n);
+    } else {
+        spi_write_blocking(ADC_SPI, tx, n);
+    }
+    gpio_put(PIN_LC_CS_N, true);
+}
+
+static void lc_command(uint8_t cmd)
+{
+    lc_bytes(&cmd, NULL, 1);
+}
+
+/* ---- The DRDY interrupts (IO_IRQ_BANK0, below the tick's priority) ---------------- */
+
+/* ch1: a conversion is ready. Read it, tagged with the hardware edge count. */
+static void m02_read(void)
+{
+    uint16_t tag = adc_drdy_count();
+    uint8_t rx[M02_FRAME];
+    m02_frame(M02_NULL, 0, rx);
+    if ((uint16_t)(tag - m02_last_tag) > 1u) {
+        /* An edge went unread, so the ADC's two-sample FIFO holds an older
+         * conversion too. Reading twice empties it and leaves the newest
+         * (§8.5.1.9.1). The pairing marks the gap (status bit 0). */
+        m02_frame(M02_NULL, 0, rx);
+        tt_adc_double_reads++;
+    }
+    m02_last_tag = tag;
+    uint16_t crc = (uint16_t)((rx[9] << 8) | rx[10]);
+    if (plat_crc16(rx, 9) != crc) {
+        tt_adc_crc_errors++;    /* the sample still goes out: its index must */
+    }
+    plat_sample_ring_put(&adc_samples, tag, ch0_latest, plat_s24(&rx[2u * M02_WORD]));
+}
+
+/* ch0: a conversion is ready (§8.5.4: three bytes, MSB first, no command). */
+static void lc_read(void)
+{
+    const uint8_t tx[3] = {0, 0, 0};
+    uint8_t rx[3];
+    lc_bytes(tx, rx, 3);
+    ch0_latest = plat_s24(rx);
+    ch0_count++;
+}
+
+static void adc_gpio_irq(void)
+{
+    if (gpio_get_irq_event_mask(PIN_ADC_DRDY) & GPIO_IRQ_EDGE_FALL) {
+        gpio_acknowledge_irq(PIN_ADC_DRDY, GPIO_IRQ_EDGE_FALL);
+        m02_read();
+    }
+    if (gpio_get_irq_event_mask(PIN_LC_DRDY) & GPIO_IRQ_EDGE_FALL) {
+        gpio_acknowledge_irq(PIN_LC_DRDY, GPIO_IRQ_EDGE_FALL);
+        lc_read();
+    }
+}
+
+/* ---- Interface -------------------------------------------------------------------- */
+
+uint16_t adc_drdy_count(void)
+{
+    return (uint16_t)pwm_get_counter(drdy_slice);
+}
+
+uint32_t adc_ch0_count(void)
+{
+    return ch0_count;
+}
+
+static void out_high(uint pin)
+{
+    gpio_init(pin);
+    gpio_put(pin, true);
+    gpio_set_dir(pin, GPIO_OUT);
+}
+
+void adc_init(void)
+{
+    plat_sample_ring_init(&adc_samples);
+
+    /* Chip selects idle high; SYNC/RESET held low: the ADS131M02 in reset. */
+    out_high(PIN_ADC_CS_N);
+    out_high(PIN_LC_CS_N);
+    gpio_init(PIN_ADC_SYNC_RST_N);
+    gpio_put(PIN_ADC_SYNC_RST_N, false);
+    gpio_set_dir(PIN_ADC_SYNC_RST_N, GPIO_OUT);
+
+    spi_init(ADC_SPI, LC_SPI_HZ);
+    spi_hz = LC_SPI_HZ;
+    spi_set_format(ADC_SPI, 8, SPI_CPOL_0, SPI_CPHA_1, SPI_MSB_FIRST);
+    gpio_set_function(PIN_ADC_MISO, GPIO_FUNC_SPI);
+    gpio_set_function(PIN_ADC_SCLK, GPIO_FUNC_SPI);
+    gpio_set_function(PIN_ADC_MOSI, GPIO_FUNC_SPI);
+
+    gpio_init(PIN_LC_DRDY);
+    gpio_set_dir(PIN_LC_DRDY, GPIO_IN);
+
+    /* ch1: reset, then into standby before its first conversion. After a
+     * reset it converts at once at the default OSR 1024, its first DRDY
+     * falling edge tSETTLE1 = 0.323 ms after the reset (Table 8-8), and the
+     * recorder sees that line: STANDBY goes out within tREGACQ of the reset
+     * rising, well inside that. Registers are kept in standby (§8.4.5). */
+    busy_wait_us_32(M02_RESET_LOW_US);
+    uint8_t rx[M02_FRAME];
+    uint32_t irq = save_and_disable_interrupts();
+    gpio_put(PIN_ADC_SYNC_RST_N, true);
+    busy_wait_us_32(M02_REGACQ_US);
+    m02_frame(M02_STANDBY, 0, rx);
+    restore_interrupts(irq);
+    m02_frame(M02_WREG(M02_REG_MODE), M02_MODE_VALUE, rx);
+    m02_frame(M02_WREG(M02_REG_CLOCK), M02_CLOCK_VALUE, rx);
+    m02_frame(M02_WREG(M02_REG_GAIN), M02_GAIN_VALUE, rx);
+    m02_frame(M02_RREG(M02_REG_CLOCK), 0, rx);
+    m02_frame(M02_NULL, 0, rx);         /* carries the RREG's answer */
+    tt_adc_clock_readback = (uint16_t)((rx[0] << 8) | rx[1]);
+
+    /* ch0: reset, configure, power down until a session (§8.5.3). */
+    lc_command(LC_RESET);
+    busy_wait_us_32(LC_RESET_WAIT_US);
+    const uint8_t wreg[5] = {LC_WREG_ALL, LC_REG0, LC_REG1, LC_REG2, LC_REG3};
+    lc_bytes(wreg, NULL, sizeof wreg);
+    lc_command(LC_POWERDOWN);
+
+    /* ADC_DRDY falling edges counted in hardware: PWM slice 2 with channel
+     * B as its clock input (RP2350 datasheet §12.5: in any mode but
+     * free-running, the B pin is an input). The slice is configured before
+     * the pin is handed to it, so the pin is never a PWM output. */
+    drdy_slice = pwm_gpio_to_slice_num(PIN_ADC_DRDY);
+    pwm_config c = pwm_get_default_config();
+    pwm_config_set_clkdiv_mode(&c, PWM_DIV_B_FALLING);
+    pwm_config_set_clkdiv_int(&c, 1);
+    pwm_config_set_wrap(&c, 0xFFFFu);
+    pwm_init(drdy_slice, &c, true);
+    gpio_set_function(PIN_ADC_DRDY, GPIO_FUNC_PWM);
+    m02_last_tag = adc_drdy_count();
+
+    /* The DRDY interrupts share IO_IRQ_BANK0 with the barcode input
+     * (main.c); main sets the bank's priority below the tick's. */
+    gpio_add_raw_irq_handler_masked((1u << PIN_ADC_DRDY) | (1u << PIN_LC_DRDY), adc_gpio_irq);
+    gpio_set_irq_enabled(PIN_ADC_DRDY, GPIO_IRQ_EDGE_FALL, true);
+    gpio_set_irq_enabled(PIN_LC_DRDY, GPIO_IRQ_EDGE_FALL, true);
+}
+
+void adc_act(uint32_t actions, plat_adc_seq_t *seq, plat_pair_t *pair,
+             plat_index_ring_t *index_ring)
+{
+    if (actions == 0) {
+        return;
+    }
+    /* The main loop's SPI traffic must not interleave with the interrupt's:
+     * hold off the GPIO bank (not the tick) for the few microseconds. */
+    irq_set_enabled(IO_IRQ_BANK0, false);
+    uint8_t rx[M02_FRAME];
+    if (actions & PLAT_ADC_ACT_STOP) {
+        m02_frame(M02_STANDBY, 0, rx);
+        lc_command(LC_POWERDOWN);
+    }
+    if (actions & PLAT_ADC_ACT_START_CH0) {
+        /* No ch1 edge of the new run exists yet: empty the pairing. */
+        plat_pair_flush(pair, index_ring, &adc_samples);
+        /* A ch0 edge latched before the start is not this run's. */
+        gpio_acknowledge_irq(PIN_LC_DRDY, GPIO_IRQ_EDGE_FALL);
+        lc_command(LC_START);
+        plat_adc_ch0_started(seq, adc_ch0_count());
+    }
+    if (actions & PLAT_ADC_ACT_START_CH1) {
+        m02_last_tag = adc_drdy_count();
+        m02_frame(M02_WAKEUP, 0, rx);
+        /* A sync pulse clears the ADC's FIFO of anything left from the last
+         * run and restarts its filter (§8.5.1.9.1, §8.5.2). Sent after the
+         * wake-up: in standby the same pulse enters current-detect mode
+         * (§8.4.6). The first conversion is at least one 4 ms data period
+         * away, so no edge falls between the two. */
+        gpio_put(PIN_ADC_SYNC_RST_N, false);
+        busy_wait_us_32(M02_SYNC_LOW_US);
+        gpio_put(PIN_ADC_SYNC_RST_N, true);
+    }
+    irq_set_enabled(IO_IRQ_BANK0, true);
+}

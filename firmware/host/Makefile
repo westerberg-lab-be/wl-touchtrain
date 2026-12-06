@@ -3,6 +3,9 @@
 #   make lib        build/libbridge_core.dylib (macOS) or .so (elsewhere)
 #   make sanitize   build/bc_fuzz_san and build/bc_tick_san, with
 #                   -fsanitize=address,undefined
+#   make plat       build/plat_test and build/plat_test_san: the target's pure
+#                   platform C (firmware/target/plat_*.c) with its tests,
+#                   plain and under -fsanitize=address,undefined
 #   make cross      build/bridge_core.m33.o: the core alone for the RP2350's
 #                   Cortex-M33 with arm-none-eabi-gcc, soft float, so a float
 #                   operation or an allocator shows as an undefined symbol;
@@ -35,7 +38,7 @@ endif
 
 LIB := $(BUILD)/libbridge_core.$(SO)
 
-.PHONY: lib sanitize cross clean
+.PHONY: lib sanitize cross plat clean
 lib: $(LIB) $(BUILD)/bridge_core.o
 
 sanitize: $(BUILD)/bc_fuzz_san $(BUILD)/bc_tick_san
@@ -62,6 +65,20 @@ $(BUILD)/bc_fuzz_san: $(SRC) $(HDR) Makefile bc_fuzz.c | $(BUILD)
 
 $(BUILD)/bc_tick_san: $(SRC) $(HDR) Makefile bc_tickrun.c | $(BUILD)
 	$(CC) $(SANFLAGS) -o $@ $(SRC) bc_tickrun.c
+
+# The platform's pure C: everything in firmware/target/ that does not touch the
+# SDK, built with the core's warnings.
+TARGET  := ../target
+PLAT_SRC := $(TARGET)/plat_rx.c $(TARGET)/plat_tx.c $(TARGET)/plat_adc.c $(TARGET)/plat_light.c
+PLAT_HDR := $(TARGET)/plat_rx.h $(TARGET)/plat_tx.h $(TARGET)/plat_adc.h $(TARGET)/plat_light.h
+
+plat: $(BUILD)/plat_test $(BUILD)/plat_test_san
+
+$(BUILD)/plat_test: $(PLAT_SRC) $(PLAT_HDR) $(SRC) $(HDR) plat_test.c Makefile | $(BUILD)
+	$(CC) $(CFLAGS) -I$(TARGET) -o $@ $(PLAT_SRC) $(SRC) plat_test.c
+
+$(BUILD)/plat_test_san: $(PLAT_SRC) $(PLAT_HDR) $(SRC) $(HDR) plat_test.c Makefile | $(BUILD)
+	$(CC) $(SANFLAGS) -I$(TARGET) -o $@ $(PLAT_SRC) $(SRC) plat_test.c
 
 clean:
 	rm -rf $(BUILD)

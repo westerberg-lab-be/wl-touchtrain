@@ -13,6 +13,7 @@
 #ifndef CODE_OUT_H
 #define CODE_OUT_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "hardware/pio.h"
@@ -27,8 +28,11 @@
  * base_pin..base_pin+16, drive them all low and start it. Call once. */
 void code_out_init(PIO pio, uint sm, uint base_pin);
 
-/* Queue one word for output. Returns once the word is in the 8-deep TX FIFO; waits
- * while the FIFO is full. Words go out in order, one strobe each, never merged. */
-void code_out_put(uint16_t word);
+/* Hand one word to the PIO without waiting (ruling R29). Call it only from the tick.
+ * Returns false, and puts nothing, if code_out_init has not run or the TX FIFO is not
+ * empty. The core hands at most one word per 100 us tick and the PIO is done with a
+ * word 5 us after the put, so the FIFO is always empty here: a false return is a
+ * platform fault, never expected (firmware/README.md). There is no blocking put. */
+bool code_out_try_put(uint16_t word);
 
 #endif /* CODE_OUT_H */

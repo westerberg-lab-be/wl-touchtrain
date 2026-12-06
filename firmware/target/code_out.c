@@ -46,6 +46,13 @@ void code_out_init(PIO pio, uint sm, uint base_pin) {
     pio_sm_set_enabled(pio, sm, true);
 }
 
-void code_out_put(uint16_t word) {
-    pio_sm_put_blocking(code_out_pio, code_out_sm, (uint32_t)word);
+bool code_out_try_put(uint16_t word) {
+    if (code_out_pio == NULL) {
+        return false;
+    }
+    if (!pio_sm_is_tx_fifo_empty(code_out_pio, code_out_sm)) {
+        return false;
+    }
+    pio_sm_put(code_out_pio, code_out_sm, (uint32_t)word);
+    return true;
 }
