@@ -600,7 +600,7 @@ git commit -m "C bridge core, identical to the Python oracle on every vector"
 - Create: `firmware/target/CMakeLists.txt`, `main.c`, `pins.h`, `usb.c`, `adc.c`, `light.c`, `dose.c`, `firmware/README.md`
 
 **Interfaces:**
-- Consumes: `bridge_core.h`; Task 7's `code_out.pio` (`code_out_program`, `code_out_put(uint16_t)`).
+- Consumes: `bridge_core.h`; Task 7's `code_out.pio` (`code_out_program`, `code_out_try_put(uint16_t)`, non-blocking, ruling R29).
 - Produces: `firmware/target/build/touchtrain_bridge.uf2`.
 
 - [ ] **Step 1: Write `firmware/README.md`**
@@ -653,7 +653,7 @@ git commit -m "RP2350B platform layer: USB, ADC, light, dose drive, watchdog-saf
 
 **Interfaces:**
 - Produces: `code_out_program`; `void code_out_init(PIO, uint sm, uint base_pin)`;
-  `void code_out_put(uint16_t word)`. Data goes on base..base+15, the strobe on base+16, at a
+  `bool code_out_try_put(uint16_t word)` (non-blocking; added in Task 6, ruling R29). Data goes on base..base+15, the strobe on base+16, at a
   clock divider that gives the timing below.
 
 - [ ] **Step 1: Write the failing test**
