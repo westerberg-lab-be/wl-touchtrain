@@ -969,7 +969,7 @@
 					(effects (font (size 1.27 1.27)))
 				)
 			)
-			(pin output line
+			(pin tri_state line
 				(at 15.24 -1.2699999999999996 180)
 				(length 5.08)
 				(name "DOUT"
@@ -1016,6 +1016,256 @@
 					(effects (font (size 1.27 1.27)))
 				)
 				(number "11"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+		)
+		(embedded_fonts no)
+	)
+	(symbol "ADS1220"
+		(pin_names
+			(offset 1.016)
+		)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(duplicate_pin_numbers_are_jumpers no)
+		(property "Reference" "U"
+			(at -10.16 12.7 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "ADS1220IPWR"
+			(at -10.16 -12.7 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/ads1220.pdf"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "TI ADS1220 24-bit delta-sigma ADC with PGA, TSSOP-16 (SBAS501D). ch0, the load cell. DOUT/DRDY is tri_state: high impedance while CS is high (s8.5.1.5). SPI mode 1."
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "ADC delta-sigma 24-bit ADS1220"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(symbol "ADS1220_0_1"
+			(rectangle
+				(start -10.16 10.16)
+				(end 10.16 -10.16)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type background)
+				)
+			)
+		)
+		(symbol "ADS1220_1_1"
+			(pin input line
+				(at -15.24 8.89 0)
+				(length 5.08)
+				(name "SCLK"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "1"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin input line
+				(at -15.24 6.3500000000000005 0)
+				(length 5.08)
+				(name "CS"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "2"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin input line
+				(at -15.24 3.8100000000000005 0)
+				(length 5.08)
+				(name "CLK"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "3"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin power_in line
+				(at -15.24 1.2700000000000005 0)
+				(length 5.08)
+				(name "DGND"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "4"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin power_in line
+				(at -15.24 -1.2699999999999996 0)
+				(length 5.08)
+				(name "AVSS"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "5"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin input line
+				(at -15.24 -3.8099999999999987 0)
+				(length 5.08)
+				(name "AIN3_REFN1"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "6"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin input line
+				(at -15.24 -6.35 0)
+				(length 5.08)
+				(name "AIN2"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "7"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin input line
+				(at -15.24 -8.89 0)
+				(length 5.08)
+				(name "REFN0"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "8"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin input line
+				(at 15.24 8.89 180)
+				(length 5.08)
+				(name "DIN"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "16"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin tri_state line
+				(at 15.24 6.3500000000000005 180)
+				(length 5.08)
+				(name "DOUT_DRDY"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "15"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin output line
+				(at 15.24 3.8100000000000005 180)
+				(length 5.08)
+				(name "DRDY"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "14"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin power_in line
+				(at 15.24 1.2700000000000005 180)
+				(length 5.08)
+				(name "DVDD"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "13"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin power_in line
+				(at 15.24 -1.2699999999999996 180)
+				(length 5.08)
+				(name "AVDD"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "12"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin input line
+				(at 15.24 -3.8099999999999987 180)
+				(length 5.08)
+				(name "AIN0_REFP1"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "11"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin input line
+				(at 15.24 -6.35 180)
+				(length 5.08)
+				(name "AIN1"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "10"
+					(effects (font (size 1.27 1.27)))
+				)
+			)
+			(pin input line
+				(at 15.24 -8.89 180)
+				(length 5.08)
+				(name "REFP0"
+					(effects (font (size 1.27 1.27)))
+				)
+				(number "9"
 					(effects (font (size 1.27 1.27)))
 				)
 			)

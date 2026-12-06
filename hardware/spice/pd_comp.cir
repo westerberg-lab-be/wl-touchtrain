@@ -1,0 +1,124 @@
+* pd_comp.cir -- the photodiode chain on the carrier's sensors sheet (plan Task 11)
+*
+* BPW34 on the front module -> cable -> OPA376 transimpedance stage -> TLV3201 comparator
+* with external hysteresis -> PD_COMP (Pi GPIO20). hardware/gen/gen_carrier_sensors.py is
+* the sheet; tests/test_spice_pd.py runs this bench and passes every value below from
+* datasheet-params.toml as a .param, so the defaults here are only for running it by hand.
+*
+* THE PHOTODIODE (Vishay 81521 Rev. 2.1). Anode on PD_BIAS (the cable's second conductor),
+* cathode on PD_K (the TIA's inverting input). Photocurrent `iph` flows cathode -> anode
+* inside the diode, so it is drawn OUT of PD_K and the TIA output rises with light.
+* CD 70 pF at 0 V (cd_pf_0v); rise 100 ns (tr_ns). The diode's saturation current puts its
+* open-circuit voltage at 350 mV for 47 uA (vo_mv_1mw, ik_ua_1mw, n = 1); it matters only
+* when the TIA saturates and the excess photocurrent forward-biases the diode.
+* The light: dark until ton, a ramp of max(tramp, tr) to full white, `twhite` of white, the
+* same ramp back to dark. `ripple` multiplies the photocurrent by (1 + ripple sin 2 pi f t):
+* a backlight's PWM, an ASSUMPTION (the panel's is unknown).
+* THE PHOTOCURRENT `iph` IS AN ASSUMPTION: see tests/test_spice_pd.py and part-selection s16.
+*
+* THE CABLE: `ccable` from PD_K to ground. Not chosen: an ASSUMPTION.
+*
+* PD_BIAS: +3V3 -> rb1 -> PD_BIAS -> rb2 -> GND, cb to GND. 0.388 V. It is the TIA's IN+
+* and the photodiode's anode, so the diode sits at zero bias, and when the TIA saturates
+* the forward-biased diode holds IN- at about PD_BIAS - 0.35 V, above (V-) - 0.1 V.
+*
+* THE OPA376 (TI SBOS406G), behavioural: one pole at GBW 5.5 MHz, open-loop gain 120 dB
+* (the s6.7 minimum), slew 2 V/us, output limited to `swing` (20 mV, s6.7 at 10 kOhm) from
+* each rail, input capacitance 13 pF common-mode each side and 6.5 pF differential. Not
+* modelled: offset (25 uV max), noise, the output stage's resistance beyond 10 Ohm.
+*
+* THE TLV3201 (TI SBOS561C), behavioural: a high-gain tanh stage, a first-order lag of
+* `tpd` (50 ns, s6.6 at 20 mV overdrive) and a 40 Ohm output (VOL 175 mV at 4 mA, s6.7).
+* Its 1.2 mV internal hysteresis and 3 mV offset are NOT modelled, so all hysteresis here
+* is the external R1/R2 (Figure 8-5): rin from PD_TIA to IN+, rh from PD_COMP to IN+.
+* The threshold `vth` is the trimmer's wiper, through its source resistance `rvth`, held
+* by cvth. Load: a Pi GPIO input and its trace, 10 pF (assumed).
+*
+* Output: wrdata pd_wave.txt -- time, v(comp), v(tia), v(k), v(hys), v(env) (single scale).
+
+.param vcc=3.3
+.param iph=2e-06
+.param vth=0.634
+.param rf=200000
+.param cf=3.3e-11
+.param rin=10000
+.param rh=220000
+.param rb1=7500
+.param rb2=1000
+.param cb=1e-06
+.param cvth=1e-07
+.param rvth=3000
+.param cd=7e-11
+.param tr=1e-07
+.param isat=5.7e-11
+.param ccable=2e-10
+.param gbw=5500000.0
+.param sr=2000000.0
+.param ccm=1.3e-11
+.param cdiff=6.5e-12
+.param swing=0.02
+.param tpd=5e-08
+.param ton=0.001
+.param tramp=0
+.param twhite=0.003
+.param ripple=0
+.param fripple=5000.0
+.param tstop=0.006
+.param tmax=1e-06
+
+.param te={max(tramp,tr)}
+.param toff={ton+te+twhite}
+.param cc=1e-11
+.param gmo={2*3.14159265*gbw*cc}
+.param imx={sr*cc}
+.param rol={1e6/gmo}
+
+* -- supply and PD_BIAS -------------------------------------------------------------
+VDD VDD 0 DC {vcc}
+RB1 VDD BIAS {rb1}
+RB2 BIAS 0 {rb2}
+CB BIAS 0 {cb}
+
+* -- the light, and the photodiode at the far end of the cable --------------------------
+BENV ENV 0 V = (min(max((time-{ton})/{te},0),1) - min(max((time-{toff})/{te},0),1)) * (1 + {ripple}*sin(2*pi*{fripple}*time))
+BPH K BIAS I = {iph}*V(ENV)
+DPD BIAS K DBPW
+CDPD BIAS K {cd}
+CCABLE K 0 {ccable}
+.model DBPW D(IS={isat} N=1 RS=10)
+
+* -- OPA376: IN+ = BIAS, IN- = K, OUT = TIA ----------------------------------------------
+CCMP BIAS 0 {ccm}
+CCMN K 0 {ccm}
+CDIF BIAS K {cdiff}
+BGM 0 NI I = {imx}*tanh({gmo}*(V(BIAS)-V(K))/{imx})
+CI NI 0 {cc}
+RI NI 0 {rol}
+BCL NI 0 I = 0.01*(max(V(NI)-({vcc}-{swing}),0) - max({swing}-V(NI),0))
+EO TIAI 0 NI 0 1
+ROA TIAI TIA 10
+RF TIA K {rf}
+CF TIA K {cf}
+
+* -- TLV3201 with external hysteresis: IN+ = HYS, IN- = VTH, OUT = COMP ------------------
+RIN TIA HYS {rin}
+RH COMP HYS {rh}
+VTHS VTHI 0 DC {vth}
+RVTH VTHI VTH {rvth}
+CVTH VTH 0 {cvth}
+CINP HYS 0 2p
+CINN VTH 0 2p
+BCMP CP 0 V = {vcc}*(0.5 + 0.5*tanh((V(HYS)-V(VTH))/2e-4))
+RLAG CP CL 1000
+CLAG CL 0 {tpd/1000}
+EB CO 0 CL 0 1
+ROC CO COMP 40
+CLOAD COMP 0 10p
+
+.tran 1e-08 {tstop} 0 {tmax}
+.control
+set wr_singlescale
+run
+wrdata pd_wave.txt v(comp) v(tia) v(k) v(hys) v(env)
+.endc
+.end

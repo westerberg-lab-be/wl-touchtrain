@@ -1023,3 +1023,101 @@ that ruling R12 lets wl-xcon hold (`docs/wl-xcon-interface-note.md` §4; the sam
 row 11: LOW ≤ 0.89 V and released HIGH ≥ 2.74 V at our pin). If one fails, the fallback is a
 receiver with a lower guaranteed VIH, at plan Task 13.
 
+
+---
+
+## 16. Added at plan Task 11 (the `sensors` and `scales` sheets)
+
+Every number below is in `datasheet-params.toml` under the key named. The generators'
+docstrings (`hardware/gen/gen_carrier_sensors.py`, `gen_carrier_scales.py`) carry the same
+citations next to the parts.
+
+### 16.1 `sensors`: parts and values
+
+| Use | Part or value | Source |
+|---|---|---|
+| Front-module connector | 8-pole MC 1,5/8-G-3,81 header; the 1556854 feed-through is wired to it [call] | §11; `design.front_module_pins` |
+| Its pins | 1 `PD_K`, 2 `PD_BIAS`, 3 +5V, 4 GND, 5 `LICK_RAW`, 6–8 spare [call] | nothing above +5V (spec §5.2's ≤ 12 V) |
+| TIA | OPA376AIDBVR on +3V3; −IN `PD_K`, +IN `PD_BIAS` | §8.2; `opa376.pins_dbv` (SBOS406G §5) |
+| Rf ‖ Cf | 200 kΩ ‖ 33 pF C0G [call]; corner 24 kHz | `design.pd_rf_kohm`, `pd_cf_pf`; Cf ≥ 2 × √(Cin / 2π Rf GBW) with Cin = 70 + 13 + 6.5 pF + 1 nF cable |
+| `PD_BIAS` | 7.5 kΩ / 1 kΩ from +3V3, 1 µF: 0.388 V [call] | `design.pd_bias_*`; below |
+| Comparator | TLV3201AIDBVR on +3V3, R1 10 kΩ, R2 220 kΩ: 150 mV band [call] | §8.3; SBOS561C §8.1.2.2 Eq. 4–6; `design.pd_hys_*` |
+| Threshold | 8.2 kΩ + 10 kΩ trimmer + 3.3 kΩ, 100 nF on the wiper [call] | `design.pd_vth_*`; trimmer Bourns 3314J class, **no datasheet opened** |
+| Lick | 10 kΩ to +3V3, 100 Ω, BAT54S-7-F, SN74LVC1G17 | §9.1; `adafruit_breakbeam.pullup_suggested_kohm`, `design.lick_series_ohm` |
+| Camera LED side | 1.0 kΩ 1 % 2512 ≥ 1 W, 4.7 kΩ shunt, BAT54-7-F antiparallel | §9.2; `design.cam_in_*`; DS11005 p.1 (`bat54s.pins_sot23_bat54`) |
+| Camera opto | TLP291(GB-TP,SE on `SOIC-4_4.55x2.6mm_P1.27mm` | §9.2, §15.3; Toshiba 11-3C1 drawing (`tlp291.package`, `tlp291.pins`) |
+| Camera carrier side | 22 kΩ to +3V3, SN74LVC1G17 → `CAM_FRAME` | §9.2; `design.cam_in_pullup_kohm` |
+| Bypass | 100 nF X7R per IC | SBOS406G §10.1, SBOS561C §8.4.1, SCES351Y §8.3 |
+
+**The photodiode's bias [call].** The anode is not grounded. It sits on `PD_BIAS`, 0.388 V,
+which is also the OPA376's +IN, so the photodiode works at zero bias as §8.2 asks. The reason
+is the saturated case: a white bright enough to rail the TIA drives the excess photocurrent
+through the photodiode's forward junction. With the anode on GND, −IN would fall to about
+−0.35 V (the BPW34's open-circuit voltage, `bpw34.vo_mv_1mw`), outside the OPA376's
+(V−) − 0.1 V input range, and SBOS406G says nothing about phase reversal there. With the anode
+at 0.388 V, −IN stays near +0.04 V (`pd_comp.cir`, `test_saturating_white_keeps_the_tia_input_in_its_common_mode_range`).
+The cost is a dark level of 0.388 V instead of the swing limit; the band is set above it.
+
+**The photocurrent is an ASSUMPTION.** No screen luminance and no front-module window was
+opened. The design range for full white at the patch is **2–50 µA**
+(`design.pd_iph_white_min_ua`, `pd_iph_white_max_ua`). The top: 75 µA/klx of illuminant A
+(`bpw34.ira_ua_1klx`) at E ≈ π L sin²65° ≈ 650 lx from a 250 cd/m² panel, less for an LCD's
+spectrum. The bottom: 25× less, for the visible-only spectrum, a dimmer panel and the window.
+Rf saturates above about 14.5 µA, which the design accepts. `firmware/README.md` bench row 12
+records the real levels and sets the trimmer. The cable's capacitance (`design.pd_cable_pf_nom`,
+`pd_cable_pf_max`, 1 nF) and the backlight ripple (`design.pd_ripple_frac`, `pd_ripple_hz`,
+±5 % at 5 kHz) are ASSUMED as well.
+
+**`pd_comp.cir` results** (`tests/test_spice_pd.py`; each case with the threshold set by the
+commissioning rule unless stated):
+
+| Case | PD_COMP edges | Note |
+|---|---|---|
+| Step 0 → 2 µA, 3 ms white | 1 rise (+8.7 µs), 1 fall | TIA 0.388 → 0.790 V; band 0.513–0.663 V |
+| Step 0 → 10 µA | 1 rise (+5.7 µs), 1 fall | TIA → 2.397 V; band 1.313–1.463 V |
+| Step 0 → 50 µA (TIA saturated) | 1 rise, 1 fall | TIA → 3.28 V; −IN min +0.043 V |
+| 50 µA, threshold set for 2 µA | 1 rise, 1 fall | a brighter screen than commissioned |
+| 2 µA with a 1 nF cable | 1 rise, 1 fall | |
+| 20 ms ramps, ±5 % ripple at 5 kHz, 2 µA and 10 µA | 1 rise, 1 fall | |
+| Same ramp, no external hysteresis (R2 → 1 TΩ) | 20 edges | the negative control: the bench sees chatter |
+| 20 ms ramp, no ripple, 10 µA | trip at 1.462 V and 1.314 V | Eq. 4 and 5 give 1.463 V and 1.313 V |
+
+### 16.2 `scales`: parts and values
+
+| Use | Part or value | Source |
+|---|---|---|
+| ch1 ADC | ADS131M02IPWR, `TSSOP-20_4.4x6.5mm_P0.65mm` | §4.1; `ads131m02.pins_tssop` |
+| Its supplies | AVDD, DVDD 1 µF each; CAP 220 nF to DGND | SBAS853A §10.3, §10.1 (`avdd_cap_uf`, `dvdd_cap_uf`, `cap_pin_nf`) |
+| ch1 input | BNC → 100 Ω → 82.5 kΩ / 22.1 kΩ, 0.1 %; **no clamp** | §4.1; `design.ch1_*` |
+| ch1 antialiasing | 1 kΩ each leg, 10 nF C0G across | SBAS853A §9.1.2 Figure 9-1 ("an analog low-pass filter is required"), §11.1 (`aaf_r_ohm`, `aaf_c_nf`) |
+| Unused ch0 | AIN0P, AIN0N to AGND | SBAS853A §9.1.1 |
+| Clock | CDC6CE008192ADLER, OE to +3V3, 1 µF; `Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm` | §4.3; SNAS843D §9.3, Table 8-1 |
+| ch0 ADC | ADS1220IPWR, `TSSOP-16_4.4x5mm_P0.65mm`; CLK to DGND | §4.2; SBAS501D §9.1.5 |
+| Its supplies | AVDD, DVDD 100 nF each | SBAS501D §9.3.3 (`ads1220.bypass_uf`) |
+| Load-cell connector | 5-pole MC 1,5/5-G-3,81: EXC+, EXC−, SIG+, SIG−, shield [call] | `design.loadcell_pins`; `tedea_1004.wiring` |
+| Reference | REFP0 = EXC+ = +3V3, REFN0 = EXC− = GND; 100 nF across [call] | §4.2; SBAS501D Figure 9-11 (CDIF2, no value) |
+| Load-cell filter | 1 kΩ + 1 kΩ, 1 µF C0G (1206) across, 100 nF C0G (0805) to GND each [call] | SBAS501D Figure 9-11, §9.1.2: 76 Hz, inside 20–200 Hz |
+| CS pull-ups | 4.7 kΩ to +3V3 on `ADC_CS_N` and `LC_CS_N` [call] | below |
+| `ADC_SYNC_RST_N` | 10 kΩ to GND | ruling R33 |
+
+**Both DOUTs are tri_state.** The ADS131M02's DOUT and the ADS1220's DOUT/DRDY share MISO
+(ruling R18). Both go to high impedance while CS is high (SBAS853A §8.5.1.1, SBAS501D §8.5.1.5),
+so the custom symbols type them tri_state. The stock `Analog_ADC:ADS1220xPW` types its DOUT
+"output", and two outputs on one net are an ERC error, so the ADS1220 is now a custom symbol too
+(`hardware/gen/gen_touchtrain_lib.py`).
+
+**The CS pull-ups [call].** An RP2350 pad resets as an input with a pull-down, 36 kΩ at its
+strongest (`rp2350.pulldown_min_kohm`). With nothing else on the line, a resetting or unflashed
+MCU pulls both chip selects LOW, and both ADCs drive MISO at once. 4.7 kΩ to +3V3 leaves
+36 / 40.7 = 0.885 DVDD, above the ADS131M02's VIH 0.8 DVDD (`ads131m02.vih_frac_dvdd`). 10 kΩ
+would leave 0.78 DVDD.
+
+**The ADS131M02's VIH against the RP2350's VOH.** VIH is 0.8 DVDD = 2.64 V at 3.3 V
+(SBAS853A §6.5). The RP2350's guaranteed VOH is 2.62 V at 4 mA (`rp2350.voh_min_v`, Table 1683).
+The ADC's inputs draw microamps, so the pad sits much nearer the rail, but no guaranteed row
+covers that load. **UNVERIFIED margin**; bench row 7's CRC count would show a failure.
+
+**Superseded from the brief.** The brief's ch1 "100 Ω + clamp" is §4.1's "no clamp to AGND"
+(the ADS131M02's input diodes "cannot be used to clamp excessive negative input voltages",
+SBAS853A §8.3.1). Its "÷5 divider of ≥ 100 kΩ" is §4.1's 82.5 kΩ / 22.1 kΩ: ratio ~4.98,
+103 kΩ. §13's `+3V3_A` was not created: both ADCs run from +3V3, as §4 draws them.

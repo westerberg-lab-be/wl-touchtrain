@@ -1,0 +1,368 @@
+"""The sensors sheet (hardware/gen/gen_carrier_sensors.py): the photodiode chain to PD_COMP,
+the lick front end to LICK, the isolated camera exposure input to CAM_FRAME, and the
+front-module connector.
+
+Connectivity is KiCad's own netlist of the whole carrier (carrier_netlist.py), so a label one
+grid step off its pin fails here. The Pi pins are found from datasheet-params.toml (the Pi
+header table), not from this sheet's generator, so these tests also check that this sheet's
+labels meet pi_mcu's at the right header pins.
+
+The photodiode chain's dynamics (one clean edge, the hysteresis band) are in
+tests/test_spice_pd.py.
+"""
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "hardware" / "gen"))
+sys.path.insert(0, str(REPO / "tests"))
+
+import gen_carrier_sensors as g  # noqa: E402
+from carrier_netlist import erc_violations, netlist  # noqa: E402
+from test_sheet_pi_mcu import PLAN_NETS  # noqa: E402
+
+P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
+D = P["design"]
+SHEET = "sensors.kicad_sch"
+SENSOR_NETS = {"PD_COMP", "LICK", "CAM_FRAME"}
+LVC = {k: str(v) for k, v in P["sn74lvc1g17"]["pins_dbv"].items()}
+CMP = {k: str(v) for k, v in P["tlv3201"]["pins_dbv"].items()}
+OPA = {k: str(v) for k, v in P["opa376"]["pins_dbv"].items()}
+TLP = {k: str(v) for k, v in P["tlp291"]["pins"].items()}
+B54 = {k: str(v) for k, v in P["bat54s"]["pins_sot23_bat54"].items()}
+B54S = {k: str(v) for k, v in P["bat54s"]["pins_sot23_bat54s"].items()}
+FM = {k: str(v) for k, v in D["front_module_pins"].items()}
+RAILS = {"+12V", "+5V", "+3V3", "GND"}
+
+
+@pytest.fixture(scope="module")
+def nl():
+    return netlist()
+
+
+@pytest.fixture(scope="module")
+def refs():
+    """The references the generator assigns (deterministic: seeded from the sheets before it)."""
+    return g.build()[1]
+
+
+@pytest.fixture(scope="module")
+def pi(nl):
+    (j,) = nl.refs("Connector:Raspberry_Pi_4")
+    return j
+
+
+def phys(gpio: int) -> str:
+    return str(P["rpi_header"]["gpio_pins"][str(gpio)])
+
+
+def value_si(value: str) -> float:
+    """'200k' -> 2e5, '22pF C0G' -> 22e-12, '1uF X7R' -> 1e-6, '4.7k' -> 4700."""
+    v = value.split()[0]
+    for unit in ("F",):
+        v = v.removesuffix(unit)
+    mult = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3, "k": 1e3, "M": 1e6}
+    return float(v[:-1]) * mult[v[-1]] if v[-1] in mult else float(v)
+
+
+def two_pin_between(nl, a: str, b: str, lib: str = "Device:R") -> list[str]:
+    """Two-pin parts of `lib` with one pin on net `a` and the other on net `b`."""
+    hits = []
+    for r, p in nl.nets[a]:
+        if nl.comps[r][1] == lib:
+            q = "2" if p == "1" else "1"
+            if nl.net_of(r, q) == b:
+                hits.append(r)
+    return hits
+
+
+def other_end(nl, r: str, net: str) -> str:
+    (p,) = [p for rr, p in nl.nets[net] if rr == r]
+    return nl.net_of(r, "2" if p == "1" else "1")
+
+
+# --- the front-module connector ------------------------------------------------------
+
+def test_front_module_connector_carries_only_its_allocated_nets(nl, refs):
+    """part-selection s11's allocation [call]: photodiode cathode and anode, lick +5 V, GND
+    and signal; the three spares unconnected. Nothing else reaches the connector."""
+    j = refs["FRONT"]
+    assert nl.comps[j][1] == "Connector_Generic:Conn_01x08"
+    assert sorted(FM.values(), key=int) == ["1", "2", "3", "4", "5"]
+    assert nl.net_of(j, FM["PD_K"]) == "PD_K"
+    assert nl.net_of(j, FM["PD_A"]) == "PD_BIAS"
+    assert nl.net_of(j, FM["LICK_5V"]) == "+5V"
+    assert nl.net_of(j, FM["LICK_GND"]) == "GND"
+    assert nl.net_of(j, FM["LICK_OUT"]) == "LICK_RAW"
+    for spare in ("6", "7", "8"):
+        assert nl.net_of(j, spare).startswith("unconnected-"), spare
+
+
+def test_every_front_module_conductor_is_at_most_12v(nl, refs):
+    """Spec s5.2: nothing above 12 V in the front module. Every pin's net is one whose
+    highest level is known from this design, and none is +12V. PD_K and PD_BIAS sit at the
+    TIA's inputs (<= +3V3), LICK_RAW is pulled to +3V3, and +5V is the Pi's 5 V."""
+    j = refs["FRONT"]
+    level = {"GND": 0.0, "+5V": 5.0, "PD_K": 3.3, "PD_BIAS": 3.3, "LICK_RAW": 3.3}
+    nets = {nl.net_of(j, str(p)) for p in range(1, 9)}
+    assert "+12V" not in nets
+    for net in nets:
+        if net.startswith("unconnected-"):
+            continue
+        assert net in level, net
+        assert level[net] <= 12.0
+    # PD_BIAS and LICK_RAW reach no rail above +3V3 through a two-pin part.
+    for net in ("PD_BIAS", "LICK_RAW", "PD_K"):
+        for r, _ in nl.nets[net]:
+            if nl.comps[r][1] in ("Device:R", "Device:C"):
+                assert other_end(nl, r, net) not in ("+5V", "+12V"), (net, r)
+
+
+def test_front_module_connector_footprint_is_the_wire_to_board_header(refs):
+    """1556854 is a panel feed-through with solder cups, wired to the board (part-selection
+    s11), so the board carries an 8-pole pluggable header [call]."""
+    s, _ = g.build()
+    assert s.sch.footprints[refs["FRONT"]] == g.FP_FRONT
+
+
+# --- the photodiode chain ---------------------------------------------------------------
+
+def test_tia_is_the_opa376_on_3v3(nl, refs):
+    u = refs["TIA"]
+    assert nl.comps[u] == ("OPA376AIDBVR", "Amplifier_Operational:OPA376xxDBV")
+    assert nl.net_of(u, OPA["VPLUS"]) == "+3V3"
+    assert nl.net_of(u, OPA["VMINUS"]) == "GND"
+    assert nl.net_of(u, OPA["INN"]) == "PD_K"            # the photodiode cathode
+    assert nl.net_of(u, OPA["INP"]) == "PD_BIAS"         # the photodiode anode, biased
+    assert nl.net_of(u, OPA["OUT"]) == "PD_TIA"
+
+
+def test_tia_feedback_is_rf_parallel_cf(nl, refs):
+    (rf,) = two_pin_between(nl, "PD_TIA", "PD_K", "Device:R")
+    (cf,) = two_pin_between(nl, "PD_TIA", "PD_K", "Device:C")
+    assert value_si(nl.comps[rf][0]) == D["pd_rf_kohm"] * 1e3
+    assert value_si(nl.comps[cf][0]) == pytest.approx(D["pd_cf_pf"] * 1e-12)
+    assert "C0G" in nl.comps[cf][0]
+    # PD_K: the connector, the TIA's inverting input, Rf and Cf. Nothing else.
+    assert {r for r, _ in nl.nets["PD_K"]} == {refs["FRONT"], refs["TIA"], rf, cf}
+
+
+def test_pd_bias_is_a_stiff_divider_held_by_a_capacitor(nl, refs):
+    """The anode and the TIA's IN+ sit at ~0.39 V, so a saturated TIA cannot pull its IN-
+    below (V-) - 0.1 V (OPA376 VCM, SBOS406G s7.7) through the photodiode's forward drop."""
+    (top,) = two_pin_between(nl, "+3V3", "PD_BIAS")
+    (bot,) = two_pin_between(nl, "PD_BIAS", "GND")
+    (cb,) = two_pin_between(nl, "PD_BIAS", "GND", "Device:C")
+    assert value_si(nl.comps[top][0]) == D["pd_bias_top_kohm"] * 1e3
+    assert value_si(nl.comps[bot][0]) == D["pd_bias_bottom_kohm"] * 1e3
+    assert value_si(nl.comps[cb][0]) == pytest.approx(D["pd_bias_cap_uf"] * 1e-6)
+    vb = 3.3 * D["pd_bias_bottom_kohm"] / (D["pd_bias_top_kohm"] + D["pd_bias_bottom_kohm"])
+    # Above the BPW34's open-circuit voltage (350 mV at Ik 47 uA) less the 0.1 V the
+    # OPA376's input may go below V-, so the forward-biased diode keeps IN- in range.
+    assert vb >= P["bpw34"]["vo_mv_1mw"] * 1e-3 - P["opa376"]["vcm_below_vminus_v"]
+    assert {r for r, _ in nl.nets["PD_BIAS"]} == {refs["FRONT"], refs["TIA"], top, bot, cb}
+
+
+def test_comparator_is_the_tlv3201_noninverting_with_external_hysteresis(nl, refs):
+    """TLV3201 s8.1.2.2 (Figure 8-5): VIN -> R1 -> IN+, R2 from OUT to IN+, VREF on IN-."""
+    u = refs["CMP"]
+    assert nl.comps[u] == ("TLV3201AIDBVR", "wl-touchtrain:TLV3201")
+    assert nl.net_of(u, CMP["VCC"]) == "+3V3"
+    assert nl.net_of(u, CMP["GND"]) == "GND"
+    assert nl.net_of(u, CMP["INP"]) == "PD_HYS"
+    assert nl.net_of(u, CMP["INN"]) == "PD_VTH"
+    assert nl.net_of(u, CMP["OUT"]) == "PD_COMP"
+    (r1,) = two_pin_between(nl, "PD_TIA", "PD_HYS")
+    (r2,) = two_pin_between(nl, "PD_COMP", "PD_HYS")
+    assert value_si(nl.comps[r1][0]) == D["pd_hys_in_kohm"] * 1e3
+    assert value_si(nl.comps[r2][0]) == D["pd_hys_fb_kohm"] * 1e3
+    assert {r for r, _ in nl.nets["PD_HYS"]} == {u, r1, r2}
+    # PD_TIA: the TIA output, Rf, Cf and R1.
+    assert len({r for r, _ in nl.nets["PD_TIA"]}) == 4
+
+
+def test_threshold_is_a_trimmer_between_two_fixed_resistors(nl, refs):
+    """Plan Task 4 / part-selection s8.1: the threshold is on a trimmer. The fixed ends keep
+    the wiper inside the band the photocurrent range needs (test_spice_pd.py)."""
+    pot = refs["VTH_POT"]
+    assert nl.comps[pot][1] == "Device:R_Potentiometer_Trim"
+    assert value_si(nl.comps[pot][0]) == D["pd_vth_pot_kohm"] * 1e3
+    assert nl.net_of(pot, "2") == "PD_VTH"                       # the wiper
+    top_end, bot_end = nl.net_of(pot, "1"), nl.net_of(pot, "3")
+    (rt,) = two_pin_between(nl, "+3V3", top_end)
+    (rb,) = two_pin_between(nl, bot_end, "GND")
+    assert value_si(nl.comps[rt][0]) == D["pd_vth_top_kohm"] * 1e3
+    assert value_si(nl.comps[rb][0]) == D["pd_vth_bottom_kohm"] * 1e3
+    (cv,) = two_pin_between(nl, "PD_VTH", "GND", "Device:C")
+    assert value_si(nl.comps[cv][0]) == pytest.approx(D["pd_vth_cap_nf"] * 1e-9)
+    assert {r for r, _ in nl.nets["PD_VTH"]} == {pot, refs["CMP"], cv}
+
+
+def test_pd_comp_is_the_comparator_output_its_feedback_and_pi_gpio20_only(nl, refs, pi):
+    u = refs["CMP"]
+    (r2,) = two_pin_between(nl, "PD_COMP", "PD_HYS")
+    assert {r for r, _ in nl.nets["PD_COMP"]} == {u, r2, pi}
+    assert (pi, phys(20)) in nl.nets["PD_COMP"]
+    assert (u, CMP["OUT"]) in nl.nets["PD_COMP"]
+
+
+# --- the lick front end --------------------------------------------------------------------
+
+def test_lick_front_end_pullup_100_ohm_bat54s_schmitt(nl, refs, pi):
+    """part-selection s9.1: the open collector is pulled up on the carrier with 10 kOhm to
+    +3V3, then 100 Ohm -> BAT54S -> 74LVC1G17 -> LICK. The 5 V never reaches the signal."""
+    (rpu,) = two_pin_between(nl, "+3V3", "LICK_RAW")
+    assert value_si(nl.comps[rpu][0]) == P["adafruit_breakbeam"]["pullup_suggested_kohm"] * 1e3
+    (rs,) = two_pin_between(nl, "LICK_RAW", "LICK_IN")
+    assert value_si(nl.comps[rs][0]) == D["lick_series_ohm"]
+    assert {r for r, _ in nl.nets["LICK_RAW"]} == {refs["FRONT"], rpu, rs}
+    d = refs["LICK_CLAMP"]
+    assert nl.comps[d] == ("BAT54S-7-F", "Diode:BAT54S")
+    assert nl.net_of(d, B54S["COM"]) == "LICK_IN"
+    assert nl.net_of(d, B54S["A"]) == "GND"
+    assert nl.net_of(d, B54S["K"]) == "+3V3"
+    u = refs["LICK_BUF"]
+    assert nl.comps[u] == ("SN74LVC1G17DBVR", "74xGxx:74LVC1G17")
+    assert nl.net_of(u, LVC["A"]) == "LICK_IN"
+    assert nl.net_of(u, LVC["VCC"]) == "+3V3"
+    assert {r for r, _ in nl.nets["LICK_IN"]} == {rs, d, u}
+    assert nl.nets["LICK"] == {(u, LVC["Y"]), (pi, phys(24))}
+
+
+# --- the camera exposure input (rulings R22, R26; part-selection s9.2) -------------------
+
+LED_SIDE = {"CAM_IN_P", "CAM_IN_N", "CAM_LED_A"}
+
+
+def test_camera_connector_carries_only_the_led_anode_and_cathode(nl, refs):
+    j = refs["CAM_J"]
+    assert nl.comps[j][1] == "Connector_Generic:Conn_01x02"
+    assert {nl.net_of(j, "1"), nl.net_of(j, "2")} == {"CAM_IN_P", "CAM_IN_N"}
+
+
+def test_camera_led_side_series_r_shunt_and_reverse_diode(nl, refs):
+    (rs,) = two_pin_between(nl, "CAM_IN_P", "CAM_LED_A")
+    assert value_si(nl.comps[rs][0]) == D["cam_in_rs_ohm"]
+    (rsh,) = two_pin_between(nl, "CAM_LED_A", "CAM_IN_N")
+    assert value_si(nl.comps[rsh][0]) == D["cam_in_rsh_ohm"]
+    d = refs["CAM_DR"]
+    assert nl.comps[d][0] == "BAT54-7-F"
+    # Antiparallel to the LED: its anode on the LED's cathode, its cathode on the anode.
+    assert nl.net_of(d, B54["A"]) == "CAM_IN_N"
+    assert nl.net_of(d, B54["K"]) == "CAM_LED_A"
+    assert nl.net_of(d, B54["NC"]).startswith("unconnected-")
+    u = refs["CAM_OPTO"]
+    assert nl.comps[u] == ("TLP291(GB-TP,SE", "Isolator:TLP291")
+    assert nl.net_of(u, TLP["ANODE"]) == "CAM_LED_A"
+    assert nl.net_of(u, TLP["CATHODE"]) == "CAM_IN_N"
+
+
+def test_camera_series_resistor_is_rated_for_24v(refs):
+    """s9.2: 0.53 W at 24 V, so R_s is a 2512 rated >= 1 W [call]."""
+    s, _ = g.build()
+    assert s.sch.footprints[refs["CAM_RS"]] == "Resistor_SMD:R_2512_6332Metric"
+    i_max = (D["cam_in_vin_max_v"] - P["tlp291"]["vf_min_v_10ma"]) / (D["cam_in_rs_ohm"] * 0.99)
+    assert i_max * 1e3 == pytest.approx(D["cam_in_if_max_ma"], abs=0.1)
+    assert i_max ** 2 * D["cam_in_rs_ohm"] < 1.0 / 1.5
+
+
+def test_camera_led_side_is_isolated_from_every_carrier_net(nl, refs):
+    """Walk from the connector through every part except the opto: the LED side reaches no
+    carrier rail and no carrier signal. The opto is the only bridge."""
+    opto = refs["CAM_OPTO"]
+    nets_of: dict[str, set[str]] = {}
+    for n, nodes in nl.nets.items():
+        for r, _ in nodes:
+            nets_of.setdefault(r, set()).add(n)
+    seen, todo = set(), ["CAM_IN_P", "CAM_IN_N"]
+    while todo:
+        net = todo.pop()
+        if net in seen:
+            continue
+        seen.add(net)
+        for r, _ in nl.nets[net]:
+            if r != opto:
+                todo.extend(nets_of[r])
+    assert {n for n in seen if not n.startswith("unconnected-")} == LED_SIDE
+    assert not (seen & RAILS)
+
+
+def test_camera_carrier_side_is_the_phototransistor_pulled_up_then_a_schmitt(nl, refs, pi):
+    u = refs["CAM_OPTO"]
+    assert nl.net_of(u, TLP["EMITTER"]) == "GND"
+    assert nl.net_of(u, TLP["COLLECTOR"]) == "CAM_C"
+    (rpu,) = two_pin_between(nl, "+3V3", "CAM_C")
+    assert value_si(nl.comps[rpu][0]) == D["cam_in_pullup_kohm"] * 1e3
+    b = refs["CAM_BUF"]
+    assert nl.comps[b] == ("SN74LVC1G17DBVR", "74xGxx:74LVC1G17")
+    assert nl.net_of(b, LVC["A"]) == "CAM_C"
+    assert nl.net_of(b, LVC["VCC"]) == "+3V3"
+    assert {r for r, _ in nl.nets["CAM_C"]} == {u, rpu, b}
+    assert nl.nets["CAM_FRAME"] == {(b, LVC["Y"]), (pi, phys(27))}
+
+
+def test_opto_footprint_is_toshibas_so4(refs):
+    """TLP291 p.1 package drawing 11-3C1: 4.55 x 2.6 mm body, 1.27 mm pitch."""
+    s, _ = g.build()
+    assert s.sch.footprints[refs["CAM_OPTO"]] == "Package_SO:SOIC-4_4.55x2.6mm_P1.27mm"
+
+
+# --- bypass and unused pins ---------------------------------------------------------------
+
+@pytest.mark.parametrize("key,vcc_pin,uf", [
+    ("TIA", ("opa376", "VPLUS"), ("opa376", "bypass_uf")),
+    ("CMP", ("tlv3201", "VCC"), ("tlv3201", "bypass_uf")),
+    ("LICK_BUF", ("sn74lvc1g17", "VCC"), ("sn74lvc1g17", "bypass_uf")),
+    ("CAM_BUF", ("sn74lvc1g17", "VCC"), ("sn74lvc1g17", "bypass_uf")),
+])
+def test_every_ic_has_its_bypass_capacitor(nl, refs, key, vcc_pin, uf):
+    u = refs[key]
+    table = P[vcc_pin[0]].get("pins_dbv")
+    rail = nl.net_of(u, str(table[vcc_pin[1]]))
+    assert rail == "+3V3"
+    c = refs["BYPASS"][key]
+    assert (c, "1") in nl.nets[rail] or (c, "2") in nl.nets[rail]
+    assert {nl.net_of(c, "1"), nl.net_of(c, "2")} == {rail, "GND"}
+    assert value_si(nl.comps[c][0]) == pytest.approx(P[uf[0]][uf[1]] * 1e-6)
+
+
+def test_lvc1g17_nc_pins_carry_no_connect(nl, refs):
+    for key in ("LICK_BUF", "CAM_BUF"):
+        assert nl.net_of(refs[key], LVC["NC"]).startswith("unconnected-"), key
+
+
+# --- the sheet's nets ----------------------------------------------------------------------
+
+def test_contract_nets_are_the_plans_sensors_class():
+    assert g.CONTRACT_NETS == SENSOR_NETS
+
+
+def test_label_set_is_exactly_contract_plus_consumed_plus_local():
+    labels = g.label_names(g.render())
+    assert not (g.CONTRACT_NETS & g.CONSUMED_NETS)
+    assert not ((g.CONTRACT_NETS | g.CONSUMED_NETS) & g.LOCAL_NETS)
+    assert labels == g.CONTRACT_NETS | g.CONSUMED_NETS | g.LOCAL_NETS
+    assert g.CONTRACT_NETS | g.CONSUMED_NETS <= PLAN_NETS
+    assert not (g.LOCAL_NETS & PLAN_NETS)
+
+
+def test_sheet_on_disk_carries_this_generators_labels():
+    on_disk = (REPO / "hardware" / "carrier" / "sheets" / SHEET).read_text()
+    assert g.label_names(on_disk) == g.label_names(g.render())
+
+
+# --- ERC -----------------------------------------------------------------------------------
+
+def test_root_erc_has_no_errors():
+    errors = erc_violations("error")
+    assert errors == [], [v["description"] for v in errors]
+
+
+def test_no_sensor_net_is_an_isolated_label():
+    isolated = [it["description"] for v in erc_violations("warning")
+                if v["type"] == "isolated_pin_label" for it in v["items"]]
+    for net in SENSOR_NETS:
+        assert not any(f"'{net}'" in d for d in isolated), (net, isolated)

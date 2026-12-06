@@ -33,7 +33,7 @@ def sym_lib_table() -> str:
     rows.append(
         '\t(lib (name "wl-touchtrain") (type "KiCad") '
         '(uri "${KIPRJMOD}/../lib/wl-touchtrain.kicad_sym") (options "") '
-        '(descr "wl-touchtrain custom symbols: PGA2350, ADS131M02, TLV3201, CDC6C, AO3400A"))'
+        '(descr "wl-touchtrain custom symbols: PGA2350, ADS131M02, ADS1220, TLV3201, CDC6C, AO3400A"))'
     )
     return "(sym_lib_table\n\t(version 7)\n" + "\n".join(rows) + "\n)\n"
 
@@ -45,6 +45,7 @@ FOOTPRINT_LIBS = [
     "Resistor_SMD", "Capacitor_SMD", "Diode_SMD", "Fuse", "Package_TO_SOT_SMD",
     "Connector_USB", "Connector_PinSocket_2.54mm", "Connector_PinHeader_2.54mm",
     "Connector_Phoenix_MC", "Button_Switch_SMD", "Connector_Coaxial",
+    "Package_SO", "Potentiometer_SMD", "Oscillator",
 ]
 
 

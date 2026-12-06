@@ -240,8 +240,13 @@ These paths run only on hardware and are not tested here. Each needs a row in
        high, from the release through standby until the wake-up. The datasheet does not say.
      - Pass: `tt_adc_uncounted` ≤ 2 per close.
    - ch1 starts about 50 ms after the open (the ADS1220's first conversion, Table 8-4).
-   - The load cell is wired to the ADS1220's AIN1 (+) and AIN2 (−), as `LC_REG0` assumes; plan
-     Task 11 has not drawn the scales sheet yet.
+   - The load cell is wired to the ADS1220's AIN1 (+) and AIN2 (−), as `LC_REG0` assumes (the
+     scales sheet, plan Task 11, draws it so: `tests/test_sheet_scales.py`). Check the sign
+     with a weight on the cell.
+   - **The ch1 divider ratio, per board.** Apply a known voltage (about 4 V) at the mass BNC and
+     read ch1. The ratio is about 4.98 (`design.ch1_divider_ratio_nominal`; it depends on the
+     ADS131M02's input impedance, which is not guaranteed). Record the measured ratio for the
+     board; the host divides by it.
 8. **Inputs.** `WITNESS` reads HIGH when wl-juicer's witness line is HIGH (polarity through the
    buffer); `BARCODE` edges keep `recorder_ok` true.
 9. **Light.** Each pattern's timing by eye or scope; dark when the MCU is held in reset.
@@ -258,3 +263,15 @@ These paths run only on hardware and are not tested here. Each needs a row in
     **2.74 V** (`sn74lvc1g17.vt_pos_max_v_4v5`). The design predicts 0.365–0.425 V and 2.99 V at
     66 °C (`hardware/part-selection.md` §7, §15.4). If the HIGH fails, the fallback is a receiver
     with a lower guaranteed VIH, decided at plan Task 13. No circuit change before then.
+12. **Photodiode threshold, per rig, at commissioning (plan Task 11).** With the front module
+    on the screen's patch, measure `PD_TIA` (the OPA376 output) with the patch dark and full
+    white. Set the trimmer so `PD_VTH` = ((V_dark + V_white)/2 + 0.075 V) / (1 + 10/220): the
+    150 mV hysteresis band is then centred between the two levels. Pass: `PD_COMP` gives one
+    edge each way on a full-screen dark/white toggle (scope, 100 toggles), and V_white −
+    V_dark ≥ 0.35 V. The full-white photocurrent is ASSUMED to be 2–50 µA
+    (`design.pd_iph_white_min_ua`, `pd_iph_white_max_ua`; `hardware/part-selection.md` §16):
+    record the measured `PD_TIA` levels so the assumption can be replaced. If `PD_TIA` sits at
+    the rail when white, the TIA is saturated: the design accepts that (`tests/test_spice_pd.py`).
+13. **Lick and camera polarity.** Break the lick beam: record whether `LICK` goes LOW or HIGH
+    (Adafruit gives no polarity; `hardware/part-selection.md` §9.1). Drive the camera input
+    from the camera's output: `CAM_FRAME` goes LOW while the output is active (§9.2).

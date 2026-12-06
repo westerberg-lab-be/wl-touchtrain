@@ -106,6 +106,25 @@ def test_ads131m02_pins_match_the_toml():
     assert all(pins[str(n)].etype == "no_connect" for n in g["nc_pins_tssop"])
 
 
+def test_ads1220_pins_match_the_toml_and_the_stock_types_except_dout():
+    """The custom ADS1220 differs from the stock one only in DOUT/DRDY's type (Task 11)."""
+    pins = custom("ADS1220")
+    assert {n: p.name for n, p in pins.items()} == _toml_pins(P["ads1220"]["pins_tssop"])
+    st = stock("Analog_ADC", "ADS1220xPW")
+    for n, p in pins.items():
+        want = "tri_state" if p.name == "DOUT_DRDY" else st[n].etype
+        assert p.etype == want, (n, p.name)
+
+
+def test_shared_miso_pins_are_tri_state():
+    """Both ADCs drive SPI0's MISO only while selected (SBAS853A s8.5.1.1, SBAS501D
+    s8.5.1.5); typed tri_state, ERC accepts two on one net."""
+    assert P["ads131m02"]["dout_hiz_when_cs_high"] and P["ads1220"]["dout_hiz_when_cs_high"]
+    m02 = {p.name: p.etype for p in custom("ADS131M02").values()}
+    lc = {p.name: p.etype for p in custom("ADS1220").values()}
+    assert m02["DOUT"] == "tri_state" and lc["DOUT_DRDY"] == "tri_state"
+
+
 def test_tlv3201_pins_match_the_toml():
     assert {n: p.name for n, p in custom("TLV3201").items()} == _toml_pins(P["tlv3201"]["pins_dbv"])
 

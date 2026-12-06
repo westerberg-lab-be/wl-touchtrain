@@ -1,37 +1,7 @@
-ERC report (2026-12-06T21:43:52, Encoding UTF8)
+ERC report (2026-12-06T22:15:27, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(45.72 mm, 118.11 mm): Global Label 'ADC_SYNC_RST_N'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(45.72 mm, 120.65 mm): Global Label 'LC_CS_N'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(45.72 mm, 123.19 mm): Global Label 'LC_DRDY'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(76.20 mm, 62.23 mm): Global Label 'ADC_MISO'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(76.20 mm, 64.77 mm): Global Label 'ADC_CS_N'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(76.20 mm, 67.31 mm): Global Label 'ADC_SCLK'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(76.20 mm, 69.85 mm): Global Label 'ADC_MOSI'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(220.98 mm, 104.14 mm): Global Label 'PD_COMP'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(220.98 mm, 116.84 mm): Global Label 'LICK'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(220.98 mm, 124.46 mm): Global Label 'CAM_FRAME'
 
 ***** Sheet /pi_mcu/
 
@@ -43,7 +13,7 @@ Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /power_light/
 
- ** ERC messages: 10  Errors 0  Warnings 10
+ ** ERC messages: 0  Errors 0  Warnings 0
 
  ** Ignored checks:
     - Global label only appears once in the schematic
