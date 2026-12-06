@@ -172,9 +172,9 @@ These paths run only on hardware and are not tested here. Each needs a row in
    around them, and `DOSE_OE` falling with the pulse after a close mid-pulse (R24).
 7. **Scale ADCs.**
    - `tt_adc_clock_readback` reads `0x031E`.
-   - `tt_adc_crc_errors` stays 0 over 10 min at the ADS131M02's 25 MHz SCLK. At that rate the
-     datasheet leaves no setup margin (§6.6/6.7: 40 ns period, DOUT valid ≤ 20 ns after the
-     rising edge, sampled on the falling edge 20 ns later). If it counts, lower `M02_SPI_HZ`.
+   - `tt_adc_crc_errors` stays 0 over 10 min at the ADS131M02's 9.375 MHz SCLK (ruling R31:
+     ≥ 30 % margin on every term of §6.6/6.7, assuming a MISO path ≤ 10 ns; the arithmetic is
+     at `M02_SPI_HZ` in `target/adc.c`). If it counts, the path assumption is wrong: measure it.
    - The GPIO interrupt fires on `ADC_DRDY` while the pin's function is PWM (the edge counter).
      If no `Scale` arrives, this is the first thing to check.
    - `ADC_DRDY` edge count = `Scale` count over 10 min (the plan's row); `tt_adc_double_reads`

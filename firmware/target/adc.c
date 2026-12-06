@@ -21,9 +21,41 @@
 #define ADC_SPI spi0
 
 /* SPI clocks, set per chip select (part-selection §4.2: both chips are SPI
- * mode 1, CPOL 0 / CPHA 1, and tri-state DOUT while deselected). */
-#define M02_SPI_HZ 25000000u    /* ADS131M02 tc(SC) >= 40 ns at DVDD 2.7-3.6 V (§6.6) */
-#define LC_SPI_HZ 4000000u      /* ADS1220 SCLK period >= 150 ns (§6.6): <= 6.67 MHz */
+ * mode 1, CPOL 0 / CPHA 1, and tri-state DOUT while deselected).
+ *
+ * Ruling R31: the fastest rate the PL022 reaches from clk_peri = clk_sys =
+ * 150 MHz (runtime_init_clocks.c; rates are 150 MHz / 2n) that leaves >= 30 %
+ * margin on every setup, hold, pulse width and period in the datasheet table.
+ * Mode 1: the RP2350 launches MOSI and the ADC launches DOUT on SCLK rising;
+ * both sides sample on SCLK falling, T/2 later. Assumed (no carrier layout
+ * yet, no series resistors on SPI0): the MISO path -- SCLK pad out, traces both
+ * ways, DOUT back into the RP2350 pad -- is <= 10 ns; the PL022 may sample one
+ * clk_peri (6.67 ns) early, since the RP2350 datasheet publishes no SPI input
+ * setup; MOSI-to-SCLK skew at the ADC <= 2 ns.
+ *
+ * ADS131M02, SBAS853A §6.6 Timing Requirements and §6.7 Switching
+ * Characteristics, DVDD 2.7-3.6 V: tc(SC) >= 40, tw(SCL/SCH) >= 20,
+ * tsu(DI) >= 5, th(DI) >= 8, tp(SCDO) <= 20 ns. The binding term is MISO setup:
+ * T/2 >= 1.3 x (20 + 10 + 6.67) = 47.7 ns.
+ *   25 MHz    (/6):  T/2 = 20.0 ns  -> -45 %   (fails)
+ *   12.5 MHz  (/12): T/2 = 40.0 ns  ->  +9 %   (fails 30 %)
+ *   10.71 MHz (/14): T/2 = 46.7 ns  -> +27 %   (fails 30 %)
+ *   9.375 MHz (/16): T/2 = 53.3 ns  -> +45 %; tsu(DI) 51.3 vs 5, th(DI) 51.3
+ *                    vs 8, tw 53.3 vs 20, tc 106.7 vs 40: all >= +30 %.
+ * A 250 SPS frame is 12 bytes, ~10 us at this rate. */
+#define M02_SPI_HZ 9375000u     /* clk_peri / 16 */
+
+/* ADS1220, SBAS501D §6.6 SPI Timing Requirements and §6.7 SPI Switching
+ * Characteristics: tc(SC) >= 150, tw(SCH/SCL) >= 60, tsu(DI) >= 50,
+ * th(DI) >= 25, tp(SCDO) <= 50 ns. spi_set_baudrate() rounds 4 MHz down to
+ * clk_peri / 38 = 3.947 MHz: T = 253.3, T/2 = 126.7 ns. Margins: tc +69 %,
+ * tw +111 %, tsu(DI) 124.7 vs 50 = +149 %, th(DI) 124.7 vs 25 = +399 %,
+ * MISO setup 126.7 vs (50 + 10 + 6.67) = +90 %. Same assumptions as above. */
+#define LC_SPI_HZ 4000000u      /* requested; runs at clk_peri / 38 */
+
+/* The arithmetic above assumes clk_peri = clk_sys = 150 MHz. */
+_Static_assert(SYS_CLK_HZ == 150000000u, "R31 SPI margins assume clk_peri = 150 MHz");
+_Static_assert(SYS_CLK_HZ % (2u * M02_SPI_HZ) == 0u, "M02_SPI_HZ must be clk_peri / 2n");
 
 /* ---- ADS131M02 (SBAS853A) ------------------------------------------------------ */
 
