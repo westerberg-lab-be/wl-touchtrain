@@ -736,7 +736,9 @@ House idiom: global labels at every pin, no wires, `find_max_refs` seeding (see 
 - [ ] **Step 1: Write the failing contract tests**
 
   - Every `CODEn` and `STROBE` joins MCU pin *n* to Pi pin *n* through a **33 Ω** series resistor.
-  - Nothing else is on those nets except the resistors.
+  - Nothing else is on those nets except the resistors, and one 10 kΩ pull-down on `STROBE` at the
+    Pi side of its 33 Ω, so a resetting or unflashed MCU cannot strobe a code into the record
+    (ruling R30).
   - `power_light`:
     - `+12V` input passes a fuse and reverse-polarity protection;
     - `+3V3` comes from `+5V` (Pi header) through an LDO;
