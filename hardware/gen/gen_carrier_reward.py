@@ -1,0 +1,228 @@
+"""Generator for hardware/carrier/sheets/reward.kicad_sch (plan Task 10): the dose drive to
+wl-juicer, its copy to the recorder, the witness front end, and the barcode output.
+
+House idiom (carrier_sheet.py; wl-juicer's gen_juicer_interface.py): a global label at every
+pin, no wires. pi_mcu already labels DOSE_MCU, DOSE_OE, WITNESS and BARCODE at the MCU's pads
+and RWD_CMD, WITNESS and BARCODE at the Pi's header pins; this sheet labels the same names
+at its own parts, and the nets join.
+
+EVERY LEVEL IS REFERENCED TO THE BNC SHELL, WHICH IS OUR DGND. Each BNC's shell (pin 2) is on
+GND. wl-juicer returns both of its loops to its own BNC shells (Step 9f, wl-juicer-build
+efd5a27, its spec s4.1 and s2.3), so through the braid each loop closes on our GND.
+
+THE DOSE DRIVE (spec s6.5; rulings R19, R25, R35). A dose that fires while the MCU resets,
+or before it is flashed, is an unrequested reward to an animal, so the drive is off by
+default, and nothing the MCU's pads do while not running firmware can turn it on.
+  - Buffer: TI SN74AHCT1G126 on +5V (part-selection s5; SCLS380L). OE is active high, and
+    TI's own power-up rule for the 1G126 is "OE should be tied to GND through a pulldown
+    resistor" (s7.1; sn74ahct1g126.oe_default). A 1G125's OE pull-up to 5 V would put 5 V on
+    an MCU pin that may be unpowered (rp2350.vpin_ft_max_v_iovdd_0v = 3.63 V).
+  - DOSE_OE: 10 kOhm to GND (design.dose_oe_pulldown_kohm [call]). With the MCU pad floating,
+    the worst leakage into the node (RP2350 IIN 1 uA, rp2350.iin_max_ua; the buffer's II
+    1 uA, sn74ahct1g126.ii_max_ua) holds it at 20 mV, against VIL max 0.8 V (vil_max_v).
+    The MCU drives it at VOH >= 2.62 V (rp2350.voh_min_v), above VIH 2.0 V (vih_min_v).
+  - DOSE_MCU (buffer A): 10 kOhm to GND (design.dose_in_pulldown_kohm [call]; spec s6.5:
+    "the buffer input has a pull-down").
+  - Output: Y -> DOSE_5V -> 100 Ohm (design.dose_series_ohm; spec s6.5, wl-juicer s2.1) ->
+    DOSE_BNC -> the dose BNC's centre pin.
+  - A weak pull-down at the BNC side: 47 kOhm (design.dose_bnc_pulldown_kohm [call]). With
+    the buffer Hi-Z and wl-juicer unplugged it holds the line, and the RWD_CMD tap, LOW
+    against the worst leakage sourced in (IOZ 2.5 uA, sn74ahct1g126.ioz_max_ua, plus the
+    tap's II 5 uA, sn74lvc1g17.ii_max_ua): 7.5 uA x 47k = 0.35 V, under the tap's VT- min
+    0.89 V (sn74lvc1g17.vt_neg_min_v_3v). It costs the dose floor 2 uA: 0.682 mA, not 0.684
+    (dose_out.cir). 100 kOhm would leave the tap 0.14 V of margin; 47 kOhm leaves 0.54 V.
+  - The LED current this drives at wl-juicer (dose_out.cir, tests/test_spice_reward.py):
+    >= 0.68 mA at the buffer's guaranteed VOH 3.8 V (s5.5, IOH -8 mA, VCC 4.5 V,
+    -40 to 125 C; sn74ahct1g126.voh_min_v_vcc4v5_ioh8ma; R25), about 1.02 mA at 5 V.
+    With DOSE_OE released: under 1 nA.
+  - Firmware (firmware/target/dose.c) drives both pins LOW, latch first, before the clocks
+    run, and again after the SDK's early resets; it never enters a core power-down, whose
+    pad isolation latches would hold a HIGH (part-selection s5's caveat).
+
+RWD_CMD (plan Global Constraints: "tapped after the dose buffer, so the recorder sees the line
+as driven"). DOSE_5V -> SN74LVC1G17 on +3V3 -> RWD_CMD -> Pi GPIO22. The LVC1G17 input takes
+5.5 V at any VCC (sn74lvc1g17.vi_max_v), so the 5 V line goes straight in and only 3.3 V
+reaches the Pi (part-selection s2's rule). A disabled enable shows LOW.
+
+THE WITNESS (spec s6.3; rulings R21, R35, R36). Witness BNC -> 100 Ohm
+(design.witness_series_ohm) -> WITNESS_IN: BAT54S-7-F (Diodes DS11005, SOT23 series pair:
+pin 1 anode to GND, pin 2 cathode to +3V3, pin 3 common on the node), 10 kOhm to +3V3
+(design.witness_pullup_kohm), SN74LVC1G17 input. Its output is WITNESS, which pi_mcu fans to
+Pi GPIO23 and MCU GPIO19. Unplugged, the pull-up reads HIGH: a fault, as wl-juicer's decoder
+wants. wl-juicer's floor is >= 4.7 kOhm, 10 kOhm recommended (its spec s2.3, ruling R-L64,
+efd5a27); our own floor, derived from its derated sink in tests/test_spice_reward.py, is
+~4.0 kOhm, so 4.7 kOhm binds and 10 kOhm clears it. Worst LOW at our pin (witness_in.cir):
+0.363 V at 25 C, 0.4225 V at 66 C, against VT- min 0.89 V.
+
+THE BARCODE (spec s3.2, s6.2: "keep barcode_out on a connector as insurance"; also the MCU's
+"recorder alive" input, s10). Pi GPIO17 (BARCODE) -> SN74LVC1G17 on +3V3 -> BARCODE_DRV ->
+100 Ohm (design.barcode_series_ohm [call]) -> BARCODE_BNC. MCU GPIO20 sits on BARCODE itself,
+3.3 V to 3.3 V, as the plan's pin table has it, so pi_mcu already joins them. A 100 kOhm
+pull-down (design.barcode_pulldown_kohm [call]) holds the buffer input while GPIO17 is still
+an input at boot (SCES351Y s8.4.1: "verify that inputs do not ever float").
+  - Why 3.3 V and not a 5 V AHCT: a lab receiver uses the house front end, 100 Ohm -> BAT54S
+    to its +3V3. A 5 V drive would push (5 - 3.3 - 0.3) V / 200 Ohm ~ 7 mA into that rail.
+    3.3 V cannot, and VOH >= 2.4 V at -16 mA (voh_min_v_3v_16ma) still clears a TTL VIH of
+    2.0 V. [call]
+
+BYPASS. 100 nF X7R on each IC's VCC (SCLS380L s8.3, SCES351Y s8.3: "0.1 uF";
+sn74ahct1g126.bypass_uf, sn74lvc1g17.bypass_uf).
+
+BNCs: Amphenol RF 112404 on Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical (plan
+Global Constraints; wl-shook docs/wl-sync-bnc-warning.md). No TVS on this side: wl-juicer
+puts a CDSOD323-T08L on each line at its own end (R35); the witness input has the BAT54S.
+
+Run: `python3 hardware/gen/gen_carrier_reward.py`, after gen_carrier_pi_mcu.py and
+gen_carrier_power_light.py (SEED_FROM).
+"""
+from __future__ import annotations
+
+import sys
+import tomllib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from carrier_sheet import Sheet, child_sch, label_names, note_block, sheet_path  # noqa: E402
+
+NAME = "reward"
+SEED_FROM = ["pi_mcu", "power_light"]   # generation order: pi_mcu, power_light, reward, ...
+PARAMS = tomllib.load(open(Path(__file__).resolve().parents[1] / "datasheet-params.toml", "rb"))
+
+CONTRACT_NETS = {"DOSE_MCU", "DOSE_OE", "DOSE_5V", "RWD_CMD", "WITNESS", "BARCODE"}
+CONSUMED_NETS = {"+5V", "+3V3", "GND"}
+LOCAL_NETS = {"DOSE_BNC", "WITNESS_BNC", "WITNESS_IN", "BARCODE_DRV", "BARCODE_BNC"}
+
+D = PARAMS["design"]
+AHCT = {k: str(v) for k, v in PARAMS["sn74ahct1g126"]["pins_dbv"].items()}
+LVC = {k: str(v) for k, v in PARAMS["sn74lvc1g17"]["pins_dbv"].items()}
+
+
+def ohm(v: float) -> str:
+    """Value spelling: 100 -> '100', 10000 -> '10k'."""
+    return f"{v / 1e3:g}k" if v >= 1e3 else f"{v:g}"
+
+
+R_DOSE_SER = ohm(D["dose_series_ohm"])
+R_DOSE_IN_PD = ohm(D["dose_in_pulldown_kohm"] * 1e3)
+R_DOSE_OE_PD = ohm(D["dose_oe_pulldown_kohm"] * 1e3)
+R_DOSE_BNC_PD = ohm(D["dose_bnc_pulldown_kohm"] * 1e3)
+R_WIT_SER = ohm(D["witness_series_ohm"])
+R_WIT_PU = ohm(D["witness_pullup_kohm"] * 1e3)
+R_BAR_SER = ohm(D["barcode_series_ohm"])
+R_BAR_PD = ohm(D["barcode_pulldown_kohm"] * 1e3)
+C_BYPASS = f'{PARAMS["sn74lvc1g17"]["bypass_uf"] * 1e3:g}nF X7R'
+assert PARAMS["sn74ahct1g126"]["bypass_uf"] == PARAMS["sn74lvc1g17"]["bypass_uf"]
+
+FP_R = "Resistor_SMD:R_0603_1608Metric"
+FP_C = "Capacitor_SMD:C_0603_1608Metric"
+FP_SOT23_5 = "Package_TO_SOT_SMD:SOT-23-5"     # TI DBV
+FP_SOT23 = "Package_TO_SOT_SMD:SOT-23"         # BAT54S-7-F
+FP_BNC = "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical"   # Amphenol RF 112404
+
+Y_DOSE, Y_RWD, Y_WIT, Y_BAR = 63.5, 127.0, 190.5, 254.0
+X_NOTE, Y_NOTE = 228.6, 30.48
+
+
+def logic(s: Sheet, sym: str, value: str, x: float, y: float, pins_map: dict[str, str],
+          nets: dict[str, str | None], cap_xy: tuple[float, float]) -> tuple[str, str]:
+    """One single-gate IC and its bypass capacitor between its VCC net and GND."""
+    u, pins = s.place("74xGxx", sym, "U", value, x, y, FP_SOT23_5)
+    s.wire(u, x, y, pins, {pins_map[k]: n for k, n in nets.items()})
+    c = s.two_pin("Device", "C", "C", C_BYPASS, *cap_xy, nets["VCC"], "GND", FP_C)
+    return u, c
+
+
+def bnc(s: Sheet, label: str, x: float, y: float, centre: str) -> str:
+    j, pins = s.place("Connector", "Conn_Coaxial", "J", f"{label} BNC Amphenol RF 112404",
+                      x, y, FP_BNC)
+    s.wire(j, x, y, pins, {"1": centre, "2": "GND"})   # 2 = shell: our DGND
+    return j
+
+
+def build() -> tuple[Sheet, dict]:
+    s = Sheet(child_sch(NAME, SEED_FROM))
+    refs: dict = {"BYPASS": {}}
+
+    # -- the dose drive: pulls, buffer, 100 Ohm, BNC-side pull-down, BNC ----------------
+    refs["DOSE_IN_PD"] = s.two_pin("Device", "R", "R", R_DOSE_IN_PD, 40.64, Y_DOSE + 25.4,
+                                   "DOSE_MCU", "GND", FP_R)
+    refs["DOSE_OE_PD"] = s.two_pin("Device", "R", "R", R_DOSE_OE_PD, 53.34, Y_DOSE + 25.4,
+                                   "DOSE_OE", "GND", FP_R)
+    refs["DOSE_BUF"], refs["BYPASS"]["DOSE_BUF"] = logic(
+        s, "74AHCT1G126", "SN74AHCT1G126DBVR", 88.9, Y_DOSE, AHCT,
+        {"OE": "DOSE_OE", "A": "DOSE_MCU", "Y": "DOSE_5V", "VCC": "+5V", "GND": "GND"},
+        (66.04, Y_DOSE - 25.4))
+    refs["DOSE_SER"] = s.two_pin("Device", "R", "R", R_DOSE_SER, 116.84, Y_DOSE,
+                                 "DOSE_5V", "DOSE_BNC", FP_R)
+    refs["DOSE_BNC_PD"] = s.two_pin("Device", "R", "R", R_DOSE_BNC_PD, 132.08, Y_DOSE + 25.4,
+                                    "DOSE_BNC", "GND", FP_R)
+    refs["DOSE_BNC"] = bnc(s, "DOSE OUT", 160.02, Y_DOSE, "DOSE_BNC")
+
+    # -- RWD_CMD: the tap after the buffer -------------------------------------------
+    refs["RWD_BUF"], refs["BYPASS"]["RWD_BUF"] = logic(
+        s, "74LVC1G17", "SN74LVC1G17DBVR", 88.9, Y_RWD, LVC,
+        {"NC": None, "A": "DOSE_5V", "Y": "RWD_CMD", "VCC": "+3V3", "GND": "GND"},
+        (66.04, Y_RWD - 25.4))
+
+    # -- the witness front end ---------------------------------------------------------
+    refs["WITNESS_BNC"] = bnc(s, "WITNESS IN", 33.02, Y_WIT, "WITNESS_BNC")
+    refs["WITNESS_SER"] = s.two_pin("Device", "R", "R", R_WIT_SER, 53.34, Y_WIT,
+                                    "WITNESS_BNC", "WITNESS_IN", FP_R)
+    d, pins = s.place("Diode", "BAT54S", "D", "BAT54S-7-F", 78.74, Y_WIT + 17.78, FP_SOT23)
+    s.wire(d, 78.74, Y_WIT + 17.78, pins, {"1": "GND", "2": "+3V3", "3": "WITNESS_IN"})
+    refs["WITNESS_CLAMP"] = d
+    refs["WITNESS_PU"] = s.two_pin("Device", "R", "R", R_WIT_PU, 101.6, Y_WIT - 17.78,
+                                   "+3V3", "WITNESS_IN", FP_R)
+    refs["WITNESS_BUF"], refs["BYPASS"]["WITNESS_BUF"] = logic(
+        s, "74LVC1G17", "SN74LVC1G17DBVR", 139.7, Y_WIT, LVC,
+        {"NC": None, "A": "WITNESS_IN", "Y": "WITNESS", "VCC": "+3V3", "GND": "GND"},
+        (119.38, Y_WIT + 25.4))
+
+    # -- the barcode output ------------------------------------------------------------
+    refs["BARCODE_PD"] = s.two_pin("Device", "R", "R", R_BAR_PD, 40.64, Y_BAR + 25.4,
+                                   "BARCODE", "GND", FP_R)
+    refs["BARCODE_BUF"], refs["BYPASS"]["BARCODE_BUF"] = logic(
+        s, "74LVC1G17", "SN74LVC1G17DBVR", 76.2, Y_BAR, LVC,
+        {"NC": None, "A": "BARCODE", "Y": "BARCODE_DRV", "VCC": "+3V3", "GND": "GND"},
+        (55.88, Y_BAR - 25.4))
+    refs["BARCODE_SER"] = s.two_pin("Device", "R", "R", R_BAR_SER, 106.68, Y_BAR,
+                                    "BARCODE_DRV", "BARCODE_BNC", FP_R)
+    refs["BARCODE_BNC"] = bnc(s, "BARCODE OUT", 132.08, Y_BAR, "BARCODE_BNC")
+
+    s.check_all_wired()
+    note_block(s.sch, [
+        "reward (plan Task 10). Values and their sources: gen_carrier_reward.py docstring.",
+        "Every level is referenced to the BNC shell, which is our GND (wl-juicer returns each loop to its own shell).",
+        "Dose: DOSE_MCU (10k down) -> SN74AHCT1G126 A; DOSE_OE (10k down: OE active high, R19) -> OE; +5V.",
+        "Dose: Y = DOSE_5V -> 100R -> BNC, 47k down at the BNC side. OE released: LED < 1 nA. On: >= 0.68 mA (R25).",
+        "RWD_CMD: DOSE_5V -> SN74LVC1G17 (+3V3, 5 V-tolerant input) -> Pi GPIO22. A disabled enable reads LOW.",
+        "Witness: BNC -> 100R -> BAT54S (GND, +3V3) + 10k to +3V3 -> SN74LVC1G17 -> WITNESS (Pi GPIO23, MCU GPIO19).",
+        "Witness floor: wl-juicer >= 4.7k (R-L64); ours derived ~4.0k; 10k fitted. Worst LOW 0.42 V at 66 C.",
+        "Barcode: Pi GPIO17 (BARCODE, 100k down; MCU GPIO20 on it) -> SN74LVC1G17 (+3V3) -> 100R -> BNC.",
+        "BNCs: Amphenol RF 112404, BNC_TEConnectivity_1478204_Vertical. 100 nF on every IC.",
+    ], X_NOTE, Y_NOTE)
+    return s, refs
+
+
+def render() -> str:
+    return build()[0].sch.render(paper="A2")
+
+
+def self_check(rendered: str) -> None:
+    labels = label_names(rendered)
+    assert labels == CONTRACT_NETS | CONSUMED_NETS | LOCAL_NETS, (
+        sorted(labels ^ (CONTRACT_NETS | CONSUMED_NETS | LOCAL_NETS)))
+
+
+def main() -> None:
+    s, _ = build()
+    rendered = s.sch.render(paper="A2")
+    self_check(rendered)
+    out = sheet_path(NAME)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(rendered)
+    print(f"wrote {out} ({len(rendered)} bytes); reference counters: {s.sch.ref_counters}")
+
+
+if __name__ == "__main__":
+    main()

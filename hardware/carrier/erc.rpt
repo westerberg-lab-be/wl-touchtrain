@@ -1,13 +1,7 @@
-ERC report (2026-12-06T20:52:28, Encoding UTF8)
+ERC report (2026-12-06T21:14:09, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(45.72 mm, 105.41 mm): Global Label 'DOSE_MCU'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
-    @(45.72 mm, 107.95 mm): Global Label 'DOSE_OE'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
     @(45.72 mm, 118.11 mm): Global Label 'ADC_SYNC_RST_N'
@@ -34,9 +28,6 @@ Report includes: Errors, Warnings, Exclusions
     @(220.98 mm, 104.14 mm): Global Label 'PD_COMP'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
-    @(220.98 mm, 111.76 mm): Global Label 'RWD_CMD'
-[isolated_pin_label]: Label connected to only one pin
-    ; warning
     @(220.98 mm, 116.84 mm): Global Label 'LICK'
 [isolated_pin_label]: Label connected to only one pin
     ; warning
@@ -52,7 +43,7 @@ Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /power_light/
 
- ** ERC messages: 13  Errors 0  Warnings 13
+ ** ERC messages: 10  Errors 0  Warnings 10
 
  ** Ignored checks:
     - Global label only appears once in the schematic

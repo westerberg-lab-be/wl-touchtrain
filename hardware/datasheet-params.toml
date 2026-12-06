@@ -43,6 +43,7 @@ voh_min_v = 2.62                 # Table 1683
 vol_max_v = 0.5                  # Table 1683
 pulldown_min_kohm = 36.0         # Table 1683
 pulldown_max_kohm = 113.0
+iin_max_ua = 1.0                 # Table 1683: pin input leakage (Task 10: DOSE_OE floating)
 reset_pull = "down"              # Table 1674: every GPIO resets with pull-down
 feeds = ["Task 6 pins.h", "Task 9 pi_mcu", "Task 10 dose OE pull", "Task 9 light gate drive"]
 note = "5.5 V tolerance holds only while IOVDD = 3.3 V; never pull an MCU pin to 5 V"
@@ -218,6 +219,8 @@ vi_max_v = 5.5                   # s5.3
 voh_min_v_vcc4v5_ioh50ua = 4.4   # s5.5: no-load row only; NOT valid for the ~0.7-1 mA dose load
 voh_min_v_vcc4v5_ioh8ma = 3.8    # s5.5, -40 to 125 C: the guaranteed row covering the dose load (R25)
 ioz_max_ua = 2.5                 # s5.5
+ii_max_ua = 1.0                  # s5.5, VI = 5.5 V or GND, -40 to 125 C
+bypass_uf = 0.1                  # s8.3 Power Supply Recommendations: "a 0.1 uF capacitor"
 pins_dbv = { OE = 1, A = 2, GND = 3, Y = 4, VCC = 5 }
 oe_default = "pull-down to GND"  # s7.1: 'OE should be tied to GND through a pulldown resistor'
 feeds = ["Task 10 reward, dose_out.cir"]
@@ -239,6 +242,10 @@ vt_pos_max_v_4v5 = 2.74          # s5.5, VCC 4.5 V (upper bound used for a 3.3 V
 vt_neg_min_v_3v = 0.89           # s5.5, VCC 3 V (lower bound used for a 3.3 V rail)
 vt_neg_max_v_3v = 1.2
 voh_min_v_3v_16ma = 2.4          # s5.5
+ii_max_ua = 5.0                  # s5.5, A input, VI = 5.5 V or GND
+ioff_max_ua = 10.0               # s5.5, VCC = 0 V
+pins_dbv = { NC = 1, A = 2, GND = 3, Y = 4, VCC = 5 }   # s4 Pin Functions
+bypass_uf = 0.1                  # s8.3: "For devices with a single supply, a 0.1 uF capacitor"
 feeds = ["Task 10 reward, witness_in.cir", "Task 11 sensors (lick)"]
 
 # ---------------------------------------------------------------------------
@@ -286,7 +293,27 @@ vr_max_v = 5.0                   # Absolute Maximum Ratings, LED reverse voltage
 ic_off_max_ua = 10.0             # IC(off) at VF = 0.7 V, VCE = 48 V
 ic_off_vf_v = 0.7
 toff_typ_us = 60.0               # RL 1.9 kOhm, VCC 5 V, IF 16 mA
-feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-juicer's U1/U4 are TLP291(Y,E))"]
+vce_sat_max_v_8ma = 0.3          # p.4, IC 2.4 mA, IF 8 mA, every rank, Ta 25 C
+ctr_sat_typ_pct_1ma = 60.0       # p.4, IF 1 mA, VCE 0.4 V, typical (no rank)
+vr_led_max_v = 5.0               # p.3 Absolute Maximum Ratings (= vr_max_v)
+veco_max_v = 7.0                 # p.3 Absolute Maximum Ratings
+note = "The 2014-09-22 copy is watermarked Not Recommended for New Design; the current orderable is the (SE series (DigiKey TLP291(GB,SE Active)"
+feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-juicer's U6/U9 are TLP291(GB,E), wl-juicer efd5a27)"]
+
+[cdsod323_t08l]
+part = "Bourns CDSOD323-T08L, unidirectional TVS, SOD-323 (wl-juicer's TVS1/TVS2, modelled by Task 10)"
+document = "Bourns CDSOD323-TxxLC TVS Diode Series data sheet"
+revised = "REV. 04/25/23"
+retrieved = "2026-12-06"
+url = "https://www.bourns.com/docs/Product-Datasheets/CDSOD323-TxxLC.pdf"
+sha256 = "6d0c7007c5fa91b1e226652b743f35fd69b49e412e5deb11a49203fcb408ee30"
+vwm_v = 8.0                      # p.1 Electrical Characteristics, column Uni- T08L
+vbr_min_v_1ma = 8.5
+vc_max_v_1a = 13.4
+id_max_ua_vwm = 2.0              # maximum leakage at VWM
+cp_typ_pf = 1.0                  # 0 V, 1 MHz
+esd_contact_min_kv = 8.0         # IEC 61000-4-2
+feeds = ["Task 10 dose_out.cir, witness_in.cir (leakage on wl-juicer's side)"]
 
 [ao3400a]
 part = "AO3400A, light low-side switch"
@@ -494,6 +521,7 @@ ven_high_max_v = 6.0
 rpd_en_mohm = 3.0                # EN pull-down, typ
 cin_uf = 1.0                     # Typical Applications Circuit, CIN 1 uF; Note 4: X7R or X5R
 cout_uf = 1.0                    # Typical Applications Circuit, COUT 1 uF; Note 4: X7R or X5R
+vout_tol_pct = 1.5               # Features: "Output Voltage Accuracy: +-1.5%" (Task 10 witness rail)
 theta_ja_sot25_c_w = 184.0       # Absolute Maximum Ratings, SOT25
 feeds = ["Task 9 power_light"]
 
@@ -561,3 +589,43 @@ vbus_min_v = 4.4                   # ruling R34's lower VBUS
 light_gate_series_ohm = 100.0      # s14.4 [call]
 light_gate_pulldown_kohm = 10.0    # s14.4 [call]: gate node = 2.62 V x 10k/10.1k = 2.59 V >= 2.5 V
 light_12v_bulk_uf = 10.0           # s14.4 [call]
+dose_series_ohm = 100.0            # Task 10: spec s6.5 / wl-juicer spec s2.1 "through 100 Ohm"
+dose_in_pulldown_kohm = 10.0       # Task 10 [call]: DOSE_MCU (buffer A) pull-down
+dose_bnc_pulldown_kohm = 47.0      # Task 10 [call]: weak pull-down at the BNC side (part-selection s15)
+witness_series_ohm = 100.0         # spec s6.3 front end: 100 Ohm -> BAT54S -> buffer
+barcode_series_ohm = 100.0         # Task 10 [call]: the house panel series value
+barcode_pulldown_kohm = 100.0      # Task 10 [call]: holds the barcode buffer input while Pi GPIO17 is an input
+witness_low_guard_v = 0.15         # Task 10 [call]: the guard band wl-juicer uses below V_IL (its spec s2.3)
+witness_k_age = 0.5                # Task 10 [call]: CTR left after LED ageing; no Toshiba figure (part-selection s15)
+
+# ---------------------------------------------------------------------------
+# wl-juicer's side of the two BNC loops, read at wl-juicer-build efd5a27 (Step 9f merged).
+# Not datasheet values: the counterpart board's own committed design. Task 10's SPICE
+# models these. Sources: docs/superpowers/specs/2026-09-12-wl-juicer-design.md (s2.3, s3.1,
+# s4.1, s12) and hardware/spice/bnc_loops.py at that commit.
+# ---------------------------------------------------------------------------
+
+[wl_juicer]
+commit = "efd5a27f11c04f5ba54f7be7d4e46e302cb47c30"
+branch = "wl-juicer-build"
+input_series_ohm = 100.0           # R14 (bnc_loops.py SHEET; spec s4.1 drawing)
+input_led_ohm = 3600.0             # R15
+input_collector_pullup_kohm = 100.0  # R16 to its +5V
+input_led_vf_v = 1.2               # spec s4.1: (5 V - 1.2 V) / 3700 Ohm
+input_ctr_needed_pct_068ma = 7.4   # spec s4.1 CTR argument, at the kiosk's 0.68 mA
+input_switch_max_ma = 0.5          # spec s12 per-board input threshold row: switches at <= 0.5 mA
+input_min_low_between_commands_ms = 5.0  # spec s3.1 row; s4.1 Propagation: turn-off ~2 ms
+witness_series_ohm = 100.0         # R20
+witness_led_ohm = 470.0            # R19
+witness_if_nominal_ma = 8.1        # spec s2.3 / bnc_loops.py IF_U9
+witness_if_worst_ma = 6.3          # bnc_loops.py ISINK_WORST: VF 1.4 V max, +4.75 V, ~0.4 V across the mux
+witness_vce_sat_worst_v = 0.30     # spec s2.3: TLP291 p.4 guarantee, Ta 25 C
+witness_vce_sat_k_66c = 1.20       # spec s2.3: p.7 VCE(sat)-Ta reference curve, 25 -> 66 C (IF 1 mA curve)
+witness_ic_k_66c = 0.75            # spec s2.3: p.7 IC-Ta reference curve, 25 -> 66 C (IF 1 mA curve)
+interior_max_c = 66.0              # spec s2.3 / s5: the box's interior limit
+witness_pullup_floor_kohm = 4.7    # spec s2.3, ruling R-L64 (was 3.3 kOhm)
+witness_pullup_recommended_kohm = 10.0
+witness_low_req_v = 0.65           # spec s2.3: wl-sync's LVC541A V_IL 0.8 V less 0.15 V
+witness_low_worst_25c_10k_v = 0.399  # spec s2.3 table (5.25 V rail): ours is computed in Task 10
+witness_low_worst_66c_10k_v = 0.458
+tvs_leak_model_mohm = 2.75         # bnc_loops.py: 2 uA at 5.5 V as a shunt (RLK1, RLK2)

@@ -65,6 +65,8 @@ third_party:
       Hand-written testbenches in hardware/spice/ (comparators, front ends)
       answer circuit questions on the carrier before a board is ordered; the
       design spec's repository layout reserves that directory.
+      tests/test_spice_reward.py runs dose_out.cir and witness_in.cir in batch
+      mode (skipped where it is missing).
   - name: arm-none-eabi-gcc
     where: dws
     why: >-

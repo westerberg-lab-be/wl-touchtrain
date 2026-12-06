@@ -1,0 +1,73 @@
+* witness_in.cir -- wl-juicer's witness sink into the carrier's front end (plan Task 10,
+* rulings R21, R35, R36)
+*
+* Node 0 is the witness BNC's shell: our DGND, and through the braid wl-juicer's J5 shell,
+* where U9's emitter returns (WIT_RTN, Step 9f). Every level is against it.
+*
+* OUR SIDE (hardware/gen/gen_carrier_reward.py; spec s6.3):
+*   BNC -> 100 Ohm -> WIN, with a BAT54S (to 0 and to +3V3), a 10k pull-up to +3V3 (rpu),
+*   and an SN74LVC1G17 input. The pull-up sits on our side of our 100 Ohm, so both 100 Ohm
+*   resistors lie between U9 and the buffer pin (wl-juicer's conservative placement).
+*   `vrail` is +3V3 (AP2112K-3.3, +-1.5 %: 3.2505-3.3495 V). `ileak_in` is drawn OUT of
+*   WIN (positive) or sourced INTO it (negative): the LVC1G17 II 5 uA plus the BAT54S
+*   IR 2 uA, each in its worst direction for the case.
+*   The buffer is behavioural, at its guaranteed thresholds (SCES351Y s5.5; part-selection
+*   s6): output 3.3 V at or above VT+ max 2.74 V, 0 V at or below VT- min 0.89 V, and
+*   1.65 V (undetermined) between, so a level in the band fails the tests.
+*
+* WL-JUICER'S SIDE, at wl-juicer-build efd5a27 (its spec s2.3; hardware/spice/bnc_loops.py):
+*   J5 -> FB2 (~0 Ohm DC) -> R20 100 -> WITNESS_DRV (W) -> U9 collector; U9 emitter on
+*   WIT_RTN (= 0). D3 BAT54 and TVS2 CDSOD323-T08L across it (anodes on WIT_RTN), TVS2 with
+*   wl-juicer's 2.75 MOhm leakage shunt. U9 is TLP291(GB,E).
+*   U9 is modelled as wl-juicer models it: a sink of capacity `isink` above a saturation
+*   knee `vsat`, I = isink * tanh((V_CE - vsat) / 20 mV). The test supplies both, per case:
+*     vsat 0.30 V at 25 C (TLP291 p.4 guarantee), x1.20 at 66 C (p.7 reference curve);
+*     isink = GB CTR floor (100 % at IF 5 mA, p.2) x the weakest drive 6.3 mA x the IC-Ta
+*     factor (1.0 at 25 C, 0.75 at 66 C, p.7) x the LED-ageing factor (0.5, [call]).
+*   armed=0 is U9 off: then `ioff` stands for IC(off) <= 10 uA (p.4) plus D3's and TVS2's
+*   leakage, all drawn from the line.
+*
+* Measured (operating point): the buffer input VIN, its output VY, and the loop current.
+
+.param vrail=3.3495
+.param rpu=10000
+.param rcoax=0.05
+.param ileak_in=0
+.param armed=1
+.param isink=0.00315
+.param vsat=0.3
+.param ioff=1.4e-05
+
+.model BAT54 D(IS=9.9e-8 N=1.34 RS=1 CJO=10p BV=30)
+.model TVS D(IS=1e-12 N=1 RS=0.5 CJO=1p BV=8.5 IBV=1m)
+
+* -- our front end -------------------------------------------------------------------
+V3 VDD 0 DC {vrail}
+RPU VDD WIN {rpu}
+DHI WIN VDD BAT54
+DLO 0 WIN BAT54
+ILK WIN 0 {ileak_in}
+RS WIN WC 100
+VLOOP WC WC2 0
+RCOAX WC2 J5C {rcoax}
+BY VY 0 V = V(WIN) >= 2.74 ? 3.3 : (V(WIN) <= 0.89 ? 0 : 1.65)
+
+* -- wl-juicer's witness driver (efd5a27) ---------------------------------------------
+R20 J5C W 100
+BU9 W 0 I = {armed} * {isink} * tanh(max(V(W) - {vsat}, 0) / 0.02)
+IOFF W 0 {ioff * (1 - armed)}
+D3 0 W BAT54
+DTVS2 0 W TVS
+RLK2 W 0 2.75MEG
+
+.op
+.control
+run
+let vin = v(win)
+let vy = v(vy)
+let iloop = i(vloop)
+print vin
+print vy
+print iloop
+.endc
+.end
