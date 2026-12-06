@@ -92,9 +92,10 @@ The MCU answers with `HelloAck(proto, fw, board_rev)` within 20 ms:
 and it reports the device as down. It must also refuse in each of these cases:
 
 - the answer decodes with error kind `bad_version`. The MCU speaks a different frame header;
-- no `HelloAck` arrives within 20 ms;
-- `board_rev` has no row in §7's table. The host may still run without scale samples, but it
-  must not convert them.
+- no `HelloAck` arrives within 20 ms.
+
+**An unknown `board_rev` is not a refusal.** If `board_rev` has no row in §7's table, the host
+runs, logs the raw scale codes, and does not convert them.
 
 `HelloAck` takes the place of an `Ack` for `Hello`. It carries no `seq` field, so the host has at
 most one `Hello` outstanding. The MCU does not require `Hello` before other commands: the
@@ -155,7 +156,7 @@ Every other type value is unassigned.
 | 1 | `session` | a session is open |
 | 2 | `hb_ok` | a host heartbeat arrived within the last 1 s |
 | 3 | `recorder_ok` | a `barcode_out` edge arrived within the last 2.5 s |
-| 4 | `witness_fault` | wl-juicer's witness has been HIGH ≥ 1.0 s |
+| 4 | `witness_fault` | wl-juicer's witness has been HIGH ≥ 1.45 s |
 | 5–7 | — | always 0. A set bit is `bad_arg` |
 
 **Enums.** Any value not listed is `bad_arg`:
@@ -215,18 +216,26 @@ JSON booleans for `open` and the flags, and enum member names (such as `"NOT_ARM
 `Ack` or a `Nack` that carries that frame's `seq`. The one exception is `Hello`, answered by
 `HelloAck` (§1). An answer arrives within **20 ms** of the frame.
 
-**No answer is a fault.** If 20 ms pass with no answer, wl-xcon treats it as a fault: trials pause
-and `/health` answers `down`. So does any `Nack` that the table below does not name as expected
-traffic. Neither is retried silently. A retried `Dose` can double a reward, and a retried `Code`
-puts a duplicate on the record.
+**No answer is a fault, and so is every `Nack`.** wl-xcon treats a fault the same way every
+time: trials pause and `/health` answers `down`. A fault is:
 
-| Host sends | `Ack` means | `Nack` reasons |
-|---|---|---|
-| `Session(open=True)` | the session is open, and the MCU has started the scale ADC (§5, §7) | `BAD_ARG`: a session is already open. The ADC is **not** restarted, so sample indices never silently restart |
-| `Session(open=False)` | the session is closed. Dose enable down, pulses not yet started discarded, ADC stopped. Also `Ack`ed when already closed | — |
-| `Heartbeat` | the 1 s heartbeat deadline is renewed | — |
-| `Code(word)` | the word was put on GPIO0–15 and strobed, and **the strobe has fallen** | — |
-| `Dose(k)` | **k pulses are queued.** This is not delivery: see §4 | `NOT_OPEN`, `NOT_ARMED`, `QUEUE_FULL`, `K_RANGE` (§4) |
+- 20 ms passing with no answer;
+- any `Nack`, whatever its reason. wl-xcon never sends a frame the bridge should refuse, so a
+  `Nack` always means wl-xcon's state, its pacing or its encoder has gone wrong.
+
+Neither is retried silently. A retried `Dose` can double a reward, and a retried `Code` puts a
+duplicate on the record.
+
+| Host sends | `Ack` means | `Nack` reasons | wl-xcon's response to a `Nack` |
+|---|---|---|---|
+| `Session(open=True)` | the session is open, and the MCU has started the scale ADC (§5, §7) | `BAD_ARG`: a session is already open. The ADC is **not** restarted, so sample indices never silently restart | fault: host bug |
+| `Session(open=False)` | the session is closed. Dose enable down, pulses not yet started discarded, ADC stopped. Also `Ack`ed when already closed | — | — |
+| `Heartbeat` | the 1 s heartbeat deadline is renewed | — | — |
+| `Code(word)` | the word was put on GPIO0–15 and strobed, and **the strobe has fallen** | — | — |
+| `Dose(k)` | **k pulses are queued.** This is not delivery: see §4 | `NOT_OPEN`, `NOT_ARMED` | fault. No dose is issued. wl-xcon should never send a `Dose` the bridge cannot take |
+| | | `QUEUE_FULL` | fault: wl-xcon's pacing (§4) has broken |
+| | | `K_RANGE` | fault: host bug |
+| any malformed frame (below) | — | `BAD_VERSION`, `BAD_ARG`, `K_RANGE` | fault: host bug or corrupted link |
 
 **Codes.** A `Code` is not gated on the session. The bridge strobes any code it receives. Whether
 the recorder keeps it depends on the recorder's own session (§5). Several `Code` frames may be
@@ -244,8 +253,6 @@ corrupted link:
   - `Dose` with `k` outside 1–15 gets `Nack(K_RANGE)`;
   - every other `unknown_type`, `bad_length` or `bad_arg` gets `Nack(BAD_ARG)`;
   - so does a well-formed MCU → host type received by the MCU.
-
-  wl-xcon treats each of these as a fault.
 
 **`t_mcu_us`.** The MCU's microsecond counter since its last reset, read when the `Ack` is sent.
 It is **diagnostic only** (§6).
@@ -268,7 +275,11 @@ merges in wl-xcon.
 
 **What the line does.** Each queued pulse drives wl-juicer's dose input HIGH for **10 ms**, then
 LOW for **at least 50 ms** before the next one. One rising edge is one 50 µL dose to wl-juicer.
-The 50 ms LOW is wl-juicer's own minimum between dose pulses (wl-juicer design spec §3.1).
+**10 ms HIGH and ≥ 50 ms LOW are the bridge's own choice, not a wl-juicer requirement.**
+wl-juicer's input is edge-triggered, and "pulse width carries no information" to it (wl-juicer
+design spec §2.1, §3). Edges that arrive faster than the pump can run are queued and delivered at
+the pump's rate (its §3.1). wl-juicer's own 50 ms minimum LOW (§3.1) is a property of its
+*output*: a re-trigger inhibit counted from dose completion. It does not constrain this input.
 `rwd_cmd` (Pi GPIO22) is a copy of the line taken after the dose buffer, so the recorder sees the
 pulse that left the board. A disabled buffer shows nothing.
 
@@ -351,15 +362,20 @@ in `State.light`. The rule, first match wins:
 |---|---|
 | `RED_FAST` | host heartbeat silent (> 1 s), **even while idle** |
 | `RED_FAST` | recorder silent: no `barcode_out` edge (1 Hz, Pi GPIO17) within **2.5 s** |
-| `RED_FAST` | witness fault: wl-juicer's witness HIGH **≥ 1.0 s**, **only while a session is open** |
-| `GREEN_SLOW` | session open, everything above OK |
+| `RED_FAST` | witness fault: wl-juicer's witness HIGH **≥ 1.45 s**, **only while a session is open** |
+| `RED_FAST` | session open but **disarmed**: the heartbeat was lost and the session has not been re-armed by a close and an open (§4) |
+| `GREEN_SLOW` | session open and armed, everything above OK |
 | `AMBER_IDLE` | otherwise: idle, no session open |
 
 - A witness held HIGH while idle is not a fault. wl-juicer's witness reads HIGH whenever the
   pump is powered off, priming or purging (wl-juicer design spec §2.2), and staff flush between
   sessions (spec §9.4).
-- 1.0 s is wl-juicer's `T_fault` (nominal dose duration + 200 ms, wl-juicer design spec §2.2)
-  at its largest preset, 4 revolutions: 800 ms + 200 ms.
+- 1.45 s is wl-juicer's own bound on its largest legal `T_fault` plus 50 ms: "the largest
+  legal `T_fault` plus 50 ms (1450 ms)" (wl-juicer design spec §2.2.1). `T_fault` is the
+  nominal dose duration + 200 ms (its §2.2). The bound covers 4 revolutions at the 300 ms per
+  revolution fallback of its §5.1: 4 × 300 + 200 = 1400 ms, plus 50 ms.
+- A session left open but disarmed is red, not green. The bridge will refuse every `Dose` until
+  wl-xcon closes and reopens the session, and the room should see that.
 - The rule never yields `OFF`. A dark light means the MCU is dead (spec §10).
 - Blink timings belong to the firmware and are not part of this protocol.
 
@@ -373,7 +389,7 @@ in `State.light`. The rule, first match wins:
 | Dose pulse | 10 ms HIGH, ≥ 50 ms LOW |
 | Dose queue | 15 pulses |
 | Recorder-silent timeout | 2.5 s |
-| Witness-fault threshold | 1.0 s |
+| Witness-fault threshold | 1.45 s |
 | `State` sent | on change, and at 1 Hz |
 | Code strobe, at the recorder | setup 1 µs, high 3 µs, hold 4 µs, ≥ 10 µs between rises |
 
