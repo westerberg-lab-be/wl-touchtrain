@@ -801,6 +801,30 @@ git commit -m "Carrier sheets: Pi/MCU code bus, power and status light"
     wl-juicer's Step 9f fix, both couplers' cable sides return to their own BNC shells (our
     DGND): reference every level here to the shell.
 
+  **Ruling R35 (supersedes the part ranks and the input chain above, where they differ).**
+  wl-juicer's final BNC topology was sent by `wl-juicer-c1` on 2026-12-06. It is built and in
+  review there, and not yet committed. It is:
+  - **Dose input:** our driver → our 100 Ω → coax → ferrite → 100 Ω → 3.6 kΩ → TLP291(GB,E)
+    LED → J4 shell (our DGND). Rank GB is guaranteed at IF = 1 mA, saturated CTR ≥ 30 %, per
+    Toshiba's TLP291 datasheet. `test_dose_on_current` asserts ≥ 0.68 mA. It records the needed
+    CTR against the GB guarantee (cite the table row). It states that 0.68 mA lies below the
+    1 mA guarantee point, so wl-juicer's §12 per-board row remains the proof.
+  - **Witness:** U9 is TLP291(GB,E), with its emitter to the J5 shell, through 100 Ω and a
+    ferrite. Derive the sink from the GB CTR floor at the witness LED current, derated as
+    above. Include both 100 Ω resistors and VCE(sat) = 0.3 V. The derived pull-up floor must
+    not be below 3.3 kΩ. wl-juicer reports LOW 0.399 V at 10 kΩ to a 5.25 V rail. Ours pulls
+    up to +3V3.
+  - **Both lines:** a Bourns CDSOD323-T08L TVS from the line to its own shell (8 V standoff,
+    ≤ 2 µA leakage, ≈ 1 pF). Include the leakage in `test_dose_low_with_oe_released` and the
+    witness tests.
+  - **New timing rule:** each dose command must stay LOW for at least 5 ms between pulses (the
+    input turns off in about 2 ms). The bridge delivers a LOW of at least 50 ms
+    (`DOSE_LOW_MIN`). The counterpart note states both.
+
+  Model this final topology. Where wl-juicer's committed generator differs, cite the
+  message for that value, mark it "pending wl-juicer commit", and list it in the note. The
+  controller re-checks it against wl-juicer's commit before the final review.
+
 - [ ] **Step 2: Run the tests to make sure they fail, implement the generator and the `.cir` files, then run the tests to make sure they pass**
 
   Run: `pytest tests/test_sheet_reward.py tests/test_spice_reward.py -v`
