@@ -157,7 +157,7 @@ this table.
 | Sensors | `PD_COMP`, `LICK`, `CAM_FRAME` |
 | Scales | `ADC_DRDY`, `ADC_SCLK`, `ADC_MOSI`, `ADC_MISO`, `ADC_CS_N`, `ADC_SYNC_RST_N`, `LC_CS_N`, `LC_DRDY` (ADS1220 for ch0, ruling R18) |
 | Light | `LIGHT_R`, `LIGHT_G`, `LIGHT_A` |
-| USB | `USB_DP`, `USB_DM`, `VBUS_HOST` |
+| USB | `USB_DP`, `USB_DM`, `VBUS_HOST`, `VBUS_SENSE` |
 
 ## Pin maps (contract)
 
@@ -173,6 +173,7 @@ this table.
 | 22 | `ADC_SYNC_RST_N` | 25 | `ADC_DRDY` |
 | 23 | `LC_CS_N` (ADS1220, ruling R18) | | |
 | 24 | `LC_DRDY` (ADS1220, ruling R18) | | |
+| 25 | `VBUS_SENSE` (divided `VBUS_HOST`, gates the USB D+ pull-up, ruling R34) | | |
 | 32–35 | `ADC_MISO`, `ADC_CS_N`, `ADC_SCLK`, `ADC_MOSI` (SPI0) | 27 | `CAM_FRAME` |
 | 36, 37, 38 | `LIGHT_R`, `LIGHT_G`, `LIGHT_A` | | |
 
