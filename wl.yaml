@@ -88,5 +88,23 @@ third_party:
       The RP2350 is supported only from pico-sdk 2.0; 1.x has no RP2350
       targets.
   - name: cmake
+    constraint: ">=3.13"
     where: dws
-    why: pico-sdk's build system.
+    why: >-
+      pico-sdk's build system, for the bridge firmware (firmware/target/
+      CMakeLists.txt). 3.13 is the floor pico-sdk 2.x declares in
+      cmake_minimum_required. Installed into the repository's venv with pip,
+      not system-wide (built with 4.5.1).
+  - name: ninja
+    where: dws
+    why: >-
+      The generator the firmware is configured with (cmake -G Ninja,
+      firmware/README.md); installed into the venv with pip beside cmake.
+  - name: picotool
+    where: dws
+    why: >-
+      pico-sdk 2.x makes the UF2 with it. If none is installed, the first
+      configure downloads its source from GitHub and builds it with the host
+      C++ compiler, so that first configure needs the network. pioasm, which
+      assembles code_out.pio, is built from the SDK's own tree and needs no
+      download.
