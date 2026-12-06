@@ -774,17 +774,24 @@ git commit -m "Carrier sheets: Pi/MCU code bus, power and status light"
   - `BARCODE`: Pi GPIO17 → buffer → 100 Ω → BNC, and also → MCU GPIO20.
 
   **SPICE**, against wl-juicer's own input model (`wl-juicer` spec §4.1: 100 Ω → BAT54S →
-  3.6 kΩ → TLP2361-class opto LED):
+  3.6 kΩ → TLP291(Y,E) LED; its collector has 100 kΩ to +5 V into a 74HCT14, per wl-juicer's generator `gen_juicer_interface.py`, ruling R20):
   - `test_dose_low_with_oe_released`: with `DOSE_OE` floating at the MCU (reset), the LED
     current is < 10 µA.
   - `test_dose_on_current`: with OE enabled and the input HIGH, the LED current is
-    ≥ 1.5 × wl-juicer's guaranteed input threshold at VCC 4.5 V and the buffer's guaranteed VOH,
-    and ≤ the opto's absolute maximum (≈ 1.03 mA nominal at 5.0 V). Ruling R20: the threshold
-    comes from wl-juicer; until it does, the test is marked UNVERIFIED.
+    ≥ 0.84 mA at the worst-case rail and the buffer's guaranteed VOH, and ≤ the opto's absolute
+    maximum (≈ 1.03 mA nominal at 5.0 V). The TLP291 guarantees no CTR near 1 mA (datasheet
+    2014-09-22 p.2 guarantees rank Y at 5 mA only), so the test also records the CTR the
+    juicer's 100 kΩ collector load needs at that current (≈ 6.0 % at 0.84 mA) against the p.6
+    reference curve, marked typical. wl-juicer verifies the switching current per board in its
+    own §12 bench row (ruling R20).
   - `test_witness_reads_fault_when_unplugged`: with no source on the BNC, the buffer output is
     HIGH.
-  - `test_witness_reads_low_when_sunk`: with the juicer's TLP291 sinking at worst-case 50 %
-    CTR, the input is below the buffer's VIL with margin.
+  - `test_witness_reads_low_when_sunk`: wl-juicer's witness opto is TLP291(Y,E), LED ≈ 8.1 mA
+    (5 V − 1.2 V over 470 Ω), output through 100 Ω and a ferrite, clamped by a BAT54S. Take its
+    sink capability from the rank-Y 50 % CTR floor (≈ 4 mA at 25 °C), derated for temperature
+    and for LED ageing under hours of on-time (state each factor and its source). Compute the
+    pull-up floor from the derated sink, and assert that 10 kΩ to +3V3 clears it and that
+    VCE(sat) plus the 100 Ω drop sits below the buffer's VIL with margin (ruling R21).
 
 - [ ] **Step 2: Run the tests to make sure they fail, implement the generator and the `.cir` files, then run the tests to make sure they pass**
 

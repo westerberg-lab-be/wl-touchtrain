@@ -155,7 +155,7 @@ depends on whether a session holds one animal or many.
 
 **Dose input.**
 - One rising edge is one 50 µL dose; pulse width carries nothing.
-- The input stage is BNC → 100 Ω → BAT54S → 3.6 kΩ → a TLP2361-class opto LED, about 1.03 mA at 5 V
+- The input stage is BNC → 100 Ω → BAT54S → 3.6 kΩ → TLP291(Y,E) LED (phototransistor, 100 kΩ collector load into a 74HCT14; wl-juicer's generator), about 1.03 mA at 5 V
   (`wl-juicer/docs/superpowers/specs/2026-09-12-wl-juicer-design.md` §2.1, §4.1).
 - **Drive:** 5 V logic through 100 Ω, never straight from 3.3 V. Pulses ≥ 1 ms.
 - **Rates:** at least 50 ms LOW after each dose completes. The queue holds 15 and saturates.
