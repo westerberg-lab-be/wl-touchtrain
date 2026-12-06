@@ -155,7 +155,7 @@ depends on whether a session holds one animal or many.
 
 **Dose input.**
 - One rising edge is one 50 µL dose; pulse width carries nothing.
-- The input stage is BNC → 100 Ω → BAT54S → 3.6 kΩ → TLP291 LED, about 1.03 mA at 5 V
+- The input stage is BNC → 100 Ω → BAT54S → 3.6 kΩ → a TLP2361-class opto LED, about 1.03 mA at 5 V
   (`wl-juicer/docs/superpowers/specs/2026-09-12-wl-juicer-design.md` §2.1, §4.1).
 - **Drive:** 5 V logic through 100 Ω, never straight from 3.3 V. Pulses ≥ 1 ms.
 - **Rates:** at least 50 ms LOW after each dose completes. The queue holds 15 and saturates.
@@ -166,7 +166,7 @@ depends on whether a session holds one animal or many.
 - An opto that sinks the line: LOW means armed and idle. A HIGH of about 200 ms is one dose,
   with the rise at rotor onset and the fall at completion. A HIGH ≥ T_fault means fault, off
   or unplugged.
-- **The pull-up is ours and it is required**: 10 kΩ recommended, never below 2.2 kΩ, to 3.3 V
+- **The pull-up is ours and it is required**: 10 kΩ recommended (wl-juicer §2.3 leaves the value to the recorder side; the floor is computed from its witness opto), to 3.3 V
   or 5 V (§2.2–2.3).
 - Decode with `wl_juicer/witness.py`, not an edge counter.
 

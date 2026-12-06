@@ -57,7 +57,7 @@ Copied from the spec or its sources. Every task's requirements implicitly includ
 - **the line is LOW from power-up through every boot**, because a glitch is a real dose.
 
 **wl-juicer's witness** (§3.5):
-- **10 kΩ pull-up to +3V3 on this board** (never below 2.2 kΩ), then 100 Ω + BAT54S + buffer;
+- **10 kΩ pull-up to +3V3 on this board** (its floor is computed in Task 10 from wl-juicer's witness opto, ruling R21), then 100 Ω + BAT54S + buffer;
 - decoded by `wl_juicer/witness.py`, never by counting edges.
 
 **Dose enable is off by default** (§6.5). A pull resistor holds the dose buffer's output enable
@@ -153,9 +153,9 @@ this table.
 |---|---|
 | Power | `+12V`, `+5V`, `+3V3`, `GND` |
 | Code bus | `CODE0`…`CODE15`, `STROBE` |
-| Reward | `DOSE_MCU`, `DOSE_OE_N`, `DOSE_5V`, `RWD_CMD`, `WITNESS`, `BARCODE` |
+| Reward | `DOSE_MCU`, `DOSE_OE`, `DOSE_5V`, `RWD_CMD`, `WITNESS`, `BARCODE` |
 | Sensors | `PD_COMP`, `LICK`, `CAM_FRAME` |
-| Scales | `ADC_DRDY`, `ADC_SCLK`, `ADC_MOSI`, `ADC_MISO`, `ADC_CS_N`, `ADC_SYNC_RST_N` |
+| Scales | `ADC_DRDY`, `ADC_SCLK`, `ADC_MOSI`, `ADC_MISO`, `ADC_CS_N`, `ADC_SYNC_RST_N`, `LC_CS_N`, `LC_DRDY` (ADS1220 for ch0, ruling R18) |
 | Light | `LIGHT_R`, `LIGHT_G`, `LIGHT_A` |
 | USB | `USB_DP`, `USB_DM`, `VBUS_HOST` |
 
@@ -166,11 +166,13 @@ this table.
 | 0–15 | `CODE0`–`CODE15` | 0–15 | `CODE0`–`CODE15` |
 | 16 | `STROBE` | 16 | `STROBE` |
 | 17 | `DOSE_MCU` | 17 | `BARCODE` |
-| 18 | `DOSE_OE_N` | 20 | `PD_COMP` |
+| 18 | `DOSE_OE` | 20 | `PD_COMP` |
 | 19 | `WITNESS` (buffered copy) | 22 | `RWD_CMD` |
 | 20 | `BARCODE` (input) | 23 | `WITNESS` |
 | 21 | `ADC_DRDY` | 24 | `LICK` |
 | 22 | `ADC_SYNC_RST_N` | 25 | `ADC_DRDY` |
+| 23 | `LC_CS_N` (ADS1220, ruling R18) | | |
+| 24 | `LC_DRDY` (ADS1220, ruling R18) | | |
 | 32–35 | `ADC_MISO`, `ADC_CS_N`, `ADC_SCLK`, `ADC_MOSI` (SPI0) | 27 | `CAM_FRAME` |
 | 36, 37, 38 | `LIGHT_R`, `LIGHT_G`, `LIGHT_A` | | |
 
@@ -611,7 +613,7 @@ git commit -m "C bridge core, identical to the Python oracle on every vector"
   - `pins.h`: the MCU pin table above.
   - `main.c`: a 100 µs repeating timer calls `bc_tick`. It applies the outputs to GPIO, hands
     `code_word` to the PIO, drives the light patterns, and runs the TinyUSB task in the main loop.
-  - Hardware watchdog at 50 ms. **On watchdog reset, the first code to run sets `DOSE_OE_N`
+  - Hardware watchdog at 50 ms. **On watchdog reset, the first code to run sets `DOSE_OE`
     inactive and `DOSE_MCU` low before anything else**, so the hardware pull and the firmware
     agree.
   - `adc.c`: SPI0 at the ADS131M02's maximum; a `ADC_DRDY` falling-edge IRQ reads one frame
@@ -761,7 +763,7 @@ git commit -m "Carrier sheets: Pi/MCU code bus, power and status light"
 - [ ] **Step 1: Write the failing tests**
 
   **Netlist:**
-  - `DOSE_MCU` → buffer input with a pull-down; `DOSE_OE_N` has a pull resistor to the
+  - `DOSE_MCU` → buffer input with a pull-down; `DOSE_OE` has a pull resistor to the
     disabled level;
   - the buffer output → 100 Ω → BNC centre;
   - a weak pull-down sits at the BNC side;
@@ -772,11 +774,13 @@ git commit -m "Carrier sheets: Pi/MCU code bus, power and status light"
   - `BARCODE`: Pi GPIO17 → buffer → 100 Ω → BNC, and also → MCU GPIO20.
 
   **SPICE**, against wl-juicer's own input model (`wl-juicer` spec §4.1: 100 Ω → BAT54S →
-  3.6 kΩ → TLP291 LED):
-  - `test_dose_low_with_oe_released`: with `DOSE_OE_N` floating at the MCU (reset), the LED
+  3.6 kΩ → TLP2361-class opto LED):
+  - `test_dose_low_with_oe_released`: with `DOSE_OE` floating at the MCU (reset), the LED
     current is < 10 µA.
   - `test_dose_on_current`: with OE enabled and the input HIGH, the LED current is
-    0.9–1.2 mA (≈ 1.03 mA nominal).
+    ≥ 1.5 × wl-juicer's guaranteed input threshold at VCC 4.5 V and the buffer's guaranteed VOH,
+    and ≤ the opto's absolute maximum (≈ 1.03 mA nominal at 5.0 V). Ruling R20: the threshold
+    comes from wl-juicer; until it does, the test is marked UNVERIFIED.
   - `test_witness_reads_fault_when_unplugged`: with no source on the BNC, the buffer output is
     HIGH.
   - `test_witness_reads_low_when_sunk`: with the juicer's TLP291 sinking at worst-case 50 %
