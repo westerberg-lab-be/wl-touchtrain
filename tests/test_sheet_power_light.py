@@ -73,9 +73,10 @@ def test_fuse_and_diode_ratings_cover_the_light():
     assert P["mbrs140"]["vrrm_v"] > P["patlite_le"]["supply_v"]
 
 
-def test_12v_never_exceeds_its_input():
-    """Series parts only between the input and +12V: no boost, nothing to raise it."""
-    assert g.PLUS12_PATH == ["VIN_12V_RAW", "VIN_12V_FUSED", "+12V"]
+def test_12v_is_only_the_diode_cathode_the_bulk_cap_and_the_light_common(nl, refs):
+    """Nothing but the series diode drives +12V, so it never exceeds the input; and it goes
+    only to the bulk capacitor and the light's common wire, never toward the front module."""
+    assert nl.nets["+12V"] == {(refs["DREV"], "1"), (refs["C12V"], "1"), (refs["JLIGHT"], "1")}
 
 
 # --- +3V3 from +5V through an LDO ----------------------------------------------
@@ -89,6 +90,10 @@ def test_3v3_comes_from_5v_through_the_ldo(nl):
     assert nl.net_of(u, str(pins["VOUT"])) == "+3V3"
     # The LDO's output is the only power output on +3V3.
     assert [(r, p) for r, p in nl.nets["+3V3"] if r == u] == [(u, str(pins["VOUT"]))]
+    assert nl.pintype[(u, str(pins["VOUT"]))] == "power_out"
+    others = {n for n in nl.nets["+3V3"] if n != (u, str(pins["VOUT"]))}
+    assert all(nl.pintype[n] != "power_out" for n in others), (
+        [n for n in others if nl.pintype[n] == "power_out"])
 
 
 @pytest.mark.parametrize("rail", ["+5V", "+3V3"])

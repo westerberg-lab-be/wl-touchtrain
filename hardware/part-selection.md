@@ -845,7 +845,15 @@ both 3V3 pins and the eight GND pins of the KiCad symbol agree with it
 Rd = **5.1 kΩ** to GND on each CC pin (USB Type-C Cable and Connector Specification R2.0,
 August 2019, Table 4-25; `usb_typec.rd_kohm`). A ±10 % resistor lets the sink read the
 source's current; 1 % parts are fitted. No ESD part was chosen in §11, so none is fitted.
-VBUS_HOST is not used: the module runs from the Pi's +5V.
+The module runs from the Pi's +5V, never from VBUS_HOST.
+
+**VBUS_SENSE (ruling R34).** A self-powered device must drop its D+ pull-up when the host's VBUS
+goes away (USB 2.0 §7.1.5.1), and TinyUSB forces VBUS detect, so the carrier senses it:
+VBUS_HOST → 47 kΩ → VBUS_SENSE → 68 kΩ → GND, to MCU GPIO25 (`design.vbus_sense_*`, 1 %). At
+5.25 V the node is ≤ 3.13 V, under 3.3 V and under the 3.63 V an FT pin tolerates unpowered
+(`rp2350.vpin_ft_max_v_iovdd_0v`, Table 1680); at 4.40 V it is ≥ 2.58 V, over VIH 2.0 V
+(`rp2350.vih_min_v`, Table 1683); 115 kΩ total. Firmware must disable GPIO25's reset
+pull-down (36–113 kΩ): at 36 kΩ it would pull the 4.40 V case to 1.47 V.
 
 ### 14.4 Power and light parts [call where marked]
 

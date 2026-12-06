@@ -28,7 +28,7 @@ SHEET = "pi_mcu.kicad_sch"
 # 2026-12-06-carrier-and-bridge.md, "Pin maps (contract)").
 PLAN_MCU = {**{n: f"CODE{n}" for n in range(16)}, 16: "STROBE", 17: "DOSE_MCU", 18: "DOSE_OE",
             19: "WITNESS", 20: "BARCODE", 21: "ADC_DRDY", 22: "ADC_SYNC_RST_N", 23: "LC_CS_N",
-            24: "LC_DRDY", 32: "ADC_MISO", 33: "ADC_CS_N", 34: "ADC_SCLK", 35: "ADC_MOSI",
+            24: "LC_DRDY", 25: "VBUS_SENSE", 32: "ADC_MISO", 33: "ADC_CS_N", 34: "ADC_SCLK", 35: "ADC_MOSI",
             36: "LIGHT_R", 37: "LIGHT_G", 38: "LIGHT_A"}
 PLAN_PI = {**{n: f"CODE{n}" for n in range(16)}, 16: "STROBE", 17: "BARCODE", 20: "PD_COMP",
            22: "RWD_CMD", 23: "WITNESS", 24: "LICK", 25: "ADC_DRDY", 27: "CAM_FRAME"}
@@ -37,7 +37,7 @@ PLAN_NETS = ({"+12V", "+5V", "+3V3", "GND"} | {f"CODE{n}" for n in range(16)} | 
              | {"PD_COMP", "LICK", "CAM_FRAME"}
              | {"ADC_DRDY", "ADC_SCLK", "ADC_MOSI", "ADC_MISO", "ADC_CS_N", "ADC_SYNC_RST_N",
                 "LC_CS_N", "LC_DRDY"}
-             | {"LIGHT_R", "LIGHT_G", "LIGHT_A"} | {"USB_DP", "USB_DM", "VBUS_HOST"})
+             | {"LIGHT_R", "LIGHT_G", "LIGHT_A"} | {"USB_DP", "USB_DM", "VBUS_HOST", "VBUS_SENSE"})
 
 
 @pytest.fixture(scope="module")
@@ -182,18 +182,55 @@ def test_each_cc_pin_has_its_own_rd_to_gnd(nl, usb, cc):
     assert nl.net_of(r, other) == "GND"
 
 
-def test_vbus_host_never_reaches_the_pi_5v(nl, usb):
-    """The module runs from the Pi's +5V; the host's VBUS stops at the connector."""
-    assert nl.nets["VBUS_HOST"] == {(usb, p) for p in ("A4", "A9", "B4", "B9")}
+def divider(nl):
+    """(top, bottom) resistors of the VBUS_SENSE divider, read from the netlist."""
+    (top,) = [r for r, _ in nl.nets["VBUS_HOST"] if nl.comps[r][1] == "Device:R"]
+    (bot,) = [r for r, _ in nl.nets["VBUS_SENSE"]
+              if nl.comps[r][1] == "Device:R" and r != top]
+    return top, bot
+
+
+def test_vbus_host_reaches_only_the_receptacle_and_the_sense_divider(nl, usb):
+    """The module runs from the Pi's +5V; the host's VBUS goes to the receptacle's pins and
+    the top of the VBUS_SENSE divider (ruling R34), never to +5V."""
+    top, _ = divider(nl)
+    pins = [p for r, p in nl.nets["VBUS_HOST"] if r == top]
+    assert nl.nets["VBUS_HOST"] == {(usb, p) for p in ("A4", "A9", "B4", "B9")} | {(top, pins[0])}
+    assert "+5V" not in {nl.net_of(r, p) for r, p in nl.nets["VBUS_HOST"]}
     for p in ("A1", "A12", "B1", "B12", "SH"):
         assert nl.net_of(usb, p) == "GND"
+
+
+def test_vbus_sense_is_the_divider_midpoint_and_the_gpio25_pad(nl, u):
+    """Ruling R34: VBUS_HOST -> top -> VBUS_SENSE -> bottom -> GND, and MCU GPIO25."""
+    top, bot = divider(nl)
+    t_pin = [p for r, p in nl.nets["VBUS_SENSE"] if r == top]
+    b_pin = [p for r, p in nl.nets["VBUS_SENSE"] if r == bot]
+    assert nl.nets["VBUS_SENSE"] == {(top, t_pin[0]), (bot, b_pin[0]), (u, pad(25))}
+    assert nl.net_of(bot, "2" if b_pin[0] == "1" else "1") == "GND"
+    d = P["design"]
+    assert nl.comps[top] == (f'{d["vbus_sense_top_kohm"]:g}k', "Device:R")
+    assert nl.comps[bot] == (f'{d["vbus_sense_bottom_kohm"]:g}k', "Device:R")
+
+
+def test_vbus_sense_divider_meets_r34_with_1_percent_parts():
+    d, r = P["design"], P["rp2350"]
+    tol = d["vbus_sense_tol_pct"] / 100
+    top, bot = d["vbus_sense_top_kohm"], d["vbus_sense_bottom_kohm"]
+    hi = d["vbus_max_v"] * bot * (1 + tol) / (top * (1 - tol) + bot * (1 + tol))
+    lo = d["vbus_min_v"] * bot * (1 - tol) / (top * (1 + tol) + bot * (1 - tol))
+    assert hi <= 3.3                                 # R34: <= 3.3 V at 5.25 V
+    assert hi <= r["vpin_ft_max_v_iovdd_0v"]         # Table 1680: 3.63 V with the MCU unpowered
+    assert lo >= r["vih_min_v"]                      # Table 1683: VIH 2.0 V at 4.4 V
+    assert 80 <= top + bot <= 150                    # high impedance, ~100 kOhm
+    assert r["ft_gpio_first"] <= 25 <= r["ft_gpio_last"]  # GPIO25 is 5 V tolerant (FT)
 
 
 # --- the sheet's nets ------------------------------------------------------
 
 def test_contract_nets_are_the_code_bus_and_usb():
     assert g.CONTRACT_NETS == {f"CODE{n}" for n in range(16)} | {"STROBE", "USB_DP", "USB_DM",
-                                                                "VBUS_HOST"}
+                                                                "VBUS_HOST", "VBUS_SENSE"}
 
 
 def test_label_set_is_exactly_contract_plus_consumed_plus_local():

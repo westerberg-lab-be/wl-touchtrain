@@ -553,6 +553,11 @@ cam_in_if_max_ma = 23.1            # s9.2, at 24 V, VF 1.1 V
 cam_in_pullup_kohm = 22.0          # s9.2, carrier side, to +3V3
 code_series_ohm = 33.0             # plan Task 9: every CODEn and STROBE, MCU -> Pi
 strobe_pulldown_kohm = 10.0        # ruling R30: STROBE, Pi side of its 33 Ohm
+vbus_sense_top_kohm = 47.0         # ruling R34: VBUS_HOST -> VBUS_SENSE, 1 % (s14.3)
+vbus_sense_bottom_kohm = 68.0      # ruling R34: VBUS_SENSE -> GND, 1 % (s14.3)
+vbus_sense_tol_pct = 1.0
+vbus_max_v = 5.25                  # ruling R34's upper VBUS
+vbus_min_v = 4.4                   # ruling R34's lower VBUS
 light_gate_series_ohm = 100.0      # s14.4 [call]
 light_gate_pulldown_kohm = 10.0    # s14.4 [call]: gate node = 2.62 V x 10k/10.1k = 2.59 V >= 2.5 V
 light_12v_bulk_uf = 10.0           # s14.4 [call]

@@ -26,6 +26,7 @@ class Netlist:
     nets: dict[str, frozenset[tuple[str, str]]]
     comps: dict[str, tuple[str, str]]       # ref -> (value, lib:part)
     sheet_of: dict[str, str]                # ref -> sheet file name ("pi_mcu.kicad_sch")
+    pintype: dict[tuple[str, str], str]     # (ref, pin) -> electrical type ("power_out", ...)
 
     def net_of(self, ref: str, pin: str) -> str:
         hits = [n for n, nodes in self.nets.items() if (ref, pin) in nodes]
@@ -53,10 +54,12 @@ def netlist() -> Netlist:
         sp = c.find("property[@name='Sheetfile']")
         if sp is not None:
             sheet_of[c.get("ref")] = Path(sp.get("value")).name
-    nets = {}
+    nets, pintype = {}, {}
     for n in root.find("nets"):
-        nets[n.get("name")] = frozenset((nd.get("ref"), nd.get("pin")) for nd in n.findall("node"))
-    return Netlist(nets, comps, sheet_of)
+        nodes = n.findall("node")
+        nets[n.get("name")] = frozenset((nd.get("ref"), nd.get("pin")) for nd in nodes)
+        pintype.update({(nd.get("ref"), nd.get("pin")): nd.get("pintype") for nd in nodes})
+    return Netlist(nets, comps, sheet_of, pintype)
 
 
 @lru_cache(maxsize=1)

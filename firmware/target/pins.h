@@ -18,6 +18,7 @@
  * | 22       | ADC_SYNC_RST_N                        |
  * | 23       | LC_CS_N (ADS1220)                     |
  * | 24       | LC_DRDY (ADS1220)                     |
+ * | 25       | VBUS_SENSE (divided VBUS_HOST, R34)   |
  * | 32-35    | ADC_MISO, ADC_CS_N, ADC_SCLK, ADC_MOSI |
  * | 36-38    | LIGHT_R, LIGHT_G, LIGHT_A             |
  */
@@ -34,6 +35,7 @@
 #define PIN_ADC_SYNC_RST_N 22u
 #define PIN_LC_CS_N 23u         /* ADS1220 CS (ruling R18) */
 #define PIN_LC_DRDY 24u         /* ADS1220 DRDY (ruling R18) */
+#define PIN_VBUS_SENSE 25u      /* VBUS_HOST through 47k/68k (ruling R34) */
 #define PIN_ADC_MISO 32u        /* SPI0 RX */
 #define PIN_ADC_CS_N 33u        /* ADS131M02 CS, driven as a GPIO */
 #define PIN_ADC_SCLK 34u        /* SPI0 SCK */
