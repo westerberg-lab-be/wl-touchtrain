@@ -1,6 +1,9 @@
 # wl-touchtrain → wl-xcon interface note: the USB bridge, protocol version 1
 
-**Written 2026-12-06. Protocol version 1. Note revision 1.** The kiosk's carrier board has a
+**Written 2026-12-06. Protocol version 1. Note revision 2** (2026-12-06: §7's scale row filled
+from part selection; §3's deadline split into the bridge's guarantee and the host's threshold;
+dose counts only; automatic re-arm; the first heartbeat after reset; cut pulses; Status. No byte
+and no behaviour of protocol 1 changed). The kiosk's carrier board has a
 bridge MCU on USB. It strobes wl-xcon's event codes onto the recorder, drives wl-juicer's dose
 line, streams the scale ADC and runs the room-facing status light. wl-xcon owns the port: it
 implements this protocol as `dio.Card`'s first hardware form (the DIO "Hardware" form) and never
@@ -46,13 +49,13 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 | Framing | COBS, each frame ended by one `0x00`; inner frame `[ver u8][type u8][seq u16][payload][crc16 u16]`, little-endian |
 | Integrity | CRC-16/CCITT-FALSE over `ver` through the end of the payload |
 | Largest frame on the wire | 21 bytes (`Scale`) |
-| Answer deadline | every host frame is answered within **20 ms**. No answer is a fault |
-| Heartbeat | host sends every **250 ms**. At **1 s** without one the MCU drops the dose enable |
-| Dose pulse | **10 ms HIGH, then ≥ 50 ms LOW**, one per dose |
+| Answer deadline | the bridge answers every host frame within **20 ms** of the host's `write()`. The host's fault threshold is a wl-xcon setting, larger, and unmeasured (§3). Answers are matched by `seq` |
+| Heartbeat | host sends every **250 ms**. At **≥ 1 s** without one the MCU drops the dose enable |
+| Dose pulse | **10 ms HIGH, then ≥ 50 ms LOW**, one per dose. The bridge carries **dose counts only**; volume comes from wl-juicer's calibration (§4) |
 | Dose queue | **15** pulses, the same depth as wl-juicer's own queue |
-| Re-arm after heartbeat loss | `Session(open=False)`, then `Session(open=True)` |
+| Re-arm after heartbeat loss | heartbeats resumed, then `Session(open=False)`, then `Session(open=True)`. wl-xcon may do it automatically (§4) |
 | Host clock | `CLOCK_MONOTONIC` for code send instants and touch stamps. `t_mcu_us` is diagnostic only |
-| Scale samples | raw ADC codes, `index` counting `ADC_DRDY` edges from 0 at session open. The scale factors are in §7's table, keyed by `HelloAck.board_rev` |
+| Scale samples | raw ADC codes, `index` counting `ADC_DRDY` edges from 0 at session open. The scale factors are in §7's table, keyed by `HelloAck.board_rev`. On board revision 1, ch0 and ch1 come from two ADCs (§7) |
 
 ---
 
@@ -92,7 +95,7 @@ The MCU answers with `HelloAck(proto, fw, board_rev)` within 20 ms:
 and it reports the device as down. It must also refuse in each of these cases:
 
 - the answer decodes with error kind `bad_version`. The MCU speaks a different frame header;
-- no `HelloAck` arrives within 20 ms.
+- no `HelloAck` arrives within the host's answer threshold (§3).
 
 **An unknown `board_rev` is not a refusal.** If `board_rev` has no row in §7's table, the host
 runs, logs the raw scale codes, and does not convert them.
@@ -212,14 +215,29 @@ JSON booleans for `open` and the flags, and enum member names (such as `"NOT_ARM
 
 ## 3. Commands and their answers
 
-**Every host frame is answered within 20 ms.** The MCU answers each frame the host sends, with an
-`Ack` or a `Nack` that carries that frame's `seq`. The one exception is `Hello`, answered by
-`HelloAck` (§1). An answer arrives within **20 ms** of the frame.
+**Every host frame is answered.** The MCU answers each frame the host sends, with an `Ack` or a
+`Nack` that carries that frame's `seq`. The one exception is `Hello`, answered by `HelloAck`
+(§1).
+
+**20 ms is the bridge's guarantee, not the host's threshold.** The bridge's answer arrives within
+**20 ms**, measured from the host's `write()` of the frame. That budget covers the USB path both
+ways as well as the MCU, and no one has measured the USB path on the kiosk's host (§6). So the
+time after which wl-xcon declares a missing answer a fault is **a wl-xcon setting**, with a
+default larger than 20 ms. It is **unmeasured** until a host round-trip script measures the real
+path (spec §6.5), and the setting should say so where it is defined. A late answer that the host
+has already declared missing stays a fault.
+
+**Answers are matched by `seq`, not by order.** Several frames may be outstanding, and the
+contract does not promise that answers arrive in the order the frames were sent: a `Heartbeat`'s
+`Ack` may overtake a `Code`'s, whose `Ack` waits for its strobe to fall. The host matches each
+`Ack` or `Nack` to its frame by `seq`. (The policy oracle, `policy.py`, happens to answer in
+frame order today: it sends a `Code`'s `Ack` at the start of the next tick, before that tick's
+frame is answered. A host that relies on the order is relying on that accident.)
 
 **No answer is a fault, and so is every `Nack`.** wl-xcon treats a fault the same way every
 time: trials pause and `/health` answers `down`. A fault is:
 
-- 20 ms passing with no answer;
+- the host's answer threshold passing with no answer;
 - any `Nack`, whatever its reason. wl-xcon never sends a frame the bridge should refuse, so a
   `Nack` always means wl-xcon's state, its pacing or its encoder has gone wrong.
 
@@ -228,9 +246,9 @@ duplicate on the record.
 
 | Host sends | `Ack` means | `Nack` reasons | wl-xcon's response to a `Nack` |
 |---|---|---|---|
-| `Session(open=True)` | the session is open, and the MCU has started the scale ADC (§5, §7) | `BAD_ARG`: a session is already open. The ADC is **not** restarted, so sample indices never silently restart | fault: host bug |
-| `Session(open=False)` | the session is closed. Dose enable down, pulses not yet started discarded, ADC stopped. Also `Ack`ed when already closed | — | — |
-| `Heartbeat` | the 1 s heartbeat deadline is renewed | — | — |
+| `Session(open=True)` | the session is open, and the MCU has started the scale ADCs (§5, §7) | `BAD_ARG`: a session is already open. The ADC is **not** restarted, so sample indices never silently restart | fault: host bug |
+| `Session(open=False)` | the session is closed. Dose enable down, a pulse in progress cut (§4), pulses not yet started discarded, ADCs stopped. Also `Ack`ed when already closed | — | — |
+| `Heartbeat` | the 1 s heartbeat deadline is renewed, and an open session not yet armed is armed, unless its heartbeat loss has latched (§4) | — | — |
 | `Code(word)` | the word was put on GPIO0–15 and strobed, and **the strobe has fallen** | — | — |
 | `Dose(k)` | **k pulses are queued.** This is not delivery: see §4 | `NOT_OPEN`, `NOT_ARMED` | fault. No dose is issued. wl-xcon should never send a `Dose` the bridge cannot take |
 | | | `QUEUE_FULL` | fault: wl-xcon's pacing (§4) has broken |
@@ -274,7 +292,8 @@ new `Session(open=True)`, after which the scale index restarts at 0 (§7).
 merges in wl-xcon.
 
 **What the line does.** Each queued pulse drives wl-juicer's dose input HIGH for **10 ms**, then
-LOW for **at least 50 ms** before the next one. One rising edge is one 50 µL dose to wl-juicer.
+LOW for **at least 50 ms** before the next one. **One rising edge is one dose to wl-juicer**:
+nominal 50 µL ("One rising edge → one dose of 50 µL", wl-juicer design spec §3).
 **10 ms HIGH and ≥ 50 ms LOW are the bridge's own choice, not a wl-juicer requirement.**
 wl-juicer's input is edge-triggered, and "pulse width carries no information" to it (wl-juicer
 design spec §2.1, §3). Edges that arrive faster than the pump can run are queued and delivered at
@@ -282,6 +301,14 @@ the pump's rate (its §3.1). wl-juicer's own 50 ms minimum LOW (§3.1) is a prop
 *output*: a re-trigger inhibit counted from dose completion. It does not constrain this input.
 `rwd_cmd` (Pi GPIO22) is a copy of the line taken after the dose buffer, so the recorder sees the
 pulse that left the board. A disabled buffer shows nothing.
+
+**The bridge carries dose counts only.** Nothing in this note or on the bridge fixes the volume
+a dose delivers. wl-juicer's dose size "is a calibration constant (§9), set by DIP switches,
+recorded in the session snapshot" (wl-juicer design spec §3), and its §9 opens: "Volume = dose
+count × µL/dose". Revolutions per dose are field 2 of wl-juicer's configuration announcement
+(its §2.2.1), on the witness line. So wl-xcon takes **µL per dose and revolutions per dose from
+wl-juicer's calibration in the session snapshot**, and counts doses here and witnessed pulses on
+the record.
 
 **The queue holds 15 pulses**, counting the one in progress. That matches wl-juicer's own dose
 queue depth (wl-juicer design spec §3.1: "Dose queue depth 15. Saturates — never wraps"). The
@@ -317,20 +344,34 @@ boot all leave the line LOW (spec §6.5).
 **Host silence** (wl-xcon's condition 4). At **1 s** without a heartbeat:
 
 - the MCU drops the dose enable, so the line stays LOW;
-- queued pulses that have not started are discarded;
-- a pulse already HIGH at that instant is cut short. Whether wl-juicer counts a cut pulse is
-  wl-juicer's, and its witness records what was delivered;
+- the queue is cleared: pulses that have not started are discarded;
+- a pulse already HIGH at that instant is **cut LOW at once** (below);
 - every `Dose` after that is answered `Nack(NOT_ARMED)`.
+
+**A cut pulse is a delivered dose.** The same cut happens at `Session(open=False)`. The pulse's
+rising edge has already left the board, and wl-juicer's input is edge-triggered (its §2.1, §3),
+so **wl-juicer counts that dose and delivers it**. Only the HIGH time is shortened, and pulse
+width carries no information to wl-juicer. wl-xcon's reconciliation should expect it: a dose
+`Ack`ed before the loss or the close whose pulse had started is delivered and **will be
+witnessed**. The doses still queued on the bridge are not. The next pulse after a re-arm still
+waits 50 ms from the cut.
 
 Doses already in wl-juicer's own queue may still complete. They are witnessed, so they are on the
 record.
 
-**Heartbeat loss leaves the session open.** The scale ADC keeps running, and sample indices
+**Heartbeat loss leaves the session open.** The scale ADCs keep running, and sample indices
 continue. A heartbeat that arrives later does **not** re-arm. **To re-arm after a heartbeat
 loss, the host sends `Session(open=False)`, then `Session(open=True)`.** A second
 `Session(open=True)` while the session is still open is `Nack(BAD_ARG)` (§3). That close and
 reopen is deliberate: re-arming is an explicit act, and the scale index restarts at 0 only at an
 explicit open (§7).
+
+**The host may re-arm automatically.** No person is required. wl-xcon may close and reopen on
+its own, and logs each re-arm with its reason (the heartbeat loss it recovers from). **It must
+resume heartbeats first.** The loss deadline runs from the last heartbeat (§5), so an open sent
+while heartbeats are still silent is lost again on the MCU's next tick, and stays disarmed. The
+order is: heartbeats running again, then `Session(open=False)`, then `Session(open=True)`, then
+the next `Heartbeat`, which arms.
 
 ---
 
@@ -345,27 +386,36 @@ explicit open (§7).
 - it is sent from the moment the port is open, whether or not a session is open. Heartbeat
   silence lights the status light red even while idle (below).
 
+**The first heartbeat after reset.** Before any heartbeat has arrived since the bridge's power-up
+or reset, the host has never been heard, and the light is `RED_FAST`. A `Session(open=True)` in
+that state is accepted and gets **1 s from the open for its first heartbeat**. No contact has
+been lost yet, so the open is not refused. Arming still needs a heartbeat after the open (§4).
+**Once any heartbeat has been seen, the loss deadline runs from the last heartbeat alone**,
+whenever the session was opened: while a session is open, a gap of **≥ 1 s** since the last
+heartbeat latches the loss (§4). A heartbeat exactly 1 s after the last one is late.
+
 **The session:**
 
-- `Session(open=True)` starts the scale ADC. **Sample 0 is the first `ADC_DRDY` edge after
+- `Session(open=True)` starts the scale ADCs. **Sample 0 is the first `ADC_DRDY` edge after
   it.** That edge is also the first edge on the recorder's `scale_drdy` line (Pi GPIO25) after
   the open (§7);
 - **send it after the recorder's session is open**, so the recorder sees every `scale_drdy`
   edge and every code of the bridge session;
 - for the same reason, send `Session(open=False)` before the recorder's session closes. Close
-  stops the ADC, drops the dose enable and discards pulses not yet started.
+  stops the ADCs, drops the dose enable, cuts a pulse in progress (§4) and discards pulses not
+  yet started.
 
 **The status light** is driven by the MCU, independent of the host (spec §10). It is reported
 in `State.light`. The rule, first match wins:
 
 | Pattern | When |
 |---|---|
-| `RED_FAST` | host heartbeat silent (> 1 s), **even while idle** |
+| `RED_FAST` | host heartbeat silent (**≥ 1 s** since the last one, or none since the bridge's reset), **even while idle** |
 | `RED_FAST` | recorder silent: no `barcode_out` edge (1 Hz, Pi GPIO17) within **2.5 s** |
 | `RED_FAST` | witness fault: wl-juicer's witness HIGH **≥ 1.45 s**, **only while a session is open** |
 | `RED_FAST` | session open but **disarmed**: the heartbeat was lost and the session has not been re-armed by a close and an open (§4) |
 | `GREEN_SLOW` | session open and armed, everything above OK |
-| `AMBER_IDLE` | otherwise: idle, no session open |
+| `AMBER_IDLE` | otherwise: no session open; or a session open and waiting for its first heartbeat after the open (neither armed nor disarmed by a loss) |
 
 - A witness held HIGH while idle is not a fault. wl-juicer's witness reads HIGH whenever the
   pump is powered off, priming or purging (wl-juicer design spec §2.2), and staff flush between
@@ -376,6 +426,10 @@ in `State.light`. The rule, first match wins:
   revolution fallback of its §5.1: 4 × 300 + 200 = 1400 ms, plus 50 ms.
 - A session left open but disarmed is red, not green. The bridge will refuse every `Dose` until
   wl-xcon closes and reopens the session, and the room should see that.
+- The rows are in the order of `wl_touchtrain/bridge/light.py`, which is the rule's executable
+  form.
+- The window between an open and its first heartbeat is amber only if a heartbeat has been heard
+  since reset. Before any heartbeat, the first row already makes it red.
 - The rule never yields `OFF`. A dark light means the MCU is dead (spec §10).
 - Blink timings belong to the firmware and are not part of this protocol.
 
@@ -385,7 +439,7 @@ in `State.light`. The rule, first match wins:
 |---|---|
 | Heartbeat period (host) | 250 ms |
 | Heartbeat timeout (MCU) | 1 s |
-| Answer deadline | 20 ms |
+| Answer deadline (the bridge's guarantee, from the host's `write()`) | 20 ms |
 | Dose pulse | 10 ms HIGH, ≥ 50 ms LOW |
 | Dose queue | 15 pulses |
 | Recorder-silent timeout | 2.5 s |
@@ -426,22 +480,30 @@ host (spec §6.5).
 This answers wl-xcon's condition 6. wl-xcon logs the stream per lab day as evidence of water
 received.
 
-**`Scale(index, ch0, ch1, status)`** arrives once per ADC conversion while a session is open,
+**`Scale(index, ch0, ch1, status)`** arrives once per ch1-ADC conversion while a session is open,
 at the sample rate in the table below.
 
 - **`index`** counts `ADC_DRDY` edges from **0 at the first edge after `Session(open=True)`**.
   The same edge is wired directly to the recorder's `scale_drdy` (Pi GPIO25), so sample *n*
-  has the *n*-th `scale_drdy` edge's recorder time. Each open starts a new run at 0. The ADC is
+  has the *n*-th `scale_drdy` edge's recorder time. Each open starts a new run at 0. The ADCs are
   stopped between a close and the next open, so the recorder's edges split into the same runs.
   A run reaching 2³² samples is outside this contract.
 - **`ch0`**: the drip-catch load cell. **`ch1`**: the mass module's ±5 V output, through a
   divider. Both are **raw ADC codes**: the ADC's two's-complement conversion result,
   sign-extended to i32.
+- **On board revision 1, the two channels come from two ADCs** (the table below). `ADC_DRDY`,
+  and so `index` and `scale_drdy`, belong to the **ch1** ADC. **`ch0` in sample *n* is the ch0
+  ADC's most recent completed conversion when the *n*-th edge arrives.** The ch0 ADC converts at
+  20 SPS, so about twelve consecutive samples carry the same `ch0`. Its conversion ended up to
+  about 50 ms before that sample's edge, and it has no recorder time of its own. The drip catch
+  is read at a session's start and end (spec §9.3), so a held value is enough. At each open the
+  bridge starts the ch0 ADC first and starts the ch1 ADC only after the ch0 ADC's first
+  conversion, so sample 0 already carries a `ch0`.
 - **`status`** bits:
 
 | Bit | Meaning |
 |---|---|
-| 0 | overrun: at least one conversion before this one was not read, so `index` has skipped |
+| 0 | overrun: at least one ch1-ADC conversion before this one was not read, so `index` has skipped |
 | 1 | `ch0` clipped: the code is at the ADC's positive or negative full scale |
 | 2 | `ch1` clipped |
 | 3–7 | 0 in protocol 1 |
@@ -455,12 +517,39 @@ them, keyed by `HelloAck.board_rev`. A new board revision adds a row and changes
 
 | `board_rev` | ADC part | ch0 gain | reference | ch1 divider ratio | sample rate |
 |---|---|---|---|---|---|
-| 1 | set by part selection (plan Task 4) | set by part selection (plan Task 4) | set by part selection (plan Task 4) | set by part selection (plan Task 4) | set by part selection (plan Task 4) |
+| 1 | ch0: TI **ADS1220**; ch1: TI **ADS131M02**. Both 24-bit two's complement | **128** (ch1 at gain 1) | ch0: the load cell's own excitation, **ratiometric** (+3.3 V nominal); ch1: the ADS131M02's internal **1.2 V** | **4.98** nominal, measured per board | **250 SPS** (ch1 ADC, sets `index`); ch0 updates at **20 SPS** |
 
-The ADC part fixes the code width *N* and the full-scale formula. Plan Task 4 states the
-code-to-volts conversion with the row. For a part whose full scale is ±Vref/gain, it is
-`volts at the ADC pin = code × (Vref / gain) / 2^(N−1)`. The ch1 divider ratio is
-*module volts ÷ ADC-pin volts*.
+Every value is from `hardware/datasheet-params.toml`, and the reasons are in
+`hardware/part-selection.md` §4. Sources:
+
+- ADS1220: TI SBAS501D (revised May 2026). Gain and data rate: §6.5 and Table 7-1. Reference
+  inputs: §6.3 and §9.1.3. Code format: §8.5.2, Equation 15 and Table 8-6.
+- ADS131M02: TI SBAS853A (revised April 2021). Internal reference 1.2 V: §6.5. Rate: Table 8-2,
+  OSR 16384 at 8.192 MHz. Code format: §8.5.1, Equation 10 and Table 8-10. Input impedance:
+  §8.3.3, Equation 4.
+
+**ch0 to grams.** The code is a fraction of the excitation, so the reference value cancels:
+
+    bridge ratio (V/V) = code / (128 × 2^23)                  (ADS1220 Eq. 15, gain 128)
+    volts at the ADC pin = code × V_exc / (128 × 2^23)        (V_exc ≈ 3.3 V, not needed)
+    grams = (code − code_tare) × grams_per_code
+
+`grams_per_code` and `code_tare` belong to the individual load cell: **calibrated per cell, and
+recorded in the session snapshot**. This note sets no number for them. The clip codes are
+7FFFFFh and 800000h (Table 8-6). Log the raw codes.
+
+**ch1 to mass-module volts.**
+
+    volts at the ADC pin = code × 1.2 / 2^23                  (ADS131M02 Eq. 10, gain 1)
+    module volts = volts at the ADC pin × r
+
+*r* is *module volts ÷ ADC-pin volts*. The divider is 82.5 kΩ over 22.1 kΩ, and the lower leg is
+loaded by the ADC's input impedance. The datasheet gives that impedance as a typical only:
+330 kΩ by Equation 4, 300 kΩ in §6.5. With it, *r* is 4.98 to 5.01. **The board's own *r* is
+measured at bring-up** (plan Task 14) and recorded against the board's serial number, which
+wl-xcon logs with the session (§1). Until a board is measured, use 4.98. ±5 V from the module
+reaches the pin as about ±1.0 V, inside the ±1.2 V full scale. The clip codes are 7FFFFFh and
+800000h (Table 8-10).
 
 **Decoding ch1 is not a linear map.** The mass module puts its validity on the same wire as its
 measurement. Decode it with the mass module's band table, wl-juicer's
@@ -476,9 +565,8 @@ read on 2026-12-06:
 | +0.1 V | valid, zero delivered |
 | +0.1 to +5.0 V | valid, 0 → 500 g delivered (~9.8 mV/g; one dose ≈ 0.49 mV) |
 
-**ch0 converts to volts with the table, and no further.** Grams on the drip catch depend on the
-individual load cell, so they come from a tare and a reference mass on that unit, not from the
-board. This note supplies no grams factor for ch0. Log the raw codes.
+**ch0's grams are the cell's, not the board's.** They come from a tare and a reference mass on
+that unit, recorded in the session snapshot, as above.
 
 ---
 
@@ -539,20 +627,27 @@ Task 14).
 
 ## Status
 
-**What exists.** The frame codec (`wl_touchtrain/bridge/protocol.py`) and the vector file. They
-agree byte for byte, under test, and §2 was read from that code.
+**Built and tested** (this repository, under `pytest`):
 
-**What is designed but not yet built.** Everything in §3–§5 and §7 that describes the MCU's
-behaviour. The executable form will be the bridge policy (`wl_touchtrain/bridge/policy.py`, plan
-Task 3) and its scenario vectors (`docs/bridge-vectors/policy-v1.json`). Where those and this
-note disagree, one of them has a bug, and it is fixed before wl-xcon is told the note is final:
+- the frame codec, `wl_touchtrain/bridge/protocol.py`, and its vector file
+  `docs/bridge-vectors/protocol-v1.json`. They agree byte for byte, and §2 was read from that
+  code;
+- the post-CRC `seq` on errors: a frame that passed its CRC and then failed is reported with its
+  header's `seq` and type, so it is `Nack`ed with that `seq` (§3);
+- the policy oracle, `wl_touchtrain/bridge/policy.py` with `light.py`: every rule of §3–§5 and
+  §7's index counting, as one pure function of state and inputs;
+- its scenario vectors, `docs/bridge-vectors/policy-v1.json`, generated from the oracle and held
+  to it by a test.
 
-- the `Nack` answers to malformed frames (§3) need the codec to report the header `seq` of a
-  frame that passed its CRC and then failed;
-- the session and arming rules in §4 have not yet been run;
-- §7's table has no values until part selection (plan Task 4).
+**The valid frame vectors are codec-valid, not behaviour-valid.** A frame in
+`protocol-v1.json` decodes, but it is not necessarily a frame the bridge would accept in every
+state. Behaviour is in `policy-v1.json`.
 
-**What has never been measured: all of it.** No carrier has been fabricated or brought up. The
-20 ms answer deadline, the pulse widths, the heartbeat timeout, the strobe timing and the scale
-stream are design values. The bench rows of plan Task 14 measure them. Read this note as the
+**Not built:** the C core (`bridge_core.c`), the firmware, and the board. The board's parts are
+chosen (`hardware/part-selection.md`), and that choice filled §7's row. Where the oracle and this
+note disagree, one of them has a bug, and it is fixed before wl-xcon builds on it.
+
+**Measured: nothing.** No carrier has been fabricated or brought up. The 20 ms answer guarantee,
+the pulse widths, the heartbeat timeout, the strobe timing, the scale noise and the ch1 divider
+ratio are design values. The bench rows of plan Task 14 measure them. Read this note as the
 designed contract, not as a measured one.
