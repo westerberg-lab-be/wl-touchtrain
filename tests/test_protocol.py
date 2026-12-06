@@ -5,7 +5,8 @@ import pytest
 
 from wl_touchtrain.bridge.protocol import (
     Ack, Code, DecodeError, Dose, Heartbeat, Hello, HelloAck, LightPattern,
-    Nack, NackReason, PROTOCOL_VERSION, Scale, Session, State, decode, encode,
+    Nack, NackReason, PROTOCOL_VERSION, Scale, Session, State, decode,
+    decode_frame, encode,
 )
 
 
@@ -131,3 +132,22 @@ def test_cobs_roundtrip_across_block_boundaries():
             d = bytes(0 if rng.random() < zero_p else rng.randrange(1, 256) for _ in range(n))
             e = _cobs_encode(d)
             assert 0 not in e and _cobs_decode(e) == d
+
+
+def test_decode_frame_returns_seq_and_msg():
+    assert decode_frame(encode(Dose(2), seq=513)) == (513, Dose(2))
+    for m in ALL:
+        assert decode_frame(encode(m, seq=65535)) == (65535, m)
+
+
+def test_decode_frame_errors_match_decode():
+    bad = [b"\x00", b"\x02\x01\x00", b"\x05\x01\x00", encode(Hello(), 0)[:-1],
+           raw_frame(2, 0x05, 1, b"\x01"), raw_frame(1, 0x7E, 0, b""),
+           raw_frame(1, 0x05, 0, b""), raw_frame(1, 0x05, 0, b"\x00"),
+           bytes(bytearray(encode(Dose(1), 1)) [:3] + b"\x77" + encode(Dose(1), 1)[4:])]
+    kinds = set()
+    for f in bad:
+        d = decode_frame(f)
+        assert isinstance(d, DecodeError) and d == decode(f)
+        kinds.add(d.kind)
+    assert kinds >= {"cobs", "short", "crc", "bad_version", "unknown_type", "bad_length", "bad_arg"}

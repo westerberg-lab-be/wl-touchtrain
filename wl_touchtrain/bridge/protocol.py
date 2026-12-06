@@ -269,7 +269,14 @@ _TABLE = {
 
 
 def decode(frame: bytes) -> Msg | DecodeError:
-    """Decode one frame (COBS-encoded, 0x00-terminated). Never raises."""
+    """Decode one frame, discarding its seq. Never raises."""
+    result = decode_frame(frame)
+    return result if isinstance(result, DecodeError) else result[1]
+
+
+def decode_frame(frame: bytes) -> tuple[int, Msg] | DecodeError:
+    """Decode one frame (COBS-encoded, 0x00-terminated) to (seq, msg).
+    Never raises."""
     frame = bytes(frame)
     if not frame or frame[-1] != 0 or 0 in frame[:-1]:
         if frame == b"\x00":
@@ -283,7 +290,7 @@ def decode(frame: bytes) -> Msg | DecodeError:
     body, (crc,) = inner[:-2], struct.unpack("<H", inner[-2:])
     if crc16_ccitt_false(body) != crc:
         return DecodeError("crc")
-    ver, typ, _seq = _HEADER.unpack_from(body)
+    ver, typ, seq = _HEADER.unpack_from(body)
     if ver != PROTOCOL_VERSION:
         return DecodeError("bad_version", f"version {ver}")
     entry = _TABLE.get(typ)
@@ -294,4 +301,5 @@ def decode(frame: bytes) -> Msg | DecodeError:
     if len(payload) != layout.size:
         return DecodeError(
             "bad_length", f"type {typ:#04x}: {len(payload)} bytes, want {layout.size}")
-    return build(layout.unpack(payload))
+    msg = build(layout.unpack(payload))
+    return msg if isinstance(msg, DecodeError) else (seq, msg)
