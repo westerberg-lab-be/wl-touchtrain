@@ -408,9 +408,9 @@ heartbeat latches the loss (§4). A heartbeat exactly 1 s after the last one is 
 
 **The session:**
 
-- `Session(open=True)` starts the scale ADCs. **Sample 0 is the first `ADC_DRDY` edge after
-  it.** That edge is also the first edge on the recorder's `scale_drdy` line (Pi GPIO25) after
-  the open (§7);
+- `Session(open=True)` starts the scale ADCs. **Sample 0 is the first conversion of the
+  session's own ch1 run**, at least 49 ms after the open. §7 says how to find its edge on the
+  recorder's `scale_drdy` line (Pi GPIO25);
 - **send it after the recorder's session is open**, so the recorder sees every `scale_drdy`
   edge and every code of the bridge session;
 - for the same reason, send `Session(open=False)` before the recorder's session closes. Close
@@ -495,11 +495,11 @@ received.
 **`Scale(index, ch0, ch1, status)`** arrives once per ch1-ADC conversion while a session is open,
 at the sample rate in the table below.
 
-- **`index`** counts `ADC_DRDY` edges from **0 at the first edge after `Session(open=True)`**.
-  The same edge is wired directly to the recorder's `scale_drdy` (Pi GPIO25), so sample *n*
-  has the *n*-th `scale_drdy` edge's recorder time. Each open starts a new run at 0. The ADCs are
-  stopped between a close and the next open, so the recorder's edges split into the same runs.
-  A run reaching 2³² samples is outside this contract.
+- **`index`** counts the ch1 ADC's conversions in the session's own run, **from 0 at its
+  first**. Each conversion's `ADC_DRDY` falling edge is wired directly to the recorder's
+  `scale_drdy` (Pi GPIO25), so sample *n* has the recorder time of the run's *n*-th edge (the
+  pairing rule below). Each open starts a new run at 0. A run reaching 2³² samples is outside
+  this contract.
 - **`ch0`**: the drip-catch load cell. **`ch1`**: the mass module's ±5 V output, through a
   divider. Both are **raw ADC codes**: the ADC's two's-complement conversion result,
   sign-extended to i32.
@@ -520,8 +520,19 @@ at the sample rate in the table below.
 | 2 | `ch1` clipped |
 | 3–7 | 0 in protocol 1 |
 
-**Index gaps are fatal for alignment.** A skipped `index`, or a `Scale` count that disagrees
-with the recorder's `scale_drdy` edge count for the run, marks the run **unalignable**. It is
+**Pairing `scale_drdy` edges with `index`, offline.** Count falling edges only. A session's
+first ch1 edge is the first `scale_drdy` falling edge at least 30 ms after its
+`Session(open=True)` send instant, mapped onto the recorder clock as in §6. wl-xcon logs that
+instant as it does each `Code`'s. Pair index *i* with the *i*-th falling edge from there,
+counting that edge as 0. Edges after the session's last index are strays: at most two per close
+(or MCU reset), all within 1 ms after the bridge acts on it, and never between a session's index
+0 and its last index. The 30 ms has margin both ways. The bridge starts the ch1 ADC only after
+the ch0 ADC's first conversion, so index 0 comes at least 49 ms after it acts on the open. It
+acts on a frame within the 20 ms answer deadline, so a previous close's strays end at most
+21 ms after the open's send instant.
+
+**Index gaps are fatal for alignment.** A skipped `index`, or a run whose edges from its first
+through its last index's do not number that index + 1, marks the run **unalignable**. It is
 never guessed (spec §9.3). The samples are kept as raw data, without recorder times.
 
 **The scale factors are not on the wire.** They are properties of the board, so this table holds

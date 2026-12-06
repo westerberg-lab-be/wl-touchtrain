@@ -23,6 +23,17 @@
  *   - a sample whose edge the tick has passed without an index (no session)
  *     is dropped;
  *   - anything else waits.
+ * Tags run on across runs (the counter is never cleared), so nothing from an
+ * old run can pair with a new run's edge; and index 0 begins a run, so an
+ * overrun flag left from the old run never reaches it.
+ *
+ * WHICH EDGES ARE COUNTED (ruling R32). The hardware counter counts ADC_DRDY
+ * falling edges only while ch1 runs for the session that started it: it is
+ * enabled at START_CH1, just before WAKEUP, and disabled by the tick at
+ * every tick whose `adc_run` is false (which also holds ch1 in reset; see
+ * adc.c). So the core, which indexes every counted edge while its session is
+ * open, gives index 0 to the first conversion of the session's own ch1 run.
+ * An edge the counter did not count gets no read (plat_m02_reads).
  * The index always comes from the core.
  */
 #ifndef PLAT_ADC_H
@@ -66,6 +77,21 @@ uint32_t plat_adc_step(plat_adc_seq_t *s, uint32_t run_word, uint32_t ch0_count)
 /* After carrying out PLAT_ADC_ACT_START_CH0: the ch0 conversion count at
  * that moment. The ch1 ADC waits for a conversion after it. */
 void plat_adc_ch0_started(plat_adc_seq_t *s, uint32_t ch0_count);
+
+/* During START_CH1, with interrupts masked so the tick cannot run: true if
+ * the tick's live run word is still the one plat_adc_step started from. If
+ * not, a close (and maybe an open) came since: the tick has already put ch1
+ * back in reset, and the start must not release it or count its edges. The
+ * next plat_adc_step stops and starts again. */
+bool plat_adc_start_valid(const plat_adc_seq_t *s, uint32_t live_word);
+
+/* The DRDY interrupt: how many ch1 frames to read for an edge, from the
+ * counter's value now (`tag`) and at the last read. 0: the counter did not
+ * count the edge, so ch1 is not in a counted run and no index can come.
+ * 1: the edge just counted. 2: an edge went unread, so the ADC's two-sample
+ * FIFO holds an older conversion too; reading twice leaves the newest
+ * (SBAS853A §8.5.1.9.1). */
+unsigned plat_m02_reads(uint16_t tag, uint16_t last_tag);
 
 /* ---- The pairing -------------------------------------------------------- */
 
@@ -113,10 +139,6 @@ typedef struct {
 } plat_pair_t;
 
 void plat_pair_init(plat_pair_t *p);
-
-/* Empty both rings (consumer side) and clear the overrun flag: at each
- * start, before any edge of the new run. */
-void plat_pair_flush(plat_pair_t *p, plat_index_ring_t *ix, plat_sample_ring_t *sm);
 
 /* One Scale, if one is ready. `tick_tag` is the tag of the newest edge the
  * tick has counted (or passed). Returns true and fills the fields. */

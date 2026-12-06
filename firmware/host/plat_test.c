@@ -511,6 +511,26 @@ static void test_sequence(void)
 
 /* ---- Pairing --------------------------------------------------------------- */
 
+static void test_start_valid_and_reads(void)
+{
+    plat_adc_seq_t s;
+    plat_adc_seq_init(&s);
+    uint32_t w = plat_adc_run_word(0, true);
+    plat_adc_step(&s, w, 0);
+    CHECK(plat_adc_step(&s, w, 1) == PLAT_ADC_ACT_START_CH1, "start ch1");
+    CHECK(plat_adc_start_valid(&s, w), "the word the step acted on");
+    uint32_t closed = plat_adc_run_word(w, false);
+    CHECK(!plat_adc_start_valid(&s, closed), "a close since: abandon");
+    CHECK(!plat_adc_start_valid(&s, plat_adc_run_word(closed, true)),
+          "a close and an open since: abandon");
+
+    CHECK(plat_m02_reads(5, 5) == 0, "an uncounted edge is not read");
+    CHECK(plat_m02_reads(6, 5) == 1, "one counted edge, one read");
+    CHECK(plat_m02_reads(7, 5) == 2, "an edge missed: read twice");
+    CHECK(plat_m02_reads(0, 0xFFFF) == 1, "across the wrap");
+    CHECK(plat_m02_reads(1, 0xFFFF) == 2, "missed, across the wrap");
+}
+
 static void test_pairing(void)
 {
     static plat_index_ring_t ix;
@@ -586,18 +606,31 @@ static void test_pairing(void)
               st == (PLAT_SCALE_CH0_CLIP | PLAT_SCALE_CH1_CLIP),
           "both clipped, st %u", st);
 
-    /* Flush: a skipped flag left from the last run does not reach the next. */
+    /* A new run: tags run on, index 0 begins it. An overrun flag left by
+     * the old run's last index (never read) does not reach index 0. */
+    uint32_t skipped0 = p.skipped_total, unindexed0 = p.unindexed_total;
     plat_index_ring_put(&ix, 2, 9);
-    plat_index_ring_put(&ix, 3, 10);
-    plat_sample_ring_put(&sm, 3, 1, 1);
-    p.skipped = true;
-    plat_pair_flush(&p, &ix, &sm);
-    CHECK(!p.skipped, "flush clears overrun");
-    CHECK(!plat_pair_next(&p, &ix, &sm, 3, &index, &ch0, &ch1, &st), "flush empties");
-    plat_index_ring_put(&ix, 4, 0);
-    plat_sample_ring_put(&sm, 4, 1, 1);
-    CHECK(plat_pair_next(&p, &ix, &sm, 4, &index, &ch0, &ch1, &st) && index == 0 && st == 0,
-          "a new run starts clean");
+    plat_index_ring_put(&ix, 3, 10);    /* the old run's last: never read */
+    plat_sample_ring_put(&sm, 2, 1, 1);
+    CHECK(plat_pair_next(&p, &ix, &sm, 3, &index, &ch0, &ch1, &st) && index == 9 && st == 0,
+          "old run's index 9");
+    CHECK(!plat_pair_next(&p, &ix, &sm, 3, &index, &ch0, &ch1, &st), "index 10 waits");
+    plat_sample_ring_put(&sm, 4, 0, 0);     /* a stray's sample: tag 4, no index */
+    plat_index_ring_put(&ix, 5, 0);         /* the new run's index 0 */
+    plat_sample_ring_put(&sm, 5, 2, 2);
+    CHECK(plat_pair_next(&p, &ix, &sm, 5, &index, &ch0, &ch1, &st) && index == 0 && ch0 == 2,
+          "the new run's index 0 pairs with its own edge");
+    CHECK(st == 0, "index 0 carries no overrun from the old run, st %u", st);
+    CHECK(p.skipped_total == skipped0 + 1 && p.unindexed_total == unindexed0 + 1,
+          "the old index skipped, the stray's sample dropped");
+    plat_index_ring_init(&ix);
+    plat_sample_ring_init(&sm);
+    plat_index_ring_put(&ix, 6, 0);         /* a run whose index 0 is never read */
+    plat_index_ring_put(&ix, 7, 1);
+    plat_sample_ring_put(&sm, 7, 3, 3);
+    CHECK(plat_pair_next(&p, &ix, &sm, 7, &index, &ch0, &ch1, &st) && index == 1 &&
+              st == PLAT_SCALE_OVERRUN,
+          "index 1 after a lost index 0 still says overrun");
 
     /* Ring overflow is counted. */
     for (unsigned i = 0; i < PLAT_SCALE_RING_LEN; i++) {
@@ -684,6 +717,572 @@ static void test_light(void)
     }
 }
 
+/* ---- Ruling R32: ch1's runs, end to end -------------------------------------------
+ *
+ * A board model, stepped every microsecond: the real core (bc_tick), the
+ * real plat_adc_step, plat_adc_start_valid, plat_m02_reads and pairing, and
+ * a model of what main.c and adc.c do with them, in their order (the tick;
+ * adc_tick_apply; adc_act and m02_start; the DRDY interrupt; the loop). The
+ * ADS131M02 follows SBAS853A as adc.c cites it: 4 ms conversions once woken
+ * configured; SYNC/RESET low restarts the filter and, after 250 us, resets
+ * the part, which then holds DRDY low; out of reset it converts at the
+ * default rate 323 us later unless put in standby. What the datasheet does
+ * not say, the model takes at its worst: DRDY falls when SYNC/RESET falls,
+ * or when the reset begins (a mode per scenario).
+ *
+ * Every falling edge the recorder would see is logged with what made it.
+ * The checks apply note §7's offline rule to that log and to the Scales the
+ * loop sent: every Scale must land on the edge of the conversion whose data
+ * it carries, every other edge must be a stray within 1 ms after a close,
+ * at most two per close, and no edge may be at the wrong rate.
+ */
+
+#define BM_TICK 100u
+#define BM_DELTA 6u             /* the tick, from its counter read to the hold */
+#define BM_PASS 40u             /* a main-loop pass */
+#define BM_PERIOD 4000u         /* ch1, 250 SPS */
+#define BM_TRSL 250u            /* SYNC/RESET low this long resets (2048 tCLKIN) */
+#define BM_SETTLE_DEFAULT 323u  /* out of reset: first default-rate DRDY */
+#define BM_PERIOD_DEFAULT 250u  /* OSR 1024 */
+#define BM_LC_FIRST 49100u      /* ch0's first conversion, its oscillator 2 % fast */
+#define BM_LC_PERIOD 49000u
+#define BM_MAX 8192u
+
+enum { BM_CONV, BM_STRAY, BM_WRONG };
+enum { BM_OFF, BM_DEFAULT, BM_STANDBY, BM_RUN };
+
+typedef struct {
+    uint64_t t;
+    uint8_t kind;
+    uint32_t conv;
+} bm_edge_t;
+
+typedef struct {
+    uint64_t t;
+    bool open;
+    bool nudge;                 /* close on the tick a ch1 conversion follows by
+                                   BM_DELTA / 2: inside the close's window */
+} bm_frame_t;
+
+typedef struct {
+    uint64_t now;
+    /* the ADS131M02 */
+    bool sync_high, in_reset, configured, drdy_high;
+    uint64_t sync_fell_at, next_conv, wake_jitter;
+    int mode, stray_mode;
+    bool align;                 /* conversions 3 us after a tick: windows can hit */
+    uint32_t conv_seq, latest;
+    /* the edge counter and the DRDY interrupt */
+    bool count_on, irq;
+    uint16_t count, last_tag;
+    /* the ADS1220 */
+    bool lc_on;
+    uint64_t lc_next;
+    uint32_t ch0_count;
+    /* the tick and the core */
+    bc_state_t core;
+    bc_outputs_t out;
+    bool in_tick;
+    uint64_t tick_end;
+    uint16_t e, drdy_seen, tick_tag;
+    uint32_t run_word;
+    uint16_t seq_no;
+    unsigned session;
+    uint64_t open_at[64], close_at[64];
+    /* the loop */
+    plat_adc_seq_t seq;
+    plat_index_ring_t ix;
+    plat_sample_ring_t sm;
+    plat_pair_t pair;
+    uint64_t main_next, stall_from, stall_to;
+    int start_step;
+    uint64_t start_at;
+    bool start_go, bank_off;
+    /* the script */
+    bm_frame_t frames[64];
+    unsigned nframes, next_frame;
+    /* what happened */
+    bm_edge_t edges[BM_MAX];
+    unsigned nedges;
+    struct { uint32_t index; unsigned session; } assigns[BM_MAX];
+    unsigned nassigns;
+    struct { uint32_t index, conv; uint8_t status; } scales[BM_MAX];
+    unsigned nscales;
+    unsigned wrong, aborts;
+    unsigned window_hits;       /* edges counted between a closing tick's read
+                                   and its hold */
+} board_t;
+
+static void bm_init(board_t *b, int stray_mode)
+{
+    memset(b, 0, sizeof *b);
+    bc_reset(&b->core);
+    plat_adc_seq_init(&b->seq);
+    plat_index_ring_init(&b->ix);
+    plat_sample_ring_init(&b->sm);
+    plat_pair_init(&b->pair);
+    b->in_reset = true;         /* adc_init: held in reset from boot */
+    b->mode = BM_OFF;
+    b->stray_mode = stray_mode;
+    b->stall_from = b->stall_to = 0;
+}
+
+static void bm_fall(board_t *b, uint8_t kind, uint32_t conv)
+{
+    if (b->nedges < BM_MAX) {
+        b->edges[b->nedges++] = (bm_edge_t){b->now, kind, conv};
+    }
+    b->wrong += kind == BM_WRONG;
+    if (b->count_on) {
+        b->count++;
+    }
+    b->irq = true;
+    b->drdy_high = false;
+}
+
+/* adc.c's m02_hold: the counter off, then SYNC/RESET low. */
+static void bm_hold(board_t *b)
+{
+    b->count_on = false;
+    if (b->sync_high) {
+        b->sync_high = false;
+        b->sync_fell_at = b->now;
+        if (b->stray_mode == 1 && b->drdy_high && !b->in_reset) {
+            bm_fall(b, BM_STRAY, 0);
+        }
+    }
+}
+
+static void bm_adc(board_t *b)
+{
+    if (!b->sync_high && !b->in_reset && b->now - b->sync_fell_at >= BM_TRSL) {
+        b->in_reset = true;
+        b->mode = BM_OFF;
+        b->configured = false;
+        if (b->drdy_high) {
+            bm_fall(b, BM_STRAY, 0);
+        }
+    }
+    if (b->sync_high && (b->mode == BM_RUN || b->mode == BM_DEFAULT) &&
+        b->now >= b->next_conv) {
+        bool right = b->mode == BM_RUN && b->configured;
+        b->latest = ++b->conv_seq;
+        bm_fall(b, right ? BM_CONV : BM_WRONG, b->latest);
+        b->next_conv += right ? BM_PERIOD : BM_PERIOD_DEFAULT;
+    }
+    if (b->lc_on && b->now >= b->lc_next) {
+        b->ch0_count++;
+        b->lc_next += BM_LC_PERIOD;
+    }
+}
+
+static void bm_tick_begin(board_t *b)
+{
+    bc_inputs_t in;
+    memset(&in, 0, sizeof in);
+    in.now_us = b->now;
+    b->e = b->count;
+    in.adc_drdy = b->e != b->drdy_seen;
+    b->drdy_seen = b->e;
+    uint8_t frame[BC_FRAME_MAX];
+    const bm_frame_t *due = b->next_frame < b->nframes ? &b->frames[b->next_frame] : NULL;
+    if (due != NULL && due->t <= b->now && due->nudge && b->mode == BM_RUN && b->align &&
+        b->next_conv != b->now + BM_DELTA / 2) {
+        due = NULL;             /* wait for the tick a conversion follows */
+    }
+    if (due != NULL && due->t <= b->now) {
+        const bm_frame_t *f = &b->frames[b->next_frame++];
+        bc_msg_t m;
+        memset(&m, 0, sizeof m);
+        m.type = BC_T_SESSION;
+        m.u.session.open = f->open;
+        in.rx_len = bc_encode(&m, b->seq_no++, frame, sizeof frame);
+        in.rx_frame = frame;
+    }
+    bool was = b->core.session;
+    bc_tick(&b->core, &in, &b->out);
+    if (!was && b->core.session && b->session + 1 < 64) {
+        b->open_at[++b->session] = b->now;
+    }
+    if (was && !b->core.session) {
+        b->close_at[b->session] = b->now;
+    }
+    b->in_tick = true;
+    b->tick_end = b->now + BM_DELTA;
+}
+
+static void bm_tick_end(board_t *b)
+{
+    b->window_hits += !b->out.adc_run && b->count_on && b->count != b->e;
+    if (!b->out.adc_run) {
+        bm_hold(b);             /* adc_tick_apply */
+    }
+    if (b->out.has_scale_index) {
+        plat_index_ring_put(&b->ix, b->e, b->out.scale_index);
+        if (b->nassigns < BM_MAX) {
+            b->assigns[b->nassigns].index = b->out.scale_index;
+            b->assigns[b->nassigns++].session = b->session;
+        }
+    }
+    b->tick_tag = b->e;
+    b->run_word = plat_adc_run_word(b->run_word, b->out.adc_run);
+    b->in_tick = false;
+}
+
+static void bm_isr(board_t *b)
+{
+    b->irq = false;
+    uint16_t tag = b->count;
+    unsigned reads = plat_m02_reads(tag, b->last_tag);
+    if (reads == 0) {
+        return;
+    }
+    uint32_t data = b->in_reset ? 0xFFFFFFu : b->latest;
+    if (!b->in_reset) {
+        b->drdy_high = true;
+    }
+    plat_sample_ring_put(&b->sm, tag, 0, (int32_t)data);
+    b->last_tag = tag;
+}
+
+static void bm_pair(board_t *b)
+{
+    uint32_t index;
+    int32_t ch0, ch1;
+    uint8_t st;
+    while (plat_pair_next(&b->pair, &b->ix, &b->sm, b->tick_tag, &index, &ch0, &ch1, &st)) {
+        if (b->nscales < BM_MAX) {
+            b->scales[b->nscales].index = index;
+            b->scales[b->nscales].conv = (uint32_t)ch1;
+            b->scales[b->nscales++].status = st;
+        }
+    }
+}
+
+/* adc.c's m02_start, a step at a time: the tick runs between the steps. */
+static void bm_start_step(board_t *b)
+{
+    switch (b->start_step) {
+    case 1:     /* hold, then wait tw(RSL) with margin */
+        bm_hold(b);
+        b->start_at = b->now + 1000u;
+        b->start_step = 2;
+        break;
+    case 2:     /* masked: out of reset, into standby */
+        b->bank_off = true;
+        b->start_go = plat_adc_start_valid(&b->seq, b->run_word);
+        if (b->start_go) {
+            if (b->in_reset) {
+                b->in_reset = false;
+                b->mode = BM_DEFAULT;
+                b->drdy_high = true;
+                b->next_conv = b->now + BM_SETTLE_DEFAULT;
+            } else {
+                b->next_conv = b->now + BM_PERIOD;      /* a sync, not a reset */
+            }
+            b->sync_high = true;
+            b->mode = BM_STANDBY;
+        }
+        b->start_at = b->now + 25u;
+        b->start_step = 3;
+        break;
+    case 3:     /* configure; a close may come meanwhile */
+        if (b->start_go && b->sync_high && !b->in_reset) {
+            b->configured = true;
+        }
+        b->start_at = b->now + 70u;
+        b->start_step = 4;
+        break;
+    case 4:     /* masked: count, then wake */
+        b->start_go = b->start_go && plat_adc_start_valid(&b->seq, b->run_word);
+        if (b->start_go) {
+            b->irq = false;
+            b->last_tag = b->count;
+            b->count_on = true;
+            if (b->mode == BM_STANDBY && b->sync_high) {
+                b->mode = BM_RUN;
+                b->next_conv = b->now + BM_PERIOD + b->wake_jitter;
+                if (b->align) {
+                    b->next_conv += (BM_TICK + BM_DELTA / 2 - b->next_conv % BM_TICK) % BM_TICK;
+                }
+            }
+        }
+        b->aborts += !b->start_go;
+        b->bank_off = false;
+        b->start_step = 0;
+        b->main_next = b->now + BM_PASS;
+        break;
+    }
+}
+
+static void bm_main(board_t *b)
+{
+    if (b->start_step != 0) {
+        if (b->now >= b->start_at) {
+            bm_start_step(b);
+        }
+        return;
+    }
+    if (b->now < b->main_next || (b->now >= b->stall_from && b->now < b->stall_to)) {
+        return;
+    }
+    uint32_t act = plat_adc_step(&b->seq, b->run_word, b->ch0_count);
+    if (act & PLAT_ADC_ACT_STOP) {
+        bm_hold(b);
+        b->lc_on = false;
+    }
+    if (act & PLAT_ADC_ACT_START_CH0) {
+        b->lc_on = true;
+        b->lc_next = b->now + BM_LC_FIRST;
+        plat_adc_ch0_started(&b->seq, b->ch0_count);
+    }
+    if (act & PLAT_ADC_ACT_START_CH1) {
+        b->start_step = 1;
+        b->start_at = b->now;
+        return;
+    }
+    bm_pair(b);
+    b->main_next = b->now + BM_PASS;
+}
+
+static void bm_run(board_t *b, uint64_t until)
+{
+    for (; b->now < until; b->now++) {
+        bm_adc(b);
+        if (b->in_tick && b->now >= b->tick_end) {
+            bm_tick_end(b);
+        }
+        if (!b->in_tick && b->now % BM_TICK == 0) {
+            bm_tick_begin(b);
+        }
+        if (b->irq && !b->in_tick && !b->bank_off) {
+            bm_isr(b);
+        }
+        if (!b->in_tick) {
+            bm_main(b);
+        }
+    }
+}
+
+static void bm_frame(board_t *b, uint64_t t, bool open, bool nudge)
+{
+    if (b->nframes < 64) {
+        b->frames[b->nframes++] = (bm_frame_t){t, open, nudge};
+    }
+}
+
+/* The first edge at or after t, or nedges. */
+static unsigned bm_first_edge(const board_t *b, uint64_t t)
+{
+    unsigned i = 0;
+    while (i < b->nedges && b->edges[i].t < t) {
+        i++;
+    }
+    return i;
+}
+
+/* Note §7's rule, then everything R32 asks of it. */
+static void bm_check(board_t *b, const char *name)
+{
+    CHECK(b->nedges < BM_MAX && b->nassigns < BM_MAX && b->nscales < BM_MAX,
+          "%s: logs overflowed", name);
+    CHECK(b->wrong == 0, "%s: %u wrong-rate edges", name, b->wrong);
+    CHECK(b->nscales == b->nassigns, "%s: %u Scales for %u indices", name, b->nscales,
+          b->nassigns);
+
+    static bool paired[BM_MAX];
+    memset(paired, 0, sizeof paired);
+    unsigned first[64];
+    for (unsigned s = 1; s <= b->session; s++) {
+        /* The session's first ch1 edge: the first edge >= 30 ms after the
+         * open's send instant, which is 0..20 ms before the bridge acted on
+         * it: the same edge for either end. */
+        unsigned f = bm_first_edge(b, b->open_at[s] + 10000u);
+        CHECK(f == bm_first_edge(b, b->open_at[s] + 30000u),
+              "%s: session %u: an edge between 10 and 30 ms after its open", name, s);
+        first[s] = f;
+    }
+
+    uint32_t prev_index = 0;
+    for (unsigned k = 0; k < b->nscales && k < b->nassigns; k++) {
+        unsigned s = b->assigns[k].session;
+        uint32_t i = b->scales[k].index;
+        CHECK(i == b->assigns[k].index, "%s: Scale %u has index %u, the core gave %u", name, k,
+              i, b->assigns[k].index);
+        CHECK(i == 0 || i == prev_index + 1, "%s: session %u: index %u after %u", name, s, i,
+              prev_index);
+        prev_index = i;
+        CHECK(b->scales[k].status == 0, "%s: session %u index %u: status %u", name, s, i,
+              b->scales[k].status);
+        unsigned at = first[s] + i;
+        bool ok = at < b->nedges && b->edges[at].kind == BM_CONV &&
+                  b->edges[at].conv == b->scales[k].conv;
+        CHECK(ok, "%s: session %u index %u (conversion %u) is not on edge %u", name, s, i,
+              b->scales[k].conv, at);
+        if (ok) {
+            paired[at] = true;
+            CHECK(b->close_at[s] == 0 || b->edges[at].t <= b->close_at[s],
+                  "%s: session %u index %u after its close", name, s, i);
+            if (i == 0) {
+                CHECK(b->edges[at].t >= b->open_at[s] + 49000u,
+                      "%s: session %u: index 0 %llu us after its open", name, s,
+                      (unsigned long long)(b->edges[at].t - b->open_at[s]));
+                CHECK(at == 0 || b->edges[at].t - b->edges[at - 1].t >= 40000u,
+                      "%s: session %u: index 0 without 40 ms of silence before it", name, s);
+            }
+        }
+    }
+
+    /* Every other edge: a stray, within 1 ms after a close, two per close
+     * at most. */
+    unsigned per_close[64] = {0};
+    for (unsigned j = 0; j < b->nedges; j++) {
+        if (paired[j]) {
+            continue;
+        }
+        unsigned c = 0;
+        for (unsigned s = 1; s <= b->session; s++) {
+            if (b->close_at[s] != 0 && b->close_at[s] <= b->edges[j].t) {
+                c = s;
+            }
+        }
+        CHECK(c != 0 && b->edges[j].t - b->close_at[c] <= 1000u,
+              "%s: edge %u at %llu us, kind %u: not a Scale's, not a close's stray", name, j,
+              (unsigned long long)b->edges[j].t, b->edges[j].kind);
+        if (c != 0) {
+            per_close[c]++;
+        }
+    }
+    for (unsigned s = 1; s <= b->session; s++) {
+        CHECK(per_close[s] <= 2, "%s: session %u's close left %u strays", name, s,
+              per_close[s]);
+    }
+}
+
+/* Close any open session, let the loop drain, check. */
+static void bm_finish(board_t *b, const char *name)
+{
+    uint64_t t = b->now + 1000u;
+    if (b->core.session) {
+        bm_frame(b, t, false, false);
+    }
+    bm_run(b, t + 300000u);
+    bm_check(b, name);
+}
+
+static void bm_open_run_close(board_t *b, uint64_t open, uint64_t close, bool nudge)
+{
+    bm_frame(b, open, true, false);
+    bm_frame(b, close, false, nudge);
+}
+
+static void test_r32(void)
+{
+    static board_t b;
+    for (int mode = 0; mode < 2; mode++) {
+        /* Two plain runs. */
+        bm_init(&b, mode);
+        bm_open_run_close(&b, 1000, 300000, false);
+        bm_open_run_close(&b, 400000, 700000, false);
+        bm_run(&b, 800000);
+        bm_check(&b, "two runs");
+        CHECK(b.nscales > 100, "two runs: %u Scales", b.nscales);
+
+        /* A close with a conversion between the tick's counter read and its
+         * hold: counted, unindexed, a stray. */
+        bm_init(&b, mode);
+        b.align = true;
+        bm_open_run_close(&b, 1000, 200000, true);
+        bm_open_run_close(&b, 300000, 500000, false);
+        bm_run(&b, 600000);
+        bm_check(&b, "edge in the close window");
+        CHECK(b.window_hits == 1, "edge in the close window: %u hits", b.window_hits);
+
+        /* A close and an open on consecutive ticks, the loop stalled across
+         * both (and the old run's last Scales): one pass sees all of it.
+         * Then the same with the edge in the
+         * window, and with the open after the reset began (its stray after
+         * the open). */
+        static const uint64_t gaps[] = {100, 300, 1000};
+        for (unsigned g = 0; g < 3; g++) {
+            for (int nudge = 0; nudge < 2; nudge++) {
+                bm_init(&b, mode);
+                b.align = true;
+                bm_frame(&b, 1000, true, false);
+                bm_frame(&b, 200000, false, nudge);
+                bm_frame(&b, 200000 + gaps[g], true, false);
+                b.stall_from = 190000;  /* the old run's last Scales pending too */
+                b.stall_to = 200000 + BM_PERIOD + gaps[g] + 2000;
+                bm_run(&b, 400000);
+                bm_finish(&b, "close+open in one pass");
+                CHECK(b.window_hits == (unsigned)nudge, "close+open: %u window hits",
+                      b.window_hits);
+                CHECK(b.close_at[1] + gaps[g] >= b.open_at[2] || nudge,
+                      "close+open: the open came %llu us after the close",
+                      (unsigned long long)(b.open_at[2] - b.close_at[1]));
+                CHECK(b.session == 2 && b.nscales > 50, "close+open: %u sessions, %u Scales",
+                      b.session, b.nscales);
+            }
+        }
+
+        /* A close mid-start, between the release and the wake: the start is
+         * abandoned and the next one goes from reset. */
+        for (int step = 2; step <= 4; step++) {
+            bm_init(&b, mode);
+            bm_frame(&b, 1000, true, false);
+            while (b.start_step != step && b.now < 200000) {
+                bm_run(&b, b.now + 1);
+            }
+            uint64_t t = (b.now / BM_TICK + 1) * BM_TICK;
+            bm_frame(&b, t, false, false);
+            bm_frame(&b, t + BM_TICK, true, false);
+            bm_run(&b, t + 200000);
+            bm_finish(&b, "close mid-start");
+            CHECK(step == 2 || b.aborts == 1, "close mid-start: %u aborts", b.aborts);
+        }
+
+        /* A close after the wake, before the first conversion: a session
+         * with no Scale, its reset's stray after a long silence; then an
+         * open on the next tick. */
+        bm_init(&b, mode);
+        bm_frame(&b, 1000, true, false);
+        while (!b.count_on && b.now < 200000) {
+            bm_run(&b, b.now + 1);
+        }
+        uint64_t t = (b.now / BM_TICK + 1) * BM_TICK;
+        bm_frame(&b, t, false, false);
+        bm_frame(&b, t + BM_TICK, true, false);
+        bm_run(&b, t + 200000);
+        bm_finish(&b, "close before the first edge");
+    }
+
+    /* Random scripts: opens and closes at short, mid-start and long gaps,
+     * loop stalls, edges in close windows, both stray modes. */
+    for (unsigned n = 0; n < 60; n++) {
+        bm_init(&b, (int)(rnd() & 1u));
+        b.wake_jitter = rnd() % 200u;
+        b.align = (rnd() & 1u) != 0;
+        uint64_t t = 1000;
+        bool open = false;
+        for (unsigned k = 0; k < 8; k++) {
+            uint32_t r = rnd() % 3u;
+            uint64_t gap = r == 0 ? 100u + rnd() % 900u
+                         : r == 1 ? 40000u + rnd() % 20000u
+                                  : 60000u + rnd() % 150000u;
+            t += gap - gap % BM_TICK;
+            bm_frame(&b, t, !open, open && (rnd() & 1u));
+            if (rnd() % 4u == 0) {
+                b.stall_from = t - 50u - rnd() % 8000u;
+                b.stall_to = t + 100u + rnd() % 3000u;
+            }
+            open = !open;
+            bm_run(&b, t + 50);
+        }
+        bm_run(&b, t + 1000);
+        bm_finish(&b, "random");
+    }
+}
+
 int main(void)
 {
     test_crc();
@@ -698,7 +1297,9 @@ int main(void)
     test_txq();
     test_run_word();
     test_sequence();
+    test_start_valid_and_reads();
     test_pairing();
+    test_r32();
     test_codes();
     test_light();
     printf("%u checks, %u failures\n", checks, failures);

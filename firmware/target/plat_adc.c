@@ -60,6 +60,17 @@ void plat_adc_ch0_started(plat_adc_seq_t *s, uint32_t ch0_count)
     s->ch0_mark = ch0_count;
 }
 
+bool plat_adc_start_valid(const plat_adc_seq_t *s, uint32_t live_word)
+{
+    return live_word == ((s->run_gen << 1) | 1u);
+}
+
+unsigned plat_m02_reads(uint16_t tag, uint16_t last_tag)
+{
+    uint16_t d = (uint16_t)(tag - last_tag);
+    return d == 0u ? 0u : d == 1u ? 1u : 2u;
+}
+
 /* ---- The rings ------------------------------------------------------------------ */
 
 void plat_index_ring_init(plat_index_ring_t *r)
@@ -108,15 +119,6 @@ void plat_pair_init(plat_pair_t *p)
     memset(p, 0, sizeof *p);
 }
 
-void plat_pair_flush(plat_pair_t *p, plat_index_ring_t *ix, plat_sample_ring_t *sm)
-{
-    PLAT_FENCE();
-    ix->take = ix->put;
-    sm->take = sm->put;
-    PLAT_FENCE();
-    p->skipped = false;
-}
-
 /* (int16_t)(a - b): positive when tag a is newer than tag b. Tags are 16-bit
  * edge counts and wrap; the rings hold far fewer than 2^15 edges. */
 static int tag_diff(uint16_t a, uint16_t b)
@@ -144,7 +146,9 @@ bool plat_pair_next(plat_pair_t *p, plat_index_ring_t *ix, plat_sample_ring_t *s
                 *index = i->index;
                 *ch0 = s->ch0;
                 *ch1 = s->ch1;
-                *status = plat_scale_status(s->ch0, s->ch1, p->skipped);
+                /* Index 0 begins a run: nothing before it in its run was
+                 * skipped, whatever the last run left. */
+                *status = plat_scale_status(s->ch0, s->ch1, p->skipped && i->index != 0u);
                 p->skipped = false;
                 PLAT_FENCE();
                 ix->take++;

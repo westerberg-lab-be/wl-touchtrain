@@ -9,7 +9,8 @@
  * TWO CONTEXTS.
  *   The tick: a 100 us repeating timer, at the highest interrupt priority
  *     used here. It alone calls bc_tick, drives the dose pins, hands code
- *     words to the PIO and drives the light.
+ *     words to the PIO and drives the light; while the core's adc_run is
+ *     false it holds the ch1 ADC in reset and its edge counter off (R32).
  *   The main loop: USB in and out, the ADC start sequence, pairing samples
  *     with their indices, and the watchdog.
  *   The GPIO bank interrupt (ADC reads, barcode edges) runs below the tick.
@@ -42,6 +43,7 @@
 #include "usb.h"
 
 #define WATCHDOG_MS 50u
+#define TT_FAULT_NO_TICK 0x7474F001u    /* in watchdog scratch[0]: the tick's timer failed */
 #define CODE_PIO pio0
 #define CODE_SM 0u
 
@@ -68,6 +70,7 @@ static uint16_t drdy_seen;              /* the tick's */
 
 /* Counters for the bench (firmware/README.md): read over SWD. */
 volatile bool tt_code_fault;            /* latched: a code word was refused by the PIO */
+volatile bool tt_tick_fault;            /* latched: the tick's timer could not be added */
 volatile uint32_t tt_code_refusals;
 volatile uint32_t tt_drdy_multi;        /* ticks that saw more than one ADC_DRDY edge */
 #if TT_TICK_TIMING
@@ -109,6 +112,7 @@ static bool tick(repeating_timer_t *rt)
 
     /* Apply the core's outputs, as it gave them. */
     dose_apply(out.dose_mcu, out.dose_oe);
+    adc_tick_apply(out.adc_run);        /* before adc_run_word says so */
     if (out.has_code_word) {
         bool put = code_out_try_put(out.code_word);
         tt_code_refusals += !put;
@@ -197,7 +201,19 @@ int main(void)
     alarm_pool_t *pool = alarm_pool_get_default();
     irq_set_priority(hardware_alarm_get_irq_num(alarm_pool_timer_alarm_num(pool)), PRIO_TICK);
     /* Negative: every BC_TICK_US from the last start, not from the last end. */
-    add_repeating_timer_us(-(int64_t)BC_TICK_US, tick, NULL, &timer);
+    if (!add_repeating_timer_us(-(int64_t)BC_TICK_US, tick, NULL, &timer)) {
+        /* No tick, so nothing drives the dose line (held LOW by dose.c's
+         * hooks) and nothing would feed the watchdog. Latch the fault, show
+         * it, and let the watchdog reboot: RED for the 50 ms, at every boot
+         * where it recurs. watchdog_hw->scratch[0] keeps it across the reboot. */
+        tt_tick_fault = true;
+        watchdog_hw->scratch[0] = TT_FAULT_NO_TICK;
+        light_apply(PLAT_LIGHT_R);      /* steady RED: no tick to blink it */
+        watchdog_enable(WATCHDOG_MS, true);
+        for (;;) {
+            tight_loop_contents();
+        }
+    }
 
     watchdog_enable(WATCHDOG_MS, true);
 
@@ -215,19 +231,22 @@ int main(void)
         usb_poll(&splitter, &rx_ring);
 
         uint32_t actions = plat_adc_step(&adc_seq, adc_run_word, adc_ch0_count());
-        adc_act(actions, &adc_seq, &pair, &index_ring);
+        adc_act(actions, &adc_seq, &adc_run_word);
 
+        /* Scales before the tick's messages: a closed run's Scales paired in
+         * this pass go out ahead of what the tick put out since, such as
+         * the Ack of a following open. */
         bc_msg_t m;
-        while (plat_txq_get(&txq, &m)) {
-            send(&seq, &m);
-        }
-
         uint16_t tag = tick_tag;
         __dmb();
         memset(&m, 0, sizeof m);
         m.type = BC_T_SCALE;
         while (plat_pair_next(&pair, &index_ring, &adc_samples, tag, &m.u.scale.index,
                               &m.u.scale.ch0, &m.u.scale.ch1, &m.u.scale.status)) {
+            send(&seq, &m);
+        }
+
+        while (plat_txq_get(&txq, &m)) {
             send(&seq, &m);
         }
         usb_flush();

@@ -88,12 +88,15 @@ _Static_assert(SYS_CLK_HZ % (2u * M02_SPI_HZ) == 0u, "M02_SPI_HZ must be clk_per
 #define M02_WORD 3u
 #define M02_FRAME (4u * M02_WORD)
 
-/* SYNC/RESET low >= 2048 tCLKIN resets (§6.6: 250 us at 8.192 MHz); low for
- * 1..2047 tCLKIN synchronises (§8.5.2). Registers are ready tREGACQ (5 us)
- * after it rises (§6.7). */
+/* SYNC/RESET low >= 2048 tCLKIN resets (§6.6: 250 us at 8.192 MHz), and the
+ * part "maintains a reset state until SYNC/RESET is returned high" (§8.4.1.2):
+ * no conversions, registers back to their defaults. Registers are ready
+ * tREGACQ (5 us) after it rises (§6.7). Then it converts at once at its
+ * default OSR 1024, its first DRDY falling edge tSETTLE1 = 0.323 ms after the
+ * rise (Table 8-8): a wrong-rate edge the recorder would see, unless STANDBY
+ * is in first. */
 #define M02_RESET_LOW_US 1000u
 #define M02_REGACQ_US 10u
-#define M02_SYNC_LOW_US 2u      /* ~16 tCLKIN */
 
 /* ---- ADS1220 (SBAS501D) --------------------------------------------------------- */
 
@@ -133,7 +136,10 @@ static volatile uint16_t m02_last_tag;  /* the tag of the last ch1 read */
 /* Counters for the bench (firmware/README.md): read over SWD. */
 volatile uint32_t tt_adc_crc_errors;     /* ch1 frames whose output CRC failed */
 volatile uint32_t tt_adc_double_reads;   /* ch1 reads that found an edge missed */
-volatile uint16_t tt_adc_clock_readback; /* the ADS131M02 CLOCK register after init */
+volatile uint16_t tt_adc_clock_readback; /* the ADS131M02 CLOCK register at the last start */
+volatile uint32_t tt_adc_uncounted;      /* ADC_DRDY falls not counted: strays, not read */
+volatile uint32_t tt_adc_start_aborts;   /* ch1 starts abandoned: a close came mid-start */
+volatile uint32_t tt_adc_drdy_low_at_start; /* ch1 starts that found ADC_DRDY low */
 
 static void spi_rate(uint32_t hz)
 {
@@ -181,12 +187,18 @@ static void lc_command(uint8_t cmd)
 static void m02_read(void)
 {
     uint16_t tag = adc_drdy_count();
+    unsigned reads = plat_m02_reads(tag, m02_last_tag);
+    if (reads == 0u) {
+        /* Not counted: an edge outside a counted run (a stray at a close,
+         * or ch1 entering reset). No index can come; the part may be in
+         * reset; leave it. */
+        tt_adc_uncounted++;
+        return;
+    }
     uint8_t rx[M02_FRAME];
     m02_frame(M02_NULL, 0, rx);
-    if ((uint16_t)(tag - m02_last_tag) > 1u) {
-        /* An edge went unread, so the ADC's two-sample FIFO holds an older
-         * conversion too. Reading twice empties it and leaves the newest
-         * (§8.5.1.9.1). The pairing marks the gap (status bit 0). */
+    if (reads == 2u) {
+        /* The pairing marks the gap (status bit 0). */
         m02_frame(M02_NULL, 0, rx);
         tt_adc_double_reads++;
     }
@@ -227,6 +239,23 @@ uint16_t adc_drdy_count(void)
     return (uint16_t)pwm_get_counter(drdy_slice);
 }
 
+/* ch1 stopped and held: the edge counter off first, then SYNC/RESET low.
+ * Low, the pin restarts the ADC's filter at once and resets the part after
+ * 2048 tCLKIN (§8.5.2, §8.4.1.2); it stays in reset until a start. Atomic
+ * register aliases, so the tick and the main loop may both call it. */
+static void m02_hold(void)
+{
+    hw_clear_bits(&pwm_hw->slice[drdy_slice].csr, PWM_CH0_CSR_EN_BITS);
+    gpio_put(PIN_ADC_SYNC_RST_N, false);
+}
+
+void adc_tick_apply(bool run)
+{
+    if (!run) {
+        m02_hold();
+    }
+}
+
 uint32_t adc_ch0_count(void)
 {
     return ch0_count;
@@ -260,24 +289,8 @@ void adc_init(void)
     gpio_init(PIN_LC_DRDY);
     gpio_set_dir(PIN_LC_DRDY, GPIO_IN);
 
-    /* ch1: reset, then into standby before its first conversion. After a
-     * reset it converts at once at the default OSR 1024, its first DRDY
-     * falling edge tSETTLE1 = 0.323 ms after the reset (Table 8-8), and the
-     * recorder sees that line: STANDBY goes out within tREGACQ of the reset
-     * rising, well inside that. Registers are kept in standby (§8.4.5). */
-    busy_wait_us_32(M02_RESET_LOW_US);
-    uint8_t rx[M02_FRAME];
-    uint32_t irq = save_and_disable_interrupts();
-    gpio_put(PIN_ADC_SYNC_RST_N, true);
-    busy_wait_us_32(M02_REGACQ_US);
-    m02_frame(M02_STANDBY, 0, rx);
-    restore_interrupts(irq);
-    m02_frame(M02_WREG(M02_REG_MODE), M02_MODE_VALUE, rx);
-    m02_frame(M02_WREG(M02_REG_CLOCK), M02_CLOCK_VALUE, rx);
-    m02_frame(M02_WREG(M02_REG_GAIN), M02_GAIN_VALUE, rx);
-    m02_frame(M02_RREG(M02_REG_CLOCK), 0, rx);
-    m02_frame(M02_NULL, 0, rx);         /* carries the RREG's answer */
-    tt_adc_clock_readback = (uint16_t)((rx[0] << 8) | rx[1]);
+    /* ch1 stays in reset (SYNC/RESET low, above) until a session's start:
+     * it is configured afresh at each start (adc_act), never at boot. */
 
     /* ch0: reset, configure, power down until a session (§8.5.3). */
     lc_command(LC_RESET);
@@ -295,7 +308,7 @@ void adc_init(void)
     pwm_config_set_clkdiv_mode(&c, PWM_DIV_B_FALLING);
     pwm_config_set_clkdiv_int(&c, 1);
     pwm_config_set_wrap(&c, 0xFFFFu);
-    pwm_init(drdy_slice, &c, true);
+    pwm_init(drdy_slice, &c, false);    /* counts only during a run: adc_act */
     gpio_set_function(PIN_ADC_DRDY, GPIO_FUNC_PWM);
     m02_last_tag = adc_drdy_count();
 
@@ -306,39 +319,83 @@ void adc_init(void)
     gpio_set_irq_enabled(PIN_LC_DRDY, GPIO_IRQ_EDGE_FALL, true);
 }
 
-void adc_act(uint32_t actions, plat_adc_seq_t *seq, plat_pair_t *pair,
-             plat_index_ring_t *index_ring)
+/* Start ch1 for the run plat_adc_step just started (see adc.h). Every step
+ * that lets ch1 out of reset or counts its edges runs with interrupts
+ * masked and only if the tick's run word is still the one the step acted
+ * on, so it cannot undo a hold the tick made for a close. plat_test.c's
+ * board model mirrors this order. */
+static void m02_start(const plat_adc_seq_t *seq, const volatile uint32_t *run_word)
 {
-    if (actions == 0) {
-        return;
-    }
-    /* The main loop's SPI traffic must not interleave with the interrupt's:
-     * hold off the GPIO bank (not the tick) for the few microseconds. */
-    irq_set_enabled(IO_IRQ_BANK0, false);
     uint8_t rx[M02_FRAME];
-    if (actions & PLAT_ADC_ACT_STOP) {
+
+    /* 1. Held in reset since the last close (or boot); make sure of
+     *    >= tw(RSL) whatever came before. The tick may run. */
+    m02_hold();
+    busy_wait_us_32(M02_RESET_LOW_US);
+
+    irq_set_enabled(IO_IRQ_BANK0, false);   /* SPI0 is the main loop's now */
+
+    /* 2. Out of reset and into standby before its first default-rate
+     *    conversion (0.323 ms; above): masked, so nothing stretches it. */
+    uint32_t irq = save_and_disable_interrupts();
+    bool go = plat_adc_start_valid(seq, *run_word);
+    if (go) {
+        gpio_put(PIN_ADC_SYNC_RST_N, true);
+        busy_wait_us_32(M02_REGACQ_US);
         m02_frame(M02_STANDBY, 0, rx);
-        lc_command(LC_POWERDOWN);
     }
-    if (actions & PLAT_ADC_ACT_START_CH0) {
-        /* No ch1 edge of the new run exists yet: empty the pairing. */
-        plat_pair_flush(pair, index_ring, &adc_samples);
-        /* A ch0 edge latched before the start is not this run's. */
-        gpio_acknowledge_irq(PIN_LC_DRDY, GPIO_IRQ_EDGE_FALL);
-        lc_command(LC_START);
-        plat_adc_ch0_started(seq, adc_ch0_count());
+    restore_interrupts(irq);
+
+    /* 3. Configure in standby, which keeps registers (§8.4.5). A close now
+     *    resets the part again; step 4 then sees it. */
+    if (go) {
+        m02_frame(M02_WREG(M02_REG_MODE), M02_MODE_VALUE, rx);
+        m02_frame(M02_WREG(M02_REG_CLOCK), M02_CLOCK_VALUE, rx);
+        m02_frame(M02_WREG(M02_REG_GAIN), M02_GAIN_VALUE, rx);
+        m02_frame(M02_RREG(M02_REG_CLOCK), 0, rx);
+        m02_frame(M02_NULL, 0, rx);     /* carries the RREG's answer */
+        tt_adc_clock_readback = (uint16_t)((rx[0] << 8) | rx[1]);
+    }
+
+    /* 4. Count from here, then wake: the first conversion, >= 8 tMOD plus
+     *    a data period away (§8.4.5), is the run's first counted edge. No
+     *    sync pulse: after a reset the FIFO is empty and the filter starts
+     *    fresh. */
+    irq = save_and_disable_interrupts();
+    go = go && plat_adc_start_valid(seq, *run_word);
+    if (go) {
+        tt_adc_drdy_low_at_start += !gpio_get(PIN_ADC_DRDY);
+        gpio_acknowledge_irq(PIN_ADC_DRDY, GPIO_IRQ_EDGE_FALL);
+        m02_last_tag = adc_drdy_count();
+        hw_set_bits(&pwm_hw->slice[drdy_slice].csr, PWM_CH0_CSR_EN_BITS);
+        m02_frame(M02_WAKEUP, 0, rx);
+    }
+    restore_interrupts(irq);
+    tt_adc_start_aborts += !go;
+
+    irq_set_enabled(IO_IRQ_BANK0, true);
+}
+
+void adc_act(uint32_t actions, plat_adc_seq_t *seq, const volatile uint32_t *run_word)
+{
+    if (actions & (PLAT_ADC_ACT_STOP | PLAT_ADC_ACT_START_CH0)) {
+        /* The main loop's SPI traffic must not interleave with the
+         * interrupt's: hold off the GPIO bank (not the tick) for the few
+         * microseconds. */
+        irq_set_enabled(IO_IRQ_BANK0, false);
+        if (actions & PLAT_ADC_ACT_STOP) {
+            m02_hold();                 /* the tick did it at the close; again */
+            lc_command(LC_POWERDOWN);
+        }
+        if (actions & PLAT_ADC_ACT_START_CH0) {
+            /* A ch0 edge latched before the start is not this run's. */
+            gpio_acknowledge_irq(PIN_LC_DRDY, GPIO_IRQ_EDGE_FALL);
+            lc_command(LC_START);
+            plat_adc_ch0_started(seq, adc_ch0_count());
+        }
+        irq_set_enabled(IO_IRQ_BANK0, true);
     }
     if (actions & PLAT_ADC_ACT_START_CH1) {
-        m02_last_tag = adc_drdy_count();
-        m02_frame(M02_WAKEUP, 0, rx);
-        /* A sync pulse clears the ADC's FIFO of anything left from the last
-         * run and restarts its filter (§8.5.1.9.1, §8.5.2). Sent after the
-         * wake-up: in standby the same pulse enters current-detect mode
-         * (§8.4.6). The first conversion is at least one 4 ms data period
-         * away, so no edge falls between the two. */
-        gpio_put(PIN_ADC_SYNC_RST_N, false);
-        busy_wait_us_32(M02_SYNC_LOW_US);
-        gpio_put(PIN_ADC_SYNC_RST_N, true);
+        m02_start(seq, run_word);
     }
-    irq_set_enabled(IO_IRQ_BANK0, true);
 }

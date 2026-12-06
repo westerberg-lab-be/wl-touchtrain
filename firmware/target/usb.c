@@ -113,11 +113,12 @@ void usb_poll(plat_splitter_t *sp, plat_rx_ring_t *ring)
     tud_task();
 
     /* A host opening the port (DTR up) starts clean: nothing it did not ask
-     * for is waiting in TX, and no half frame from before is in the
-     * splitter. */
+     * for is waiting in TX, nothing sent before the open is waiting in RX,
+     * and no half frame from before is in the splitter. */
     bool connected = tud_cdc_connected();
     if (connected && !was_connected) {
         tud_cdc_write_clear();
+        tud_cdc_read_flush();           /* bytes from before the open */
         plat_splitter_init(sp);
     }
     was_connected = connected;

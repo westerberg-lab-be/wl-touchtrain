@@ -116,9 +116,7 @@ waits: it refuses a word if the PIO's TX FIFO is not empty, or before `code_out_
 
 **Scale ADCs** (`adc.c`, `plat_adc.c`; note §7; part-selection §4). At each open, as the core's
 `adc_run` says: the ADS1220 (ch0, gain 128, 20 SPS, ratiometric on REFP0/REFN0) starts first;
-the ADS131M02 (ch1, gain 1, OSR 16384, 250 SPS) is woken from standby, and its FIFO and filter
-cleared by a sync pulse, only after the ADS1220's first conversion. At each close both stop. The
-ADS131M02 is reset and put into standby at boot, inside the 0.323 ms before its first default-rate
+the ADS131M02 (ch1, gain 1, OSR 16384, 250 SPS) starts only after the ADS1220's first
 conversion. Each `ADC_DRDY` falling edge is counted in hardware (PWM slice 2, channel B, as an
 edge counter): the tick hands the core one edge per tick, and that count is the edge's tag. The
 GPIO interrupt reads the conversion and tags it; the tick records the tag of each index the core
@@ -126,6 +124,33 @@ assigns; the main loop pairs them by tag and sends `Scale(index, ch0, ch1, statu
 ADS1220's latest conversion. A read that finds an edge missed reads twice to empty the ADS131M02's
 two-sample FIFO, and the pairing sets status bit 0 (overrun) on the next `Scale`; the index
 always comes from the core.
+
+*Runs (ruling R32).* The ADS131M02 is held in reset (`ADC_SYNC_RST_N` low) whenever no run is
+going: from boot, and from the tick of each close. On every tick whose `adc_run` is false, the
+tick turns the edge counter off and pulls `ADC_SYNC_RST_N` low, within microseconds of the
+core's close. At each start the main loop:
+
+1. holds the reset for 1 ms;
+2. releases it and sends STANDBY inside the 0.323 ms before the part's first default-rate
+   conversion (interrupts masked);
+3. writes MODE, CLOCK and GAIN;
+4. turns the counter on and sends WAKEUP (interrupts masked).
+
+Steps 2 and 4 go ahead only if the tick's run word is still the one the start began from. A
+close mid-start leaves the part in reset, and the start is abandoned (`tt_adc_start_aborts`).
+So the counter counts only the session's own ch1 conversions, and the core's index 0 is the
+first of them. An edge the counter did not count is not read (`tt_adc_uncounted`). Tags run on
+across runs, so nothing is flushed at an open: a run's last `Scale`s are still sent.
+
+*Strays.* The recorder still sees up to two falling edges after a close, all within 1 ms:
+
+- a conversion between the closing tick's counter read and its hold. The tick lasts well under
+  100 µs and conversions are 4 ms apart, so there is at most one;
+- `ADC_DRDY` falling as the part enters reset. The datasheet implies DRDY is low in reset
+  (§8.4.1: it rises when the part is ready again). DRDY can fall only once, since nothing reads
+  it in reset, and only within 250 µs of the hold (tw(RSL)).
+
+Each lies after the session's last indexed edge. Note §7 gives the offline rule.
 
 **Light** (`plat_light.c`, `light.c`). The note leaves blink timings to the firmware; spec §10 asks
 for a slow green blink, steady amber with a heartbeat blink, and fast red. `GREEN_SLOW`: green
@@ -137,6 +162,7 @@ for a slow green blink, steady amber with a heartbeat blink, and fast red. `GREE
 | Fault | Expected | What happens |
 |---|---|---|
 | `code_out_try_put` refuses a word (PIO TX FIFO not empty) | **Never expected.** The core hands at most one word per 100 µs tick and the PIO is done with a word 5 µs after the put (R29) | latched in `tt_code_fault`, counted in `tt_code_refusals`; the light shows `RED_FAST` until reset. The core still `Ack`s that `Code` on the next tick, so the record lacks a code the host thinks was strobed |
+| `add_repeating_timer_us` fails at boot (no alarm free) | **Never expected.** One timer is added, to an empty pool | latched in `tt_tick_fault` and in watchdog `scratch[0]` (`0x7474F001`); the light is steady red; nothing feeds the watchdog, so it reboots the MCU within 50 ms. The dose line stays LOW (`dose.c`'s hooks), since nothing else drives it |
 
 ## Counters for the bench
 
@@ -149,7 +175,11 @@ Globals, read over SWD (`arm-none-eabi-gdb` or `openocd`, `print <name>`):
 | `tt_drdy_multi` | ticks that saw more than one `ADC_DRDY` edge | 0 |
 | `tt_adc_crc_errors` | ADS131M02 frames whose output CRC failed | 0 |
 | `tt_adc_double_reads` | ADS131M02 reads that found an edge missed | 0 |
-| `tt_adc_clock_readback` | the ADS131M02 CLOCK register after init | `0x031E` |
+| `tt_adc_clock_readback` | the ADS131M02 CLOCK register at the last ch1 start | `0x031E` |
+| `tt_adc_uncounted` | `ADC_DRDY` falls the counter did not count (strays): not read | ≤ 2 per close |
+| `tt_adc_start_aborts` | ch1 starts abandoned because a close came mid-start | as many as such closes |
+| `tt_adc_drdy_low_at_start` | ch1 starts that found `ADC_DRDY` low as the counter went on | 0 |
+| `tt_tick_fault` | the tick's timer could not be added | false |
 | `tt_usb_tx_drops` | frames not sent: port closed, or TX full | 0 while the host has the port open |
 
 ## Bench day (plan Task 14)
@@ -171,7 +201,7 @@ These paths run only on hardware and are not tested here. Each needs a row in
 6. **Dose.** Scope a `Dose(3)`: three 10 ms pulses ≥ 50 ms apart on `DOSE_MCU`, `DOSE_OE` up
    around them, and `DOSE_OE` falling with the pulse after a close mid-pulse (R24).
 7. **Scale ADCs.**
-   - `tt_adc_clock_readback` reads `0x031E`.
+   - `tt_adc_clock_readback` reads `0x031E` after an open.
    - `tt_adc_crc_errors` stays 0 over 10 min at the ADS131M02's 9.375 MHz SCLK (ruling R31:
      ≥ 30 % margin on every term of §6.6/6.7, assuming a MISO path ≤ 10 ns; the arithmetic is
      at `M02_SPI_HZ` in `target/adc.c`). If it counts, the path assumption is wrong: measure it.
@@ -179,10 +209,14 @@ These paths run only on hardware and are not tested here. Each needs a row in
      If no `Scale` arrives, this is the first thing to check.
    - `ADC_DRDY` edge count = `Scale` count over 10 min (the plan's row); `tt_adc_double_reads`
      and `tt_drdy_multi` stay 0.
-   - Scope `ADC_DRDY` through MCU reset, boot, open and close: no falling edge outside a run.
-     The datasheet does not say what DRDY does in reset or standby, or at the sync pulse after
-     wake-up. A close stops the ADC from the main loop, after the tick that closed: an edge in
-     between reaches the recorder but has no index. Measure that latency.
+   - Scope `ADC_DRDY` and `ADC_SYNC_RST_N` through MCU reset, boot, open and close, and
+     close-then-open on consecutive ticks (R32).
+     - Pass: no falling edge between an open and the run's first conversion.
+     - Pass: at most two falling edges after a close, all within 1 ms of `ADC_SYNC_RST_N`
+       falling.
+     - Pass: `tt_adc_drdy_low_at_start` stays 0. This checks that DRDY is high, and stays
+       high, from the release through standby until the wake-up. The datasheet does not say.
+     - Pass: `tt_adc_uncounted` ≤ 2 per close.
    - ch1 starts about 50 ms after the open (the ADS1220's first conversion, Table 8-4).
    - The load cell is wired to the ADS1220's AIN1 (+) and AIN2 (−), as `LC_REG0` assumes; plan
      Task 11 has not drawn the scales sheet yet.
