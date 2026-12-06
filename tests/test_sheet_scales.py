@@ -190,7 +190,7 @@ def test_ch1_chain_bnc_100_ohm_divider_antialias_to_ain1(nl, refs):
     assert nl.comps[j][1] == "Connector:Conn_Coaxial"
     assert nl.net_of(j, "2") == "GND"                                   # the shell
     centre = nl.net_of(j, "1")
-    (rs,) = [r for r, _ in nl.nets[centre] if r != j]
+    (rs,) = [r for r, _ in nl.nets[centre] if nl.comps[r][1] == "Device:R"]
     assert value_si(nl.comps[rs][0]) == D["ch1_series_ohm"]
     a = other_end(nl, rs, centre)
     (rtop,) = [r for r, _ in nl.nets[a] if r != rs]
@@ -212,35 +212,65 @@ def test_ch1_chain_bnc_100_ohm_divider_antialias_to_ain1(nl, refs):
     assert {r for r, _ in nl.nets[ainn]} == {m, rn, cd}
 
 
-def test_ch1_has_no_clamp_to_agnd(nl, refs):
+def test_ch1_has_no_clamp_to_agnd_only_the_bnc_tvs(nl, refs):
     """part-selection s4.1, SBAS853A s8.3.1: shunt diodes to AGND 'cannot be used to clamp
     excessive negative input voltages', and the mass module's -5 to -0.5 V band means
-    'alive but not valid'. No diode of any kind sits on any ch1 net."""
-    centre = nl.net_of(refs["MASS_BNC"], "1")
-    seen, todo = set(), [centre]
+    'alive but not valid'. The one diode on ch1 is the BNC's bidirectional TVS (R42), centre
+    to shell, off below 8 V either way; no diode of any kind from the 100 Ohm onward."""
+    j = refs["MASS_BNC"]
+    centre = nl.net_of(j, "1")
+    tvs = refs["MASS_TVS"]
+    assert nl.comps[tvs] == ("CDSOD323-T08LC", "Device:D_TVS")
+    assert {nl.net_of(tvs, "1"), nl.net_of(tvs, "2")} == {centre, "GND"}
+    assert {r for r, _ in nl.nets[centre]} == {j, tvs, refs["MASS_SER"]}
+    seen, todo = set(), [other_end(nl, refs["MASS_SER"], centre)]
     while todo:
         net = todo.pop()
-        if net in seen or net in ("GND", "+3V3"):
+        if net in seen or net in ("GND", "+3V3", centre):
             continue
         seen.add(net)
         for r, p in nl.nets[net]:
             assert not nl.comps[r][1].startswith("Diode:"), (net, r)
-            assert nl.comps[r][1] != "Device:D", (net, r)
+            assert not nl.comps[r][1].startswith("Device:D"), (net, r)
             if nl.comps[r][1] in ("Device:R", "Device:C"):
                 todo.append(other_end(nl, r, net))
-    assert len(seen) == 5     # centre, after 100 Ohm, tap, AIN1P, AIN1N
+    assert len(seen) == 4     # after 100 Ohm, tap, AIN1P, AIN1N
 
 
-def test_ch1_ratio_input_resistance_and_fault_current(nl, refs):
-    """s4.1: ratio ~4.98 (measured per board), >= 100 kOhm to the module, and the 82.5 kOhm
-    upper leg limits a 24 V fault to well under the 10 mA absolute maximum (s6.1)."""
+def ch1_ratio() -> float:
     a = P["ads131m02"]
     zin = a["zin_kohm_eq4"] * 1e3 + 2 * a["aaf_r_ohm"]       # the pin plus both AAF legs
     bot = 1 / (1 / (D["ch1_divider_bottom_kohm"] * 1e3) + 1 / zin)
     top = D["ch1_divider_top_kohm"] * 1e3 + D["ch1_series_ohm"]
-    assert (top + bot) / bot == pytest.approx(D["ch1_divider_ratio_nominal"], abs=0.01)
-    assert top + bot >= 100e3
-    assert 24.0 / (D["ch1_divider_top_kohm"] * 1e3) * 1e3 < a["input_current_abs_max_ma"] / 10
+    return (top + bot) / bot
+
+
+def test_ch1_ratio_and_input_resistance():
+    """s4.1: ratio ~4.98 (measured per board) and >= 100 kOhm to the module."""
+    assert ch1_ratio() == pytest.approx(D["ch1_divider_ratio_nominal"], abs=0.01)
+    a = P["ads131m02"]
+    bot = 1 / (1 / (D["ch1_divider_bottom_kohm"] * 1e3) + 1 / (a["zin_kohm_eq4"] * 1e3))
+    assert D["ch1_divider_top_kohm"] * 1e3 + D["ch1_series_ohm"] + bot >= 100e3
+
+
+def test_ch1_protected_range_is_the_pin_window_over_the_divider():
+    """Ruling R42. SBAS853A s6.1 bounds AIN1P to AGND - 1.6 V .. AVDD + 0.3 V (the current
+    limit, +-10 mA, is the looser of the two here), and s8.3.1 gives no negative clamp
+    short of the AVDD diode's unstated reverse breakdown. With nothing conducting, the pin is
+    the BNC over the divider, so the BNC may sit indefinitely only inside
+    [-1.6, AVDD_min + 0.3] x ratio = -7.97 .. +17.7 V (AVDD at the AP2112's -1.5 %).
+    The intended source, wl-juicer's mass module, spans -5.0 .. +5.0 V (its plan, Task M7
+    step 1): inside, with 2.97 V and 12.7 V to spare. A 24 V source is NOT protected."""
+    r = ch1_ratio()
+    avdd_min = 3.3 * (1 - P["ap2112k_3v3"]["vout_tol_pct"] / 100)
+    lo, hi = -1.6 * r, (avdd_min + 0.3) * r
+    assert lo == pytest.approx(D["ch1_protect_min_v"], abs=0.02)
+    assert hi == pytest.approx(D["ch1_protect_max_v"], abs=0.05)
+    assert lo < -5.0 and hi > 5.0                            # the module's whole output
+    assert not (lo < 24.0 < hi) and not (lo < -24.0 < hi)    # a 24 V fault is out of scope
+    # Inside the window the pin current is the input's own, far under 10 mA.
+    i_pin = max(abs(lo), hi) / r / (P["ads131m02"]["zin_kohm_eq4"] * 1e3)
+    assert i_pin < P["ads131m02"]["input_current_abs_max_ma"] * 1e-3 / 100
 
 
 # --- ch0: the load cell, ratiometric -------------------------------------------------------

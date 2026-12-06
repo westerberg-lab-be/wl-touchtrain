@@ -272,6 +272,14 @@ These paths run only on hardware and are not tested here. Each needs a row in
     (`design.pd_iph_white_min_ua`, `pd_iph_white_max_ua`; `hardware/part-selection.md` §16):
     record the measured `PD_TIA` levels so the assumption can be replaced. If `PD_TIA` sits at
     the rail when white, the TIA is saturated: the design accepts that (`tests/test_spice_pd.py`).
+    - **Lick immunity (ruling R40).** With the front module on its own cable, break and restore
+      the lick beam 100 times with the patch dark and 100 times with it white. Pass: 0
+      `PD_COMP` edges in either set, recorded on the recorder (`pd1_comp`). The design
+      predicts a 0.16 V move at `PD_TIA` per lick edge on a 2 m cable
+      (`hardware/part-selection.md` §16.3).
+    - **Latency.** Scope `PD_COMP` against a full-screen toggle: the delay is about 0.5–0.8 ms
+      on both edges, and the two should match within 0.1 ms. If the fall is much later than
+      the rise, the threshold is set for a dimmer screen than the one fitted: recommission.
 13. **Lick and camera polarity.** Break the lick beam: record whether `LICK` goes LOW or HIGH
     (Adafruit gives no polarity; `hardware/part-selection.md` §9.1). Drive the camera input
     from the camera's output: `CAM_FRAME` goes LOW while the output is active (§9.2).

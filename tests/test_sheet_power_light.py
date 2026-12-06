@@ -51,7 +51,9 @@ def test_12v_input_passes_the_fuse_then_the_diode(nl, refs):
     # Not only(Conn_01x02): the sensors sheet's camera input is a second 2-pole (Task 11).
     j = refs["J12V"]
     assert nl.comps[j][1] == "Connector_Generic:Conn_01x02"
-    f = only(nl, "Device:Polyfuse")
+    # Not only(Polyfuse): the sensors sheet fuses the front module's +5V too (R41, Task 11).
+    f = refs["FUSE"]
+    assert nl.comps[f][1] == "Device:Polyfuse"
     d = only(nl, "Device:D_Schottky")
     assert nl.comps[f][0] == "MF-MSMF050/24X"
     assert nl.comps[d][0] == "MBRS140T3G"

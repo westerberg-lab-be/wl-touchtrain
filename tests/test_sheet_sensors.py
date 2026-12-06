@@ -87,26 +87,68 @@ def other_end(nl, r: str, net: str) -> str:
 # --- the front-module connector ------------------------------------------------------
 
 def test_front_module_connector_carries_only_its_allocated_nets(nl, refs):
-    """part-selection s11's allocation [call]: photodiode cathode and anode, lick +5 V, GND
-    and signal; the three spares unconnected. Nothing else reaches the connector."""
+    """Ruling R40's allocation [call]: photodiode cathode and anode, the fused lick +5 V,
+    the lick signal, two grounds, two spares unconnected. Nothing else reaches it."""
     j = refs["FRONT"]
     assert nl.comps[j][1] == "Connector_Generic:Conn_01x08"
-    assert sorted(FM.values(), key=int) == ["1", "2", "3", "4", "5"]
     assert nl.net_of(j, FM["PD_K"]) == "PD_K"
     assert nl.net_of(j, FM["PD_A"]) == "PD_BIAS"
-    assert nl.net_of(j, FM["LICK_5V"]) == "+5V"
+    assert nl.net_of(j, FM["LICK_5V"]) == "FM_5V"
     assert nl.net_of(j, FM["LICK_GND"]) == "GND"
+    assert nl.net_of(j, FM["GUARD_GND"]) == "GND"
     assert nl.net_of(j, FM["LICK_OUT"]) == "LICK_RAW"
-    for spare in ("6", "7", "8"):
+    spares = {str(n) for n in range(1, 9)} - set(FM.values())
+    assert spares == {"4", "6"}
+    for spare in spares:
         assert nl.net_of(j, spare).startswith("unconnected-"), spare
+
+
+def test_pd_k_neighbours_on_the_m12_face_are_pd_bias_or_gnd_and_lick_is_farthest(nl, refs):
+    """R40. Phoenix 1407285 p.6: pins 1-7 on a ring, 8 at the centre. PD_K's ring neighbours
+    and the centre pin carry only PD_BIAS or GND; LICK_RAW is on a pin no closer to PD_K
+    than any other ring pin. The cable's internal core order is not given, so the SPICE
+    still takes LICK_RAW as PD_K's neighbour (test_spice_pd.py)."""
+    cab = P["phoenix_1407285"]
+    ring, centre = [str(n) for n in cab["face_ring"]], str(cab["face_centre"])
+    j, k = refs["FRONT"], FM["PD_K"]
+    i = ring.index(k)
+    neighbours = {ring[i - 1], ring[(i + 1) % len(ring)], centre}
+    assert {nl.net_of(j, n) for n in neighbours} <= {"PD_BIAS", "GND"}
+
+    def ring_distance(a: str) -> int:
+        d = abs(ring.index(a) - i)
+        return min(d, len(ring) - d)
+    lick = FM["LICK_OUT"]
+    assert lick != centre
+    assert ring_distance(lick) == max(ring_distance(n) for n in ring)
+
+
+def test_front_module_5v_is_fused_and_reaches_only_the_connector(nl, refs):
+    """R41: +5V -> MF-MSMF014 -> FM_5V -> the connector's pin, nothing else on that side.
+    Hold >= 2 x the front module's load at the carrier's 40 C; trip <= the M12's 2 A."""
+    f, j = refs["FM_FUSE"], refs["FRONT"]
+    assert nl.comps[f] == ("MF-MSMF014", "Device:Polyfuse")
+    assert {nl.net_of(f, "1"), nl.net_of(f, "2")} == {"+5V", "FM_5V"}
+    assert {r for r, _ in nl.nets["FM_5V"]} == {f, j}
+    assert (j, FM["LICK_5V"]) in nl.nets["FM_5V"]
+    assert not any(r == j for r, _ in nl.nets["+5V"])
+    fuse, bb = P["mf_msmf014"], P["adafruit_breakbeam"]
+    load_a = (bb["emitter_ma_5v"] + bb["receiver_ma_5v_assumed"]) / 1e3
+    assert load_a == pytest.approx(D["fm_5v_load_ma"] / 1e3)
+    assert D["carrier_ambient_max_c"] <= 40.0
+    assert fuse["ihold_a_40c"] >= 2 * load_a
+    assert fuse["itrip_a_23c"] <= P["phoenix_1556854"]["rated_a_40c"]
+    assert fuse["itrip_a_23c"] <= P["phoenix_1407285"]["rated_a"]
+    assert fuse["vmax_v"] >= 5.5
+    assert load_a * fuse["r1max_ohm"] < 0.5                  # the sensor still sees > 4.5 V
 
 
 def test_every_front_module_conductor_is_at_most_12v(nl, refs):
     """Spec s5.2: nothing above 12 V in the front module. Every pin's net is one whose
     highest level is known from this design, and none is +12V. PD_K and PD_BIAS sit at the
-    TIA's inputs (<= +3V3), LICK_RAW is pulled to +3V3, and +5V is the Pi's 5 V."""
+    TIA's inputs (<= +3V3), LICK_RAW is pulled to +3V3, and FM_5V is the Pi's 5 V, fused."""
     j = refs["FRONT"]
-    level = {"GND": 0.0, "+5V": 5.0, "PD_K": 3.3, "PD_BIAS": 3.3, "LICK_RAW": 3.3}
+    level = {"GND": 0.0, "FM_5V": 5.0, "PD_K": 3.3, "PD_BIAS": 3.3, "LICK_RAW": 3.3}
     nets = {nl.net_of(j, str(p)) for p in range(1, 9)}
     assert "+12V" not in nets
     for net in nets:
@@ -118,7 +160,7 @@ def test_every_front_module_conductor_is_at_most_12v(nl, refs):
     for net in ("PD_BIAS", "LICK_RAW", "PD_K"):
         for r, _ in nl.nets[net]:
             if nl.comps[r][1] in ("Device:R", "Device:C"):
-                assert other_end(nl, r, net) not in ("+5V", "+12V"), (net, r)
+                assert other_end(nl, r, net) not in ("+5V", "FM_5V", "+12V"), (net, r)
 
 
 def test_front_module_connector_footprint_is_the_wire_to_board_header(refs):

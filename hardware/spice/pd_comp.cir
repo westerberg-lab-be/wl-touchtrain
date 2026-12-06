@@ -16,7 +16,15 @@
 * a backlight's PWM, an ASSUMPTION (the panel's is unknown).
 * THE PHOTOCURRENT `iph` IS AN ASSUMPTION: see tests/test_spice_pd.py and part-selection s16.
 *
-* THE CABLE: `ccable` from PD_K to ground. Not chosen: an ASSUMPTION.
+* THE CABLE: `ccable` from PD_K to ground (shield and quiet cores).
+*
+* THE LICK EDGE (ruling R40). LICK_RAW shares the front-module cable (Phoenix 1407285, M12
+* A-coded 8-core shielded, 80 pF/m core-core, phoenix_1407285.c_core_core_pf_per_m). The
+* cores' order around the cable's filler is not given, so LICK_RAW is taken to neighbour
+* PD_K (`cck`) and PD_BIAS (`ccb`), each 80 pF/m x the run. LICK_RAW swings `ldv` (pulled to
+* +3V3, open collector to 0 V) with edges of `ledge`: it falls at `tlf` (the beam event, set
+* by the sensor's transistor at the far end) and rises at `tlr`. The defaults put both
+* edges after tstop with no coupling, so the other cases are unaffected.
 *
 * PD_BIAS: +3V3 -> rb1 -> PD_BIAS -> rb2 -> GND, cb to GND. 0.388 V. It is the TIA's IN+
 * and the photodiode's anode, so the diode sits at zero bias, and when the TIA saturates
@@ -40,7 +48,7 @@
 .param iph=2e-06
 .param vth=0.634
 .param rf=200000
-.param cf=3.3e-11
+.param cf=3.3e-09
 .param rin=10000
 .param rh=220000
 .param rb1=7500
@@ -65,6 +73,12 @@
 .param fripple=5000.0
 .param tstop=0.006
 .param tmax=1e-06
+.param cck=0
+.param ccb=0
+.param ldv=3.3
+.param ledge=1e-07
+.param tlf=1
+.param tlr=2
 
 .param te={max(tramp,tr)}
 .param toff={ton+te+twhite}
@@ -86,6 +100,11 @@ DPD BIAS K DBPW
 CDPD BIAS K {cd}
 CCABLE K 0 {ccable}
 .model DBPW D(IS={isat} N=1 RS=10)
+
+* -- LICK_RAW, coupled into PD_K and PD_BIAS through the cable -------------------------
+BLCK LCK 0 V = {ldv}*(1 - min(max((time-{tlf})/{ledge},0),1) + min(max((time-{tlr})/{ledge},0),1))
+CCK LCK K {cck+1e-18}
+CCB LCK BIAS {ccb+1e-18}
 
 * -- OPA376: IN+ = BIAS, IN- = K, OUT = TIA ----------------------------------------------
 CCMP BIAS 0 {ccm}

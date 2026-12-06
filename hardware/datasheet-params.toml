@@ -478,6 +478,7 @@ url = "https://www.adafruit.com/product/2168"
 supply_min_v = 3.3
 supply_max_v = 5.5
 emitter_ma_5v = 20.0
+receiver_ma_5v_assumed = 20.0     # ASSUMPTION: not listed on the Adafruit page; taken equal to the emitter (R41 load)
 receiver_sink_max_ma = 100.0
 pullup_suggested_kohm = 10.0
 response_max_ms = 2.0
@@ -521,6 +522,58 @@ coding = "A"
 ip = "IP67"
 feeds = ["Task 11 sensors (<= 12 V rule)"]
 note = "Panel feed-through with solder pins, not PCB mount; shield path not stated"
+
+[phoenix_1407285]
+part = "Phoenix Contact 1407285, SAC-8P-M12MS/2,0-28X/M12FS SH OD: M12 A-coded 8-pos male to female, shielded, 2 m (the front-module cable, Task 11 fix round 1, ruling R40)"
+document = "Phoenix Contact product data sheet (German), 1407285"
+revised = "2025-10-27"
+retrieved = "2026-12-06"
+url = "https://www.phoenixcontact.com/de/produkte/1407285 (copy fetched from docs.rs-online.com/8db6/A700000014810333.pdf; phoenixcontact.com refused automated download)"
+sha256 = "5ba0c1abca0e02bca62efee2921d3f717c8701789b4e3c3b7c963698ea1b4469"
+length_m = 2.0                   # p.3 Leitungslaenge
+c_core_core_pf_per_m = 80.0      # p.3 "Betriebskapazitaet ca. 80 pF (Ader-Ader)"; printed without a length unit, read as per metre (the conservative reading for a 2 m cable)
+c_core_shield_pf_per_m = 125.0   # p.3 "ca. 125 pF (Ader-Schirm)"
+cores = 8                        # p.3 8x 0,25 mm2, 32x 0,10 mm
+core_colours = ["white", "brown", "green", "yellow", "grey", "pink", "blue", "red"]  # p.3 Einzelader, Farbe (pin 1-8 order)
+stranding = "8 cores around a filler (p.3 Gesamtverseilung); the cores' order around the ring is NOT given, so any core may neighbour any other"
+shield_coverage_pct = 85.0
+face_ring = [1, 2, 3, 4, 5, 6, 7]  # p.6 Polbild: pins 1-7 on a circle in this order, pin 8 at the centre
+face_centre = 8
+rated_v = 30.0                   # p.2 Nennspannung UN 30 V AC
+rated_a = 2.0                    # p.2 Nennstrom IN
+feeds = ["Task 11 sensors: lick-to-photodiode coupling (pd_comp.cir)"]
+
+[mf_msmf014]
+part = "Bourns MF-MSMF014, PTC resettable fuse, 1812, front-module +5V (ruling R41)"
+document = "Bourns MF-MSMF Series datasheet, Rev. BE"   # same document and hash as [mf_msmf050_24x]
+revised = "09/26"
+retrieved = "2026-12-06"
+url = "https://www.bourns.com/docs/Product-Datasheets/mf-msmf.pdf"
+sha256 = "50d80228581842471d563e28ba0f1b67ab095ee95dfac4079f4a49f7f7bbf3c8"
+vmax_v = 60.0                    # Electrical Characteristics, MF-MSMF014
+imax_a = 40.0
+ihold_a_23c = 0.14
+itrip_a_23c = 0.34
+r1max_ohm = 6.5
+ihold_a_40c = 0.12               # Thermal Derating Table
+feeds = ["Task 11 sensors (front-module +5V)"]
+
+[cdsod323_t08lc]
+part = "Bourns CDSOD323-T08LC, bidirectional TVS, SOD-323, mass-module BNC (ruling R42)"
+document = "Bourns CDSOD323-TxxLC TVS Diode Series data sheet"   # same document and hash as [cdsod323_t08l]
+revised = "REV. 04/25/23"
+retrieved = "2026-12-06"
+url = "https://www.bourns.com/docs/Product-Datasheets/CDSOD323-TxxLC.pdf"
+sha256 = "6d0c7007c5fa91b1e226652b743f35fd69b49e412e5deb11a49203fcb408ee30"
+vwm_v = 8.0                      # p.1 Electrical Characteristics, T08LC; note 2: both directions for C parts
+vbr_min_v_1ma = 8.5
+vc_max_v_1a = 13.4               # Maximum Clamping Voltage @ IP = 1 A
+vc_typ_v_15a = 18.3              # Typical Clamping Voltage @ 8/20 us @ IPP 15 A
+id_max_ua_vwm = 2.0
+esd_contact_min_kv = 8.0         # IEC 61000-4-2 contact, min
+ppp_w_8_20us = 350.0
+bidirectional = true             # note 1: suffix C = bidirectional
+feeds = ["Task 11 scales (ch1 BNC), ch1_esd.cir"]
 
 [usb4105]
 part = "GCT USB4105-GF-A, USB 2.0 Type-C receptacle"
@@ -618,6 +671,8 @@ ch1_divider_bottom_kohm = 22.1     # s4.1, 0.1 % [call]
 ch1_series_ohm = 100.0             # s4.1 (plan Task 11)
 ch1_divider_ratio_nominal = 4.98   # s4.1: with ADS131M02 Zin 330 kOhm (Eq. 4); 5.01 with 300 kOhm; measured per board
 ch1_input_kohm = 103.0             # s4.1: 82.5 + (22.1 || 330)
+ch1_protect_min_v = -7.97          # R42: BNC volts that keep AIN1P >= AGND - 1.6 V (SBAS853A s6.1): -1.6 x 4.98
+ch1_protect_max_v = 17.7           # R42: BNC volts that keep AIN1P <= AVDD + 0.3 V at AVDD 3.25 V (ap2112k_3v3 -1.5 %): 3.55 x 4.98
 loadcell_excitation_v = 3.3        # s3: = ADS1220 AVDD, ratiometric
 loadcell_excitation_ma = 8.0       # s3: 3.3 V / 415 Ohm
 dose_loop_ohm = 3800.0             # s5: our 100 + wl-juicer's 100 + 3600
@@ -656,9 +711,9 @@ dose_r_tol_pct = 1.0               # R37: resistor tolerance in the bounded dose
 dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. ASSUMED for the Pi 5 +5V (no Raspberry Pi minimum found); bench row in firmware/README.md
 carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambient 25 +- 15 C (wl-juicer spec s6.4's lab figure)
 # Task 11, sensors sheet (part-selection s16). [call] unless a source is named.
-front_module_pins = { PD_K = 1, PD_A = 2, LICK_5V = 3, LICK_GND = 4, LICK_OUT = 5 }  # s11's allocation [call]; pins 6-8 spare, unconnected
+front_module_pins = { PD_K = 1, PD_A = 2, LICK_5V = 3, LICK_OUT = 5, LICK_GND = 7, GUARD_GND = 8 }  # R40 [call]: PD_K's face neighbours (2, 7, 8) are PD_BIAS and GND; LICK_RAW on 5, opposite; 4 and 6 spare
 pd_rf_kohm = 200.0                 # s16 [call]: 2 uA (the assumed weakest white) -> 0.40 V above the bias
-pd_cf_pf = 33.0                    # s16 [call]: >= 2 x the 45-degree minimum (12.6 pF) with the assumed 1 nF cable; 24 kHz with Rf
+pd_cf_pf = 3300.0                  # R40 [call]: lick-edge immunity, 3.3 V x 160 pF / 3.3 nF = 0.16 V at PD_TIA; tau = Rf Cf = 0.66 ms (was 33 pF)
 pd_bias_top_kohm = 7.5             # s16 [call]: PD_BIAS = 3.3 x 1/8.5 = 0.388 V, above Vo 0.35 V - 0.1 V
 pd_bias_bottom_kohm = 1.0
 pd_bias_cap_uf = 1.0               # s16 [call]
@@ -670,10 +725,16 @@ pd_vth_bottom_kohm = 3.3
 pd_vth_cap_nf = 100.0              # s16 [call]: holds the threshold quiet
 pd_iph_white_min_ua = 2.0          # s16 ASSUMPTION (no screen luminance or window was opened): full-white photocurrent, weakest
 pd_iph_white_max_ua = 50.0         # s16 ASSUMPTION: strongest (BPW34 75 uA/klx illuminant A, ~650 lx from a 250 cd/m2 panel)
-pd_cable_pf_nom = 200.0            # s16 ASSUMPTION: front-module cable capacitance at the TIA input (cable not chosen)
-pd_cable_pf_max = 1000.0           # s16 ASSUMPTION: the longest cable the TIA is checked against
+pd_cable_pf_nom = 570.0            # R40: PD_K to everything on the 2 m 1407285, (125 + 2 x 80) pF/m x 2 m
+pd_cable_pf_max = 1000.0           # the TIA's stability bound: covers 1407285 up to 3.5 m
+fm_cable_len_m = 2.0               # R40 ASSUMPTION: the front-module cable run (spec s5.2 puts both units on one cart; no length given); the cited 1407285 is 2 m
+fm_cable_len_check_m = 3.0         # R40: also simulated, reported for margin
+lick_dv_v = 3.3                    # LICK_RAW swing: pulled to +3V3, open collector to ~0 V
+lick_edge_ns = 100.0               # R40 ASSUMPTION: the open collector's edge at the sensor end (any edge << Rf Cf couples the full charge)
+fm_5v_load_ma = 40.0               # R41: lick emitter 20 mA (adafruit_breakbeam.emitter_ma_5v) + receiver 20 mA ASSUMED; the photodiode draws nothing from +5V (PD_BIAS is from +3V3)
 pd_ripple_frac = 0.05              # s16 ASSUMPTION: backlight PWM ripple on the photocurrent, +-5 % (panel unknown)
-pd_ripple_hz = 5000.0              # s16 ASSUMPTION: its frequency (below the TIA corner, so not filtered)
+pd_ripple_hz = 5000.0              # s16 ASSUMPTION: its frequency
+pd_ripple_hz_low = 1000.0          # R40 ASSUMPTION: a slower PWM, which the 0.66 ms TIA passes (about x0.23): the case that chatters without hysteresis
 lick_series_ohm = 100.0            # s9.1, spec s6.3: 100 Ohm -> BAT54S -> buffer
 # Task 11, scales sheet (part-selection s16).
 loadcell_pins = { EXC_P = 1, EXC_N = 2, SIG_P = 3, SIG_N = 4, SHIELD = 5 }  # [call]; Tedea 1004 green, black, red, white, spiral shield (tedea_1004.wiring)
