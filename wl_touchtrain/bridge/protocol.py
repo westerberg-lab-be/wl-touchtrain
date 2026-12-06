@@ -10,7 +10,9 @@ final xor) over ver..payload.
 
 decode() never raises on bad input: it returns a DecodeError. Checks run in a
 fixed order (cobs, short, crc, bad_version, unknown_type, bad_length,
-bad_arg), and nothing past the CRC is trusted until the CRC has passed.
+bad_arg), and nothing past the CRC is trusted until the CRC has passed. An
+error found after the CRC passed carries the header's seq and type, so the
+MCU can Nack that frame by its seq (interface note §3).
 """
 
 from __future__ import annotations
@@ -111,8 +113,13 @@ DECODE_ERROR_KINDS = ("cobs", "crc", "short", "bad_version", "unknown_type",
 
 @dataclass(frozen=True)
 class DecodeError:
+    """Why a frame did not decode. `seq` and `type` are the header's, set
+    only when the CRC passed (bad_version and later); None before that,
+    because a header that failed its CRC cannot be trusted."""
     kind: str
     detail: str = ""
+    seq: int | None = None
+    type: int | None = None
 
 
 T_HELLO, T_SESSION, T_HEARTBEAT, T_CODE, T_DOSE = 0x01, 0x02, 0x03, 0x04, 0x05
@@ -292,14 +299,17 @@ def decode_frame(frame: bytes) -> tuple[int, Msg] | DecodeError:
         return DecodeError("crc")
     ver, typ, seq = _HEADER.unpack_from(body)
     if ver != PROTOCOL_VERSION:
-        return DecodeError("bad_version", f"version {ver}")
+        return DecodeError("bad_version", f"version {ver}", seq, typ)
     entry = _TABLE.get(typ)
     if entry is None:
-        return DecodeError("unknown_type", f"type {typ:#04x}")
+        return DecodeError("unknown_type", f"type {typ:#04x}", seq, typ)
     layout, build = entry
     payload = body[_HEADER.size:]
     if len(payload) != layout.size:
         return DecodeError(
-            "bad_length", f"type {typ:#04x}: {len(payload)} bytes, want {layout.size}")
+            "bad_length", f"type {typ:#04x}: {len(payload)} bytes, want {layout.size}",
+            seq, typ)
     msg = build(layout.unpack(payload))
-    return msg if isinstance(msg, DecodeError) else (seq, msg)
+    if isinstance(msg, DecodeError):
+        return DecodeError(msg.kind, msg.detail, seq, typ)
+    return seq, msg

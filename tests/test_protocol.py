@@ -151,3 +151,28 @@ def test_decode_frame_errors_match_decode():
         assert isinstance(d, DecodeError) and d == decode(f)
         kinds.add(d.kind)
     assert kinds >= {"cobs", "short", "crc", "bad_version", "unknown_type", "bad_length", "bad_arg"}
+
+
+# --- Ruling R10: the header seq and type of a frame that passed its CRC -------
+
+def test_post_crc_errors_carry_the_frame_seq_and_type():
+    cases = [
+        (raw_frame(2, 0x05, 7, b"\x01"), "bad_version", 7, 0x05),
+        (raw_frame(1, 0x7E, 8, b""), "unknown_type", 8, 0x7E),
+        (raw_frame(1, 0x05, 9, b""), "bad_length", 9, 0x05),
+        (raw_frame(1, 0x05, 10, b"\x00"), "bad_arg", 10, 0x05),
+        (raw_frame(1, 0x02, 0xFFFF, b"\x02"), "bad_arg", 0xFFFF, 0x02),
+    ]
+    for frame, kind, seq, typ in cases:
+        d = decode_frame(frame)
+        assert (d.kind, d.seq, d.type) == (kind, seq, typ)
+        assert decode(frame) == d
+
+
+def test_errors_before_the_crc_passes_carry_no_seq_or_type():
+    crc_bad = bytearray(encode(Dose(1), seq=3)); crc_bad[3] ^= 0x01
+    for frame in (b"\x00", b"\x02\x01\x00", b"\x05\x01\x00", encode(Hello(), 0)[:-1],
+                  bytes(crc_bad)):
+        d = decode_frame(frame)
+        assert d.kind in ("cobs", "short", "crc")
+        assert d.seq is None and d.type is None
