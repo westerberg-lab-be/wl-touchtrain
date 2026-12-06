@@ -1012,6 +1012,14 @@ ambient ≤ 40 °C, assumed) is taken out. wl-juicer's interior is at 66 °C.
 The interpolated column leaves 26 µA of the 44 µA budget unused, so TVS2 could leak up to
 about 28 µA at 66 °C before the node falls to 2.74 V. **On the unscaled rows the HIGH is not
 proven.** No pull-up satisfies both: that case needs ≤ 5.7 kΩ, and the × 0.25 floor is 8.24 kΩ.
-This is reported, not redesigned (R38(c)); wl-juicer's own D3 and TVS2 choices and a measured
-ICEO at temperature would settle it.
+**Ruling R39.** The design case is the guaranteed leakage rows scaled to 66 °C along each
+vendor's own reference curve (Toshiba p.6, Nexperia Fig 2 × 1.25): 2.99 V. The unscaled 85 °C
+rows, taken at 66 °C beside the × 0.25 ageing floor, are reported and not designed to, because
+that stack combines worst cases that no source gives at this temperature. A lost released HIGH
+is not silent: no witness pulse arrives, so acknowledged-but-unwitnessed doses reach the 15
+that ruling R12 lets wl-xcon hold (`docs/wl-xcon-interface-note.md` §4; the same 15 as
+`DOSE_QUEUE` in `wl_touchtrain/bridge/policy.py`), dosing stops, and the recorder log shows
+`Ack`s without witnesses. Each board is checked at commissioning (`firmware/README.md`, bench
+row 11: LOW ≤ 0.89 V and released HIGH ≥ 2.74 V at our pin). If one fails, the fallback is a
+receiver with a lower guaranteed VIH, at plan Task 13.
 

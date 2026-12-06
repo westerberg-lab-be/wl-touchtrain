@@ -251,3 +251,10 @@ These paths run only on hardware and are not tested here. Each needs a row in
     wl-juicer's 0.5 mA) uses the buffer's VOH 3.8 V row, which holds only at VCC ≥ 4.5 V, and no
     Raspberry Pi document found states a minimum for the Pi 5's +5V
     (`design.dose_vcc_min_v`; `hardware/part-selection.md` §5).
+11. **Witness levels at our pin, per board, at commissioning (ruling R39).** With wl-juicer
+    connected and powered, measure `WITNESS_IN` (the SN74LVC1G17's input, after our 100 Ω) in
+    both states: wl-juicer sinking (armed, idle) and released (during a dose). Pass: the LOW is
+    ≤ VT− min **0.89 V** (`sn74lvc1g17.vt_neg_min_v_3v`) and the released HIGH is ≥ VT+ max
+    **2.74 V** (`sn74lvc1g17.vt_pos_max_v_4v5`). The design predicts 0.365–0.425 V and 2.99 V at
+    66 °C (`hardware/part-selection.md` §7, §15.4). If the HIGH fails, the fallback is a receiver
+    with a lower guaranteed VIH, decided at plan Task 13. No circuit change before then.

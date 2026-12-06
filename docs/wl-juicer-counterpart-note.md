@@ -147,6 +147,15 @@ Our derived floor binds, and our 10 kΩ clears it**
   in all at 66 °C. If you hold a guaranteed hot leakage for U9, D3 or TVS2, or can measure them
   at the hot soak, that would settle it.
 
+**How we treat that (our ruling R39).** We design to the guaranteed rows scaled to 66 °C along
+each vendor's own reference curve (2.99 V), and only report the unscaled 85 °C stack, because it
+combines worst cases that no source gives at this temperature. A lost released HIGH would not be
+silent: no witness arrives, the Acked-but-unwitnessed doses reach the 15 our interface note §4
+lets wl-xcon hold (ruling R12, the same 15 as the bridge's `DOSE_QUEUE`), dosing stops, and the
+recorder log shows Acks with no witnesses. Each carrier is measured at commissioning with your
+box connected: LOW ≤ 0.89 V and released HIGH ≥ 2.74 V at our pin. If one fails, our fallback is
+a receiver with a lower guaranteed VIH; nothing changes on your side.
+
 ## 4. Your TVSs
 
 Both of your lines carry a Bourns **CDSOD323-T08L** to their own shell (ruling R-L62): VWM
