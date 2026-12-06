@@ -10,18 +10,26 @@ THE WALK (check_carrier_netlist.reachable), adapted from wl-juicer's tests/test_
     between any two of its pins. Two parts are split into galvanic groups instead, because
     their symbols type every pin passive and would otherwise lie: the TLP291 (LED side
     1-2, transistor side 3-4: no path between them) and the AO3400A (drain-source is a
-    channel, crossed; the gate is not).
-  * mode "passive": an IC is never crossed. That is "a copper-and-passives path", the
-    question for rails, isolation and the dose BNC.
+    channel, crossed in both modes).
+  * mode "passive": an IC is never crossed, nor a gate. That is "a copper-and-passives
+    path", the question for rails, isolation and the dose BNC.
   * mode "signal": an IC is crossed from an input pin to the output pins of the same unit
-    (wl-juicer's model), never input to input, never output back to input. That is "can a
-    pin's level propagate there", the question for "no path bypasses the buffer".
+    (wl-juicer's model), and also to the passive pins of that unit, which is how a gate
+    steers a channel (Task 12 fix round 1: a FET with its gate on an MCU net and its channel
+    onto the dose BNC got past the walk before). Never input to input, never output back
+    to input. That is "can a pin's level propagate there", the question for "no path
+    bypasses the buffer".
+  * The walk has blind spots no walk can close: a part it does not know how to cross, an
+    input it is not seeded from. So every net the contract is about also has its exact
+    membership pinned by role (check_carrier_netlist.net_roles: lib:part, value, pin), and
+    an extra part on such a net fails that test whatever the walk makes of it.
   * Rails are cuts: every part on the board shares them, so a walk that crossed them would
     reach everything and prove nothing. Each test names its own cuts, and never cuts the
     net whose reach it is asking about.
 """
 import dataclasses
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -32,6 +40,7 @@ sys.path.insert(0, str(REPO / "hardware" / "gen"))
 sys.path.insert(0, str(REPO / "tests"))
 
 import check_carrier_netlist as chk  # noqa: E402
+import gen_carrier_pi_mcu  # noqa: E402
 from carrier_netlist import export_netlist, netlist  # noqa: E402
 from carrier_sheet import SHEETS, label_names  # noqa: E402
 
@@ -63,13 +72,38 @@ def mcu_nets(nl, mcu):
 
 # --- the committed netlist is the schematic's ---------------------------------------
 
+# The KiCad that exported the committed netlist. A KiCad upgrade changes this line of
+# carrier.net; this constant makes that a deliberate edit, not a silent one (ruling R48).
+TOOL = "Eeschema 10.0.5"
+
+
 def test_committed_carrier_net_is_fresh(tmp_path):
     """hardware/carrier/carrier.net is what Task 13 reads. Exported fresh from the
-    schematic here and compared, so a schematic change without a re-export fails."""
-    fresh = export_netlist(tmp_path / "carrier.net")
-    assert COMMITTED_NET.is_file(), "run: kicad-cli sch export netlist ... -o carrier.net"
-    assert chk.normalised_netlist(COMMITTED_NET.read_text()) == \
-        chk.normalised_netlist(fresh.read_text()), "carrier.net is stale: re-export it"
+    schematic here, normalised the way check_carrier_netlist.main() writes it (no export
+    date; the source path relative to the repository), and compared byte for byte, so a
+    schematic change without a re-export fails."""
+    fresh = export_netlist(tmp_path / "carrier.net").read_text()
+    assert COMMITTED_NET.is_file(), "run: python3 hardware/gen/check_carrier_netlist.py"
+    assert COMMITTED_NET.read_text() == chk.normalised_netlist(fresh), (
+        "carrier.net is stale: run python3 hardware/gen/check_carrier_netlist.py")
+
+
+def test_committed_carrier_net_names_its_kicad_and_no_local_path():
+    text = COMMITTED_NET.read_text()
+    assert re.findall(r'^\t\t\(tool "([^"]*)"\)$', text, re.M) == [TOOL], (
+        "KiCad changed: re-export, review the diff, then update TOOL")
+    assert '(source "hardware/carrier/carrier.kicad_sch")' in text
+    assert "(date " not in text.split("(sheet", 1)[0]
+    # R48: no tracked file names a local checkout (a macOS or Linux home, a Windows profile).
+    home = re.compile(r"/(Users|home)/[A-Za-z]|[A-Z]:\\(Users|Documents and Settings)\\")
+    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True,
+                             check=True).stdout.decode().split("\0")
+    for name in filter(None, tracked):
+        try:
+            text = (REPO / name).read_text()
+        except (UnicodeDecodeError, FileNotFoundError, IsADirectoryError):
+            continue                                     # binary, or deleted in the tree
+        assert not home.search(text), name
 
 
 # --- the dose path ------------------------------------------------------------------
@@ -121,6 +155,34 @@ def test_the_only_route_to_dose_bnc_is_the_buffers_y_and_the_100_ohm(nl, dose):
     assert nl.net_of(buf, pins["Y"]) == "DOSE_5V"
 
 
+# The dose path's two nets, every node by role. Any part added to either (a FET channel, a
+# resistor from another sheet, a test point) fails here whatever the walk makes of it.
+DOSE_NETS = {
+    "DOSE_5V": [("74xGxx:74AHCT1G126", "SN74AHCT1G126DBVR", "4"),        # Y
+                ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2"),            # RWD_CMD tap, A
+                ("Device:R", "100", "*")],
+    "DOSE_BNC": [("Connector:Conn_Coaxial", "DOSE OUT BNC Amphenol RF 112404", "1"),
+                 ("Device:R", "100", "*"), ("Device:R", "47k", "*")],
+}
+
+
+@pytest.mark.parametrize("net", sorted(DOSE_NETS))
+def test_dose_path_nets_hold_exactly_these_parts(nl, net):
+    assert chk.net_roles(nl, net) == sorted(DOSE_NETS[net])
+
+
+def test_the_walk_refuses_a_fet_gated_from_an_mcu_pin_onto_the_dose_bnc(nl, mcu_nets, dose):
+    """NEGATIVE CONTROL (Task 12 fix round 1): a FET with its gate on LIGHT_A and its
+    channel between +5V and DOSE_BNC drives the BNC without the buffer. The signal walk
+    crosses gate to channel, so it sees it."""
+    buf, _, centre = dose
+    extra = {"Q_INJECTED": {"1": ("LIGHT_A", "input"), "2": ("+5V", "passive"),
+                            "3": (centre, "passive")}}
+    seen, _ = chk.reachable(nl, mcu_nets, cuts=RAILS, mode="signal", exclude={buf},
+                            extra=extra)
+    assert centre in seen
+
+
 def test_the_walk_refuses_a_resistor_from_an_mcu_pin_to_the_dose_bnc(nl, mcu_nets, dose):
     """NEGATIVE CONTROL, committed: put a resistor from an MCU net (LIGHT_A) onto the dose
     BNC and confirm the bypass check sees it."""
@@ -135,10 +197,12 @@ def test_the_walk_refuses_a_resistor_from_an_mcu_pin_to_the_dose_bnc(nl, mcu_net
 
 # --- default-state pulls ------------------------------------------------------------
 
-# net -> (pull-downs to GND, pull-ups to +3V3 or +5V), as sorted value lists. A pull is any
-# resistor from the net, or from a net joined to it by a series resistor of <= 100 Ohm (the
-# 33 Ohm code-bus resistors, the 100 Ohm light-gate resistors), to a rail: the union across
-# all five sheets, so a pull added on another sheet is an opposing pull here.
+# net -> (pull-downs to GND, pull-ups to a net that is HIGH at power-up: +3V3, +5V, FM_5V,
+# VBUS_HOST), as sorted value lists. A pull is any resistor from the net, or from a net joined
+# to it by a series resistor of <= 100 Ohm (the 33 Ohm code-bus resistors, the 100 Ohm
+# light-gate resistors), to one of those: the union across all five sheets, so a pull added
+# on another sheet is an opposing pull here. A pull behind a larger resistor (net -> 1k ->
+# x -> 4.7k -> +3V3) is not a "pull" to pulls(); PULLED_NODES below catches it.
 PULLS = {
     "STROBE": (["10k"], []),            # ruling R30, at the Pi side of the 33 Ohm
     "DOSE_OE": (["10k"], []),           # ruling R19
@@ -149,8 +213,66 @@ PULLS = {
     "LIGHT_R_GATE": (["10k"], []),
     "LIGHT_G_GATE": (["10k"], []),
     "LIGHT_A_GATE": (["10k"], []),
-    "VBUS_SENSE": (["68k"], []),        # the divider's bottom; its top is to VBUS_HOST
+    "VBUS_SENSE": (["68k"], ["47k"]),   # the divider: 68k to GND, 47k to VBUS_HOST
 }
+
+_MCU_PAD = {int(g): p for g, p in chk.PARAMS["pga2350"]["gpio_pads"].items()}
+_GPIO = {net: g for g, net in gen_carrier_pi_mcu.MCU_GPIO_NETS.items()}
+
+
+def _mcu(net):
+    return ("wl-touchtrain:PGA2350", "PGA2350", _MCU_PAD[_GPIO[net]])
+
+
+_PI = ("Connector:Raspberry_Pi_4", "RPi5_GPIO_2x20")
+_GATE = ("wl-touchtrain:AO3400A", "AO3400A", str(chk.PARAMS["ao3400a"]["pins"]["G"]))
+_R = lambda v: ("Device:R", v, "*")  # noqa: E731
+
+# Every net of each pulled DC node, every node by role (Task 12 fix round 1). An added
+# resistor of any value, a part on another sheet, or a pull hidden behind a series resistor
+# changes one of these lists.
+PULLED_NODES = {
+    "STROBE": {"STROBE": [(*_PI, str(chk.PARAMS["rpi_header"]["gpio_pins"]["16"])),
+                          _R("10k"), _R("33")],
+               "STROBE_MCU": [_R("33"), _mcu("STROBE")]},
+    "DOSE_OE": {"DOSE_OE": [("74xGxx:74AHCT1G126", "SN74AHCT1G126DBVR", "1"), _R("10k"),
+                            _mcu("DOSE_OE")]},
+    "DOSE_MCU": {"DOSE_MCU": [("74xGxx:74AHCT1G126", "SN74AHCT1G126DBVR", "2"), _R("10k"),
+                              _mcu("DOSE_MCU")]},
+    "ADC_SYNC_RST_N": {"ADC_SYNC_RST_N": [_R("10k"),
+                                          ("wl-touchtrain:ADS131M02", "ADS131M02IPWR", "11"),
+                                          _mcu("ADC_SYNC_RST_N")]},
+    "ADC_CS_N": {"ADC_CS_N": [_R("4.7k"), ("wl-touchtrain:ADS131M02", "ADS131M02IPWR", "12"),
+                              _mcu("ADC_CS_N")]},
+    "LC_CS_N": {"LC_CS_N": [_R("4.7k"), ("wl-touchtrain:ADS1220", "ADS1220IPWR", "2"),
+                            _mcu("LC_CS_N")]},
+    **{f"LIGHT_{c}_GATE": {f"LIGHT_{c}_GATE": [_R("100"), _R("10k"), _GATE],
+                           f"LIGHT_{c}": [_R("100"), _mcu(f"LIGHT_{c}")]} for c in "RGA"},
+    "VBUS_SENSE": {"VBUS_SENSE": [_R("47k"), _R("68k"), _mcu("VBUS_SENSE")]},
+}
+assert set(PULLED_NODES) == set(PULLS)
+
+
+@pytest.mark.parametrize("net", sorted(PULLED_NODES))
+def test_each_pulled_node_holds_exactly_these_parts(nl, net):
+    want = PULLED_NODES[net]
+    assert chk.dc_node(nl, net) == set(want)
+    for n, roles in want.items():
+        assert chk.net_roles(nl, n) == sorted(roles), n
+
+
+def test_a_pull_behind_a_1k_is_caught_by_the_membership_check(nl):
+    """NEGATIVE CONTROL (Task 12 fix round 1): STROBE -> 1k -> X -> 4.7k -> +3V3 holds STROBE
+    near 2.1 V. pulls() does not count it (it is behind more than 100 Ohm); the exact
+    membership of STROBE does."""
+    nets = dict(nl.nets)
+    nets["STROBE"] = nets["STROBE"] | {("R_A", "1")}
+    nets["X"] = frozenset({("R_A", "2"), ("R_B", "1")})
+    nets["+3V3"] = nets["+3V3"] | {("R_B", "2")}
+    bad = dataclasses.replace(nl, nets=nets, comps={**nl.comps, "R_A": ("1k", "Device:R"),
+                                                    "R_B": ("4.7k", "Device:R")})
+    assert chk.pulls(bad, "STROBE") == chk.pulls(nl, "STROBE")     # invisible to pulls()
+    assert chk.net_roles(bad, "STROBE") != sorted(PULLED_NODES["STROBE"]["STROBE"])
 
 
 @pytest.mark.parametrize("net", sorted(PULLS))
@@ -181,7 +303,8 @@ def test_strobe_pull_down_is_on_the_pi_side_of_its_33_ohm(nl):
 
 
 def test_vbus_sense_is_the_divider_only(nl):
-    """47k from VBUS_HOST, 68k to GND, the MCU pad, and nothing else (ruling R34)."""
+    """47k from VBUS_HOST, 68k to GND, the MCU pad, and nothing else (ruling R34).
+    (PULLED_NODES pins the same membership by role.)"""
     parts = sorted((nl.comps[r][0], nl.comps[r][1]) for r, _ in nl.nets["VBUS_SENSE"])
     assert parts == [("47k", "Device:R"), ("68k", "Device:R"), ("PGA2350", "wl-touchtrain:PGA2350")]
     (top,) = [r for r, _ in nl.nets["VBUS_SENSE"] if nl.comps[r][0] == "47k"]
@@ -269,6 +392,26 @@ def test_every_power_out_on_the_board_is_one_of_those_three(nl):
 
 
 # --- isolation ----------------------------------------------------------------------
+
+# The camera's three LED-side nets, every node by role (Task 12 fix round 1): an IC input
+# with its supply on GND, or anything else added here, breaks the isolation whatever the
+# walk makes of it.
+_TLP_PINS = {k: str(v) for k, v in chk.PARAMS["tlp291"]["pins"].items()}
+_B54 = {k: str(v) for k, v in chk.PARAMS["bat54s"]["pins_sot23_bat54"].items()}
+_CAMJ = ("Connector_Generic:Conn_01x02", "CAMERA EXPOSURE IN (LED only)")
+CAMERA_NETS = {
+    "CAM_IN_P": [(*_CAMJ, "1"), _R("1k 1% 1W")],
+    "CAM_IN_N": [(*_CAMJ, "2"), _R("4.7k"), ("Diode:BAT54W", "BAT54-7-F", _B54["A"]),
+                 ("Isolator:TLP291", "TLP291(GB-TP,SE", _TLP_PINS["CATHODE"])],
+    "CAM_LED_A": [_R("1k 1% 1W"), _R("4.7k"), ("Diode:BAT54W", "BAT54-7-F", _B54["K"]),
+                  ("Isolator:TLP291", "TLP291(GB-TP,SE", _TLP_PINS["ANODE"])],
+}
+
+
+@pytest.mark.parametrize("net", sorted(CAMERA_NETS))
+def test_camera_nets_hold_exactly_these_parts(nl, net):
+    assert chk.net_roles(nl, net) == sorted(CAMERA_NETS[net])
+
 
 def test_camera_connector_has_no_galvanic_path_to_gnd(nl):
     """Rulings R22, R26: the camera input is isolated. Walk from the camera connector's

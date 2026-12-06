@@ -17,8 +17,8 @@ imported, never parsed: gen_carrier_pi_mcu.MCU_GPIO_NETS is built with comprehen
   reachable()       the walk; its device model is in tests/test_netlist.py's docstring.
   pulls(nl, net)    resistors from a net (or a net joined to it by <= 100 Ohm) to a rail.
 
-Run: `python3 hardware/gen/check_carrier_netlist.py` re-exports hardware/carrier/carrier.net
-and prints the two maps. `pytest tests/test_netlist.py tests/test_pin_maps_agree.py` is the
+Run: `python3 hardware/gen/check_carrier_netlist.py` re-exports hardware/carrier/carrier.net,
+normalised (normalised_netlist, ruling R48), and prints the two maps. `pytest tests/test_netlist.py tests/test_pin_maps_agree.py` is the
 check.
 """
 from __future__ import annotations
@@ -205,9 +205,12 @@ def _comp_pins(nl, extra) -> dict[str, list[str]]:
 def reachable(nl, seeds, *, cuts, mode: str, exclude=frozenset(), extra=None,
               groups=None):
     """Nets reachable from `seeds`. mode 'passive': cross only parts whose pins are all
-    passive (split by `groups`, default GROUPS); 'signal': also cross an IC from an input
-    pin to the output pins of the same unit. `cuts` are never entered. `exclude` are parts
-    treated as absent. `extra` adds passive parts {ref: {pin: net}} (negative controls).
+    passive (split by `groups`, default GROUPS); 'signal': also cross any other part from an
+    input (or bidirectional) pin to the output AND passive pins of the same unit. The passive
+    pins are there for gate control: an input steering a channel (a FET's gate, an analogue
+    switch's control) reaches whatever that channel joins. `cuts` are never entered.
+    `exclude` are parts treated as absent. `extra` adds parts {ref: {pin: net}}, every pin
+    passive, or {ref: {pin: (net, pintype)}} (negative controls).
     Returns (seen, trace); trace[net] = (from_net, ref, in_pin, out_pin)."""
     assert mode in ("passive", "signal")
     extra = extra or {}
@@ -217,24 +220,32 @@ def reachable(nl, seeds, *, cuts, mode: str, exclude=frozenset(), extra=None,
     pin_net = {rp: n for n, nodes in nl.nets.items() for rp in nodes}
     lib_of = {r: lp for r, (_, lp) in nl.comps.items()}
     ptype = {rp: base_type(t) for rp, t in nl.pintype.items()}
+    unit_of = dict(nl.unit_of)
     for r, pins in extra.items():
+        unit_of.update({(r, p): "A" for p in pins})
         for p, n in pins.items():
+            n, t = n if isinstance(n, tuple) else (n, "passive")
             net_pins.setdefault(n, []).append((r, p))
             pin_net[(r, p)] = n
-            ptype[(r, p)] = "passive"
+            ptype[(r, p)] = t
+
+    def controlled(ref: str, pin: str, pins: list[str]) -> list[str]:
+        """signal mode: an input pin reaches the outputs and channels of its own unit."""
+        if mode == "passive" or ptype.get((ref, pin)) not in SINK_TYPES:
+            return []
+        unit = unit_of.get((ref, pin))
+        return [p for p in pins if p != pin and unit_of.get((ref, p)) == unit
+                and ptype.get((ref, p)) in DRIVER_TYPES | PASSIVE_TYPES]
 
     def crossings(ref: str, pin: str) -> list[str]:
         pins = [p for p in comp_pins[ref] if (ref, p) in pin_net]
         lp = lib_of.get(ref, "")
         if lp in groups:
-            return [p for grp in groups[lp] if pin in grp for p in grp if p != pin]
+            return ([p for grp in groups[lp] if pin in grp for p in grp if p != pin]
+                    + controlled(ref, pin, pins))
         if all(ptype.get((ref, p), "passive") in PASSIVE_TYPES for p in pins):
             return [p for p in pins if p != pin]
-        if mode == "passive" or ptype.get((ref, pin)) not in SINK_TYPES:
-            return []
-        unit = nl.unit_of.get((ref, pin))
-        return [p for p in pins if p != pin and ptype.get((ref, p)) in DRIVER_TYPES
-                and nl.unit_of.get((ref, p)) == unit]
+        return controlled(ref, pin, pins)
 
     seen = {n for n in seeds if n not in cuts}
     trace: dict[str, tuple[str, str, str, str]] = {}
@@ -273,10 +284,29 @@ def format_path(trace, target) -> str:
         for (src, ref, a, b), dst in zip(hops, dests)])
 
 
+# --- membership by role ---------------------------------------------------------------
+
+_ORIENTLESS = frozenset({"Device:R", "Device:C"})
+
+
+def role(nl, ref: str, pin: str) -> tuple[str, str, str]:
+    """(lib:part, value, pin) for a node; '*' for the pin of a resistor or capacitor, whose
+    two pin numbers depend only on how it was placed. Refdes are left out on purpose: they
+    are assigned by placement order and shift when an earlier sheet gains a part."""
+    value, lp = nl.comps[ref]
+    return (lp, value, "*" if lp in _ORIENTLESS else pin)
+
+
+def net_roles(nl, net: str) -> list[tuple[str, str, str]]:
+    return sorted(role(nl, r, p) for r, p in nl.nets[net])
+
+
 # --- pulls --------------------------------------------------------------------------
 
 PULL_DOWN_RAILS = frozenset({"GND"})
-PULL_UP_RAILS = frozenset({"+3V3", "+5V"})
+# Anything that sits HIGH at power-up: the logic rails, the fused front-module 5 V, and the
+# host's VBUS (present whenever a host is plugged in).
+PULL_UP_RAILS = frozenset({"+3V3", "+5V", "FM_5V", "VBUS_HOST"})
 SERIES_MAX_OHM = 100.0
 
 
@@ -307,7 +337,9 @@ def dc_node(nl, net: str) -> set[str]:
 
 
 def pulls(nl, net: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
-    """([(ref, value)] to GND, [(ref, value)] to +3V3/+5V), over net's DC node."""
+    """([(ref, value)] to GND, [(ref, value)] to a PULL_UP_RAILS net), over net's DC node.
+    A pull behind more than 100 Ohm (net -> 1k -> x -> 4.7k -> +3V3) is not counted here:
+    tests/test_netlist.py pins each pulled node's exact membership (node_roles) for that."""
     down, up = [], []
     for n in sorted(dc_node(nl, net)):
         for r, far in _resistors_on(nl, n):
@@ -321,18 +353,37 @@ def pulls(nl, net: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
 # --- the committed netlist ------------------------------------------------------------
 
 def normalised_netlist(text: str) -> str:
-    """kicad-cli's s-expression netlist without its export timestamp and the absolute path
-    of the schematic it was exported from (the design header's `date` and `source`), the
-    only two lines that differ between two exports of one schematic."""
+    """kicad-cli's s-expression netlist as committed (ruling R48): the design header's export
+    `date` removed, and its `source`, the absolute path of the exporting checkout, made
+    relative to the repository. Those are the only lines that differ between two exports of
+    one schematic from two checkouts. The `tool` line ("Eeschema 10.0.5") is kept, so a
+    KiCad upgrade shows up as a change to the committed file."""
     text = re.sub(r'^\t\t\(date "[^"]*"\)\n', "", text, count=1, flags=re.M)
-    return re.sub(r'^\t\t\(source "[^"]*"\)\n', "", text, count=1, flags=re.M)
+
+    def rel(m: re.Match) -> str:
+        p = Path(m.group(1))
+        if p.is_absolute():
+            p = p.resolve().relative_to(REPO)
+        return f'\t\t(source "{p.as_posix()}")\n'
+    return re.sub(r'^\t\t\(source "([^"]*)"\)\n', rel, text, count=1, flags=re.M)
+
+
+def write_committed_netlist(out: Path = REPO / "hardware" / "carrier" / "carrier.net") -> Path:
+    """Export the root schematic's netlist and write it normalised: hardware/carrier/carrier.net."""
+    import tempfile
+    sys.path.insert(0, str(REPO / "tests"))
+    from carrier_netlist import export_netlist
+    with tempfile.TemporaryDirectory() as d:
+        raw = export_netlist(Path(d) / "carrier.net").read_text()
+    out.write_text(normalised_netlist(raw))
+    return out
 
 
 def main() -> None:
     sys.path.insert(0, str(REPO / "tests"))
-    from carrier_netlist import export_netlist, netlist
+    from carrier_netlist import netlist
 
-    out = export_netlist(REPO / "hardware" / "carrier" / "carrier.net")
+    out = write_committed_netlist()
     print(f"wrote {out}")
     nl = netlist()
     print("Pi  :", dict(sorted(pi_map(nl).items())))

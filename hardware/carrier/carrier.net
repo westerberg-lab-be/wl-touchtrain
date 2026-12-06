@@ -1,8 +1,7 @@
 (export
 	(version "E")
 	(design
-		(source "/Users/jakewesterberg/GitHub/wl-touchtrain/hardware/carrier/carrier.kicad_sch")
-		(date "2026-12-06T23:28:12")
+		(source "hardware/carrier/carrier.kicad_sch")
 		(tool "Eeschema 10.0.5")
 		(sheet
 			(number "1")
