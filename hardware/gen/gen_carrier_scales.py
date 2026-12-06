@@ -34,15 +34,24 @@ ch1, THE MASS MODULE: TI ADS131M02IPWR (SBAS853A), TSSOP-20 (ads131m02.pins_tsso
     AVDD + 0.3 V as well as to +-10 mA, and s8.3.1 says a negative excursion is clamped only
     at the AVDD diode's reverse breakdown, which is not given. With nothing conducting, the
     pin is the BNC over the divider: ratio (82.5k + 100 + 20.7k) / 20.7k = 4.98, where
-    20.7k = 22.1k || (330k + 2k). So the BNC may sit, indefinitely, between
-    -1.6 V x 4.98 = -7.97 V and (3.25 V + 0.3 V) x 4.98 = +17.7 V (AVDD at the AP2112's
-    -1.5 %, ap2112k_3v3.vout_tol_pct); design.ch1_protect_min_v, ch1_protect_max_v.
-    The 0.29 mA a 24 V source would push through 82.5k is under 10 mA, but 24 V is outside
-    that window, so it is NOT a protected case. The intended source is wl-juicer's mass
+    20.7k = 22.1k || (330k + 2k). The pin window alone would allow -1.6 V x 4.98 = -7.97 V
+    to (3.25 V + 0.3 V) x 4.98 = +17.7 V (AVDD at the AP2112's -1.5 %,
+    ap2112k_3v3.vout_tol_pct; design.ch1_protect_min_v, ch1_pin_window_max_v). The BNC's TVS
+    (below) narrows the top: VWM 8 V, VBR 8.5 V min, rated for 8/20 us pulses only, so a
+    source held above 8 V would hold it in breakdown. The sustained window is -7.97 V to
+    +8 V (design.ch1_protect_max_v = cdsod323_t08lc.vwm_v; its -8 V lies just outside the
+    pin's -7.97 V). A 24 V source is outside it: NOT a protected case. The intended source is wl-juicer's mass
     module: battery-powered (its plan, docs/superpowers/plans/2026-09-19-wl-juicer-mass-
     module.md, line 5), -5.0 to +5.0 V at its BNC (Task M7 step 1), with its own series
     resistance, clamps and choke at that BNC (Task M7 step 3); read at wl-juicer 4f3ed4a.
-    A sustained fault outside -7.97 .. +17.7 V is out of scope.
+    A sustained fault outside -7.97 .. +8 V is out of scope.
+  - Carrier off, module on (fix round 2): AVDD near 0 V, +5 V at the BNC forward-biases the
+    AIN1P-to-AVDD diode through ~1.05 V behind ~18.4 kOhm: about 0.45 V and 33 uA, 1/300 of
+    SBAS853A s6.1's +-10 mA continuous input current (ads131m02.input_current_abs_max_ma).
+    Low risk on that current; not a rated condition (the pin is above AVDD + 0.3 V).
+  - The TVS's leakage (<= 2 uA at 8 V, cdsod323_t08lc.id_max_ua_vwm) shunts the BNC, upstream
+    of the divider: the ratio, measured from a stiff source, never sees it. In use the error
+    is I_leak x the module's source resistance: <= 0.2 mV at 100 Ohm (part-selection s16.4).
   - ESD on the panel BNC (R42): Bourns CDSOD323-T08LC, bidirectional, centre to shell
     ([cdsod323_t08lc]): VWM 8 V, so off across the module's +-5 V; IEC 61000-4-2 contact
     +-8 kV (min). The divider alone does not survive a contact discharge: in
@@ -227,7 +236,7 @@ def build() -> tuple[Sheet, dict]:
         "Both DOUTs Hi-Z while CS high (tri_state). Both CS pulled up 4.7k: a resetting MCU selects neither ADC.",
         "ADS131M02 (ch1, mass): DRDY -> MCU GPIO21 + Pi GPIO25. SYNC/RESET 10k to GND (R33). CLKIN from CDC6C 8.192 MHz.",
         "ch1: BNC -> 100R -> 82.5k / 22.1k (0.1 %, ratio ~4.98, measured per board) -> 1k/1k + 10nF C0G -> AIN1. NO clamp at the ADC (s4.1).",
-        "ch1 survives -7.97 .. +17.7 V at the BNC indefinitely (SBAS853A s6.1 / 4.98); outside that is out of scope (R42).",
+        "ch1 sustained: -7.97 V (SBAS853A s6.1 pin window / 4.98) .. +8 V (the TVS's VWM) at the BNC; outside that is out of scope (R42).",
         "ch1 BNC: CDSOD323-T08LC bidirectional TVS to the shell (VWM 8 V): +-8 kV contact keeps the pins within +-0.24 V.",
         "ADS131M02: AVDD, DVDD 1 uF each; CAP 220 nF; ch0 inputs to AGND; pins 7-10 NC.",
         "ADS1220 (ch0, load cell, ratiometric): REFP0 = EXC+ = +3V3, REFN0 = EXC- = GND, AIN1/AIN2 (adc.c LC_REG0 MUX 0011b).",

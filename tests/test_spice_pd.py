@@ -1,8 +1,10 @@
-"""The photodiode chain on the sensors sheet, simulated under ngspice: hardware/spice/pd_comp.cir.
+"""The photodiode chain on the sensors sheet, simulated under ngspice: hardware/spice/pd_comp.cir
+(large signal, in time) and hardware/spice/pd_loop.cir (the TIA's loop gain, small signal).
 
-BPW34 (on the front module) -> OPA376 transimpedance stage -> TLV3201 comparator with external
-hysteresis -> PD_COMP (Pi GPIO20). Every component value is read from datasheet-params.toml
-[design] and passed to the .cir as a .param, so the bench simulates the sheet as generated.
+BPW34 (on the front module) -> its own shielded cable -> OPA376 transimpedance stage -> TLV3201
+comparator with external hysteresis -> PD_COMP (Pi GPIO20). Every component value is read from
+datasheet-params.toml [design] and passed to the .cir as a .param, so the bench simulates the
+sheet as generated.
 
 THE PHOTOCURRENT IS AN ASSUMPTION. The screen (Beetronics 19TS7M, spec D11) has no opened
 luminance figure, the front module's window is not designed, and the BPW34's only
@@ -19,13 +21,19 @@ design.pd_iph_white_min_ua .. pd_iph_white_max_ua (2-50 uA):
 The bench checks the fitted chain at both ends and in the middle. The commissioning row
 (firmware/README.md, bench) sets the trimmer from the measured dark and white levels.
 
-THE LICK EDGE (ruling R40). LICK_RAW shares the front-module cable with PD_K. The cable is
-Phoenix Contact 1407285 (M12 A-coded, 8 cores, shielded, 80 pF/m core-core; [phoenix_1407285]).
-Its cores' order around the filler is not given, so LICK_RAW is taken to neighbour both PD_K
-and PD_BIAS over the whole run (design.fm_cable_len_m, 2 m, an ASSUMPTION; 3 m also run).
-The coupled charge moves PD_TIA by dV Cc / Cf; Cf is sized so that this stays clear of the
-band (design.pd_cf_pf). The cost is the TIA's time constant, Rf Cf = 0.66 ms, which delays
-both PD_COMP edges equally (test_step_latency_is_the_tia_time_constants_and_equal_each_way).
+THE CABLE AND THE LOOP (ruling R44). PD_K and PD_BIAS run on their own Belden 8761 pair
+(foil shield, drain to carrier GND only) through a Neutrik NC3FD-LX-BAG. PD_K's capacitance to
+everything else is the sheet's 150 pF/m conductor-to-other-plus-shield, counted once, over the
+run and the panel pigtail, plus the receptacle's 4 pF. The OPA376 drives its load through its
+150 Ohm open-loop output impedance (SBOS406G s6.7 RO); the load is Cf in series with all of
+PD_K's capacitance. pd_loop.cir breaks the loop behind that resistance and the phase margin is
+asserted >= 45 deg (design.pd_pm_min_deg); a small-signal step at a 5 ns step cap checks the
+same thing in time.
+
+CF. The smallest E12 C0G value above two floors: the loop's (45 deg at the design run) and the
+lick residual's (design.pd_lick_residual_pf, 1 pF, an ASSUMPTION: what couples LICK_RAW into
+PD_K through two separate shielded cables, connectors and the board). 22 pF; Rf Cf = 4.4 us,
+which delays both PD_COMP edges equally by 3-5 us.
 
 Each case writes a copy of the .cir with its .param lines replaced, runs `ngspice -b` in a
 temporary directory, and reads back the waveform written by `wrdata`.
@@ -43,14 +51,16 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 CIR = REPO / "hardware" / "spice" / "pd_comp.cir"
+LOOP_CIR = REPO / "hardware" / "spice" / "pd_loop.cir"
 P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
 D, BPW, OPA, CMP = P["design"], P["bpw34"], P["opa376"], P["tlv3201"]
+CABLE, XLR = P["belden_8761"], P["neutrik_nc3fd_lx_bag"]
 NGSPICE = shutil.which("ngspice") or "/opt/homebrew/bin/ngspice"
 
 pytestmark = pytest.mark.skipif(not Path(NGSPICE).exists(), reason="ngspice not installed")
 
 VCC = 3.3
-TAU = D["pd_rf_kohm"] * 1e3 * D["pd_cf_pf"] * 1e-12        # Rf Cf, 0.66 ms
+TAU = D["pd_rf_kohm"] * 1e3 * D["pd_cf_pf"] * 1e-12        # Rf Cf, 4.4 us
 RF = D["pd_rf_kohm"] * 1e3
 R1 = D["pd_hys_in_kohm"] * 1e3
 R2 = D["pd_hys_fb_kohm"] * 1e3
@@ -60,8 +70,18 @@ SWING = OPA["swing_max_mv_10k"] * 1e-3
 IPH_MIN = D["pd_iph_white_min_ua"] * 1e-6
 IPH_MAX = D["pd_iph_white_max_ua"] * 1e-6
 IPH_MID = math.sqrt(IPH_MIN * IPH_MAX)             # 10 uA: the geometric middle
+RUN = D["pd_cable_len_m"] + D["pd_pigtail_len_m"]  # 2.3 m of 8761, panel pigtail included
+E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2]
+E12_PF = [round(m * 10 ** k, 1) for k in range(0, 3) for m in E12]
 
-# The defaults the .cir is run with: the sheet's values (design.*) and the datasheets'.
+
+def cable_c(length_m: float) -> float:
+    """PD_K to everything else on the 8761: conductor to other conductor + shield, counted
+    once (the other conductor is PD_BIAS, 1 uF to GND; the shield is GND)."""
+    return CABLE["c_cond_other_shield_pf_per_m"] * 1e-12 * length_m
+
+
+# The defaults the benches are run with: the sheet's values (design.*) and the datasheets'.
 SHEET = dict(
     rf=RF, cf=D["pd_cf_pf"] * 1e-12, rin=R1, rh=R2,
     rb1=D["pd_bias_top_kohm"] * 1e3, rb2=D["pd_bias_bottom_kohm"] * 1e3,
@@ -71,9 +91,62 @@ SHEET = dict(
     # Ik 47 uA (Ee 1 mW/cm^2, 950 nm), n = 1. Only matters when the TIA saturates.
     isat=BPW["ik_ua_1mw"] * 1e-6 / math.exp(BPW["vo_mv_1mw"] * 1e-3 / 0.025693),
     gbw=OPA["gbw_mhz"] * 1e6, sr=OPA["sr_v_per_us"] * 1e6,
+    fp2=OPA["excess_pole_mhz_fit"] * 1e6, rout=OPA["ro_ohm_typ"],
     ccm=OPA["cin_cm_pf"] * 1e-12, cdiff=OPA["cin_diff_pf"] * 1e-12,
     swing=SWING, tpd=CMP["tpd_max_ns_5v_20mv"] * 1e-9,
+    ccable=cable_c(RUN), cconn=XLR["c_contacts_max_pf"] * 1e-12,
 )
+LOOP_KEYS = ("rf", "cf", "rout", "cd", "ccable", "cconn", "gbw", "fp2", "ccm", "cdiff",
+             "rin", "rh", "rb1", "rb2", "cb")
+
+
+def _substitute(cir: Path, params: dict) -> str:
+    text = cir.read_text()
+    for name, value in params.items():
+        pat = re.compile(rf"^\.param {name}=\S+", re.M)
+        assert pat.search(text), f"{cir.name} has no .param {name}"
+        text = pat.sub(f".param {name}={value!r}", text)
+    return text
+
+
+def _ngspice(cir: Path, params: dict, out: str) -> list[list[float]]:
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / cir.name).write_text(_substitute(cir, params))
+        res = subprocess.run([NGSPICE, "-b", cir.name], cwd=d, capture_output=True, text=True)
+        data = Path(d) / out
+        assert data.exists(), res.stdout + res.stderr
+        return [list(map(float, ln.split())) for ln in data.read_text().splitlines()
+                if ln.strip()]
+
+
+def run(**params) -> dict:
+    rows = _ngspice(CIR, {**SHEET, **params}, "pd_wave.txt")
+    # wrdata with wr_singlescale: time, then comp, tia, k, hys, env.
+    t = [r[0] for r in rows]
+    cols = {name: [r[i + 1] for r in rows]
+            for i, name in enumerate(("comp", "tia", "k", "hys", "env"))}
+    return {"t": t, **cols}
+
+
+@lru_cache(maxsize=None)
+def _loop(items: tuple) -> tuple[float, float]:
+    """(phase margin in degrees, crossover in Hz) of the TIA loop, from pd_loop.cir."""
+    params = {**{k: SHEET[k] for k in LOOP_KEYS}, **dict(items)}
+    rows = _ngspice(LOOP_CIR, params, "pd_loop.txt")
+    unwrapped = [rows[0][2]]
+    for r in rows[1:]:
+        step = r[2] - unwrapped[-1]
+        step -= 2 * math.pi * round(step / (2 * math.pi))
+        unwrapped.append(unwrapped[-1] + step)
+    assert rows[0][1] > 1, "no loop gain at the bottom of the sweep"
+    for i in range(1, len(rows)):
+        if rows[i - 1][1] >= 1 > rows[i][1]:
+            return 180 + math.degrees(unwrapped[i]), rows[i][0]
+    raise AssertionError("the loop gain never crosses 1")
+
+
+def loop(**params) -> tuple[float, float]:
+    return _loop(tuple(sorted(params.items())))
 
 
 def tia_level(iph: float) -> float:
@@ -91,26 +164,6 @@ def commissioned_vth(iph_white: float) -> float:
 def band(vth: float) -> tuple[float, float]:
     vin1 = vth * (1 + R1 / R2)
     return vin1 - HYST, vin1
-
-
-def run(**params) -> dict:
-    text = CIR.read_text()
-    for name, value in {**SHEET, **params}.items():
-        pat = re.compile(rf"^\.param {name}=\S+", re.M)
-        assert pat.search(text), f"pd_comp.cir has no .param {name}"
-        text = pat.sub(f".param {name}={value!r}", text)
-    with tempfile.TemporaryDirectory() as d:
-        (Path(d) / "pd_comp.cir").write_text(text)
-        out = subprocess.run([NGSPICE, "-b", "pd_comp.cir"], cwd=d, capture_output=True,
-                             text=True)
-        data = Path(d) / "pd_wave.txt"
-        assert data.exists(), out.stdout + out.stderr
-        rows = [list(map(float, ln.split())) for ln in data.read_text().splitlines() if ln.strip()]
-    # wrdata with wr_singlescale: time, then comp, tia, k, hys, env.
-    t = [r[0] for r in rows]
-    cols = {name: [r[i + 1] for r in rows]
-            for i, name in enumerate(("comp", "tia", "k", "hys", "env"))}
-    return {"t": t, **cols}
 
 
 def edges(w: dict, level: float = VCC / 2) -> list[tuple[float, str]]:
@@ -133,6 +186,12 @@ def _case(iph, vth, **kw):
     return case(iph, vth, **dict(sorted(kw.items())))
 
 
+# Dark until T_ON, the BPW34's 100 ns rise, white for 100 us, back to dark; 5 ns step cap.
+T_ON = 20e-6
+STEP = dict(ton=T_ON, twhite=100e-6, tstop=200e-6, tmax=5e-9)
+T_OFF = T_ON + SHEET["tr"] + STEP["twhite"]
+
+
 # --- the arithmetic the sheet's values rest on ---------------------------------------------
 
 def test_hysteresis_band_and_bias_from_the_sheet_values():
@@ -148,16 +207,6 @@ def test_the_weakest_white_clears_the_band_by_a_margin_each_side():
     lo, hi = band(commissioned_vth(IPH_MIN))
     assert hi < tia_level(IPH_MIN) - 0.1
     assert lo > tia_level(0.0) + 0.1
-
-
-def test_tia_is_stable_with_the_photodiode_and_a_long_cable():
-    """Cf >= sqrt(Cin / (2 pi Rf GBW)) for 45 deg of phase margin (the single-pole TIA
-    rule). Cin is the BPW34 at 0 V, the OPA376's input capacitance and the cable: 1 nF
-    (design.pd_cable_pf_max) bounds the cited 1407285 up to 3.5 m. Since ruling R40 Cf is
-    set by the lick edge and sits far above this minimum."""
-    cin = (BPW["cd_pf_0v"] + OPA["cin_cm_pf"] + OPA["cin_diff_pf"] + D["pd_cable_pf_max"]) * 1e-12
-    cf_min = math.sqrt(cin / (2 * math.pi * RF * OPA["gbw_mhz"] * 1e6))
-    assert D["pd_cf_pf"] * 1e-12 >= 2 * cf_min
 
 
 def test_trimmer_reaches_every_commissioned_threshold():
@@ -181,22 +230,133 @@ def test_trimmer_reaches_every_commissioned_threshold():
     assert worst_hi > need_hi
 
 
+# --- the cable, the model, the loop (ruling R44) -------------------------------------------------
+
+def test_the_cable_and_connector_are_cited_and_counted_once():
+    """Belden 8761 (Electricals): 79 pF/m conductor to conductor, 150 pF/m conductor to the
+    other conductor and the shield. PD_K's neighbours on the pair are PD_BIAS and the shield,
+    both AC grounds, so the 150 pF/m figure is all of it and nothing is added for the
+    conductor-to-conductor term. The NC3FD-LX-BAG adds <= 4 pF between contacts."""
+    assert CABLE["c_cond_other_shield_pf_per_m"] == 150.0
+    assert CABLE["c_cond_cond_pf_per_m"] == 79.0 and CABLE["pairs"] == 1
+    assert XLR["c_contacts_max_pf"] == 4.0 and XLR["poles"] == 3
+    assert SHEET["ccable"] == pytest.approx(150e-12 * RUN)
+    assert SHEET["cconn"] == pytest.approx(4e-12)
+    # The bench and the loop place no other capacitance from PD_K to anything but the
+    # BPW34, the OPA376's inputs, Cf and the lick residual: one CCABLE, one CCONN.
+    for cir in (CIR, LOOP_CIR):
+        body = [ln for ln in cir.read_text().splitlines() if not ln.startswith(("*", "."))]
+        assert sum(ln.startswith("CCABLE ") for ln in body) == 1
+        assert sum(ln.startswith("CCONN ") for ln in body) == 1
+
+
+def test_the_opa376_model_has_the_cited_output_impedance_and_fits_figure_1():
+    """RO 150 Ohm (SBOS406G s6.7, open-loop output impedance, typical), in both benches.
+    The excess phase above 1 MHz is not tabulated; two poles at 22 MHz match Figure 1's
+    phase at 2, 5 and 9 MHz within the 3 deg it can be read to."""
+    assert SHEET["rout"] == 150.0
+    for cir in (CIR, LOOP_CIR):
+        assert re.search(r"^ROA \S+ \S+ \{rout\}$", cir.read_text(), re.M)
+    fp2 = OPA["excess_pole_mhz_fit"]
+    for f_mhz, read in OPA["fig1_phase_deg"].items():
+        model = -90 - 2 * math.degrees(math.atan(float(f_mhz) / fp2))
+        assert model == pytest.approx(read, abs=3), f_mhz
+
+
+def test_the_loop_has_45_degrees_at_the_design_run():
+    """Ruling R44 item 4: >= 45 deg with RO 150 Ohm and 2.3 m of 8761. About 81 deg, crossing
+    near 270 kHz."""
+    pm, fc = loop()
+    assert pm >= D["pd_pm_min_deg"] + 30, (pm, fc)
+    assert 100e3 < fc < 1e6
+
+
+def test_the_loop_keeps_45_degrees_to_the_declared_cable_limit_and_not_far_beyond():
+    """design.pd_cable_len_max_m is where the 45 deg floor puts it: met there, lost by 1.4x."""
+    lmax = D["pd_cable_len_max_m"]
+    assert loop(ccable=cable_c(lmax))[0] >= D["pd_pm_min_deg"]
+    assert loop(ccable=cable_c(1.4 * lmax))[0] < D["pd_pm_min_deg"]
+    assert lmax >= RUN
+
+
+def _lick_kick_room(iph_white: float) -> float:
+    """How far PD_TIA may move before it reaches the band, dark side and white side."""
+    lo, hi = band(commissioned_vth(iph_white))
+    return min(hi - tia_level(0.0), tia_level(iph_white) - lo)
+
+
+def test_cf_is_the_smallest_e12_value_above_the_loop_and_lick_floors():
+    """The loop floor: the smallest E12 Cf with >= 45 deg at the design run (6.8 pF). The lick
+    floor: dV Cres / Cf must leave design.pd_lick_margin_v of the room to the band for the
+    weakest commissioned white (18.9 pF). Cf is the smallest E12 value above both: 22 pF."""
+    floor_loop = next(c for c in E12_PF
+                      if loop(cf=c * 1e-12)[0] >= D["pd_pm_min_deg"])
+    room = _lick_kick_room(IPH_MIN) - D["pd_lick_margin_v"]
+    floor_lick = D["lick_dv_v"] * D["pd_lick_residual_pf"] / room
+    want = next(c for c in E12_PF if c >= max(floor_loop, floor_lick))
+    assert floor_loop < floor_lick
+    assert D["pd_cf_pf"] == want == 22.0
+
+
+def test_negative_control_the_r40_design_had_too_little_phase_margin():
+    """The round-1 stage: Cf 3.3 nF and PD_K on the 2 m M12 cable, (125 + 2 x 80) pF/m.
+    With the cited 150 Ohm it is under 45 deg (the review's finding); with the 10 Ohm the
+    first model used it looked fine. The minimum-Cf rule passed it either way."""
+    m12 = P["phoenix_1407285"]
+    c_m12 = (m12["c_core_shield_pf_per_m"] + 2 * m12["c_core_core_pf_per_m"]) * 1e-12 * 2.0
+    old = dict(cf=3.3e-9, ccable=c_m12, cconn=0.0)
+    assert loop(**old)[0] < D["pd_pm_min_deg"]
+    assert loop(**old, rout=10.0)[0] > D["pd_pm_min_deg"]
+    cin = BPW["cd_pf_0v"] * 1e-12 + c_m12 + (OPA["cin_cm_pf"] + OPA["cin_diff_pf"]) * 1e-12
+    assert 3.3e-9 >= 2 * math.sqrt(cin / (2 * math.pi * RF * OPA["gbw_mhz"] * 1e6))
+
+
+def _overshoot(length_m: float) -> tuple[float, float]:
+    """A 0 -> 1 uA photocurrent step (the comparator held off), 5 ns step cap: PD_TIA's
+    overshoot as a fraction of its step, and the time to settle within 1 %."""
+    w = _case(1e-6, 3.0, ccable=cable_c(length_m), ton=5e-6, twhite=1.0, tstop=150e-6,
+              tmax=5e-9)
+    v0, v1 = tia_level(0.0), tia_level(1e-6)
+    peak = max(w["tia"])
+    late = [t for t, v in zip(w["t"], w["tia"]) if abs(v - v1) > 0.01 * (v1 - v0)]
+    return (peak - v1) / (v1 - v0), late[-1] - 5e-6
+
+
+def test_a_small_signal_step_settles_without_ringing_at_the_design_run():
+    """The loop in time: no overshoot to speak of, settled to 1 % within 6 Rf Cf."""
+    over, settle = _overshoot(RUN)
+    assert over < 0.02
+    assert settle < 6 * TAU
+
+
+def test_a_small_signal_step_at_the_cable_limit_overshoots_but_settles():
+    """At design.pd_cable_len_max_m the loop crosses near 42 kHz with 49 deg: about 20 %
+    overshoot, settled within three periods of the crossover."""
+    over, settle = _overshoot(D["pd_cable_len_max_m"])
+    pm, fc = loop(ccable=cable_c(D["pd_cable_len_max_m"]))
+    assert over < 0.25
+    assert settle < 3 / fc
+
+
 # --- one clean edge each way: a 0 -> full-white step -----------------------------------------
 
 @pytest.mark.parametrize("iph", [IPH_MIN, IPH_MID, IPH_MAX], ids=["2uA", "10uA", "50uA"])
 def test_step_gives_one_clean_edge_each_way(iph):
-    """Dark -> full white at 1 ms (the BPW34's 100 ns rise), white for 3 ms, back to dark.
-    PD_COMP rises once and falls once; the TIA crosses the whole band each way."""
+    """Dark -> full white at T_ON (the BPW34's 100 ns rise), white for 100 us, back to dark.
+    PD_COMP rises once and falls once; the TIA crosses the whole band each way. The edges
+    follow the light within 2 Rf Cf (8.8 us). A white that saturates the TIA (above 14.5 uA)
+    falls later, within 4 Rf Cf: the forward-biased photodiode has pulled PD_K 0.35 V down,
+    and Rf must recharge PD_K's 0.4 nF before the output can leave the rail (about 9 us)."""
     vth = commissioned_vth(iph)
-    w = _case(iph, vth)
+    w = _case(iph, vth, **STEP)
     e = edges(w)
     assert [k for _, k in e] == ["rise", "fall"], e
     lo, hi = band(vth)
     assert min(w["tia"]) < lo and max(w["tia"]) > hi
-    # The edges follow the light, within 2 Rf Cf (1.3 ms) of each transition.
     (t_rise, _), (t_fall, _) = e
-    assert 1e-3 < t_rise < 1e-3 + 2 * TAU
-    assert 4e-3 < t_fall < 4e-3 + 2 * TAU
+    saturates = VB + iph * RF > VCC - SWING
+    assert T_ON < t_rise < T_ON + 2 * TAU
+    assert T_OFF < t_fall < T_OFF + (4 if saturates else 2) * TAU
 
 
 def latency(iph: float, crossing: float) -> float:
@@ -206,27 +366,29 @@ def latency(iph: float, crossing: float) -> float:
 
 
 @pytest.mark.parametrize("iph", [IPH_MIN, IPH_MID], ids=["2uA", "10uA"])
-def test_step_latency_is_the_tia_time_constants_and_equal_each_way(iph):
-    """The latency R40 adds. The spec states no numeric photodiode timing budget (its
+def test_step_latency_is_the_tia_time_constant_and_equal_each_way(iph):
+    """The photodiode delay. The spec states no numeric photodiode timing budget (its
     photodiode is the display-timing ground truth: s4.1, s6.3, Phase 0 and the clock-map
     rows); what it needs is a delay that is fixed and the same on onset and offset, so the
     stimulus duration is unbiased and the onset is one per-rig constant. With the band
     centred by the commissioning rule, rise and fall are each Rf Cf ln((W - D)/(W - VIN1)):
-    0.77 ms at 2 uA, 0.51 ms at 10 uA."""
+    5.1 us at 2 uA, 3.4 us at 10 uA (Rf Cf = 4.4 us); the loop's own response and the
+    comparator add up to 0.4 us, the same each way."""
     vth = commissioned_vth(iph)
-    (t_r, _), (t_f, _) = edges(_case(iph, vth))
+    (t_r, _), (t_f, _) = edges(_case(iph, vth, **STEP))
     lo, hi = band(vth)
     want = latency(iph, hi)
-    assert t_r - 1e-3 == pytest.approx(want, rel=0.1)
-    assert t_f - (1e-3 + SHEET["tr"] + 3e-3) == pytest.approx(want, rel=0.1)
-    assert abs((t_r - 1e-3) - (t_f - 4e-3)) < 0.02e-3
+    assert t_r - T_ON == pytest.approx(want, rel=0.1, abs=0.4e-6)
+    assert t_f - T_OFF == pytest.approx(want, rel=0.1, abs=0.4e-6)
+    assert abs((t_r - T_ON) - (t_f - T_OFF)) < 0.05 * TAU
+    assert 3e-6 < want < 6e-6
 
 
 def test_saturating_white_keeps_the_tia_input_in_its_common_mode_range():
     """At the top of the range the TIA saturates. The excess current forward-biases the
     photodiode, and PD_BIAS keeps IN- above (V-) - 0.1 V (SBOS406G, VCM range): there is no
     phase-reversal question to ask of a part whose datasheet does not answer it."""
-    w = _case(IPH_MAX, commissioned_vth(IPH_MAX))
+    w = _case(IPH_MAX, commissioned_vth(IPH_MAX), **STEP)
     assert max(w["tia"]) > VCC - 0.05                      # it does saturate
     assert min(w["k"]) > -OPA["vcm_below_vminus_v"]
 
@@ -234,102 +396,93 @@ def test_saturating_white_keeps_the_tia_input_in_its_common_mode_range():
 def test_a_brighter_screen_than_commissioned_still_gives_one_edge():
     """Trimmer set for the weakest white, the strongest arrives: one rise, one fall. The
     edges are no longer symmetric: the rise comes almost at once, the fall waits for the
-    saturated TIA to come down through the whole swing (about Rf Cf ln 23 = 2.1 ms). The
-    commissioning rule (bench row 12) is what keeps the two delays equal."""
-    e = edges(_case(IPH_MAX, commissioned_vth(IPH_MIN), tstop=10e-3))
+    saturated TIA to recharge PD_K (about 9 us, test_step_gives_one_clean_edge_each_way) and
+    then come down through the whole swing (about Rf Cf ln 23 = 14 us). The commissioning
+    rule (bench row 12) is what keeps the two delays equal."""
+    e = edges(_case(IPH_MAX, commissioned_vth(IPH_MIN), **STEP))
     assert [k for _, k in e] == ["rise", "fall"], e
     (t_r, _), (t_f, _) = e
-    assert t_r - 1e-3 < 0.1e-3
-    assert 1.5e-3 < t_f - 4e-3 < 3e-3
+    assert t_r - T_ON < 0.5 * TAU
+    assert 2 * TAU < t_f - T_OFF < 6 * TAU
 
 
-def test_one_edge_with_the_longest_assumed_cable():
-    e = edges(_case(IPH_MIN, commissioned_vth(IPH_MIN), ccable=D["pd_cable_pf_max"] * 1e-12))
+def test_one_clean_edge_each_way_at_the_cable_limit():
+    e = edges(_case(IPH_MIN, commissioned_vth(IPH_MIN), ccable=cable_c(D["pd_cable_len_max_m"]),
+                    **STEP))
     assert [k for _, k in e] == ["rise", "fall"], e
 
 
-# --- the lick edge on the shared cable (ruling R40) ---------------------------------------------
+# --- the lick edge: the residual coupling between the two cables (ruling R44 item 5) ---------------
 
-CABLE = P["phoenix_1407285"]
-
-
-def coupling(length_m: float) -> dict:
-    """LICK_RAW adjacent to PD_K and to PD_BIAS over the whole run (worst neighbour)."""
-    c = CABLE["c_core_core_pf_per_m"] * 1e-12 * length_m
-    pd_k_total = (CABLE["c_core_shield_pf_per_m"] + 2 * CABLE["c_core_core_pf_per_m"]) \
-        * 1e-12 * length_m
-    return dict(cck=c, ccb=c, ccable=pd_k_total, ldv=D["lick_dv_v"],
-                ledge=D["lick_edge_ns"] * 1e-9)
+def lick(cres_pf: float = D["pd_lick_residual_pf"]) -> dict:
+    """LICK_RAW to PD_K and to PD_BIAS, each the residual (an ASSUMPTION, part-selection s16.4)."""
+    c = cres_pf * 1e-12
+    return dict(cck=c, ccb=c, ldv=D["lick_dv_v"], ledge=D["lick_edge_ns"] * 1e-9)
 
 
-# Dark patch: no light at all; the lick beam breaks at 1 ms and is restored at 3 ms.
-LICK_DARK = dict(tlf=1e-3, tlr=3e-3, tstop=5e-3)
-# White patch: white from 0.1 ms to the end; the lick edges come after it has settled.
-LICK_WHITE = dict(ton=0.1e-3, twhite=1.0, tlf=4e-3, tlr=6e-3, tstop=8e-3)
+# Dark patch: no light at all; the lick beam breaks at 20 us and is restored at 60 us.
+LICK_DARK = dict(tlf=20e-6, tlr=60e-6, tstop=100e-6, tmax=5e-9)
+# White patch: white from 1 us to the end; the lick edges come after it has settled.
+LICK_WHITE = dict(ton=1e-6, twhite=1.0, tlf=40e-6, tlr=80e-6, tstop=120e-6, tmax=5e-9)
 
 
-def test_the_cable_and_its_length_are_cited():
-    """Phoenix 1407285, p.3: 80 pF core-core, 125 pF core-shield; the run is 2 m."""
-    assert CABLE["c_core_core_pf_per_m"] == 80.0 and CABLE["cores"] == 8
-    assert D["fm_cable_len_m"] <= CABLE["length_m"]
-    # The cable's total capacitance at PD_K sits inside the TIA's stability bound.
-    assert coupling(D["fm_cable_len_check_m"])["ccable"] < D["pd_cable_pf_max"] * 1e-12
+def test_the_residual_kick_clears_the_band_by_arithmetic():
+    """dV Cres / Cf against the dark and white room to the band for the weakest commissioned
+    white: 0.15 V of 0.275 V, design.pd_lick_margin_v to spare."""
+    kick = D["lick_dv_v"] * D["pd_lick_residual_pf"] / D["pd_cf_pf"]
+    assert kick <= _lick_kick_room(IPH_MIN) - D["pd_lick_margin_v"]
 
 
-def test_cf_keeps_the_coupled_step_clear_of_the_band_by_arithmetic():
-    """dV Cc / Cf at the design run, against the dark and white margins to the band for the
-    weakest commissioned white, with 0.1 V to spare."""
-    cc = coupling(D["fm_cable_len_m"])["cck"]
-    kick = D["lick_dv_v"] * cc / (D["pd_cf_pf"] * 1e-12)
-    lo, hi = band(commissioned_vth(IPH_MIN))
-    assert tia_level(0.0) + kick < hi - 0.1
-    assert tia_level(IPH_MIN) - kick > lo + 0.1
-
-
-@pytest.mark.parametrize("length", ["fm_cable_len_m", "fm_cable_len_check_m"])
 @pytest.mark.parametrize("iph", [IPH_MIN, IPH_MID], ids=["2uA", "10uA"])
-def test_lick_edges_with_the_patch_dark_give_no_pd_comp_edge(iph, length):
+def test_lick_edges_with_the_patch_dark_give_no_pd_comp_edge(iph):
     """Threshold commissioned for `iph`, patch dark: the beam breaks (LICK_RAW falls, pulling
-    PD_K down and PD_TIA up toward VIN1) and is restored. PD_COMP never moves."""
+    PD_K down and PD_TIA up toward VIN1) and is restored. PD_COMP never moves, and PD_TIA
+    stays design.pd_lick_margin_v below VIN1."""
     vth = commissioned_vth(iph)
-    w = _case(0.0, vth, **coupling(D[length]), **LICK_DARK)
+    w = _case(0.0, vth, **lick(), **LICK_DARK)
     assert edges(w) == []
-    assert max(w["tia"]) < band(vth)[1]
+    assert max(w["tia"]) < band(vth)[1] - D["pd_lick_margin_v"]
+    assert max(w["tia"]) > tia_level(0.0) + 0.05           # the kick did arrive
 
 
-@pytest.mark.parametrize("length", ["fm_cable_len_m", "fm_cable_len_check_m"])
 @pytest.mark.parametrize("iph", [IPH_MIN, IPH_MID], ids=["2uA", "10uA"])
-def test_lick_edges_with_the_patch_white_give_no_pd_comp_edge(iph, length):
+def test_lick_edges_with_the_patch_white_give_no_pd_comp_edge(iph):
     """Threshold commissioned for `iph`, patch white: one rise for the light, then the beam
-    breaks and is restored (LICK_RAW rising pulls PD_TIA down toward VIN2). No fall."""
+    breaks and is restored (LICK_RAW rising pulls PD_TIA down toward VIN2). No fall, and
+    PD_TIA stays design.pd_lick_margin_v above VIN2."""
     vth = commissioned_vth(iph)
-    w = _case(iph, vth, **coupling(D[length]), **LICK_WHITE)
+    w = _case(iph, vth, **lick(), **LICK_WHITE)
     e = edges(w)
     assert [k for _, k in e] == ["rise"], e
-    assert e[0][0] < 3e-3
+    assert e[0][0] < LICK_WHITE["tlf"]
+    after = [v for t, v in zip(w["t"], w["tia"]) if t > LICK_WHITE["tlf"] - 5e-6]
+    assert min(after) > band(vth)[0] + D["pd_lick_margin_v"]
 
 
-def test_negative_control_the_old_cf_fires_on_a_lick_edge():
-    """Cf 33 pF (the first round's value): the same dark-patch lick edge fires PD_COMP. The
-    reviewer's scratch bench saw this at 5 pF of coupling; here it is 160 pF."""
+def test_negative_control_at_the_loop_floor_cf_the_residual_eats_the_margin():
+    """Cf at the loop's own floor (6.8 pF): the same 1 pF residual carries PD_TIA to within
+    35 mV of VIN1 (0.24 V of kick; the arithmetic bound, dV Cres / Cf, is 0.49 V and a
+    faster loop would approach it). It does not fire here, but the margin is gone. This
+    is why Cf is 22 pF and not the smallest stable value."""
     vth = commissioned_vth(IPH_MIN)
-    w = _case(0.0, vth, cf=33e-12, **coupling(D["fm_cable_len_m"]), **LICK_DARK)
-    assert len(edges(w)) >= 1
+    w = _case(0.0, vth, cf=6.8e-12, **lick(), **LICK_DARK)
+    assert max(w["tia"]) > band(vth)[1] - D["pd_lick_margin_v"]
 
 
 # --- one clean edge each way: a slow ramp with ripple ------------------------------------------
 
-RAMP = dict(tramp=20e-3, twhite=10e-3, tstop=60e-3, ripple=D["pd_ripple_frac"],
-            fripple=D["pd_ripple_hz"])
+RAMP = dict(ton=0.1e-3, tramp=5e-3, twhite=2e-3, tstop=12.5e-3, tmax=1e-7,
+            ripple=D["pd_ripple_frac"], fripple=D["pd_ripple_hz"])
 
 
 @pytest.mark.parametrize("fr", ["pd_ripple_hz", "pd_ripple_hz_low"])
 @pytest.mark.parametrize("iph", [IPH_MIN, IPH_MID], ids=["2uA", "10uA"])
 def test_slow_ramp_with_backlight_ripple_gives_one_edge_each_way(iph, fr):
-    """A 20 ms transition each way (a slow LCD, or a fade) with the photocurrent modulated
+    """A 5 ms transition each way (a slow LCD, or a fade) with the photocurrent modulated
     +-design.pd_ripple_frac at design.pd_ripple_hz (a backlight's PWM: ASSUMED, the panel's
     is unknown). The TIA output dwells in the band for milliseconds while ripple crosses
-    the threshold hundreds of times; the hysteresis must hold it to one edge."""
+    the threshold many times; the hysteresis must hold it to one edge. With Rf Cf at
+    4.4 us the TIA passes the ripple unfiltered."""
     vth = commissioned_vth(iph)
     w = _case(iph, vth, **{**RAMP, "fripple": D[fr]})
     e = edges(w)
@@ -340,8 +493,8 @@ HARSH = {**RAMP, "ripple": 0.25, "fripple": 1000.0}
 
 
 def test_harsh_ripple_with_hysteresis_still_gives_one_edge_each_way():
-    """+-25 % at 1 kHz: five times the assumed ripple, at a frequency the 0.66 ms TIA passes
-    at about x0.23. With the 150 mV band: one rise, one fall."""
+    """+-25 % at 1 kHz, five times the assumed ripple, unfiltered by the TIA: at the band
+    the ripple is +-69 mV against the 150 mV band. One rise, one fall."""
     iph = IPH_MIN
     e = edges(_case(iph, commissioned_vth(iph), **HARSH))
     assert [k for _, k in e] == ["rise", "fall"], e
@@ -349,9 +502,7 @@ def test_harsh_ripple_with_hysteresis_still_gives_one_edge_each_way():
 
 def test_negative_control_without_hysteresis_the_same_ramp_chatters():
     """The same harsh ramp with R2 -> 1 TOhm (no external hysteresis; the 1.2 mV internal is
-    not modelled): many edges, so the bench can see chatter. The milder assumed ripple
-    cannot show it here: the TIA's Rf Cf caps the ripple's slope at PD_TIA below the ramp's
-    own, so it would not chatter even without hysteresis."""
+    not modelled): many edges, so the bench can see chatter."""
     iph = IPH_MIN
     w = _case(iph, commissioned_vth(iph) * (1 + R1 / R2) - HYST / 2, rh=1e12, **HARSH)
     assert len(edges(w)) > 2          # more than one rise and one fall
@@ -359,7 +510,7 @@ def test_negative_control_without_hysteresis_the_same_ramp_chatters():
 
 def test_the_trip_points_are_where_equations_4_and_5_put_them():
     """Read the TIA voltage at each PD_COMP edge on the slow ramp without ripple: the rise
-    is at VIN1, the fall at VIN2, within the TIA's settling on a 20 ms ramp."""
+    is at VIN1, the fall at VIN2, within the TIA's settling on a 5 ms ramp."""
     iph = IPH_MID
     vth = commissioned_vth(iph)
     w = _case(iph, vth, **{**RAMP, "ripple": 0.0})

@@ -272,14 +272,28 @@ These paths run only on hardware and are not tested here. Each needs a row in
     (`design.pd_iph_white_min_ua`, `pd_iph_white_max_ua`; `hardware/part-selection.md` §16):
     record the measured `PD_TIA` levels so the assumption can be replaced. If `PD_TIA` sits at
     the rail when white, the TIA is saturated: the design accepts that (`tests/test_spice_pd.py`).
-    - **Lick immunity (ruling R40).** With the front module on its own cable, break and restore
-      the lick beam 100 times with the patch dark and 100 times with it white. Pass: 0
-      `PD_COMP` edges in either set, recorded on the recorder (`pd1_comp`). The design
-      predicts a 0.16 V move at `PD_TIA` per lick edge on a 2 m cable
-      (`hardware/part-selection.md` §16.3).
-    - **Latency.** Scope `PD_COMP` against a full-screen toggle: the delay is about 0.5–0.8 ms
-      on both edges, and the two should match within 0.1 ms. If the fall is much later than
-      the rise, the threshold is set for a dimmer screen than the one fitted: recommission.
-13. **Lick and camera polarity.** Break the lick beam: record whether `LICK` goes LOW or HIGH
+    - **Lick immunity (rulings R40, R44).** With both front-module cables connected (the M12
+      for the lick module, the shielded XLR for the photodiode), break and restore the lick
+      beam 100 times with the patch dark and 100 times with it white. Pass: 0 `PD_COMP` edges
+      in either set, recorded on the recorder (`pd1_comp`). The design assumes 1 pF of
+      residual coupling and predicts a move of at most 0.15 V at `PD_TIA` per lick edge
+      (`hardware/part-selection.md` §16.4); scope `PD_TIA` during a few toggles and record
+      the peak.
+    - **Latency (ruling R44).** Scope `PD_COMP` against a full-screen toggle: the delay is
+      about 3.5–5.5 µs on both edges (Rf·Cf = 4.4 µs; about 7.7 µs on the 25 m limit), and the
+      two should match within 0.5 µs. Record both per rig. If the white saturates the TIA
+      (`PD_TIA` at the rail), the fall comes about 12 µs after the rise's delay: expected, and
+      constant for that rig. If the fall is much later still, the threshold is set for a
+      dimmer screen than the one fitted: recommission.
+    - **Cable.** The photodiode run (Belden 8761, panel pigtail included) is at most 25 m
+      (`design.pd_cable_len_max_m`); the shield's drain is bonded at the carrier only.
+13. **Front-module +5V current (ruling R41).** With the lick module connected through the M12,
+    measure the current in `FM_5V` (across the MF-MSMF014, or in series at the header) with the
+    beam made and with it broken. Pass: ≤ 60 mA in both states. The design takes 40 mA
+    (`design.fm_5v_load_ma`: the emitter's 20 mA, `adafruit_breakbeam.emitter_ma_5v`, plus the
+    receiver ASSUMED at 20 mA, `receiver_ma_5v_assumed`), and the fuse holds 0.12 A at 40 °C,
+    so 60 mA keeps the 2× hold margin. Record the receiver's share so the assumption can be
+    replaced.
+14. **Lick and camera polarity.** Break the lick beam: record whether `LICK` goes LOW or HIGH
     (Adafruit gives no polarity; `hardware/part-selection.md` §9.1). Drive the camera input
     from the camera's output: `CAM_FRAME` goes LOW while the output is active (§9.2).

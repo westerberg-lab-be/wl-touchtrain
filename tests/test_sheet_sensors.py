@@ -1,6 +1,6 @@
 """The sensors sheet (hardware/gen/gen_carrier_sensors.py): the photodiode chain to PD_COMP,
-the lick front end to LICK, the isolated camera exposure input to CAM_FRAME, and the
-front-module connector.
+the lick front end to LICK, the isolated camera exposure input to CAM_FRAME, and the front
+module's two connectors (the M12 for the lick module, the XLR for the photodiode: ruling R44).
 
 Connectivity is KiCad's own netlist of the whole carrier (carrier_netlist.py), so a label one
 grid step off its pin fails here. The Pi pins are found from datasheet-params.toml (the Pi
@@ -35,6 +35,7 @@ TLP = {k: str(v) for k, v in P["tlp291"]["pins"].items()}
 B54 = {k: str(v) for k, v in P["bat54s"]["pins_sot23_bat54"].items()}
 B54S = {k: str(v) for k, v in P["bat54s"]["pins_sot23_bat54s"].items()}
 FM = {k: str(v) for k, v in D["front_module_pins"].items()}
+PDJ = {k: str(v) for k, v in D["pd_pins"].items()}
 RAILS = {"+12V", "+5V", "+3V3", "GND"}
 
 
@@ -87,40 +88,52 @@ def other_end(nl, r: str, net: str) -> str:
 # --- the front-module connector ------------------------------------------------------
 
 def test_front_module_connector_carries_only_its_allocated_nets(nl, refs):
-    """Ruling R40's allocation [call]: photodiode cathode and anode, the fused lick +5 V,
-    the lick signal, two grounds, two spares unconnected. Nothing else reaches it."""
+    """Ruling R44: the M12 carries the lick module only: the fused +5 V, the lick signal and
+    two grounds. 1, 2, 4 and 6 are spare and unconnected; no photodiode net reaches it."""
     j = refs["FRONT"]
     assert nl.comps[j][1] == "Connector_Generic:Conn_01x08"
-    assert nl.net_of(j, FM["PD_K"]) == "PD_K"
-    assert nl.net_of(j, FM["PD_A"]) == "PD_BIAS"
     assert nl.net_of(j, FM["LICK_5V"]) == "FM_5V"
     assert nl.net_of(j, FM["LICK_GND"]) == "GND"
     assert nl.net_of(j, FM["GUARD_GND"]) == "GND"
     assert nl.net_of(j, FM["LICK_OUT"]) == "LICK_RAW"
     spares = {str(n) for n in range(1, 9)} - set(FM.values())
-    assert spares == {"4", "6"}
+    assert spares == {"1", "2", "4", "6"}
     for spare in spares:
         assert nl.net_of(j, spare).startswith("unconnected-"), spare
+    assert {nl.net_of(j, str(n)) for n in range(1, 9)} - {"FM_5V", "GND", "LICK_RAW"} \
+        == {nl.net_of(j, s) for s in spares}
 
 
-def test_pd_k_neighbours_on_the_m12_face_are_pd_bias_or_gnd_and_lick_is_farthest(nl, refs):
-    """R40. Phoenix 1407285 p.6: pins 1-7 on a ring, 8 at the centre. PD_K's ring neighbours
-    and the centre pin carry only PD_BIAS or GND; LICK_RAW is on a pin no closer to PD_K
-    than any other ring pin. The cable's internal core order is not given, so the SPICE
-    still takes LICK_RAW as PD_K's neighbour (test_spice_pd.py)."""
-    cab = P["phoenix_1407285"]
-    ring, centre = [str(n) for n in cab["face_ring"]], str(cab["face_centre"])
-    j, k = refs["FRONT"], FM["PD_K"]
-    i = ring.index(k)
-    neighbours = {ring[i - 1], ring[(i + 1) % len(ring)], centre}
-    assert {nl.net_of(j, n) for n in neighbours} <= {"PD_BIAS", "GND"}
+def test_photodiode_connector_carries_exactly_pd_k_pd_bias_and_the_shield(nl, refs):
+    """Ruling R44: PD_K and PD_BIAS on their own 3-pole header, pin n to the NC3FD-LX-BAG's
+    pin n: 1 the 8761's drain to GND (the shield's only bond), 2 PD_K, 3 PD_BIAS."""
+    j = refs["PD_J"]
+    assert nl.comps[j][1] == "Connector_Generic:Conn_01x03"
+    assert PDJ == {"SHIELD": "1", "PD_K": "2", "PD_A": "3"}
+    assert nl.net_of(j, PDJ["SHIELD"]) == "GND"
+    assert nl.net_of(j, PDJ["PD_K"]) == "PD_K"
+    assert nl.net_of(j, PDJ["PD_A"]) == "PD_BIAS"
+    assert P["neutrik_nc3fd_lx_bag"]["poles"] == 3
 
-    def ring_distance(a: str) -> int:
-        d = abs(ring.index(a) - i)
-        return min(d, len(ring) - d)
-    lick = FM["LICK_OUT"]
-    assert lick != centre
-    assert ring_distance(lick) == max(ring_distance(n) for n in ring)
+
+def test_pd_k_and_pd_bias_reach_no_connector_but_the_photodiodes(nl, refs):
+    """R44: the photodiode's nets leave the board on the photodiode connector only, and the
+    lick nets never touch it."""
+    for net in ("PD_K", "PD_BIAS"):
+        conns = {r for r, _ in nl.nets[net] if nl.comps[r][1].startswith("Connector")}
+        assert conns == {refs["PD_J"]}, (net, conns)
+    for net in ("LICK_RAW", "FM_5V"):
+        assert not any(r == refs["PD_J"] for r, _ in nl.nets[net]), net
+
+
+def test_photodiode_connector_footprint_and_the_cited_parts(refs):
+    """The NC3FD-LX-BAG is a panel receptacle with solder cups, wired to the board by an 8761
+    pigtail, so the board carries a 3-pole pluggable header [call]."""
+    s, _ = g.build()
+    assert s.sch.footprints[refs["PD_J"]] == g.FP_PD
+    cab, xlr = P["belden_8761"], P["neutrik_nc3fd_lx_bag"]
+    assert cab["sha256"] and xlr["sha256"]
+    assert "100 %" in cab["shield"] and "drain" in cab["shield"]
 
 
 def test_front_module_5v_is_fused_and_reaches_only_the_connector(nl, refs):
@@ -144,12 +157,13 @@ def test_front_module_5v_is_fused_and_reaches_only_the_connector(nl, refs):
 
 
 def test_every_front_module_conductor_is_at_most_12v(nl, refs):
-    """Spec s5.2: nothing above 12 V in the front module. Every pin's net is one whose
-    highest level is known from this design, and none is +12V. PD_K and PD_BIAS sit at the
-    TIA's inputs (<= +3V3), LICK_RAW is pulled to +3V3, and FM_5V is the Pi's 5 V, fused."""
-    j = refs["FRONT"]
+    """Spec s5.2: nothing above 12 V in the front module. Every pin's net on both connectors
+    is one whose highest level is known from this design, and none is +12V. PD_K and PD_BIAS
+    sit at the TIA's inputs (<= +3V3), LICK_RAW is pulled to +3V3, and FM_5V is the Pi's
+    5 V, fused."""
     level = {"GND": 0.0, "FM_5V": 5.0, "PD_K": 3.3, "PD_BIAS": 3.3, "LICK_RAW": 3.3}
-    nets = {nl.net_of(j, str(p)) for p in range(1, 9)}
+    nets = {nl.net_of(refs["FRONT"], str(p)) for p in range(1, 9)} \
+        | {nl.net_of(refs["PD_J"], str(p)) for p in range(1, 4)}
     assert "+12V" not in nets
     for net in nets:
         if net.startswith("unconnected-"):
@@ -188,8 +202,8 @@ def test_tia_feedback_is_rf_parallel_cf(nl, refs):
     assert value_si(nl.comps[rf][0]) == D["pd_rf_kohm"] * 1e3
     assert value_si(nl.comps[cf][0]) == pytest.approx(D["pd_cf_pf"] * 1e-12)
     assert "C0G" in nl.comps[cf][0]
-    # PD_K: the connector, the TIA's inverting input, Rf and Cf. Nothing else.
-    assert {r for r, _ in nl.nets["PD_K"]} == {refs["FRONT"], refs["TIA"], rf, cf}
+    # PD_K: the photodiode connector, the TIA's inverting input, Rf and Cf. Nothing else.
+    assert {r for r, _ in nl.nets["PD_K"]} == {refs["PD_J"], refs["TIA"], rf, cf}
 
 
 def test_pd_bias_is_a_stiff_divider_held_by_a_capacitor(nl, refs):
@@ -205,7 +219,7 @@ def test_pd_bias_is_a_stiff_divider_held_by_a_capacitor(nl, refs):
     # Above the BPW34's open-circuit voltage (350 mV at Ik 47 uA) less the 0.1 V the
     # OPA376's input may go below V-, so the forward-biased diode keeps IN- in range.
     assert vb >= P["bpw34"]["vo_mv_1mw"] * 1e-3 - P["opa376"]["vcm_below_vminus_v"]
-    assert {r for r, _ in nl.nets["PD_BIAS"]} == {refs["FRONT"], refs["TIA"], top, bot, cb}
+    assert {r for r, _ in nl.nets["PD_BIAS"]} == {refs["PD_J"], refs["TIA"], top, bot, cb}
 
 
 def test_comparator_is_the_tlv3201_noninverting_with_external_hysteresis(nl, refs):

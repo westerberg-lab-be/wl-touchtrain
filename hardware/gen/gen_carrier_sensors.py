@@ -1,22 +1,29 @@
 """Generator for hardware/carrier/sheets/sensors.kicad_sch (plan Task 11): the photodiode chain
 to PD_COMP, the lick front end to LICK, the isolated camera exposure input to CAM_FRAME, and the
-front-module connector.
+front module's two connectors.
 
 House idiom (carrier_sheet.py): a global label at every pin, no wires. pi_mcu already labels
 PD_COMP, LICK and CAM_FRAME at Pi GPIO20, GPIO24 and GPIO27; this sheet labels the same names at
 its own parts, and the nets join. Every value is read from hardware/datasheet-params.toml; the
 key is named beside it here. part-selection s8, s9, s11 and s16 hold the reasoning.
 
-THE FRONT-MODULE CONNECTOR (spec s5.2, part-selection s11, s16; rulings R40, R41). The front
-module's Phoenix 1556854 is an M12 panel feed-through with solder cups, wired to the board; the
-board carries an 8-pole MC 1,5/8-G-3,81 header [call], pin n to M12 pin n. The cable between
-the units is Phoenix 1407285 class (M12 A-coded, 8 cores, shielded; [phoenix_1407285]).
-Pins (design.front_module_pins [call], R40): 1 PD_K (photodiode cathode), 2 PD_BIAS (anode),
-3 FM_5V (lick emitter and receiver), 5 LICK_RAW (the receiver's open collector), 7 GND,
-8 GND (a second ground core: a guard), 4 and 6 spare, unconnected. On the M12 face (1407285
-p.6: 1-7 on a ring, 8 at the centre) PD_K's neighbours are 2, 7 and 8: PD_BIAS and GND only,
-and LICK_RAW sits on 5, across the face. The cores' order inside the cable is not given, so
-the SPICE takes LICK_RAW as PD_K's neighbour anyway (Cf, below). Nothing exceeds +5V; no +12V.
+THE FRONT MODULE'S TWO CABLES (spec s5.2, part-selection s11, s16; rulings R41, R44). The
+photodiode has its own cable (R44); the lick module keeps the M12. Nothing exceeds +5V; no +12V.
+  - The lick module: the front module's Phoenix 1556854 is an M12 panel feed-through with
+    solder cups, wired to the board; the board carries an 8-pole MC 1,5/8-G-3,81 header
+    [call], pin n to M12 pin n. The cable between the units is Phoenix 1407285 class (M12
+    A-coded, 8 cores, shielded; [phoenix_1407285]). Pins (design.front_module_pins [call]):
+    3 FM_5V (lick emitter and receiver), 5 LICK_RAW (the receiver's open collector), 7 GND,
+    8 GND (a second ground core), 1, 2, 4 and 6 spare, unconnected (1 and 2 carried PD_K and
+    PD_BIAS until R44).
+  - The photodiode: its own Belden 8761 (one 22 AWG pair, foil shield 100 %, drain;
+    [belden_8761]) through a Neutrik NC3FD-LX-BAG XLR 3-pole panel receptacle
+    ([neutrik_nc3fd_lx_bag]), wired by a short 8761 pigtail to a 3-pole MC 1,5/3-G-3,81
+    header [call], pin n to XLR pin n. Pins (design.pd_pins [call]): 1 GND (the drain:
+    the shield is bonded to carrier GND here and left open at the front module), 2 PD_K
+    (cathode), 3 PD_BIAS (anode). The receptacle's optional pin-1-to-shell link is not
+    fitted. The cable at the front module (an XLR male cable plug) is not cited: no plug
+    datasheet was opened (part-selection s16.4).
   - FM_5V (R41): +5V -> Bourns MF-MSMF014 PTC (1812) -> FM_5V. The front module draws about
     40 mA (design.fm_5v_load_ma: the emitter's 20 mA, adafruit_breakbeam.emitter_ma_5v, plus
     the receiver, ASSUMED 20 mA; the photodiode draws nothing from +5V). It holds 0.12 A at
@@ -27,13 +34,16 @@ THE PHOTODIODE CHAIN (part-selection s8; the dynamics in hardware/spice/pd_comp.
 tests/test_spice_pd.py).
   - BPW34 on the front module (Vishay 81521), at zero bias: anode on PD_BIAS, cathode on PD_K.
   - TIA: TI OPA376AIDBVR on +3V3 (SBOS406G; opa376.pins_dbv: 1 OUT, 2 V-, 3 +IN, 4 -IN, 5 V+).
-    -IN = PD_K, +IN = PD_BIAS, OUT = PD_TIA. Rf 200 kOhm (design.pd_rf_kohm) parallel Cf 3.3 nF
-    C0G (design.pd_cf_pf; ruling R40). Cf is set by the lick edge, not by stability: LICK_RAW
-    swings 3.3 V on a core that may neighbour PD_K for the whole 2 m run (80 pF/m,
-    phoenix_1407285.c_core_core_pf_per_m), and the charge moves PD_TIA by 3.3 V x 160 pF /
-    3.3 nF = 0.16 V, clear of the band (pd_comp.cir: no PD_COMP edge, patch dark or white).
-    Cost: Rf Cf = 0.66 ms, which delays both PD_COMP edges equally, 0.51-0.77 ms with the
-    band commissioned (test_spice_pd.py). At 33 pF a lick edge fired PD_COMP.
+    -IN = PD_K, +IN = PD_BIAS, OUT = PD_TIA. Rf 200 kOhm (design.pd_rf_kohm) parallel Cf 22 pF
+    C0G (design.pd_cf_pf; ruling R44): the smallest E12 value above two floors. The loop's:
+    the OPA376 drives Cf in series with PD_K's capacitance (CD 70 pF, 150 pF/m of 8761 over
+    the 2.3 m run, the receptacle's 4 pF, its own inputs) through its 150 Ohm open-loop output
+    impedance (opa376.ro_ohm_typ); 6.8 pF gives 45 deg (hardware/spice/pd_loop.cir). The
+    lick residual's: what couples LICK_RAW into PD_K across the two cables, connectors and
+    board, 1 pF ASSUMED (design.pd_lick_residual_pf), moves PD_TIA by at most 3.3 V x 1 pF / Cf,
+    which must leave 0.1 V of the 0.275 V to the band: 18.9 pF. At 22 pF the loop has 81 deg
+    at 2.3 m and keeps 45 deg to 25 m of 8761 (design.pd_cable_len_max_m). Rf Cf = 4.4 us:
+    both PD_COMP edges come 3.4-5.1 us after the light, the same each way (test_spice_pd.py).
     100 nF bypass (opa376.bypass_uf, s10.1).
   - PD_BIAS [call]: +3V3 -> 7.5 kOhm -> PD_BIAS -> 1 kOhm -> GND, 1 uF to GND
     (design.pd_bias_top_kohm, pd_bias_bottom_kohm, pd_bias_cap_uf). 0.388 V. A white brighter
@@ -108,6 +118,7 @@ TLP = {k: str(v) for k, v in PARAMS["tlp291"]["pins"].items()}
 B54 = {k: str(v) for k, v in PARAMS["bat54s"]["pins_sot23_bat54"].items()}
 B54S = {k: str(v) for k, v in PARAMS["bat54s"]["pins_sot23_bat54s"].items()}
 FM = {k: str(v) for k, v in D["front_module_pins"].items()}
+PDJ = {k: str(v) for k, v in D["pd_pins"].items()}
 
 
 def ohm(v: float) -> str:
@@ -135,6 +146,7 @@ FP_SOT23 = "Package_TO_SOT_SMD:SOT-23"         # BAT54S-7-F, BAT54-7-F
 FP_SO4 = "Package_SO:SOIC-4_4.55x2.6mm_P1.27mm"   # TLP291, Toshiba 11-3C1
 FP_TRIM = "Potentiometer_SMD:Potentiometer_Bourns_3314J_Vertical"
 FP_FRONT = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_8-G-3.81_1x08_P3.81mm_Horizontal"
+FP_PD = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_3-G-3.81_1x03_P3.81mm_Horizontal"
 FP_PTC = "Fuse:Fuse_1812_4532Metric"           # Bourns MF-MSMF, 1812
 FP_CAM = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_2-G-3.81_1x02_P3.81mm_Horizontal"
 
@@ -158,13 +170,18 @@ def build() -> tuple[Sheet, dict]:
     s = Sheet(child_sch(NAME, SEED_FROM))
     refs: dict = {"BYPASS": {}}
 
-    # -- the front-module connector ----------------------------------------------------
+    # -- the front module's two connectors ----------------------------------------------
+    x, y = 30.48, Y_PD - 35.56
+    j, pins = s.place("Connector_Generic", "Conn_01x03", "J", "PHOTODIODE (to NC3FD-LX-BAG)",
+                      x, y, FP_PD)
+    s.wire(j, x, y, pins, {PDJ["SHIELD"]: "GND", PDJ["PD_K"]: "PD_K", PDJ["PD_A"]: "PD_BIAS"})
+    refs["PD_J"] = j
     x, y = 30.48, Y_PD
     j, pins = s.place("Connector_Generic", "Conn_01x08", "J", "FRONT MODULE (to 1556854)",
                       x, y, FP_FRONT)
-    nets = {FM["PD_K"]: "PD_K", FM["PD_A"]: "PD_BIAS", FM["LICK_5V"]: "FM_5V",
-            FM["LICK_GND"]: "GND", FM["GUARD_GND"]: "GND", FM["LICK_OUT"]: "LICK_RAW"}
-    s.wire(j, x, y, pins, {n: nets.get(n) for n in pins})   # 4, 6: no-connect
+    nets = {FM["LICK_5V"]: "FM_5V", FM["LICK_GND"]: "GND", FM["GUARD_GND"]: "GND",
+            FM["LICK_OUT"]: "LICK_RAW"}
+    s.wire(j, x, y, pins, {n: nets.get(n) for n in pins})   # 1, 2, 4, 6: no-connect
     refs["FRONT"] = j
     refs["FM_FUSE"] = s.two_pin("Device", "Polyfuse", "F", "MF-MSMF014", 45.72, Y_PD + 38.1,
                                 "+5V", "FM_5V", FP_PTC)
@@ -253,10 +270,12 @@ def build() -> tuple[Sheet, dict]:
     s.check_all_wired()
     note_block(s.sch, [
         "sensors (plan Task 11). Values and their sources: gen_carrier_sensors.py docstring; part-selection s8, s9, s16.",
-        "Front module J (8-pole MC 1,5 = M12 pins): 1 PD_K, 2 PD_BIAS, 3 FM_5V, 5 LICK_RAW, 7 GND, 8 GND guard, 4/6 spare (R40).",
+        "Front module J (8-pole MC 1,5 = M12 pins): 3 FM_5V, 5 LICK_RAW, 7 GND, 8 GND; 1, 2, 4, 6 spare (R44: no photodiode here).",
+        "Photodiode J (3-pole MC 1,5 = XLR pins, NC3FD-LX-BAG, Belden 8761): 1 GND (drain; shield bonded here only), 2 PD_K, 3 PD_BIAS.",
         "FM_5V: +5V through MF-MSMF014 (hold 0.12 A at 40 C, trip 0.34 A) for a ~40 mA front module (R41). Nothing above +5V.",
         "Photodiode: BPW34 (front module) at zero bias, anode on PD_BIAS (0.388 V), cathode on the OPA376's -IN.",
-        "TIA: Rf 200k || Cf 3.3n C0G (R40: a lick edge on a neighbouring core moves PD_TIA 0.16 V; tau 0.66 ms, both edges).",
+        "TIA: Rf 200k || Cf 22p C0G (R44): >= 45 deg with RO 150 Ohm to 25 m of 8761; 1 pF lick residual moves PD_TIA <= 0.15 V.",
+        "Rf Cf = 4.4 us: PD_COMP follows the light by 3.4-5.1 us, the same both edges. pd_loop.cir: 81 deg at the 2.3 m run.",
         "Saturated, the diode holds -IN at ~PD_BIAS - 0.35 V, inside the OPA376's input range.",
         "Comparator: TLV3201, R1 10k from PD_TIA, R2 220k from OUT: 150 mV band (SBOS561C Eq. 6). PD_COMP -> Pi GPIO20.",
         "Threshold: 8.2k + 10k trimmer + 3.3k, wiper on IN-. Set VTH = ((Vdark+Vwhite)/2 + 75 mV) / (1 + 10/220).",
@@ -266,6 +285,7 @@ def build() -> tuple[Sheet, dict]:
         "Camera, carrier side: phototransistor to GND, 22k to +3V3 -> SN74LVC1G17 -> CAM_FRAME (Pi GPIO27). Active = LOW.",
         "D_r is a BAT54-7-F (SOT-23: 1 A, 2 NC, 3 K) drawn with KiCad's BAT54W symbol (same numbering).",
         "Layout (Task 13): LED-side copper (CAM_IN_P, CAM_IN_N, CAM_LED_A) kept clear of GND; PD_K short and guarded.",
+        "Layout (Task 13, R44): PD_K short and guarded; unshielded PD_K and LICK_RAW runs <= 5 cm, >= 10 mm apart, over GND.",
     ], X_NOTE, Y_NOTE)
     return s, refs
 

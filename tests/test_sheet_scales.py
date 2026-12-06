@@ -253,24 +253,56 @@ def test_ch1_ratio_and_input_resistance():
     assert D["ch1_divider_top_kohm"] * 1e3 + D["ch1_series_ohm"] + bot >= 100e3
 
 
-def test_ch1_protected_range_is_the_pin_window_over_the_divider():
-    """Ruling R42. SBAS853A s6.1 bounds AIN1P to AGND - 1.6 V .. AVDD + 0.3 V (the current
-    limit, +-10 mA, is the looser of the two here), and s8.3.1 gives no negative clamp
+def test_ch1_protected_range_is_the_pin_window_over_the_divider_capped_by_the_tvs():
+    """Ruling R42, fix round 2. SBAS853A s6.1 bounds AIN1P to AGND - 1.6 V .. AVDD + 0.3 V (the
+    current limit, +-10 mA, is the looser of the two here), and s8.3.1 gives no negative clamp
     short of the AVDD diode's unstated reverse breakdown. With nothing conducting, the pin is
-    the BNC over the divider, so the BNC may sit indefinitely only inside
-    [-1.6, AVDD_min + 0.3] x ratio = -7.97 .. +17.7 V (AVDD at the AP2112's -1.5 %).
-    The intended source, wl-juicer's mass module, spans -5.0 .. +5.0 V (its plan, Task M7
-    step 1): inside, with 2.97 V and 12.7 V to spare. A 24 V source is NOT protected."""
+    the BNC over the divider: [-1.6, AVDD_min + 0.3] x ratio = -7.97 .. +17.7 V (AVDD at the
+    AP2112's -1.5 %). The BNC's CDSOD323-T08LC conducts from VBR 8.5 V (min) and is rated for
+    8/20 us pulses only, so the sustained window is capped at its VWM, 8 V, each way:
+    -7.97 .. +8 V. The intended source, wl-juicer's mass module, spans -5.0 .. +5.0 V (its
+    plan, Task M7 step 1): inside, with 2.97 V and 3.0 V to spare. A 24 V source is NOT
+    protected."""
     r = ch1_ratio()
+    tvs = P["cdsod323_t08lc"]
     avdd_min = 3.3 * (1 - P["ap2112k_3v3"]["vout_tol_pct"] / 100)
-    lo, hi = -1.6 * r, (avdd_min + 0.3) * r
+    pin_lo, pin_hi = -1.6 * r, (avdd_min + 0.3) * r
+    assert pin_lo == pytest.approx(D["ch1_protect_min_v"], abs=0.02)
+    assert pin_hi == pytest.approx(D["ch1_pin_window_max_v"], abs=0.05)
+    assert tvs["bidirectional"] and tvs["vwm_v"] < tvs["vbr_min_v_1ma"]
+    lo, hi = max(pin_lo, -tvs["vwm_v"]), min(pin_hi, tvs["vwm_v"])
     assert lo == pytest.approx(D["ch1_protect_min_v"], abs=0.02)
-    assert hi == pytest.approx(D["ch1_protect_max_v"], abs=0.05)
+    assert hi == D["ch1_protect_max_v"] == tvs["vwm_v"] == 8.0
+    assert hi < tvs["vbr_min_v_1ma"] < pin_hi          # without the cap the TVS would conduct
     assert lo < -5.0 and hi > 5.0                            # the module's whole output
     assert not (lo < 24.0 < hi) and not (lo < -24.0 < hi)    # a 24 V fault is out of scope
     # Inside the window the pin current is the input's own, far under 10 mA.
     i_pin = max(abs(lo), hi) / r / (P["ads131m02"]["zin_kohm_eq4"] * 1e3)
     assert i_pin < P["ads131m02"]["input_current_abs_max_ma"] * 1e-3 / 100
+
+
+def test_ch1_with_the_carrier_off_and_the_module_on_draws_microamps():
+    """Fix round 2: AVDD near 0 V, +5 V at the BNC forward-biases the AIN1P-to-AVDD diode
+    (taken at 0.45 V) from the divider's Thevenin source: about 33 uA, under 1/100 of the
+    +-10 mA continuous input current SBAS853A s6.1 allows."""
+    top = D["ch1_divider_top_kohm"] * 1e3 + D["ch1_series_ohm"]
+    bot = D["ch1_divider_bottom_kohm"] * 1e3
+    v_th = 5.0 * bot / (top + bot)
+    r_th = top * bot / (top + bot) + P["ads131m02"]["aaf_r_ohm"]
+    i = (v_th - 0.45) / r_th
+    assert i == pytest.approx(33e-6, rel=0.05)
+    assert i < P["ads131m02"]["input_current_abs_max_ma"] * 1e-3 / 100
+
+
+def test_tvs_leakage_error_is_the_leakage_times_the_source_resistance():
+    """Fix round 2: the TVS shunts the BNC upstream of the divider, so a ratio measured from
+    a stiff source never sees it; in use the error is I_leak x R_source. 2 uA (the datasheet's
+    bound at 8 V) x 100 Ohm (ASSUMED: this repository's house panel series value; the
+    module's plan gives none) is 0.2 mV, 0.004 % of 5 V."""
+    i_leak = P["cdsod323_t08lc"]["id_max_ua_vwm"] * 1e-6
+    err = i_leak * D["barcode_series_ohm"]
+    assert err == pytest.approx(0.2e-3)
+    assert err / 5.0 < 1e-4
 
 
 # --- ch0: the load cell, ratiometric -------------------------------------------------------

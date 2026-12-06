@@ -423,6 +423,10 @@ cin_cm_pf = 13.0                 # s6.7 Input capacitance, common-mode
 aol_min_db = 120.0               # s6.7 Open-loop gain, 50 mV < VO < (V+) - 50 mV, RL 10 kOhm
 sr_v_per_us = 2.0                # s6.7 Slew rate, G = 1
 overload_recovery_us = 0.33      # s6.7, VIN x gain > VS
+ro_ohm_typ = 150.0               # s6.7 RO, open-loop output impedance (typical); s7.3.3: with a capacitive load it puts a pole in the loop
+cload_unity_max_pf = 250.0       # s7.3.3: "in a unity-gain configuration can directly drive up to 250 pF of pure capacitive load"
+fig1_phase_deg = { 2 = -98.0, 5 = -114.0, 9 = -136.0 }   # Figure 1, open-loop phase read off the plot at 2, 5, 9 MHz (+-3 deg)
+excess_pole_mhz_fit = 22.0       # NOT a datasheet value: two coincident poles here reproduce fig1_phase_deg (pd_loop.cir, test_spice_pd.py)
 bypass_uf = 0.1                  # s10.1: "low-ESR, 0.1-uF ceramic bypass capacitors"; one from V+ to ground single-supply
 pins_dbv = { OUT = 1, VMINUS = 2, INP = 3, INN = 4, VPLUS = 5 }   # s5 Pin Configuration, DBV (= KiCad OPA376xxDBV)
 feeds = ["Task 11 pd_comp.cir", "Task 11 sensors"]
@@ -541,7 +545,41 @@ face_ring = [1, 2, 3, 4, 5, 6, 7]  # p.6 Polbild: pins 1-7 on a circle in this o
 face_centre = 8
 rated_v = 30.0                   # p.2 Nennspannung UN 30 V AC
 rated_a = 2.0                    # p.2 Nennstrom IN
-feeds = ["Task 11 sensors: lick-to-photodiode coupling (pd_comp.cir)"]
+feeds = ["Task 11 sensors: the lick module's M12 cable (rating); test_spice_pd.py's round-1 negative control"]
+
+[belden_8761]
+part = "Belden 8761: one 22 AWG (7x30) tinned-copper pair, PE, overall Beldfoil shield (100 %) with 22 AWG drain, PVC jacket (the photodiode cable, ruling R44)"
+document = "Belden 8761 Technical Data Sheet, Revision Number 0.537"
+revised = "2026-02-20"
+retrieved = "2026-12-06"
+url = "https://catalog.belden.com/techdata/EN/8761_techdata.pdf"
+sha256 = "d1e0961ba27152c371b1676890e7fe8de578a5f9d2166bfda3eaff620d676558"
+pairs = 1                           # Construction Details: Pair(s) 1, 22 AWG 7x30 TC
+c_cond_cond_pf_per_m = 79.0         # Electricals: Nom. Capacitance Cond-to-Cond 24 pF/ft (79 pF/m)
+c_cond_other_shield_pf_per_m = 150.0  # Electricals: Nom. Capacitance Cond-to-Other (Conds + Shield) 47 pF/ft (150 pF/m)
+capacitance_nominal = true          # the sheet gives nominal figures only
+shield = "Tape, Bi-Laminate (Alum+Poly), 100 % coverage, 22 AWG (7x30) TC drain wire"
+od_mm = 4.45
+dcr_ohm_per_1000ft = 18.2
+feeds = ["Task 11 sensors: the photodiode cable's capacitance (pd_comp.cir, pd_loop.cir)"]
+
+[neutrik_nc3fd_lx_bag]
+part = "Neutrik NC3FD-LX-BAG: XLR 3-pole female panel receptacle, solder cups, all-metal D-size housing (the photodiode panel connector, ruling R44)"
+document = "Neutrik NC3FD-LX-BAG product data sheet, 3 pp."
+revised = "26.08.2026"              # the page footer's date ("All rights reserved / 26.08.2026")
+retrieved = "2026-12-06"
+url = "https://www.neutrik.com/product/nc3fd-lx-bag (copy fetched from docs.rs-online.com/ec7f/A700000016003980.pdf)"
+sha256 = "bd3ce8ee9a11845aa9032d39fb4e9ebd34376d8566d64d128d871f0b4ee559a7"
+poles = 3
+c_contacts_max_pf = 4.0             # Electrical: Capacitance between contacts <= 4 pF
+contact_resistance_max_mohm = 5.0
+insulation_min_gohm = 10.0          # > 10 GOhm (initial)
+rated_a = 16.0                      # Rated current per contact
+rated_v_max = 50.0                  # Rated voltage < 50 V
+mating_cycles_min = 1000
+pin1_shell_link = "optional (Features: 'Optional connection to easily join pin1 to chassis ground'); not fitted: the shield returns through pin 1 to carrier GND only"
+standard = "IEC 61076-2-103"
+feeds = ["Task 11 sensors: the photodiode panel connector (PD_K, PD_BIAS, shield)"]
 
 [mf_msmf014]
 part = "Bourns MF-MSMF014, PTC resettable fuse, 1812, front-module +5V (ruling R41)"
@@ -672,7 +710,8 @@ ch1_series_ohm = 100.0             # s4.1 (plan Task 11)
 ch1_divider_ratio_nominal = 4.98   # s4.1: with ADS131M02 Zin 330 kOhm (Eq. 4); 5.01 with 300 kOhm; measured per board
 ch1_input_kohm = 103.0             # s4.1: 82.5 + (22.1 || 330)
 ch1_protect_min_v = -7.97          # R42: BNC volts that keep AIN1P >= AGND - 1.6 V (SBAS853A s6.1): -1.6 x 4.98
-ch1_protect_max_v = 17.7           # R42: BNC volts that keep AIN1P <= AVDD + 0.3 V at AVDD 3.25 V (ap2112k_3v3 -1.5 %): 3.55 x 4.98
+ch1_pin_window_max_v = 17.7        # R42: BNC volts that keep AIN1P <= AVDD + 0.3 V at AVDD 3.25 V (ap2112k_3v3 -1.5 %): 3.55 x 4.98
+ch1_protect_max_v = 8.0            # R42 fix round 2: sustained upper bound = the TVS's VWM (cdsod323_t08lc.vwm_v), under the pin window; above VBR 8.5 V min it conducts and is rated for 8/20 us pulses only
 loadcell_excitation_v = 3.3        # s3: = ADS1220 AVDD, ratiometric
 loadcell_excitation_ma = 8.0       # s3: 3.3 V / 415 Ohm
 dose_loop_ohm = 3800.0             # s5: our 100 + wl-juicer's 100 + 3600
@@ -711,9 +750,10 @@ dose_r_tol_pct = 1.0               # R37: resistor tolerance in the bounded dose
 dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. ASSUMED for the Pi 5 +5V (no Raspberry Pi minimum found); bench row in firmware/README.md
 carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambient 25 +- 15 C (wl-juicer spec s6.4's lab figure)
 # Task 11, sensors sheet (part-selection s16). [call] unless a source is named.
-front_module_pins = { PD_K = 1, PD_A = 2, LICK_5V = 3, LICK_OUT = 5, LICK_GND = 7, GUARD_GND = 8 }  # R40 [call]: PD_K's face neighbours (2, 7, 8) are PD_BIAS and GND; LICK_RAW on 5, opposite; 4 and 6 spare
+front_module_pins = { LICK_5V = 3, LICK_OUT = 5, LICK_GND = 7, GUARD_GND = 8 }  # R44 [call]: the M12 carries the lick module only; 1, 2, 4, 6 spare (1, 2 were PD_K, PD_BIAS until R44)
+pd_pins = { SHIELD = 1, PD_K = 2, PD_A = 3 }  # R44 [call]: 3-pole header, pin n to the NC3FD-LX-BAG's pin n; XLR pin 1 is the 8761's drain, bonded to GND at the carrier only
 pd_rf_kohm = 200.0                 # s16 [call]: 2 uA (the assumed weakest white) -> 0.40 V above the bias
-pd_cf_pf = 3300.0                  # R40 [call]: lick-edge immunity, 3.3 V x 160 pF / 3.3 nF = 0.16 V at PD_TIA; tau = Rf Cf = 0.66 ms (was 33 pF)
+pd_cf_pf = 22.0                    # R44: smallest E12 value above both floors: stability (6.8 pF, 45 deg at the design run, pd_loop.cir) and the lick residual (3.3 V x 1 pF / 0.175 V = 18.9 pF); tau = Rf Cf = 4.4 us
 pd_bias_top_kohm = 7.5             # s16 [call]: PD_BIAS = 3.3 x 1/8.5 = 0.388 V, above Vo 0.35 V - 0.1 V
 pd_bias_bottom_kohm = 1.0
 pd_bias_cap_uf = 1.0               # s16 [call]
@@ -725,16 +765,19 @@ pd_vth_bottom_kohm = 3.3
 pd_vth_cap_nf = 100.0              # s16 [call]: holds the threshold quiet
 pd_iph_white_min_ua = 2.0          # s16 ASSUMPTION (no screen luminance or window was opened): full-white photocurrent, weakest
 pd_iph_white_max_ua = 50.0         # s16 ASSUMPTION: strongest (BPW34 75 uA/klx illuminant A, ~650 lx from a 250 cd/m2 panel)
-pd_cable_pf_nom = 570.0            # R40: PD_K to everything on the 2 m 1407285, (125 + 2 x 80) pF/m x 2 m
-pd_cable_pf_max = 1000.0           # the TIA's stability bound: covers 1407285 up to 3.5 m
-fm_cable_len_m = 2.0               # R40 ASSUMPTION: the front-module cable run (spec s5.2 puts both units on one cart; no length given); the cited 1407285 is 2 m
-fm_cable_len_check_m = 3.0         # R40: also simulated, reported for margin
+pd_cable_len_m = 2.0               # R44 ASSUMPTION: the photodiode cable's run between the units (spec s5.2 puts both on one cart; no length given)
+pd_pigtail_len_m = 0.3             # R44 ASSUMPTION: 8761 from the panel receptacle to the board header
+pd_cable_len_max_m = 25.0          # R44: longest 8761 (pigtail included) with >= 45 deg at Cf 22 pF: 49 deg here, 45 deg near 30 m (pd_loop.cir)
+pd_pm_min_deg = 45.0               # R44 item 4: the asserted phase-margin floor
+pd_lick_residual_pf = 1.0          # R44 ASSUMPTION: LICK_RAW to PD_K, and to PD_BIAS, through separate shielded cables, connectors and board (basis: part-selection s16.4)
+pd_lick_margin_v = 0.1             # R44: the clearance kept between the coupled kick and the band
+fm_cable_len_m = 2.0               # R40 ASSUMPTION: the front-module (M12) cable run; the cited 1407285 is 2 m
 lick_dv_v = 3.3                    # LICK_RAW swing: pulled to +3V3, open collector to ~0 V
 lick_edge_ns = 100.0               # R40 ASSUMPTION: the open collector's edge at the sensor end (any edge << Rf Cf couples the full charge)
 fm_5v_load_ma = 40.0               # R41: lick emitter 20 mA (adafruit_breakbeam.emitter_ma_5v) + receiver 20 mA ASSUMED; the photodiode draws nothing from +5V (PD_BIAS is from +3V3)
 pd_ripple_frac = 0.05              # s16 ASSUMPTION: backlight PWM ripple on the photocurrent, +-5 % (panel unknown)
 pd_ripple_hz = 5000.0              # s16 ASSUMPTION: its frequency
-pd_ripple_hz_low = 1000.0          # R40 ASSUMPTION: a slower PWM, which the 0.66 ms TIA passes (about x0.23): the case that chatters without hysteresis
+pd_ripple_hz_low = 1000.0          # R40 ASSUMPTION: a slower PWM (with tau 4.4 us the TIA passes both unfiltered)
 lick_series_ohm = 100.0            # s9.1, spec s6.3: 100 Ohm -> BAT54S -> buffer
 # Task 11, scales sheet (part-selection s16).
 loadcell_pins = { EXC_P = 1, EXC_N = 2, SIG_P = 3, SIG_N = 4, SHIELD = 5 }  # [call]; Tedea 1004 green, black, red, white, spiral shield (tedea_1004.wiring)

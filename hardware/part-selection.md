@@ -247,14 +247,27 @@ clip the mass module's whole negative band (−5 to −0.5 V means "alive but no
 §6.1 bounds the pin to AGND − 1.6 V … AVDD + 0.3 V as well as to ±10 mA, and §8.3.1 says a
 negative excursion is clamped only at the AVDD diode's reverse breakdown, which is not given.
 With nothing conducting, the pin is the BNC divided by (82.5 k + 100 + 20.7 k) / 20.7 k = 4.98,
-where 20.7 kΩ = 22.1 kΩ ‖ (330 kΩ + 2 kΩ). So the BNC may sit, indefinitely, only between
-−1.6 V × 4.98 = **−7.97 V** and (3.25 V + 0.3 V) × 4.98 = **+17.7 V** (AVDD at the AP2112's
-−1.5 %; `design.ch1_protect_min_v`, `ch1_protect_max_v`). A 24 V source would push only 0.29 mA,
-but it puts the pin at 4.8 V, past AVDD + 0.3 V: **not protected**. The intended source is
-wl-juicer's mass module: battery-powered, −5.0 to +5.0 V at its BNC, with its own series
-resistance, clamps and choke there (wl-juicer `docs/superpowers/plans/2026-09-19-wl-juicer-mass-module.md`,
-line 5 and Task M7 steps 1 and 3, read at wl-juicer 4f3ed4a). A sustained fault outside
-−7.97 … +17.7 V is out of scope. ESD on the panel BNC is §16.2's TVS.
+where 20.7 kΩ = 22.1 kΩ ‖ (330 kΩ + 2 kΩ). The pin window alone would allow the BNC
+−1.6 V × 4.98 = −7.97 V to (3.25 V + 0.3 V) × 4.98 = +17.7 V (AVDD at the AP2112's −1.5 %;
+`design.ch1_protect_min_v`, `ch1_pin_window_max_v`). The BNC's TVS (§16.2) narrows the top:
+the CDSOD323-T08LC's working voltage is 8 V and its breakdown 8.5 V minimum, and it is rated for
+8/20 µs pulses only (`cdsod323_t08lc.vwm_v`, `vbr_min_v_1ma`, `ppp_w_8_20us`), so a source held
+between 8.5 V and 17.7 V would hold it in breakdown. **The sustained window is −7.97 V to +8 V**
+(`ch1_protect_max_v`: the TVS's VWM; its −8 V VWM lies just outside the pin's −7.97 V). A 24 V
+source is outside it: **not protected**. The intended source is wl-juicer's mass module:
+battery-powered, −5.0 to +5.0 V at its BNC, with its own series resistance, clamps and choke
+there (wl-juicer `docs/superpowers/plans/2026-09-19-wl-juicer-mass-module.md`, line 5 and Task M7
+steps 1 and 3, read at wl-juicer 4f3ed4a): inside, with 2.97 V and 3.0 V to spare. A sustained
+fault outside −7.97 … +8 V is out of scope. ESD on the panel BNC is §16.2's TVS.
+
+**With the carrier off and the mass module on.** The module is battery-powered, so it can drive
+the BNC while the carrier's +3V3 is down. AVDD is then near 0 V, and +5 V at the BNC forward-biases
+the ADS131M02's AIN1P-to-AVDD diode: the divider's Thevenin source, about 1.05 V behind
+82.6 kΩ ‖ 22.1 kΩ + 1 kΩ ≈ 18.4 kΩ, settles at about **0.45 V and 33 µA** into the pin. That is
+1/300 of the ±10 mA continuous input current SBAS853A §6.1 allows (`ads131m02.input_current_abs_max_ma`),
+and 33 µA into an unpowered +3V3 rail back-powers nothing of note. It is outside §6.1's
+AVDD + 0.3 V voltage bound, so it is called low risk on the current figure, not a rated
+condition. Powering the carrier before the module avoids it.
 
 **ch0 of the ADS131M02 is unused.** §9.1.1 says unused analogue inputs float or go to AGND. Tie
 them to AGND.
@@ -769,6 +782,7 @@ Task 9), so the light is dark through boot.
 |---|---|---|---|---|
 | Dose out, witness in, barcode out, mass module in | Amphenol RF **112404** BNC, 50 Ω, PCB vertical (×4) | DigiKey Active, 15136 in stock. Land pattern: wl-shook verified it against KiCad `Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical` (`wl-shook/docs/wl-sync-bnc-warning.md`) | Amphenol's drawing **did not download** (the site served HTML): ratings **UNVERIFIED** | C3172567, extended, 57 in stock |
 | Front module | Phoenix Contact **1556854**, SACC-DSIV-M12FS-8CON-L180: M12, 8-pos, A-coded female, rear mount, M12 × 1 with locking nut | Rated 30 V (≥ 12 V), 2 A at 40 °C, IP67, coding A, IEC 61076-2-101, solder pins | Phoenix online-catalog PDF, 11.11.2013 | panel part, not assembled |
+| Front module, photodiode (ruling R44, §16.4) | Neutrik **NC3FD-LX-BAG**, XLR 3-pole female panel receptacle, solder cups; cable Belden **8761** (one shielded pair) | ≤ 4 pF between contacts, 16 A, < 50 V; 8761 150 pF/m conductor to other + shield, 100 % foil, drain | Neutrik data sheet (26.08.2026); Belden Technical Data Sheet Rev. 0.537 | panel part, not assembled |
 | Camera exposure in | 2-pos terminal carrying only the opto LED's anode and cathode (§9.2, R26), wired from the camera's own I/O cable (a Basler M8 6-pin, for example) | Basler: camera side M8 6-pin male, A-coded (IEC 61076-2-104); ≥ 0.14 mm², shielded twisted pair; ≤ 10 m | Basler page (§9.2) | not checked |
 | 12 V in | 2-pos pluggable terminal block, Phoenix MC 1,5/2-G-3,81 (**1803277**) [call] | DigiKey Active | Phoenix's PDF **did not download**: ratings **UNVERIFIED** | not checked |
 | Host USB | GCT **USB4105-GF-A**, USB 2.0 Type-C receptacle | 5 A on VBUS pins collectively; 48 V DC rating | GCT drawing Rev A3, 27/02/23 | C3020560, extended |
@@ -1046,11 +1060,14 @@ citations next to the parts.
 
 | Use | Part or value | Source |
 |---|---|---|
-| Front-module connector | 8-pole MC 1,5/8-G-3,81 header; the 1556854 feed-through is wired to it [call] | §11; `design.front_module_pins` |
-| Its pins | 1 `PD_K`, 2 `PD_BIAS`, 3 `FM_5V`, 5 `LICK_RAW`, 7 GND, 8 GND (guard), 4 and 6 spare [call] | ruling R40, §16.3; nothing above +5V (spec §5.2's ≤ 12 V) |
+| Front-module (lick) connector | 8-pole MC 1,5/8-G-3,81 header; the 1556854 feed-through is wired to it [call] | §11; `design.front_module_pins` |
+| Its pins | 3 `FM_5V`, 5 `LICK_RAW`, 7 GND, 8 GND; 1, 2, 4, 6 spare [call] | ruling R44, §16.4; nothing above +5V (spec §5.2's ≤ 12 V) |
+| Photodiode connector | Neutrik NC3FD-LX-BAG XLR 3-pole panel receptacle, wired by an 8761 pigtail to a 3-pole MC 1,5/3-G-3,81 header [call] | ruling R44, §16.4; `[neutrik_nc3fd_lx_bag]`, `design.pd_pins` |
+| Its pins | 1 GND (the drain; the shield's only bond), 2 `PD_K`, 3 `PD_BIAS` [call] | §16.4 |
+| Photodiode cable | Belden 8761: one 22 AWG pair, foil shield 100 %, drain; 150 pF/m conductor to other + shield | `[belden_8761]` (Rev. 0.537, 2026-02-20) |
 | Front-module +5V | Bourns MF-MSMF014 PTC, 1812: +5V → `FM_5V` | ruling R41, §16.3 |
 | TIA | OPA376AIDBVR on +3V3; −IN `PD_K`, +IN `PD_BIAS` | §8.2; `opa376.pins_dbv` (SBOS406G §5) |
-| Rf ‖ Cf | 200 kΩ ‖ **3.3 nF** C0G [call]; Rf Cf = 0.66 ms | `design.pd_rf_kohm`, `pd_cf_pf`; set by the lick edge (ruling R40, §16.3), far above the stability minimum (12.6 pF with a 1 nF cable) |
+| Rf ‖ Cf | 200 kΩ ‖ **22 pF** C0G; Rf Cf = 4.4 µs | `design.pd_rf_kohm`, `pd_cf_pf`; the smallest E12 value above the loop's floor (6.8 pF, 45°) and the lick residual's (18.9 pF): ruling R44, §16.4 |
 | `PD_BIAS` | 7.5 kΩ / 1 kΩ from +3V3, 1 µF: 0.388 V [call] | `design.pd_bias_*`; below |
 | Comparator | TLV3201AIDBVR on +3V3, R1 10 kΩ, R2 220 kΩ: 150 mV band [call] | §8.3; SBOS561C §8.1.2.2 Eq. 4–6; `design.pd_hys_*` |
 | Threshold | 8.2 kΩ + 10 kΩ trimmer + 3.3 kΩ, 100 nF on the wiper [call] | `design.pd_vth_*`; trimmer Bourns 3314J class, **no datasheet opened** |
@@ -1075,26 +1092,34 @@ opened. The design range for full white at the patch is **2–50 µA**
 (`bpw34.ira_ua_1klx`) at E ≈ π L sin²65° ≈ 650 lx from a 250 cd/m² panel, less for an LCD's
 spectrum. The bottom: 25× less, for the visible-only spectrum, a dimmer panel and the window.
 Rf saturates above about 14.5 µA, which the design accepts. `firmware/README.md` bench row 12
-records the real levels and sets the trimmer. The cable is now cited (§16.3); the run length (`design.fm_cable_len_m`, 2 m) is ASSUMED. Before R40 the cable's capacitance (`design.pd_cable_pf_nom`,
-`pd_cable_pf_max`, 1 nF) and the backlight ripple (`design.pd_ripple_frac`, `pd_ripple_hz`,
-±5 % at 5 kHz) are ASSUMED as well.
+records the real levels and sets the trimmer. The photodiode cable is cited (§16.4); its run
+(`design.pd_cable_len_m`, 2 m, plus a 0.3 m panel pigtail, `pd_pigtail_len_m`) is ASSUMED. The
+backlight ripple (`design.pd_ripple_frac`, `pd_ripple_hz`, ±5 % at 5 kHz; `pd_ripple_hz_low`,
+1 kHz) is ASSUMED as well.
 
-**`pd_comp.cir` results** (`tests/test_spice_pd.py`; each case with the threshold set by the
-commissioning rule unless stated):
+**`pd_comp.cir` and `pd_loop.cir` results** (`tests/test_spice_pd.py`, ruling R44's model: RO
+150 Ω, 2.3 m of 8761, Cf 22 pF, 5 ns step cap around edges; each case with the threshold set by
+the commissioning rule unless stated):
 
-| Case | PD_COMP edges | Note |
+| Case | Result | Note |
 |---|---|---|
-| Step 0 → 2 µA, 3 ms white | 1 rise (+0.76 ms), 1 fall (+0.76 ms) | TIA 0.388 → 0.790 V; band 0.513–0.663 V; first-order prediction 0.77 ms |
-| Step 0 → 10 µA | 1 rise (+0.51 ms), 1 fall (+0.50 ms) | TIA → 2.397 V; band 1.313–1.463 V |
-| Step 0 → 50 µA (TIA saturated) | 1 rise, 1 fall | TIA → 3.28 V; −IN min +0.055 V |
-| 50 µA, threshold set for 2 µA | 1 rise (+0.02 ms), 1 fall (+2.15 ms) | a brighter screen than commissioned: the delays are no longer equal |
-| 2 µA with a 1 nF cable | 1 rise, 1 fall | |
-| 20 ms ramps, ±5 % ripple at 5 kHz and at 1 kHz, 2 µA and 10 µA | 1 rise, 1 fall | |
-| 20 ms ramp, ±25 % ripple at 1 kHz, 2 µA | 1 rise, 1 fall | |
+| Loop gain, 2.3 m | **81° phase margin**, crossover 266 kHz | `pd_loop.cir`; ≥ 45° asserted |
+| Loop gain, 25 m (`design.pd_cable_len_max_m`) | 49°, 42 kHz | 43° at 35 m: the limit is real |
+| Loop gain, Cf 6.8 pF / 5.6 pF, 2.3 m | 45.5° / 38.6° | the loop's floor is 6.8 pF |
+| Loop gain, round 1 (3.3 nF, M12 570 pF) | 22° with RO 150 Ω; 59° with the old 10 Ω | the negative control: the review's finding |
+| 1 µA small-signal step, 2.3 m / 25 m | 0.1 % / 19 % overshoot; settled to 1 % in 18 µs / 53 µs | |
+| Step 0 → 2 µA, 100 µs white | 1 rise (+5.20 µs), 1 fall (+5.22 µs) | TIA 0.388 → 0.789 V; band 0.513–0.663 V; first-order prediction 5.12 µs |
+| Step 0 → 10 µA | 1 rise (+3.75 µs), 1 fall (+3.76 µs) | band 1.313–1.463 V; prediction 3.39 µs, plus 0.36 µs of loop and comparator, both edges |
+| Step 0 → 50 µA (TIA saturated) | 1 rise (+1.45 µs), 1 fall (+13.2 µs) | −IN min +0.044 V; the fall waits ~9 µs for Rf to recharge `PD_K` from the forward-biased diode |
+| 50 µA, threshold set for 2 µA | 1 rise (+0.56 µs), 1 fall (+22.1 µs) | a brighter screen than commissioned |
+| 2 µA on 25 m of 8761 | 1 rise (+7.73 µs), 1 fall (+7.77 µs) | |
+| 5 ms ramps, ±5 % ripple at 5 kHz and at 1 kHz, 2 µA and 10 µA | 1 rise, 1 fall | Rf Cf passes the ripple unfiltered |
+| 5 ms ramp, ±25 % ripple at 1 kHz, 2 µA | 1 rise, 1 fall | |
 | Same, no external hysteresis (R2 → 1 TΩ) | 4 edges | the negative control: the bench sees chatter |
-| 20 ms ramp, no ripple, 10 µA | trip at 1.462 V and 1.314 V | Eq. 4 and 5 give 1.463 V and 1.313 V |
-| Lick edges on a 2 m and a 3 m cable, patch dark and white, commissioned at 2 and 10 µA | no PD_COMP edge | §16.3 |
-| Same lick edge with the first round's Cf 33 pF | PD_COMP fires | the negative control |
+| 5 ms ramp, no ripple, 10 µA | trip at 1.464 V and 1.312 V | Eq. 4 and 5 give 1.463 V and 1.313 V |
+| Lick edges through the 1 pF residual, patch dark, commissioned at 2 and 10 µA | no edge; `PD_TIA` peaks 0.509 V | 0.154 V below VIN1 at 2 µA |
+| Same, patch white | 1 rise for the light, no fall; dips to 0.668 V (2 µA), 2.269 V (10 µA) | 0.155 V above VIN2 at 2 µA |
+| Same residual with Cf 6.8 pF, patch dark | peaks 0.629 V, 34 mV from VIN1 | the negative control: the margin is gone |
 
 ### 16.2 `scales`: parts and values
 
@@ -1139,42 +1164,13 @@ SBAS853A §8.3.1). Its "÷5 divider of ≥ 100 kΩ" is §4.1's 82.5 kΩ / 22.1 k
 
 ### 16.3 Review fix round 1 (rulings R40, R41, R42)
 
-**R40: the lick edge must not reach `PD_COMP`.** `PD_K` is the TIA's summing node, and it
-shares the front-module cable with `LICK_RAW`, which swings 3.3 V. The cable is now cited:
-Phoenix Contact **1407285**, SAC-8P-M12MS/2,0-28X/M12FS SH OD, M12 A-coded, 8 × 0.25 mm²,
-shielded, 2 m (data sheet 27.10.2025, p.3: "Betriebskapazität ca. 80 pF (Ader-Ader), ca. 125 pF
-(Ader-Schirm)", printed without a length unit and read here as per metre, the conservative
-reading; `[phoenix_1407285]`). The spec gives no length for the cart's cable (§5.2 puts both
-units on one cart, with permanent cabling); **2 m is ASSUMED** (`design.fm_cable_len_m`), and
-3 m is simulated too.
-
-- **Pin assignment.** The header's pin n is the M12's pin n. On the M12 face (p.6: 1–7 on a
-  ring, 8 at the centre), `PD_K` is on 1, so its neighbours 2, 7 and 8 carry `PD_BIAS`, GND and
-  a second GND core. `LICK_RAW` is on 5, across the face. Inside the cable the 8 cores lie around
-  a filler in an order the data sheet does not give, so the bench still takes `LICK_RAW` to
-  neighbour both `PD_K` and `PD_BIAS` for the whole run: 160 pF each at 2 m.
-- **Cf.** The coupled charge moves `PD_TIA` by ΔV·Cc/Cf. With 3.3 V and 160 pF, 33 pF gave a
-  false edge. Cf is now **3.3 nF C0G**: 0.16 V, against 0.275 V from the dark level to VIN1, and
-  from the white level to VIN2, at the weakest commissioned white. In `pd_comp.cir` the dark
-  patch peaks at 0.559 V against a 0.663 V trip (0.645 V at 3 m). The white patch dips to
-  0.627 V against 0.513 V (0.543 V at 3 m). There is no `PD_COMP` edge in any of the 8 cases.
-- **The latency it adds.** The spec states no numeric photodiode timing budget. Its photodiode
-  is the display-timing ground truth (§4.1, §6.3, Phase 0, the clock-map row). So the
-  requirement taken here is that the delay is fixed and equal on onset and offset. Rf·Cf =
-  0.66 ms. With the band commissioned, both edges are delayed by Rf·Cf·ln((W − D)/(W − VIN1)):
-  **0.76 ms at 2 µA, 0.51 ms at 10 µA**, equal within 0.02 ms (simulated). A screen brighter
-  than commissioned breaks the symmetry: at 50 µA with the 2 µA setting, the rise is +0.02 ms
-  and the fall +2.15 ms. Bench row 12's commissioning prevents that. **The controller should
-  confirm that 0.5–0.8 ms of fixed delay is acceptable.**
-- **Slew limiting LICK is not used.** The edge that matters with the patch dark is `LICK_RAW`
-  falling. The sensor's own transistor drives that edge at the far end of the cable, so no
-  carrier-side RC slows it.
-- **The ripple cases.** Rf·Cf now filters a 5 kHz PWM. A 1 kHz case (`design.pd_ripple_hz_low`,
-  ASSUMED) is added, and the chatter control runs at ±25 % ripple at 1 kHz. The TIA caps the
-  ripple's slope at `PD_TIA` near A/τ, so the milder assumed ripple no longer chatters even
-  without hysteresis.
-- **Bench row 12** (`firmware/README.md`) adds the immunity check: 100 beam toggles with the
-  patch dark, and 100 with it white, giving 0 `PD_COMP` edges.
+**R40: the lick edge must not reach `PD_COMP`. SUPERSEDED by ruling R44 (§16.4).** Round 1 kept
+`PD_K` in the shared M12 cable (Phoenix 1407285, `[phoenix_1407285]`), took `LICK_RAW` as its
+neighbour for the whole 2 m run (160 pF), and raised Cf to 3.3 nF so the coupled charge moved
+`PD_TIA` only 0.16 V. Its model drove the output through 10 Ω. With the OPA376's cited 150 Ω
+(SBOS406G §6.7 RO) that stage has about 22° of phase margin (`pd_loop.cir`), and the minimum-Cf
+rule it was checked against could not see it. R40's Cf, its 0.51–0.77 ms delay, R43's request to
+accept 0.5–0.8 ms and its 2 m limit all lapse; the photodiode now has its own cable (§16.4).
 
 **R41: the front module's +5V is fused.** +5V → **Bourns MF-MSMF014** (1812, the MF-MSMF family
 already fitted at the 12 V input) → `FM_5V` → J pin 3.
@@ -1188,9 +1184,9 @@ already fitted at the 12 V input) → `FM_5V` → J pin 3.
 - R1max 6.5 Ω drops 0.26 V at 40 mA.
 
 **R42: what ch1 survives, and ESD.**
-- **Sustained.** §4.1 now carries the derivation. The BNC may sit only between −7.97 V and
-  +17.7 V (SBAS853A §6.1's pin window over the 4.98 divider). The mass module's ±5 V is inside
-  that window, and a sustained fault outside it is out of scope.
+- **Sustained.** §4.1 carries the derivation. The BNC may sit between −7.97 V (SBAS853A §6.1's
+  pin window over the 4.98 divider) and +8 V (the TVS's VWM; fix round 2, §16.4). The mass
+  module's ±5 V is inside that window, and a sustained fault outside it is out of scope.
 - **ESD.** The divider alone does not survive an IEC 61000-4-2 contact discharge. In
   `hardware/spice/ch1_esd.cir` (150 pF, 330 Ω, 8 kV) the pin reaches +4.2 V with 85 mA in the
   AVDD diode, or −96 V, and the 0603 82.5 kΩ sees 7.8 kV.
@@ -1199,6 +1195,84 @@ already fitted at the 12 V input) → `FM_5V` → J pin 3.
   ±21.5 V. The pins stay within ±0.24 V, and the 82.5 kΩ sees 21 V. The divided static clamp,
   18.3 V / 4.98 = 3.7 V, would breach §6.1. It does not here, because the clamp lasts a few
   microseconds against the 1 kΩ / 10 nF antialias filter's ~0.2 ms (`tests/test_spice_ch1_esd.py`).
-- The TVS's leakage (≤ 2 µA at 8 V) is negligible against the divider's 50 µA at 5 V, and it
-  is calibrated out with the ratio.
+- The TVS's leakage: see §16.4 (fix round 2 corrected the reasoning given here).
 
+### 16.4 Review fix round 2 (ruling R44; R42 and R41 follow-ups)
+
+**R44: the photodiode leaves the shared cable.**
+- **The cable and connector.** `PD_K` and `PD_BIAS` run on their own **Belden 8761**: one
+  22 AWG (7×30) tinned-copper pair, PE, Beldfoil (aluminium-polyester) shield with 100 %
+  coverage and a 22 AWG drain, 4.45 mm PVC jacket (Technical Data Sheet, Revision 0.537,
+  2026-02-20; `[belden_8761]`). The panel connector is a **Neutrik NC3FD-LX-BAG**, XLR 3-pole
+  female receptacle, all-metal D housing, ≤ 4 pF between contacts, 16 A, < 50 V
+  (`[neutrik_nc3fd_lx_bag]`). A short 8761 pigtail joins it to a 3-pole MC 1,5/3-G-3,81 header
+  [call], pin n to XLR pin n (`design.pd_pins`): **1 GND (the drain), 2 `PD_K`, 3 `PD_BIAS`**.
+  The shield is bonded to carrier GND there and nowhere else: the front-module end leaves the
+  drain open, and the receptacle's optional pin-1-to-shell link is not fitted. The mating XLR
+  male cable plug was **not cited** (no plug datasheet was opened); any XLR-3 plug to
+  IEC 61076-2-103 mates, and the front module's end is the front module's design.
+- **The M12** (J, `design.front_module_pins`) now carries `FM_5V` on 3, `LICK_RAW` on 5 and GND
+  on 7 and 8. Pins 1, 2, 4 and 6 are spare and unconnected. Netlist tests check both connectors
+  carry exactly these nets, and that `PD_K` and `PD_BIAS` reach no other connector
+  (`tests/test_sheet_sensors.py`).
+- **The model** (`hardware/spice/pd_comp.cir`, and `pd_loop.cir`, the same stage linearised).
+  The OPA376 drives its output through **RO = 150 Ω** (SBOS406G §6.7, open-loop output
+  impedance, typical; `opa376.ro_ohm_typ`). §7.3.3: the capacitive load and that resistance put
+  a pole in the loop. The load here is Cf in series with everything at `PD_K`. Figure 1's phase
+  falls below −90° above 1 MHz (read as −98°, −114°, −136° at 2, 5, 9 MHz); two poles at
+  22 MHz reproduce it within 3° (`opa376.excess_pole_mhz_fit`, a fit, not a datasheet value).
+  `PD_K`'s capacitance is counted once: the 8761's 150 pF/m conductor to other conductor and
+  shield (both AC grounds) over 2.3 m (`design.pd_cable_len_m`, 2 m between the units, ASSUMED,
+  plus `pd_pigtail_len_m`, 0.3 m, ASSUMED), the receptacle's 4 pF, the BPW34's 70 pF and the
+  OPA376's 13 + 6.5 pF. The cable-to-cable coupling is not added again.
+- **The phase margin.** `pd_loop.cir` breaks the loop between the amplifier's ideal output and
+  RO, where the break is exact, and `tests/test_spice_pd.py` asserts ≥ 45°
+  (`design.pd_pm_min_deg`). A 1 µA step at a 5 ns step cap checks the same thing in time.
+- **Cf = 22 pF C0G**, the smallest E12 value above two floors. The loop's floor is **6.8 pF**
+  (45.5° at 2.3 m; 5.6 pF gives 38.6°). The lick residual's floor is **18.9 pF**: the coupled
+  charge moves `PD_TIA` by at most ΔV·Cres/Cf = 3.3 V × 1 pF / Cf, whatever the edge, and that
+  must leave `design.pd_lick_margin_v` (0.1 V) of the 0.275 V from the dark level to VIN1 (and
+  from the white level to VIN2) at the weakest commissioned white. At 22 pF: 0.15 V by that bound,
+  0.12 V simulated; 81° of phase margin at 2.3 m. At 6.8 pF the same residual leaves 34 mV, so the
+  smallest stable value is not used (`test_negative_control_at_the_loop_floor_cf_the_residual_eats_the_margin`).
+- **The photodiode delay.** Rf·Cf = 4.4 µs. With the band commissioned, both `PD_COMP` edges
+  follow the light by **5.2 µs at 2 µA and 3.75 µs at 10 µA**, equal each way within 0.04 µs.
+  A white that saturates the TIA (above 14.5 µA) is the exception: at 50 µA the rise comes at
+  1.45 µs and the fall at 13.2 µs, because Rf must first recharge `PD_K` from the forward-biased
+  photodiode. Bench row 12 records both delays. R43's 0.5–0.8 ms no longer applies, and there is
+  nothing left for the controller to accept on latency.
+- **The length limit.** With Cf 22 pF the loop keeps 45° to about 30 m of 8761 (42.7° at 35 m).
+  **The declared limit is 25 m, pigtail included** (`design.pd_cable_len_max_m`: 49°, 42 kHz
+  crossover, 19 % small-signal overshoot, edges at +7.7 µs, still equal each way). The 8761's
+  capacitance is nominal; 25 m leaves 20 % for it. R43's 2 m limit lapses.
+- **The lick residual (ASSUMED, 1 pF; `design.pd_lick_residual_pf`).** Its basis: the two
+  cables are separately shielded and both shields are at GND, so cable-to-cable coupling is
+  negligible. What remains is the unshielded ends: solder cups, wire tails and headers at each
+  end, and the board traces. Two 0.6 mm conductors 10 mm apart in air couple
+  π·ε0 / acosh(d/2r) ≈ 8 pF/m, so 5 cm of parallel unshielded run at each end is about
+  0.4 pF + 0.4 pF. 1 pF covers that with some room; the layout (Task 13) and the front module
+  must keep the unshielded `LICK_RAW` and `PD_K` ends ≤ 5 cm and ≥ 10 mm apart, over a ground
+  plane where they cross the board. By the bound, PD_COMP would fire at about 1.8 pF. Bench row
+  12's 100 + 100 lick toggles, patch dark and white, with 0 `PD_COMP` edges, is the check on
+  hardware.
+
+**R42 follow-ups.**
+- **The sustained window is −7.97 … +8 V**, not +17.7 V (§4.1). The TVS's VBR is 8.5 V minimum
+  and it is rated for 8/20 µs pulses, so a source held above its 8 V VWM is outside what it is
+  rated for. `design.ch1_protect_max_v` is now 8.0, tied to `cdsod323_t08lc.vwm_v`; the pin
+  window's 17.7 V is kept as `ch1_pin_window_max_v`.
+- **The carrier off, the module on**: about 0.45 V and 33 µA into the AVDD diode, 1/300 of
+  §6.1's ±10 mA; low risk on that figure (§4.1).
+- **The TVS's leakage.** It shunts the BNC, upstream of the divider. A per-board ratio
+  measurement drives the BNC from a stiff source, which supplies the leakage, so the ratio never
+  sees it. In use the mass module drives the BNC through its own output resistance, and the
+  leakage drops across that: the error is I_leak × R_source. The datasheet bounds I_leak at
+  **2 µA at 8 V** (`cdsod323_t08lc.id_max_ua_vwm`; less at 5 V, not given). The module's series
+  resistance has no value in its plan (Task M7 step 3: "House convention"); at this repository's
+  house panel value, 100 Ω (`design.barcode_series_ohm`; ASSUMED to be the module's), the error
+  is ≤ 0.2 mV at the BNC, 0.004 % of its 5 V; at 1 kΩ it would be ≤ 2 mV.
+
+**R41 follow-up.** The 20 mA receiver load is ASSUMED (`adafruit_breakbeam.receiver_ma_5v_assumed`).
+`firmware/README.md` now has bench row 13, which measures the `FM_5V` current with the lick module
+connected, beam made and broken, against `design.fm_5v_load_ma` (40 mA) and the fuse's 0.12 A
+hold at 40 °C.

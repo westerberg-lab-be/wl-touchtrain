@@ -1,0 +1,86 @@
+* pd_loop.cir -- the photodiode TIA's loop gain, small signal (ruling R44 item 3)
+*
+* The same OPA376 stage as pd_comp.cir, linearised, with the loop broken where the break is
+* exact: between the amplifier's ideal output (RET, a zero-impedance source) and its open-loop
+* output resistance `rout`. VINJ drives `rout` from TX; the amplifier's answer appears at RET.
+* The loop gain is G = -V(RET)/V(TX) (the stage inverts from -IN), positive at DC; the phase
+* margin is 180 deg + arg G where |G| = 1. tests/test_spice_pd.py passes every value below from
+* datasheet-params.toml as a .param, so the defaults here are only for running it by hand.
+*
+* What loads the output, all of it in the loop: Cf in series with everything at PD_K (the
+* BPW34's CD, the cable `ccable`, the connector `cconn`, the OPA376's input capacitance), Rf,
+* and R1 into the comparator's IN+ (R2 returns to the comparator's output, an AC ground).
+*
+* THE OPA376 (TI SBOS406G): open-loop gain `a0` (120 dB, s6.7 minimum) with its dominant pole
+* placed for GBW `gbw` (5.5 MHz, s6.7); open-loop output impedance `rout`, 150 Ohm (s6.7, RO,
+* typical; s7.3.3 names it as the source of the capacitive-load pole). Figure 1's phase leaves
+* -90 deg above 1 MHz: about -98 deg at 2 MHz, -114 deg at 5 MHz, -136 deg at 9 MHz (read off
+* the plot). Two coincident poles at `fp2` = 22 MHz give -100, -116 and -134 deg there; they
+* stand in for the unpublished higher poles.
+*
+* Output: wrdata pd_loop.txt -- frequency, |G|, arg G in radians (single scale).
+
+.param rf=200000
+.param cf=2.2e-11
+.param rout=150
+.param cd=7e-11
+.param ccable=3.45e-10
+.param cconn=4e-12
+.param gbw=5500000.0
+.param a0=1000000.0
+.param fp2=22000000.0
+.param ccm=1.3e-11
+.param cdiff=6.5e-12
+.param rin=10000
+.param rh=220000
+.param rb1=7500
+.param rb2=1000
+.param cb=1e-06
+.param vcc=3.3
+
+.param vb={vcc*rb2/(rb1+rb2)}
+.param ra=1000
+
+* -- PD_BIAS, the photodiode at zero bias, the cable and connector at PD_K ---------------
+VDD VDD 0 DC {vcc}
+RB1 VDD BIAS {rb1}
+RB2 BIAS 0 {rb2}
+CB BIAS 0 {cb}
+CDPD BIAS K {cd}
+CCABLE K 0 {ccable}
+CCONN K 0 {cconn}
+
+* -- OPA376 inputs and the linear amplifier: a0 / (1 + s a0/(2 pi gbw)) / (1 + s/(2 pi fp2))^2
+CCMP BIAS 0 {ccm}
+CCMN K 0 {ccm}
+CDIF BIAS K {cdiff}
+GA 0 N1 BIAS K {a0/ra}
+R1 N1 0 {ra}
+C1 N1 0 {a0/(2*3.14159265*gbw*ra)}
+E2 N2 0 N1 0 1
+R2 N2 N3 {ra}
+C2 N3 0 {1/(2*3.14159265*fp2*ra)}
+E3 N4 0 N3 0 1
+R3 N4 N5 {ra}
+C3 N5 0 {1/(2*3.14159265*fp2*ra)}
+E4 RET 0 N5 0 1
+
+* -- the break: TX drives the output resistance, at the operating point -------------------
+VINJ TX 0 DC {vb} AC 1
+ROA TX TIA {rout}
+RF TIA K {rf}
+CF TIA K {cf}
+RIN TIA HYS {rin}
+RH HYS 0 {rh}
+CINP HYS 0 2p
+
+.ac dec 400 100 100Meg
+.control
+set wr_singlescale
+run
+let g = -v(ret)/v(tx)
+let gm = mag(g)
+let gp = ph(g)
+wrdata pd_loop.txt gm gp
+.endc
+.end
