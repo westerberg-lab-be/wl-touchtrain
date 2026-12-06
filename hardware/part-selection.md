@@ -116,6 +116,7 @@ BOOTSEL A8, USB_DP A6, USB_DM A7.
 multiplier. The six pads left on the two-deep 10 × 10 ring after every named pad is placed are
 **A1, A10, B2, B9, J1, J10**. That matches the four corner GND labels on the pinout diagram, but
 **Task 8 must confirm all six against the mechanical drawing** before the footprint is made.
+*Task 9: confirmed from Pimoroni's pinout diagram (§14.1).*
 
 Supply: the product page gives VB 3.0–5.5 V and the on-board 3.3 V regulator at 300 mA maximum.
 Its module notes say USB needs VB, GND, U+ and U−, and that 5 V goes to VB only.
@@ -739,11 +740,9 @@ Task 9), so the light is dark through boot.
   and signal (3), and 3 spare. Every conductor is ≤ 5 V, inside the ≤ 12 V rule.
 
 **The Pi header's pin numbering** (Pi GPIO → header pin) is not repeated here. Task 9 reads it
-from Raspberry Pi's documentation or KiCad's `Connector:Raspberry_Pi_4` symbol. It is
-**UNVERIFIED** in this document.
+from Raspberry Pi's documentation (§14.2).
 
-**USB-C on a device needs Rd on CC1 and CC2.** The value comes from the USB Type-C
-specification, which was not opened, so it is **UNVERIFIED** here. Task 9 sources it.
+**USB-C on a device needs Rd on CC1 and CC2.** Task 9 sourced it: 5.1 kΩ (§14.3).
 
 ---
 
@@ -806,3 +805,70 @@ JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
   are wl-juicer-c1's statements, not yet in a committed wl-juicer document (§5, §7).
 - The Basler page is a draft of a model not yet in production.
 - Patlite's order code and lifecycle are unverified (§10.1).
+
+---
+
+## 14. Added at plan Task 9 (the `pi_mcu` and `power_light` sheets)
+
+Every number below is in `datasheet-params.toml` under the key named.
+
+### 14.1 PGA2350 GND pads: read from Pimoroni's pinout diagram
+
+The schematic draws GND as one pin "A1" ×6 (§2). The pinout diagram (the PDF already hashed as
+`pga2350.sha256_pinout`; the same artwork is `pga2350_pinout_diagram.webp` in Pimoroni's own
+`github.com/pimoroni/pga` @ 98b58de) has four GND callouts. At the top left one line runs
+through **A1** and ends on **B2**, with a connection dot on each pad and a copper link drawn
+between them; the top right does the same through **A10** to **B9**; the bottom callouts end on
+**J1** and **J10**. That is all six pads, from Pimoroni's drawing, and it agrees with the
+elimination. Three community KiCad symbols that use the A1–J10 names (UzixLS/kicad-libs-my,
+bytendomods/BYT-KICAD-LIB, MaverickUK/IDESynthBay) list the same six; they are corroboration,
+not a source. No Pimoroni KiCad footprint was found. **Bench-day check kept:** continuity from
+each of the six pads to the module's GND before first power.
+
+The schematic also shows what the module already carries, so the carrier does not repeat it:
+27.4 Ω series resistors on USB_DP/USB_DM (R1, R2), which the RP2350 requires (RP2350
+datasheet Table 1678); 2.2 µF on VB; and a 100 kΩ pull-up from VB to 3V3_EN (R4), so 3V3_EN is
+left open (`pga2350.module_*`).
+
+### 14.2 Pi 5 header numbering
+
+No Pi 5 symbol is stocked; the sheet uses `Connector:Raspberry_Pi_4`. Raspberry Pi's
+documentation (`gpio-on-raspberry-pi.adoc`, figure `GPIO-Pinout-Diagram-2.png`, repository
+@ dca9d9c) says every current classic SBC has the 40-pin header and that the figure is the
+standard layout for the B+ and later; `sbc-models.adoc` calls the Pi 5 the fifth-generation
+classic SBC. The figure's BCM-to-pin map is `rpi_header.gpio_pins`. All 28 GPIOs, both 5 V pins,
+both 3V3 pins and the eight GND pins of the KiCad symbol agree with it
+(`tests/test_sheet_pi_mcu.py`).
+
+### 14.3 USB-C device termination
+
+Rd = **5.1 kΩ** to GND on each CC pin (USB Type-C Cable and Connector Specification R2.0,
+August 2019, Table 4-25; `usb_typec.rd_kohm`). A ±10 % resistor lets the sink read the
+source's current; 1 % parts are fitted. No ESD part was chosen in §11, so none is fitted.
+VBUS_HOST is not used: the module runs from the Pi's +5V.
+
+### 14.4 Power and light parts [call where marked]
+
+| Use | Part | Values used | Source |
+|---|---|---|---|
+| +12 V fuse | Bourns **MF-MSMF050/24X** PTC, 1812 | Vmax 24 V; Ihold 0.50 A (23 °C), 0.25 A (85 °C); Itrip 1.00 A; R1max 1.3 Ω | MF-MSMF datasheet Rev. BE, Electrical Characteristics and Thermal Derating Table |
+| Reverse polarity | onsemi **MBRS140T3G**, series Schottky, SMB | 40 V; 1 A; VF ≤ 0.6 V at 1 A | MBRS140T3/D Rev. 15 |
+| +3V3 | Diodes **AP2112K-3.3TRG1**, SOT-23-5 | VIN ≤ 6.5 V abs.; 600 mA; dropout ≤ 200 mV at 300 mA; 1 µF X7R/X5R in and out | DS39724 Rev. 2-2 |
+| Light fuse rating | — | "External Fuse 1A" in the supply line; LE-301 2.2 W | Patlite LE datasheet, wiring diagrams and model table |
+| Gate network | 100 Ω series, 10 kΩ pull-down [call] | gate 2.62 × 10/10.1 = 2.59 V ≥ 2.5 V | `rp2350.voh_min_v`, `ao3400a.rds_on_max_mohm_2v5` |
+| 12 V bulk | 10 µF 50 V X7R, 1210 [call] | — | no datasheet asks for it |
+| Light connector | Phoenix MC 1,5/4-G-3,81, pin 1 +12V, 2 red, 3 amber, 4 green [call] | — | same family as the 12 V input (§11) |
+
+**Why the LDO and not the module's regulator.** The plan's brief takes +3V3 from +5V through an
+LDO, and nothing here says the PGA2350's own 3V3 output feeds the carrier; the module's
+regulator is rated 300 mA for the module. The two 3.3 V rails both come from the Pi's +5V. If
+the carrier's rail is up while the module's is not, a 3.3 V signal is still inside the FT pins'
+unpowered limit of 3.63 V (`rp2350.vpin_ft_max_v_iovdd_0v`).
+
+**The voltage the light sees** is the supply less ≤ 0.24 V across the PTC and ≤ 0.6 V across the
+diode: 11.2–11.6 V from 12.0 V. Patlite's sheet gives no tolerance for the 12 V model, so
+whether 11.2 V lights it fully is **UNVERIFIED** (a bench row).
+
+**The AO3400A pin numbers** are now in `ao3400a.pins` (G 1, S 2, D 3): the page-1 SOT23 top
+view puts the pin-1 dot beside G.
+

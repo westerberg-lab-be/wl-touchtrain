@@ -23,3 +23,16 @@ def test_sym_lib_table_names_every_library_and_points_the_custom_one_at_hardware
         assert f'(name "{n}")' in table
     assert '(uri "${KIPRJMOD}/../lib/wl-touchtrain.kicad_sym")' in table
     assert (REPO / "hardware" / "lib" / "wl-touchtrain.kicad_sym").is_file()
+
+
+def test_fp_lib_table_names_every_footprint_library_a_sheet_uses():
+    table = gen_carrier.fp_lib_table()
+    on_disk = (REPO / "hardware" / "carrier" / "fp-lib-table").read_text()
+    assert on_disk == table
+    used = set()
+    for sheet in (REPO / "hardware" / "carrier" / "sheets").glob("*.kicad_sch"):
+        used |= set(re.findall(r'\(property "Footprint" "([^":]+):', sheet.read_text()))
+    for lib in used:
+        assert f'(name "{lib}")' in table, lib
+        assert (Path("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
+                / f"{lib}.pretty").is_dir(), lib

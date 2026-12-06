@@ -20,7 +20,7 @@ assert len(SHEET_NAMES) == 5
 STOCK_LIBS = [
     "Device", "power", "74xGxx", "Amplifier_Operational", "Analog_ADC", "Comparator",
     "Connector", "Connector_Generic", "Diode", "Interface_USB", "Isolator",
-    "Sensor_Optical", "Transistor_FET", "Regulator_Linear",
+    "Sensor_Optical", "Transistor_FET", "Regulator_Linear", "Switch",
 ]
 
 
@@ -36,6 +36,25 @@ def sym_lib_table() -> str:
         '(descr "wl-touchtrain custom symbols: PGA2350, ADS131M02, TLV3201, CDC6C, AO3400A"))'
     )
     return "(sym_lib_table\n\t(version 7)\n" + "\n".join(rows) + "\n)\n"
+
+
+# Stock footprint libraries the sheets name (Task 9 on). Without a row here ERC warns
+# footprint_link_issues for every placed part, and Task 13's PCB generator cannot resolve
+# them. A sheet that names a new library adds it here; tests/test_carrier_root.py checks.
+FOOTPRINT_LIBS = [
+    "Resistor_SMD", "Capacitor_SMD", "Diode_SMD", "Fuse", "Package_TO_SOT_SMD",
+    "Connector_USB", "Connector_PinSocket_2.54mm", "Connector_PinHeader_2.54mm",
+    "Connector_Phoenix_MC", "Button_Switch_SMD",
+]
+
+
+def fp_lib_table() -> str:
+    rows = [
+        f'\t(lib (name "{n}") (type "KiCad") '
+        f'(uri "${{KICAD10_FOOTPRINT_DIR}}/{n}.pretty") (options "") (descr ""))'
+        for n in FOOTPRINT_LIBS
+    ]
+    return "(fp_lib_table\n\t(version 7)\n" + "\n".join(rows) + "\n)\n"
 
 
 BOX_W, BOX_H = 76.2, 38.1
@@ -57,6 +76,7 @@ def main() -> None:
     sch_path.write_text(sch.render(paper="A2"))
     write_project_stub(OUT / "carrier.kicad_pro")
     (OUT / "sym-lib-table").write_text(sym_lib_table())
+    (OUT / "fp-lib-table").write_text(fp_lib_table())
     print(f"wrote {sch_path} ({sch_path.stat().st_size} bytes)")
     print(f"{len(SHEET_NAMES)} sheet symbols placed: {SHEET_NAMES}")
 

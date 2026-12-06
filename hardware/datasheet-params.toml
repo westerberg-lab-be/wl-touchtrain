@@ -555,4 +555,4 @@ code_series_ohm = 33.0             # plan Task 9: every CODEn and STROBE, MCU ->
 strobe_pulldown_kohm = 10.0        # ruling R30: STROBE, Pi side of its 33 Ohm
 light_gate_series_ohm = 100.0      # s14.4 [call]
 light_gate_pulldown_kohm = 10.0    # s14.4 [call]: gate node = 2.62 V x 10k/10.1k = 2.59 V >= 2.5 V
-light_12v_bulk_uf = 10.0           # s14.3 [call]
+light_12v_bulk_uf = 10.0           # s14.4 [call]

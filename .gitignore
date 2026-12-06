@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 firmware/host/build/
 firmware/target/build*/
+*.kicad_prl
