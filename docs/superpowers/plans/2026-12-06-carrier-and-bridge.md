@@ -793,6 +793,10 @@ git commit -m "Carrier sheets: Pi/MCU code bus, power and status light"
     and for LED ageing under hours of on-time (state each factor and its source). Compute the
     pull-up floor from the derated sink, and assert that 10 kΩ to +3V3 clears it and that
     VCE(sat) plus the 100 Ω drop sits below the buffer's VIL with margin (ruling R21).
+    wl-juicer's spec now states a floor of ≥ 3.3 kΩ (LOW ≈ 0.15 V at 10 kΩ, ≈ 0.35 V at
+    3.3 kΩ, simulated against the shell); the derived floor must not be below it. After
+    wl-juicer's Step 9f fix, both couplers' cable sides return to their own BNC shells (our
+    DGND): reference every level here to the shell.
 
 - [ ] **Step 2: Run the tests to make sure they fail, implement the generator and the `.cir` files, then run the tests to make sure they pass**
 
