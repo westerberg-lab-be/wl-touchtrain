@@ -356,10 +356,22 @@ def test_open_with_no_heartbeat_for_1s_latches_the_loss():
 
 
 def test_rearm_by_close_then_open():
+    # The host's heartbeats resume before it closes and reopens (note §5:
+    # they run whenever the port is open).
+    trace = run([Session(True), Heartbeat(), ("wait", 1_100_000), Heartbeat(), Session(False),
+                 Session(True), Heartbeat(), Dose(1)], until_us=1_200_000)
+    assert trace.last_answer == Ack(7, 1_100_600)
+    assert len(rising_edges(trace.dose_mcu)) == 1
+
+
+def test_reopen_while_heartbeat_silent_latches_the_loss_at_once():
+    # Review fix A: the loss check runs from the last heartbeat, so an open
+    # made while hb_ok is false is lost on its next tick; a heartbeat after
+    # that does not arm it.
     trace = run([Session(True), Heartbeat(), ("wait", 1_100_000), Session(False),
                  Session(True), Heartbeat(), Dose(1)], until_us=1_200_000)
-    assert trace.last_answer == Ack(6, 1_100_500)
-    assert len(rising_edges(trace.dose_mcu)) == 1
+    assert trace.last_answer == Nack(6, NackReason.NOT_ARMED)
+    assert rising_edges(trace.dose_mcu) == []
 
 
 def test_dose_line_never_high_without_the_enable():
@@ -484,3 +496,23 @@ def test_tick_is_pure():
     inp = Inputs(0, (1, Session(True)), False, True, False)
     assert tick(s, inp) == tick(s, inp)
     assert s == BridgeState.reset()
+
+
+def test_heartbeat_gap_before_the_first_arm_latches_the_loss():
+    # Review fix A: the loss check on an open session runs from the last
+    # heartbeat, so it latches exactly when hb_ok goes false. A Heartbeat at
+    # 0, the open at 0.9 s, silence until 1.5 s: the 1.5 s heartbeat must
+    # not arm, and the Dose after it is NOT_ARMED.
+    trace = run([Heartbeat(), ("wait", 899_900), Session(True), ("wait", 599_900),
+                 Heartbeat(), Dose(1), Session(False), Session(True), Heartbeat()],
+                until_us=1_600_000)
+    assert trace.seq_at[1_500_100] == 4
+    assert Nack(4, NackReason.NOT_ARMED) in trace.answers
+    assert rising_edges(trace.dose_mcu) == []
+    assert not any(trace.dose_oe[t] for t in range(0, 1_500_400, TICK_US))
+    lights = trace.series("light")
+    assert all(lights[t] == LightPattern.RED_FAST for t in range(1_000_000, 1_500_200, TICK_US))
+    assert lights[1_500_200] == LightPattern.AMBER_IDLE          # closed
+    assert lights[1_500_400] == LightPattern.GREEN_SLOW          # reopened and armed
+    for t, st in trace.states:
+        assert not (st.armed and not st.hb_ok)

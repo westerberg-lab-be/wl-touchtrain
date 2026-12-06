@@ -891,6 +891,36 @@
   },
   {
    "inputs": [
+    {"barcode_edge":true,"frame_hex":"0401030103159800","i":0,"rx":{"msg":{"type":"Heartbeat"},"seq":1}},
+    {"frame_hex":"040102020401742800","i":9000,"rx":{"msg":{"open":true,"type":"Session"},"seq":2}},
+    {"barcode_edge":true,"i":10000},
+    {"frame_hex":"040103030377fe00","i":15000,"rx":{"msg":{"type":"Heartbeat"},"seq":3}},
+    {"frame_hex":"040105040401f9cb00","i":15001,"rx":{"msg":{"k":1,"type":"Dose"},"seq":4}},
+    {"frame_hex":"040102050103c5bd00","i":15002,"rx":{"msg":{"open":false,"type":"Session"},"seq":5}},
+    {"frame_hex":"040102060401b4f400","i":15003,"rx":{"msg":{"open":true,"type":"Session"},"seq":6}},
+    {"frame_hex":"0401030703b33200","i":15004,"rx":{"msg":{"type":"Heartbeat"},"seq":7}}
+   ],
+   "name": "hb-lost-before-first-arm",
+   "outputs": [
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":0,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"seq":1,"t_mcu_us":0,"type":"Ack"},{"armed":false,"hb_ok":true,"light":"AMBER_IDLE","recorder_ok":true,"session":false,"type":"State","witness_fault":false}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":1,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":9000,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"seq":2,"t_mcu_us":900000,"type":"Ack"},{"armed":false,"hb_ok":true,"light":"AMBER_IDLE","recorder_ok":true,"session":true,"type":"State","witness_fault":false}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":9001,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":10000,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":false,"light":"RED_FAST","recorder_ok":true,"session":true,"type":"State","witness_fault":false}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":10001,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":15000,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"seq":3,"t_mcu_us":1500000,"type":"Ack"},{"armed":false,"hb_ok":true,"light":"RED_FAST","recorder_ok":true,"session":true,"type":"State","witness_fault":false}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":15001,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"reason":"NOT_ARMED","seq":4,"type":"Nack"}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":15002,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"seq":5,"t_mcu_us":1500200,"type":"Ack"},{"armed":false,"hb_ok":true,"light":"AMBER_IDLE","recorder_ok":true,"session":false,"type":"State","witness_fault":false}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":15003,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"seq":6,"t_mcu_us":1500300,"type":"Ack"},{"armed":false,"hb_ok":true,"light":"AMBER_IDLE","recorder_ok":true,"session":true,"type":"State","witness_fault":false}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":15004,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":7,"t_mcu_us":1500400,"type":"Ack"},{"armed":true,"hb_ok":true,"light":"GREEN_SLOW","recorder_ok":true,"session":true,"type":"State","witness_fault":false}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":15005,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]}
+   ],
+   "tick_us": 100,
+   "ticks": 16000,
+   "why": "Review fix A: a Heartbeat, an open 0.9 s later, then silence. At 1 s hb_ok goes false and the loss latches with it, so the Heartbeat at 1.5 s does not arm, the Dose after it is Nack(NOT_ARMED), and the light stays red until a close and an open."
+  },
+  {
+   "inputs": [
     {"barcode_edge":true,"i":0},
     {"frame_hex":"0401030103159800","i":5000,"rx":{"msg":{"type":"Heartbeat"},"seq":1}},
     {"barcode_edge":true,"i":10000},

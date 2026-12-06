@@ -414,6 +414,14 @@ def _fixed_scenarios() -> list[_Scenario]:
                   "good: a late heartbeat does not arm it.",
                   1_300_000, [Heartbeat(), Session(True), ("wait", 1_050_000), Heartbeat(),
                               Dose(1)], hb_every=hb, hb_from=1_100_000),
+        _scenario("hb-lost-before-first-arm",
+                  "Review fix A: a Heartbeat, an open 0.9 s later, then silence. At 1 s "
+                  "hb_ok goes false and the loss latches with it, so the Heartbeat at 1.5 s "
+                  "does not arm, the Dose after it is Nack(NOT_ARMED), and the light stays "
+                  "red until a close and an open.",
+                  1_600_000, [Heartbeat(), ("wait", 899_900), Session(True),
+                              ("wait", 599_900), Heartbeat(), Dose(1), Session(False),
+                              Session(True), Heartbeat()]),
         _scenario("light-host-silent-red-even-idle",
                   "Host heartbeat silence is red while idle; heartbeats make it amber; "
                   "silence again is red; a session that lost its heartbeat is red, and "

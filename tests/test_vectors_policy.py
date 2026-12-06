@@ -105,10 +105,11 @@ def test_frames_decode_to_the_rx_they_carry():
                 assert "rx" not in r
 
 
-def test_forty_scenarios_twenty_seeded():
+def test_forty_one_scenarios_twenty_seeded():
+    # 40 per the brief, plus hb-lost-before-first-arm from review fix A.
     scs = load()["scenarios"]
-    assert len(scs) == 40
-    assert len({sc["name"] for sc in scs}) == 40
+    assert len(scs) == 41
+    assert len({sc["name"] for sc in scs}) == 41
     assert sum(sc["name"].startswith("random-") for sc in scs) == 20
     for sc in scs:
         assert sc["why"] and sc["ticks"] > 0
@@ -131,6 +132,7 @@ def test_covers_the_policy_tests_and_the_review_focus():
         "mcu-reset-mid-burst",                     # Review Focus 4
         "light-host-silent-red-even-idle",
         "light-witness-fault-only-in-session",
+        "hb-lost-before-first-arm",                # review fix A
     } <= names
 
 
@@ -157,3 +159,6 @@ def test_invariants_hold_on_every_tick():
             assert not (r["dose_mcu"] and not r["dose_oe"]), sc["name"]
             assert r["strobe"] == (r["code_word"] is not None), sc["name"]
             assert r["light"] != "OFF"
+            for m in r["tx"]:
+                if m["type"] == "State":           # review fix A
+                    assert not (m["armed"] and not m["hb_ok"]), sc["name"]

@@ -12,7 +12,8 @@ Within one tick, in this order:
 
 1. the barcode and witness inputs are recorded;
 2. an ADC_DRDY edge is counted, if the ADC was running before this tick;
-3. the heartbeat deadline is checked. The deadline is checked before the
+3. the heartbeat deadline is checked, from the last heartbeat (or from the
+   open, if no heartbeat has arrived since reset). It is checked before the
    tick's frame, so a Heartbeat exactly 1 s after the last one is late;
 4. the Ack for a Code handed on the previous tick goes out (its strobe has
    fallen by now);
@@ -191,7 +192,10 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
         w.sample_index += 1
 
     if w.session and not w.hb_lost:
-        since = w.opened_us if w.last_hb_us is None else max(w.last_hb_us, w.opened_us)
+        # Runs from the last heartbeat, so the loss latches exactly when
+        # hb_ok goes false. Only before any heartbeat since reset does an
+        # open get 1 s from itself for the first one (review fix A).
+        since = w.opened_us if w.last_hb_us is None else w.last_hb_us
         if now - since >= HEARTBEAT_TIMEOUT_US:
             w.hb_lost = True
             _disarm(w, now)
