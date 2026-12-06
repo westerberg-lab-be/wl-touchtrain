@@ -197,6 +197,33 @@ Globals, read over SWD (`arm-none-eabi-gdb` or `openocd`, `print <name>`):
 | `tt_usb_tx_drops` | frames not sent: port closed, VBUS absent, or TX full | 0 while the host has the port open |
 | `tt_usb_vbus_changes` | debounced `VBUS_SENSE` changes (each a connect or a disconnect) | one per host power-up or power-down |
 
+## Recorder Pi configuration
+
+The carrier drives the recorder Pi's header pins with the code bus, and two of those pins
+are ones the Pi's own firmware wants at boot. Every recorder Pi 5 needs these settings
+(ruling R47; `hardware/carrier/review.md` O1). The image that ships to a rig carries them.
+
+| Setting | Why |
+|---|---|
+| `force_eeprom_read=0` in `config.txt` | CODE0 and CODE1 are GPIO0 and GPIO1, header pins 27 and 28: ID_SD and ID_SC. The HAT+ specification reserves them for the ID EEPROM and its 3.9 kΩ pull-ups only (§2.3, the IMPORTANT box), and its chapter 3 says the firmware probes them for an EEPROM at boot. The carrier has no EEPROM; the MCU drives both pins push-pull through 33 Ω. The `config.txt` documentation: "Set this option to `0` to prevent the firmware from trying to read an I2C HAT EEPROM (connected to pins ID_SD & ID_SC) at power up." |
+| Pi 5 bootloader dated **2025-08-20 or later** (`rpi-eeprom`, firmware-2712) | Its release notes, 2025-08-20: "Although setting force_eeprom_read=0 has always prevented the HAT EEPROM from being read, with the recent changes to support Power HAT+s it does not prevent an early scan to see if such an EEPROM exists. This can be problematic for applications where the I2C0 pins have been repurposed. Change the inhibit logic to cut all HAT I2C probing off at the knees". Before that release the setting above is not enough. Check with `rpi-eeprom-update`. |
+| `dtparam=i2c_arm=off` and `dtparam=i2c_vc=off` (that is, neither turned on) | The configuration reference (Device Trees, board-specific parameters): `i2c_arm` is the CPU's bus, `i2c1`, whose pins are GPIO2/3 (SDA/SCL in "GPIO on Raspberry Pi"); `i2c_vc` is `i2c0`, "used to control the camera and read the HAT EEPROM", on ID_SD/ID_SC. Both pairs carry code bits (CODE0-3). With either on, a kernel driver owns two code lines. |
+| **No pull-up on GPIO16 (STROBE)**, from any overlay or `gpio=` line | STROBE is held LOW through boot by the carrier's 10 kΩ pull-down (ruling R30). RP1's pad pull-up is 37 kΩ minimum and its VIL is 0.8 V maximum (Raspberry Pi documentation, "GPIO on Raspberry Pi", voltage specifications, RP1 products). Against 10 kΩ a pull-up puts STROBE at 3.3 V × 10 / (10 + 37) = 0.70 V: 0.1 V from an undefined level. wl-sync configures the capture pins itself; nothing else should touch GPIO16's pull. |
+
+Sources, opened on 2026-12-06:
+- Raspberry Pi HAT+ Specification, build 2024-12-05 (build-version 6df06cc), §2.3 "GPIO
+  Power-on State" (with its IMPORTANT box on ID_SC/ID_SD) and Chapter 3 "HAT+ ID EEPROM".
+  <https://datasheets.raspberrypi.com/hat/hat-plus-specification.pdf>. The ruling cites it as
+  RP-008281-DS; the copy opened prints no document number.
+- Raspberry Pi documentation, `config.txt`, Boot options, `force_eeprom_read`; and
+  Configuration, Device Trees, the `i2c_arm` and `i2c_vc` parameters
+  (<https://www.raspberrypi.com/documentation/computers/config_txt.html>,
+  <https://www.raspberrypi.com/documentation/computers/configuration.html>).
+- `rpi-eeprom`, `firmware-2712/release-notes.md`, entry "2025-08-20: force_eeprom_read=0
+  disables HAT I2C" (<https://github.com/raspberrypi/rpi-eeprom>).
+- Raspberry Pi documentation, "GPIO on Raspberry Pi", voltage specifications for RP1 products
+  (<https://www.raspberrypi.com/documentation/computers/raspberry-pi.html>).
+
 ## Bench day (plan Task 14)
 
 These paths run only on hardware and are not tested here. Each needs a row in
@@ -297,3 +324,10 @@ These paths run only on hardware and are not tested here. Each needs a row in
 14. **Lick and camera polarity.** Break the lick beam: record whether `LICK` goes LOW or HIGH
     (Adafruit gives no polarity; `hardware/part-selection.md` §9.1). Drive the camera input
     from the camera's output: `CAM_FRAME` goes LOW while the output is active (§9.2).
+15. **No I²C on the code bus at boot (ruling R47).** With the recorder Pi configured as in
+    "Recorder Pi configuration", send `Code(0x0003)`: the PIO keeps the last word on the
+    pins, so CODE0 and CODE1 are driven HIGH. Put a logic analyser on header pins 27 (GPIO0,
+    ID_SD) and 28 (GPIO1, ID_SC) and run `sudo reboot` on the Pi (a warm reboot: the
+    carrier and the MCU stay powered and keep the word). Pass: no I²C activity on either pin
+    from the reboot until the OS is up; both stay HIGH throughout. Record the bootloader
+    date (`rpi-eeprom-update`).

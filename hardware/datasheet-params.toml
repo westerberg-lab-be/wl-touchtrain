@@ -322,6 +322,8 @@ iceo_max_ua_25c = 0.08           # p.3 Electrical Characteristics, dark current,
 iceo_max_ua_85c = 50.0           # p.3, VCE 48 V, Ta 85 C (the guaranteed hot row)
 vf_dvdt_mv_c_06ma = -1.9         # p.5 dVF/dTa-IF reference curve, read about -1.85 near IF 0.6 mA (not guaranteed)
 iceo_dec_per_c = 0.0435          # p.6 ICEO-Ta reference curve slope (VCE 48 V line, 0 to 110 C; not guaranteed)
+bvs_min_vrms_1min = 3750.0       # p.3 Absolute Maximum Ratings, BVS, Note 3: AC, 1 minute, LED pins and detector pins each shorted (p.1: "3750 Vrms (min)"); 5.3 kV peak
+bvs_typ_v_1s_oil = 10000.0       # Isolation Characteristics, BVS, AC 1 s in OIL (and DC 1 min in oil): TYPICAL, not a rating
 note = "The 2014-09-22 copy is watermarked Not Recommended for New Design; the current orderable is the (SE series (DigiKey TLP291(GB,SE Active)"
 feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-juicer's U6/U9 are TLP291(GB,E), wl-juicer efd5a27)"]
 

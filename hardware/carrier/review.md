@@ -9,7 +9,9 @@ yet. Each finding has one of these dispositions:
 - **open**: needs a circuit decision that this task may not make. These are listed again at
   the end.
 
-No circuit was changed in this task.
+No circuit was changed in the first pass of this task. Fix round 1 (rulings R46, R47, R48)
+fitted ESD protection at every conductor that leaves the board (K1, K2, J11); nothing else in
+the circuit changed. The figures below are from that round.
 
 ## 1. What was run
 
@@ -41,7 +43,7 @@ hardware/carrier/carrier.kicad_sch --output schematic.json`.
 | RS-001 | VBUS_HOST has no declared source | **Explained.** The host supplies it through J2. It feeds only the 47k/68k divider (`test_vbus_host_never_joins_plus_5v`). |
 | RS-001 | VBUS_SENSE has no declared source | **Explained (false positive).** VBUS_SENSE is a divider output into GPIO25, not a rail. The analyzer matched the name "VBUS". |
 | UC-001 | No decoupling capacitor on VBUS at J2 | **Explained.** The carrier is self-powered. VBUS_HOST powers nothing: it is a sense input drawing 46 µA (pi_mcu docstring, ruling R34). There is no load to decouple. |
-| UC-002 | No ESD/TVS on VBUS at J2 | **Open (known gap K2).** part-selection.md chose no USB ESD part. |
+| UC-002 | No ESD/TVS on VBUS at J2 | **Fixed for the data lines (K2); VBUS explained.** A TPD2E2U06DRLR now clamps USB_DP and USB_DM at J2. VBUS_HOST feeds only the 47k/68k divider into an FT pad (`rp2350.vpin_ft_*`): a strike on it meets 47 kΩ before the pad, so it gets no clamp of its own. |
 
 ### Info findings worth a disposition
 
@@ -56,11 +58,11 @@ hardware/carrier/carrier.kicad_sch --output schematic.json`.
 | VD-DET | R21/R22, R37/R38, R53/R54 | **Explained.** These are the intended dividers: VBUS_SENSE at 0.591 (R34), PD_BIAS at 0.388 V, and ch1 at 0.211 (≈ 1/4.74 unloaded; 4.98 with the ADC's input in parallel, scales docstring). |
 | VD-004 | R22 (68k) package over-designed (0.4 mW in 0603) | **Explained.** All the 0603s are one size by choice. No action. |
 | EP-AUD | J12 (MASS IN BNC): full coverage | Expected: the CDSOD323-T08LC TVS (ruling R42). |
-| EP-AUD | J6, J7, J8 (dose, witness and barcode BNCs): none | **Open (known gap K1).** |
-| EP-AUD | J9 (photodiode): none; J10 (front module): partial | **Open (known gap K1)** for PD_K and LICK_RAW. The analyzer counts F2 on FM_5V. It does not count the BAT54S behind LICK_RAW's 100 Ω. |
-| EP-AUD | J2 (USB): none | **Open (known gap K2).** |
+| EP-AUD | J6, J7, J8 (dose, witness and barcode BNCs): none | **Fixed (K1).** A CDSOD323-T08LC on J6, an ESD321 on J7 and J8. |
+| EP-AUD | J9 (photodiode): none; J10 (front module): partial | **Fixed (K1).** An ESD321 on PD_K, PD_BIAS and LICK_RAW; a CDSOD323-T08LC on FM_5V. |
+| EP-AUD | J2 (USB): none | **Fixed (K2).** TPD2E2U06DRLR on USB_DP and USB_DM. |
 | EP-AUD | J1 (Pi header), J3 (SWD) | **Explained.** J1 is board-to-board inside the enclosure. J3 is a bench debug header. |
-| EP-AUD | J11 (camera): none | **Explained.** The input is isolated. The LED side sits behind 1 kΩ (2512, 1 W) with a BAT54 across the LED in reverse. A strike stays on the camera side of the TLP291 (`test_camera_connector_has_no_galvanic_path_to_gnd`). The barrier's rating is the TLP291's. |
+| EP-AUD | J11 (camera): none | **Fixed for a differential strike (ruling R46); common mode open.** The first pass called this "explained" because the barrier's rating is the TLP291's. That was wrong. The TLP291's guaranteed isolation is BVS 3750 Vrms for 1 minute (p.3, Note 3; `tlp291.bvs_min_vrms_1min`), about 5.3 kV peak, which is below an 8 kV contact discharge. Its 10 kV figure is a typical, for 1 s, in oil (`tlp291.bvs_typ_v_1s_oil`), and is not a rating. A CDSOD323-T24LC now sits across the pair, CAM_IN_P to CAM_IN_N, at the connector. It is bidirectional, VWM 24 V (the input's maximum), VBR ≥ 26.7 V, and clamps at 43 V at 1 A. That leaves about 42 mA through the 1 kΩ, so the LED and the BAT54 never see the strike. Across the pair, the input stays floating, and the isolation walk still passes. A common-mode strike, with the whole input against carrier GND, still stands on the barrier alone: see §8. |
 | EP-AUD | J5 (light), J13 (load cell): none | **Deferred to Task 13.** J5's three sink lines go to AO3400A drains (30 V VDS, `ao3400a.vds_max_v`). J13's signals sit behind 1 kΩ + 100 nF CCM, and its EXC+ is +3V3 itself (O3). Neither cable leaves the kiosk enclosure. Task 13 decides on the connector-area ground and stitching. Neither is a schematic defect. |
 | EP-AUD | X1 (CDC6C oscillator): none | **Explained (false positive).** The analyzer classified the oscillator as a connector. |
 | LS-DET, PD-DET, AD-DET, TR-DET, DI-DET, PR-DET, DC-DET | Detections | Informational; they match the design. AU-DET calls the TLV3201 an "audio codec": a misclassification with no effect. |
@@ -79,7 +81,10 @@ schematic that the layout must carry:
   docstring, SNAS843D Fig. 8-1). Keep it short and on an inner layer if there is one.
 - SPI0 at 9.375 MHz (ruling R31). The MISO flight time must be ≤ 10 ns (K11).
 - The code bus: 17 lines with 33 Ω at the MCU end. Edges run up to the PIO's rate.
-- USB full speed (USB_DP, USB_DM): no ESD (K2), and no common-mode choke.
+- USB full speed (USB_DP, USB_DM): TPD2E2U06DRLR at J2 (1.9 pF max per line); no common-mode
+  choke.
+- ESD clamps (R46) at J6-J11 and J2: Task 13 places each within a few mm of its connector pin,
+  with its ground pad straight to the plane at the shell.
 - Cables that leave the board:
   - the M12 to the front module (shielded, Phoenix 1407285 class);
   - Belden 8761 to the photodiode (drain on carrier GND only);
@@ -116,6 +121,13 @@ the root schematic. They assert:
   reaches it either. Walking back from the BNC through passives gives only the 100 Ω and
   DOSE_5V, whose one driver is the buffer's Y. A committed negative control injects a
   resistor and confirms the check sees it.
+  - Fix round 1: the signal walk also crosses from an input pin to the passive pins of its
+    own unit, which is how a gate steers a channel. A negative control injects a FET with
+    its gate on LIGHT_A and its channel from +5V to the BNC, and the walk now sees it.
+  - Fix round 1: DOSE_5V and DOSE_BNC have their exact membership pinned by role
+    (lib:part, value, pin; refdes shift between generations). DOSE_5V is the buffer's Y,
+    the RWD_CMD tap's A and the 100 Ω. DOSE_BNC is J6's centre, the 100 Ω, the 47 kΩ and
+    the T08LC. Any part the walk cannot see fails here.
 - **Pulls**, as a union across sheets, folded through any series resistor ≤ 100 Ω:
   - STROBE: 10k down, on the Pi side;
   - DOSE_OE: 10k down;
@@ -123,8 +135,12 @@ the root schematic. They assert:
   - ADC_SYNC_RST_N: 10k down;
   - ADC_CS_N and LC_CS_N: 4.7k up each;
   - the three light gates: 10k down each;
-  - VBUS_SENSE: the 47k/68k divider only;
-  - no opposing pull on any of them (negative control committed).
+  - VBUS_SENSE: the 47k/68k divider only, counted as 68k down and 47k up, since VBUS_HOST
+    and FM_5V now count as pull-up nets beside +3V3 and +5V;
+  - no opposing pull on any of them (negative control committed);
+  - fix round 1: each pulled DC node's exact membership by role, so a pull hidden behind a
+    series resistor over 100 Ω (STROBE → 1k → x → 4.7k → +3V3) still fails (negative
+    control committed).
 - **Rails.**
   - +12V reaches only J4, F1, D1, C (bulk), the light connector and the FET drains, and
     powers no IC.
@@ -135,18 +151,23 @@ the root schematic. They assert:
   - No other net has a power_out, and there are no power symbols or flags.
 - **Isolation.** The camera connector's walk, through passives, diodes and the TLP291's LED
   side, stays on CAM_IN_P, CAM_IN_N and CAM_LED_A. A negative control shows that the same
-  walk, with the opto treated as one lump, reaches GND.
+  walk, with the opto treated as one lump, reaches GND. Fix round 1: the walk stops at IC
+  pins, so the three nets also have their exact (part, pin) membership pinned: J11, the
+  1 kΩ, the 4.7 kΩ, the BAT54, the T24LC and the TLP291's pins 1 and 2.
 - **Labels.** Every global label on every sheet joins at least two nodes. No named net has a
   single node; the documented exceptions are none.
 - **carrier.net.** `hardware/carrier/carrier.net` is exported fresh in the test and compared,
-  so a stale copy fails.
+  so a stale copy fails. Fix round 1 (ruling R48): `check_carrier_netlist.py` writes it
+  normalised, without the export date and with the source path relative to the repository.
+  The `tool` line ("Eeschema 10.0.5") is kept and pinned in the test, so a KiCad upgrade is a
+  deliberate edit. No tracked file names a local home directory (tested).
 
 ## 6. Known gaps carried from earlier task reviews
 
 | # | Gap | Disposition |
 |---|---|---|
-| K1 | No ESD protection on our three reward BNCs (J6 dose, J7 witness, J8 barcode), on PD_K or on LICK_RAW. The BAT54S on WITNESS_IN (and on LICK_IN) steers a strike into +3V3, and the AP2112K cannot sink current. | **Open: needs a circuit decision.** Figures: an IEC 61000-4-2 8 kV contact discharge is 150 pF × 8 kV = 1.2 µC. The +3V3 rail carries 4 × 1 µF + 10 × 100 nF = 5.0 µF nominal, about 3.5 µF after X7R DC-bias loss (assumed 30 %; no capacitor curve opened). The rail therefore rises by about 0.34 V, to about 3.64 V. The peak current in the BAT54S, roughly 8 kV / (330 Ω + 100 Ω) ≈ 19 A for nanoseconds, is outside anything DS11005 rates (`bat54s.ifrm_ma` = 300 mA). The dose BNC has no clamp at all: its 74AHCT1G126 output meets the strike behind 100 Ω. wl-juicer's own TVS at its end (R35) protects its board, not this one, and does nothing while the cable is unplugged. A CDSOD323-T08LC-class TVS from each BNC centre to its shell, as on J12, is the obvious remedy. It is a circuit change. |
-| K2 | No USB ESD (J2: USB_DP, USB_DM, VBUS_HOST) | **Open: needs a circuit decision.** part-selection.md chose none. The PGA2350's 27 Ω series resistors are the only impedance between the receptacle and the RP2350. J2 is a cable port that people plug and unplug. |
+| K1 | No ESD protection on our three reward BNCs (J6 dose, J7 witness, J8 barcode), on PD_K or on LICK_RAW. The BAT54S on WITNESS_IN (and on LICK_IN) steers a strike into +3V3, and the AP2112K cannot sink current. | **Fixed (ruling R46).** The first pass's figures were: an 8 kV contact discharge is 1.2 µC; it would lift +3V3 about 0.34 V; and the BAT54S would see about 19 A. Each line now has a clamp at its connector, cited in `datasheet-params.toml` with a sha256. **J6 dose:** a CDSOD323-T08LC, VWM 8 V, above the 5.25 V the buffer can reach; it clamps 13.4 V at 1 A. **J7 witness, J8 barcode, PD_K, PD_BIAS, LICK_RAW:** a TI ESD321DYAR, VRWM 3.6 V at ≤ 50 nA across temperature, 1.1 pF max, holding voltage 5.1 V (so a strike cannot latch it on), 6.8 V at 16 A TLP. Behind the ESD321, the 100 Ω passes (6.8 − 3.6) V / 100 Ω ≈ 32 mA into the BAT54S, inside its 300 mA IFRM. **FM_5V:** a T08LC. **SPICE with the clamps' capacitance and leakage:** dose bounded 0.612 mA, with a 32 µA hot TVS leakage (ASSUMED: Bourns gives 2 µA at 25 °C only, ×16); 0.613 mA without; > 0.5 mA, and even 1 mA of leakage leaves it above. Dose OE-released 0.3 nA (< 10 µA). Witness released HIGH at 66 °C: 2.990 V (−0.5 mV, against VT+ 2.74 V); its LOWs are unchanged (the clamp can only draw the line down). PD loop: 80.9° (80.9° without), and 49.1° at the 25 m cable limit (≥ 45°). PD_K leakage: 50 nA × 200 kΩ = 10 mV on PD_TIA. If the rig is commissioned with none and run with all of it, the dark side's room to the band falls from 0.275 V to 0.265 V, the lick margin is 0.115 V (≥ 0.1 V; the bench gives 0.144 V), and the two latencies skew by 0.6 µs. PD_BIAS: 50 nA × 882 Ω = 44 µV. The ch1 window is untouched: its J12 TVS was already there and nothing on ch1 changed (`test_spice_ch1_esd.py` passes). |
+| K2 | No USB ESD (J2: USB_DP, USB_DM, VBUS_HOST) | **Fixed (ruling R46).** TI TPD2E2U06DRLR at J2, IO1 on USB_DP and IO2 on USB_DM, GND pin 4: 1.5 pF typical and 1.9 pF max per line, nothing at 12 Mb/s full speed; 0.03 pF line to line; VRWM 5.5 V; 10 nA at 2.5 V; ±25 kV contact (SLLSEG9C §6.2, §6.5). The netlist walk treats its two lines as separate clamps to GND, not as one node. For VBUS_HOST, see UC-002. |
 | K3 | The ADS1220 Kelvin reference (REFP0/REFN0 routed from the load-cell connector's EXC pins) exists only as a note | **Deferred to Task 13.** Task 13 adds a net-tie, or a DRC rule area, so that DRC enforces it rather than a note. |
 | K4 | The CDC6C footprint is a stand-in (`Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm` for TI's DLE land pattern) | **Deferred to Task 13.** Compare the pads with SNAS843D's DLE land pattern, or draw a footprint from it. The pin order (1 OE, 2 GND, 3 OUT, 4 VDD) already matches (`cdc6c_8m192.pins`). |
 | K5 | The BAT54W symbol stands in for a single BAT54-7-F in SOT-23 (D4) | **Explained.** The pin numbering is the same (1 A, 2 NC, 3 K; `bat54s.pins_sot23_bat54`, DS11005 p.1), and the footprint is SOT-23. The netlist and `test_sheet_sensors.py` hold the numbering. The BOM line must carry the BAT54-7-F MPN (SS-001, Task 13). |
@@ -159,19 +180,26 @@ the root schematic. They assert:
 
 ## 7. Observations from the cross-sheet review (not analyzer output)
 
-- **O1. Pi GPIO0/1 (CODE0/CODE1) during the Pi's boot. Concern, unverified.** GPIO0/1 are
-  ID_SD/ID_SC on the Pi header. The plan fits no HAT EEPROM, so these pins can be code bits.
-  If the Pi 5's firmware still probes for an ID EEPROM on them at boot, it drives them as
-  I2C while the MCU may be driving CODE0/1 push-pull through 33 Ω. Neither part would be
-  damaged. The current is about 3.3 V / (33 Ω plus two driver impedances), a few tens of mA,
-  in bursts, and the probe lasts until the Pi gives up. The fault would be over-current
-  stress on two GPIOs at every Pi boot.
-  - Not verified: I opened no Raspberry Pi document about the probe in this task. The Pi
-    documents should be checked for whether the probe happens and whether a `config.txt`
-    setting suppresses it.
-  - Possible remedies: a config row; or firmware that keeps CODE0/1 high-impedance until the
-    host first speaks over USB.
-  - Not a netlist defect, and no circuit change follows from it here.
+- **O1. Pi GPIO0/1 (CODE0/CODE1) during the Pi's boot. Explained (ruling R47), with a
+  configuration requirement and a bench row.** GPIO0/1 are ID_SD/ID_SC.
+  - The HAT+ Specification (build 2024-12-05) reserves them for an ID EEPROM and its
+    3.9 kΩ pull-ups (§2.3, IMPORTANT box). Its Chapter 3 says the firmware probes them for
+    an EEPROM at boot. So the contention is real unless the probe is turned off.
+  - `config.txt`'s `force_eeprom_read=0` turns it off: "prevent the firmware from trying to
+    read an I2C HAT EEPROM (connected to pins ID_SD & ID_SC) at power up".
+  - Only Pi 5 bootloaders from 2025-08-20 on stop the early scan as well. The `rpi-eeprom`
+    firmware-2712 release notes for that date say the setting "does not prevent an early
+    scan to see if such an EEPROM exists", and that the release makes it "cut all HAT I2C
+    probing off at the knees".
+  - `dtparam=i2c_arm` and `i2c_vc` must stay off: those buses are on GPIO2/3 and GPIO0/1,
+    which carry code bits.
+  - No pull-up on GPIO16 (STROBE): against the 10 kΩ pull-down, RP1's 37 kΩ minimum pull-up
+    puts STROBE at 0.70 V, against VIL 0.8 V (Raspberry Pi documentation, "GPIO on
+    Raspberry Pi", RP1 voltage specifications).
+  - The settings, with their sources, are `firmware/README.md` "Recorder Pi configuration".
+    Bench row 15 checks them: a logic analyser on header pins 27 and 28 across a warm
+    `reboot`, with the MCU holding word 0x0003. Pass: no I²C activity.
+  - No circuit change.
 - **O2. Two 3.3 V regulators.** The RP2350's IOVDD comes from the module's regulator. The
   ADCs, buffers, comparator and oscillator are on the carrier's AP2112K. Both run from the
   Pi's +5V. **Explained.**
@@ -192,9 +220,21 @@ the root schematic. They assert:
 
 ## 8. Open items for the controller
 
-1. **K1**: no ESD clamp on J6, J7, J8, PD_K or LICK_RAW. The witness and lick clamps dump
-   into a rail that cannot sink: about +0.34 V on +3V3 per 8 kV contact event, with an
-   unrated pulse current in the BAT54S.
-2. **K2**: no USB ESD on J2.
-3. **O1**: the Pi GPIO0/1 boot-probe contention with CODE0/1 (unverified; needs a Raspberry Pi
-   source).
+K1, K2 and O1 were closed in fix round 1. What remains for a circuit decision:
+
+1. **The camera input against a common-mode strike.** The T24LC takes a strike between
+   CAM_IN_P and CAM_IN_N. A strike on both conductors at once, against carrier GND, meets
+   only the TLP291's barrier: 3750 Vrms guaranteed (5.3 kV peak), below an 8 kV contact
+   discharge. A clamp to carrier GND would end the isolation that R22 and R26 chose. Options:
+   accept it (the camera's lead is short and inside the rig); a part with a higher rated
+   barrier; or a Y-capacitor or spark gap from the camera's return to chassis at Task 13.
+2. **PD_K has no series resistor before the OPA376's IN−.** The ESD321 clamps 6.8 V at 16 A
+   TLP. The OPA376's input diodes conduct to the rails from 0.5 V beyond them, and SBOS406G
+   (§6.1 note 2, §7.3.5) limits input current to 10 mA. Part of the strike that the ESD321 is
+   still clamping goes into IN−. PD_K's 0.4 nF of cable and connector slows the edge, but
+   nothing bounds that share. A series resistor inside the loop (Figure 24) would bound it,
+   but it adds noise and phase. That is a topology decision, and it needs the loop re-run.
+   PD_BIAS is the same, but its 1 µF to GND holds the pin.
+3. **The ESD321's pad 1 at layout.** Every clamp is drawn with KiCad's two-pin `Device:D_TVS`,
+   whose pins are numbered, not polarised. The ESD321's pin 1 is GND and pin 2 is IO
+   (`esd321.pins_dya`, Table 4-2). Task 13 must check the SOD-523 footprint's pad 1 against it.
