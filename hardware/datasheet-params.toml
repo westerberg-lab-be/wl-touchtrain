@@ -64,9 +64,19 @@ body_mm = 25.4
 # Schematic connector U$1: signal -> pad
 pads = { VBUS = "A3", "3V3" = "B4", "3V3_EN" = "A4", ADC_VREF = "B5", RUN = "A5", SWCLK = "B6", SWDIO = "B7", BOOTSEL = "A8", USB_DP = "A6", USB_DM = "A7" }
 gpio_pads = { 0 = "B3", 1 = "A2", 2 = "B1", 3 = "C2", 4 = "C1", 5 = "D2", 6 = "D1", 7 = "E2", 8 = "E1", 9 = "F2", 10 = "F1", 11 = "G2", 12 = "G1", 13 = "H2", 14 = "H1", 15 = "I2", 16 = "I1", 17 = "J2", 18 = "J3", 19 = "I3", 20 = "J4", 21 = "I4", 22 = "J5", 23 = "I5", 24 = "J6", 25 = "I6", 26 = "J7", 27 = "I7", 28 = "J8", 29 = "I8", 30 = "J9", 31 = "I9", 32 = "I10", 33 = "H9", 34 = "H10", 35 = "G9", 36 = "G10", 37 = "F9", 38 = "F10", 39 = "E9", 40 = "E10", 41 = "D9", 42 = "D10", 43 = "C9", 44 = "C10", 45 = "B10", 46 = "A9", 47 = "B8" }
-gnd_pads_derived = ["A1", "A10", "B2", "B9", "J1", "J10"]
+gnd_pads = ["A1", "A10", "B2", "B9", "J1", "J10"]
+# GND pads (Task 9, part-selection.md s14.1): the schematic draws GND as one pin "A1" x6.
+# The pinout diagram (sha256_pinout; the same artwork as pga2350_pinout_diagram.webp in
+# github.com/pimoroni/pga @ 98b58de, sha256 03d28296...) puts a GND callout through A1 and
+# B2 (top left), A10 and B9 (top right), and on J1 and J10 (bottom corners), with a
+# connection dot on each pad. That is all six, read from Pimoroni's own drawing, and it
+# agrees with elimination. Bench-day check kept: continuity, each pad to GND, before power.
+module_usb_series_ohm = 27.4     # schematic sheet 1: R1, R2 on USB_DP/USB_DM, on the module
+module_3v3_en_pullup_kohm = 100.0  # schematic sheet 2: R4 from VBUS to 3V3_EN (CTRL of U1 AP7366)
+module_vbus_cap_uf = 2.2         # schematic sheet 2: C3 on VBUS
+module_ldo = "AP7366EA-33SN-7"   # schematic sheet 2: U1, VIN = VBUS, VOUT = 3V3
 feeds = ["Task 8 PGA2350 symbol and footprint", "Task 9 pi_mcu"]
-note = "GND is drawn as one pin 'A1' x6; the six pads are derived by elimination (part-selection.md s2) and must be checked against the mechanical drawing. GPIO47 is PSRAM CS by a cuttable trace."
+note = "GND pads read from Pimoroni's pinout diagram (see gnd_pads). GPIO47 is PSRAM CS by a cuttable trace. The module carries its own 27.4 Ohm USB series resistors, VBUS and 3V3 capacitors and 3V3_EN pull-up."
 
 # ---------------------------------------------------------------------------
 # Scale ADCs
@@ -292,6 +302,14 @@ vgs_th_max_v = 1.45
 rds_on_max_mohm_2v5 = 48.0
 rds_on_max_mohm_4v5 = 32.0
 ciss_pf = 630.0
+id_max_a_25c = 5.7               # Absolute Maximum Ratings, continuous, TA = 25 C
+id_max_a_70c = 4.7               # Absolute Maximum Ratings, continuous, TA = 70 C
+rds_on_2v5_test_id_a = 3.0       # Electrical Characteristics: RDS(ON) < 48 mOhm at VGS 2.5 V, ID 3 A
+vgs_th_min_v = 0.65              # Electrical Characteristics, VDS = VGS, ID 250 uA
+igss_max_na = 100.0              # Electrical Characteristics, VGS +-12 V
+# Pin numbers (Task 9): page 1 draws the SOT23 top view with the pin-1 dot beside G; S is the
+# other lead on that side and D the lead opposite, which is SOT-23 numbering 1, 2, 3.
+pins = { G = 1, S = 2, D = 3 }
 feeds = ["Task 9 power_light"]
 
 # ---------------------------------------------------------------------------
@@ -396,6 +414,9 @@ supply_v = 12.0
 signal_ma_red = 50.0
 signal_ma_amber = 50.0           # 'Y' tier
 signal_ma_green = 40.0
+power_w_le301 = 2.2              # model table: LE-301, AC/DC 12V, 2.2 W
+fuse_a = 1.0                     # Wiring diagrams: "External Fuse 1A" in the Power/Black wire
+wiring = "Power/Black wire to + (through the fuse); LED Red/Red, Amber/Orange, Green/Green wires each switched to - by an NPN output (DC NPN diagram)"
 input = "NPN or PNP compatible"
 feeds = ["Task 9 power_light"]
 note = "Exact order code and lifecycle UNVERIFIED"
@@ -432,6 +453,78 @@ vbus_a = 5.0                     # s4.1, VBUS pins collectively
 rated_v_dc = 48.0                # s4.2
 feeds = ["Task 9 pi_mcu"]
 
+[rpi_header]
+part = "Raspberry Pi 5, 40-pin GPIO header (shared with every classic SBC since the B+)"
+document = "Raspberry Pi documentation: computers/raspberry-pi/gpio-on-raspberry-pi.adoc, figure GPIO-Pinout-Diagram-2.png; computers/sbcs/sbc-models.adoc"
+revised = "github.com/raspberrypi/documentation @ dca9d9c (gpio page last changed 0fb4163, 2026-10-29)"
+retrieved = "2026-12-06"
+url = "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio"
+sha256 = "646c2db09e9eb5894440b22c9fe1b9623dfd4ecefcf3aaae7f554e5fd8c1c934"  # GPIO-Pinout-Diagram-2.png
+# BCM GPIO -> physical header pin, read off the figure.
+gpio_pins = { 0 = 27, 1 = 28, 2 = 3, 3 = 5, 4 = 7, 5 = 29, 6 = 31, 7 = 26, 8 = 24, 9 = 21, 10 = 19, 11 = 23, 12 = 32, 13 = 33, 14 = 8, 15 = 10, 16 = 36, 17 = 11, 18 = 12, 19 = 35, 20 = 38, 21 = 40, 22 = 15, 23 = 16, 24 = 18, 25 = 22, 26 = 37, 27 = 13 }
+pins_5v = [2, 4]
+pins_3v3 = [1, 17]
+pins_gnd = [6, 9, 14, 20, 25, 30, 34, 39]
+feeds = ["Task 9 pi_mcu"]
+note = "gpio-on-raspberry-pi.adoc: 'All current classic single-board computers ... include a 40-pin GPIO header'; the figure is 'the standard Raspberry Pi pin layout for Raspberry Pi B+ and later'. sbc-models.adoc: Raspberry Pi 5 'is the fifth-generation classic SBC'."
+
+[usb_typec]
+part = "USB Type-C device (sink) CC termination"
+document = "USB Type-C Cable and Connector Specification, Release 2.0"
+revised = "2019-08"
+retrieved = "2026-12-06"
+url = "https://www.usb.org/sites/default/files/USB%20Type-C%20Spec%20R2.0%20-%20August%202019.pdf"
+sha256 = "87d15160bf8bd25129b27e0b7c5e261ed0b1806b3b0d3a7b5d8b1eb783dc9981"
+rd_kohm = 5.1                    # Table 4-25, Sink CC Termination (Rd): resistor to GND, 5.1 kOhm
+rd_tolerance_pct = 10.0          # Table 4-25: +-10 % can detect power capability; +-20 % cannot
+feeds = ["Task 9 pi_mcu"]
+
+[ap2112k_3v3]
+part = "Diodes AP2112K-3.3TRG1, 600 mA LDO, SOT25 (SOT-23-5), +5V -> +3V3"
+document = "Diodes Inc. AP2112 datasheet, DS39724 Rev. 2 - 2"
+retrieved = "2026-12-06"
+url = "https://www.diodes.com/assets/Datasheets/AP2112.pdf"
+sha256 = "ef8d376f2ec356e29172eb9e053819a0ebdcc576dba7fc9ab0505c568427920f"
+pins_sot25 = { VIN = 1, GND = 2, EN = 3, NC = 4, VOUT = 5 }  # Pin Descriptions, SOT25 column
+vin_abs_max_v = 6.5              # Absolute Maximum Ratings, VCC
+iout_max_ma = 600.0              # AP2112-3.3 Electrical Characteristics, IOUT(MAX) min
+vdrop_max_mv_300ma = 200.0       # AP2112-3.3, VDROP max at 300 mA
+ven_high_min_v = 1.5             # VIH
+ven_high_max_v = 6.0
+rpd_en_mohm = 3.0                # EN pull-down, typ
+cin_uf = 1.0                     # Typical Applications Circuit, CIN 1 uF; Note 4: X7R or X5R
+cout_uf = 1.0                    # Typical Applications Circuit, COUT 1 uF; Note 4: X7R or X5R
+theta_ja_sot25_c_w = 184.0       # Absolute Maximum Ratings, SOT25
+feeds = ["Task 9 power_light"]
+
+[mf_msmf050_24x]
+part = "Bourns MF-MSMF050/24X, PTC resettable fuse, 1812, +12V input"
+document = "Bourns MF-MSMF Series datasheet, Rev. BE"
+revised = "09/26"
+retrieved = "2026-12-06"
+url = "https://www.bourns.com/docs/Product-Datasheets/mf-msmf.pdf"
+sha256 = "50d80228581842471d563e28ba0f1b67ab095ee95dfac4079f4a49f7f7bbf3c8"
+vmax_v = 24.0                    # Electrical Characteristics, MF-MSMF050/24X
+imax_a = 100.0
+ihold_a_23c = 0.50
+itrip_a_23c = 1.00
+r1max_ohm = 1.3
+ihold_a_60c = 0.37               # Thermal Derating Table
+ihold_a_85c = 0.25               # Thermal Derating Table
+feeds = ["Task 9 power_light"]
+
+[mbrs140]
+part = "onsemi MBRS140T3G, 1 A 40 V Schottky, SMB, +12V reverse-polarity series diode"
+document = "onsemi MBRS140T3/D, Rev. 15"
+revised = "2025-11"
+retrieved = "2026-12-06"
+url = "https://www.onsemi.com/download/data-sheet/pdf/mbrs140t3-d.pdf"
+sha256 = "65e02cf60262e74c6a0cb0e7a38350ebd7378da08e63ac703f90ae79bfcf68b8"
+vrrm_v = 40.0                    # Maximum Ratings
+if_av_a = 1.0                    # Maximum Ratings, TL = 115 C
+vf_max_v_1a_25c = 0.6            # Electrical Characteristics, iF = 1.0 A, TJ = 25 C
+feeds = ["Task 9 power_light"]
+
 # ---------------------------------------------------------------------------
 # Design values derived from the parameters above (not datasheet values).
 # Each is computed in hardware/part-selection.md, at the section named.
@@ -458,3 +551,8 @@ cam_in_rsh_ohm = 4700.0            # s9.2, across the LED
 cam_in_if_min_ma = 1.19            # s9.2, at 2.9 V, VF 1.4 V
 cam_in_if_max_ma = 23.1            # s9.2, at 24 V, VF 1.1 V
 cam_in_pullup_kohm = 22.0          # s9.2, carrier side, to +3V3
+code_series_ohm = 33.0             # plan Task 9: every CODEn and STROBE, MCU -> Pi
+strobe_pulldown_kohm = 10.0        # ruling R30: STROBE, Pi side of its 33 Ohm
+light_gate_series_ohm = 100.0      # s14.4 [call]
+light_gate_pulldown_kohm = 10.0    # s14.4 [call]: gate node = 2.62 V x 10k/10.1k = 2.59 V >= 2.5 V
+light_12v_bulk_uf = 10.0           # s14.3 [call]

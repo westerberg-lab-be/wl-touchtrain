@@ -63,17 +63,23 @@ def test_pga2350_power_control_and_gnd_pads_match_the_toml():
     pins = custom("PGA2350")
     for name, pad in P["pga2350"]["pads"].items():
         assert pins[pad].name == name
-    for pad in P["pga2350"]["gnd_pads_derived"]:
+    for pad in P["pga2350"]["gnd_pads"]:
         assert pins[pad].name == "GND"
+        # power_in, not passive, so ERC checks that the module's ground is driven.
+        assert pins[pad].etype == "power_in", pad
 
 
 def test_pga2350_has_no_pad_outside_the_toml_and_covers_the_ring():
     pins = custom("PGA2350")
     g = P["pga2350"]
-    expected = set(g["gpio_pads"].values()) | set(g["pads"].values()) | set(g["gnd_pads_derived"])
+    expected = set(g["gpio_pads"].values()) | set(g["pads"].values()) | set(g["gnd_pads"])
     assert set(pins) == expected
-    ring = {f"{r}{c}" for r in "ABCDEFGHIJ" for c in range(1, 11)}
-    assert expected <= ring and len(expected) == 64
+    # The true ring: rows A, B, I, J in full, and columns 1, 2, 9, 10 of rows C-H. Two pads
+    # deep on every side of a 10 x 10 grid, the 6 x 6 interior empty: 40 + 24 = 64 pads.
+    ring = ({f"{r}{c}" for r in "ABIJ" for c in range(1, 11)}
+            | {f"{r}{c}" for r in "CDEFGH" for c in (1, 2, 9, 10)})
+    assert len(ring) == 64
+    assert expected == ring
 
 
 def test_pga2350_carries_every_gpio_the_plan_uses():
@@ -108,10 +114,10 @@ def test_cdc6c_pins_match_the_toml():
     assert {n: p.name for n, p in custom("CDC6CE008192").items()} == _toml_pins(P["cdc6c_8m192"]["pins"])
 
 
-def test_ao3400a_pins_are_gate_source_drain_in_sot23_order():
-    # datasheet-params.toml has no pin table for this part; the order is the datasheet's
-    # SOT-23 drawing (G bottom-left = 1, S bottom-right = 2, D top = 3).
-    assert {n: p.name for n, p in custom("AO3400A").items()} == {"1": "G", "2": "S", "3": "D"}
+def test_ao3400a_pins_match_the_toml():
+    # [ao3400a] pins: the datasheet's SOT23 top view, pin-1 dot beside G.
+    assert {n: p.name for n, p in custom("AO3400A").items()} == _toml_pins(P["ao3400a"]["pins"])
+    assert _toml_pins(P["ao3400a"]["pins"]) == {"1": "G", "2": "S", "3": "D"}
 
 
 # --- stock symbols used unchanged -----------------------------------------

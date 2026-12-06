@@ -4,7 +4,7 @@ symbols, for every part KiCad 10's installed libraries lack or cannot place.
 Written from datasheet-params.toml (Task 4) and nothing else: every pin number and name
 below is read out of that file at generation time, not retyped, so a symbol cannot
 disagree with the file the test compares it against by a typo. Where the file has no pin
-table (AO3400A), the pins are written here and the test says so.
+table, it gets one (AO3400A's was added at Task 9).
 
 WHICH PARTS, AND WHY (checked against the installed libraries, KiCad 10.0.5):
 
@@ -17,8 +17,8 @@ WHICH PARTS, AND WHY (checked against the installed libraries, KiCad 10.0.5):
 - AO3400A: present in Transistor_FET but it is a derived symbol, and the vendored
   kicad_sch.extract_symbol() refuses it (it cannot flatten a child that overrides
   ki_fp_filters). Sch.place() therefore cannot place the stock one. The pin order is the
-  SOT-23 drawing on page 1 of the AOS datasheet (top view: G bottom-left, S bottom-right,
-  D top); datasheet-params.toml records no pin table for it.
+  SOT-23 drawing on page 1 of the AOS datasheet (top view: pin-1 dot beside G, S beside it,
+  D opposite), recorded as datasheet_params.ao3400a.pins.
 
 PARTS THAT ARE STOCK AND USED AS THEY ARE (pin numbers checked against the toml in
 tests/test_custom_lib.py): ADS1220 (Analog_ADC:ADS1220xPW), SN74AHCT1G126
@@ -171,17 +171,17 @@ def sym_pga2350(p: dict) -> tuple[str, list[Pin], list[Pin]]:
               "USB_DP": "passive", "USB_DM": "passive"}
     for name in ["VBUS", "3V3", "3V3_EN", "ADC_VREF", "RUN", "BOOTSEL", "SWCLK", "SWDIO", "USB_DP", "USB_DM"]:
         right.append((g["pads"][name], name, etypes[name]))
-    for pad in g["gnd_pads_derived"]:
-        right.append((pad, "GND", "passive"))
+    # GND is power_in (Task 9), so ERC requires the module's ground to be driven.
+    for pad in g["gnd_pads"]:
+        right.append((pad, "GND", "power_in"))
     sym = build_ic(
         "PGA2350", "U", "PGA2350",
         "Pimoroni PGA2350 (PIM722): RP2350B, 16 MB flash, 8 MB PSRAM, 3.3 V regulator, "
         "25.4 mm square, 64 pins at 2.54 mm. Pin numbers are the pad names of the Pimoroni "
-        "schematic's connector U$1. GND pads A1, A10, B2, B9, J1, J10 are derived by "
-        "elimination (part-selection.md s2), not printed, and are UNCONFIRMED against the "
-        "mechanical drawing. GP47 is the PSRAM chip-select by a cuttable trace: not free. "
-        "Power and control pads are passive: the module regulates internally and VBUS is "
-        "bidirectional by use.",
+        "schematic's connector U$1. GND pads A1, A10, B2, B9, J1, J10 are read from "
+        "Pimoroni's pinout diagram (part-selection.md s14.1) and typed power_in. GP47 is the "
+        "PSRAM chip-select by a cuttable trace: not free. Power and control pads are "
+        "passive: the module regulates internally.",
         "RP2350B PGA2350 Pimoroni module",
         g["url"], left, right, half_w=10.16,
     )
@@ -252,21 +252,19 @@ def sym_cdc6c(p: dict) -> tuple[str, list[Pin], list[Pin]]:
 
 
 # ---------------------------------------------------------------------------
-# 5. AO3400A, SOT-23: G 1, S 2, D 3 (page-1 drawing). Not in datasheet-params.toml.
+# 5. AO3400A, SOT-23: G 1, S 2, D 3, from datasheet_params.ao3400a.pins.
 # ---------------------------------------------------------------------------
-AO3400A_PINS = {"G": "1", "S": "2", "D": "3"}
-
-
 def sym_ao3400a(p: dict) -> tuple[str, list[Pin], list[Pin]]:
     g = p["ao3400a"]
-    left = [(AO3400A_PINS["G"], "G", "input")]
-    right = [(AO3400A_PINS["D"], "D", "passive"), (AO3400A_PINS["S"], "S", "passive")]
+    n = {name: str(num) for name, num in g["pins"].items()}
+    left = [(n["G"], "G", "input")]
+    right = [(n["D"], "D", "passive"), (n["S"], "S", "passive")]
     sym = build_ic(
         "AO3400A", "Q", "AO3400A",
         "AOS AO3400A 30 V N-channel MOSFET, SOT-23 (Rev 3.1). Stands in for the stock "
         "Transistor_FET:AO3400A, which Sch.place() cannot extract. Pin order from the "
-        "datasheet's SOT-23 top-view drawing: 1 G, 2 S, 3 D. Not tabulated in "
-        "datasheet-params.toml.",
+        "datasheet's SOT-23 top-view drawing (pin-1 dot beside G): 1 G, 2 S, 3 D, "
+        "as datasheet-params.toml [ao3400a] pins.",
         "nmos mosfet AO3400A", g["url"], left, right, half_w=5.08,
     )
     return sym, left, right

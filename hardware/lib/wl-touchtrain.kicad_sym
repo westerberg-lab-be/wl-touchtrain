@@ -53,7 +53,7 @@
 				)
 			)
 		)
-		(property "Description" "Pimoroni PGA2350 (PIM722): RP2350B, 16 MB flash, 8 MB PSRAM, 3.3 V regulator, 25.4 mm square, 64 pins at 2.54 mm. Pin numbers are the pad names of the Pimoroni schematic's connector U$1. GND pads A1, A10, B2, B9, J1, J10 are derived by elimination (part-selection.md s2), not printed, and are UNCONFIRMED against the mechanical drawing. GP47 is the PSRAM chip-select by a cuttable trace: not free. Power and control pads are passive: the module regulates internally and VBUS is bidirectional by use."
+		(property "Description" "Pimoroni PGA2350 (PIM722): RP2350B, 16 MB flash, 8 MB PSRAM, 3.3 V regulator, 25.4 mm square, 64 pins at 2.54 mm. Pin numbers are the pad names of the Pimoroni schematic's connector U$1. GND pads A1, A10, B2, B9, J1, J10 are read from Pimoroni's pinout diagram (part-selection.md s14.1) and typed power_in. GP47 is the PSRAM chip-select by a cuttable trace: not free. Power and control pads are passive: the module regulates internally."
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -669,7 +669,7 @@
 					(effects (font (size 1.27 1.27)))
 				)
 			)
-			(pin passive line
+			(pin power_in line
 				(at 15.24 -26.67000000000001 180)
 				(length 5.08)
 				(name "GND"
@@ -679,7 +679,7 @@
 					(effects (font (size 1.27 1.27)))
 				)
 			)
-			(pin passive line
+			(pin power_in line
 				(at 15.24 -29.21 180)
 				(length 5.08)
 				(name "GND"
@@ -689,7 +689,7 @@
 					(effects (font (size 1.27 1.27)))
 				)
 			)
-			(pin passive line
+			(pin power_in line
 				(at 15.24 -31.750000000000007 180)
 				(length 5.08)
 				(name "GND"
@@ -699,7 +699,7 @@
 					(effects (font (size 1.27 1.27)))
 				)
 			)
-			(pin passive line
+			(pin power_in line
 				(at 15.24 -34.29 180)
 				(length 5.08)
 				(name "GND"
@@ -709,7 +709,7 @@
 					(effects (font (size 1.27 1.27)))
 				)
 			)
-			(pin passive line
+			(pin power_in line
 				(at 15.24 -36.830000000000005 180)
 				(length 5.08)
 				(name "GND"
@@ -719,7 +719,7 @@
 					(effects (font (size 1.27 1.27)))
 				)
 			)
-			(pin passive line
+			(pin power_in line
 				(at 15.24 -39.37 180)
 				(length 5.08)
 				(name "GND"
@@ -1343,7 +1343,7 @@
 				)
 			)
 		)
-		(property "Description" "AOS AO3400A 30 V N-channel MOSFET, SOT-23 (Rev 3.1). Stands in for the stock Transistor_FET:AO3400A, which Sch.place() cannot extract. Pin order from the datasheet's SOT-23 top-view drawing: 1 G, 2 S, 3 D. Not tabulated in datasheet-params.toml."
+		(property "Description" "AOS AO3400A 30 V N-channel MOSFET, SOT-23 (Rev 3.1). Stands in for the stock Transistor_FET:AO3400A, which Sch.place() cannot extract. Pin order from the datasheet's SOT-23 top-view drawing (pin-1 dot beside G): 1 G, 2 S, 3 D, as datasheet-params.toml [ao3400a] pins."
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
