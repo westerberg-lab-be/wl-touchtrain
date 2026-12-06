@@ -1,0 +1,169 @@
+(kicad_sch
+	(version 20231120)
+	(generator "wl-sync-gen")
+	(generator_version "8.0")
+	(uuid "0249d05f-c095-4244-a4e0-c2fe4ac2d544")
+	(paper "A2")
+	(lib_symbols
+
+	)
+	(sheet
+		(at 20.32 20.32)
+		(size 76.2 38.1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "3f57de7c-768d-40bf-9e4d-330f4c4a2a51")
+		(property "Sheetname" "pi_mcu"
+			(at 20.32 19.05 0)
+			(effects (font (size 1.27 1.27)) (justify left bottom))
+		)
+		(property "Sheetfile" "sheets/pi_mcu.kicad_sch"
+			(at 20.32 59.690000000000005 0)
+			(effects (font (size 1.27 1.27)) (justify left top))
+		)
+		(instances
+			(project "carrier"
+				(path "/0249d05f-c095-4244-a4e0-c2fe4ac2d544"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 109.22 20.32)
+		(size 76.2 38.1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "3f0da633-6c58-490c-9efa-fdfd19883bf8")
+		(property "Sheetname" "reward"
+			(at 109.22 19.05 0)
+			(effects (font (size 1.27 1.27)) (justify left bottom))
+		)
+		(property "Sheetfile" "sheets/reward.kicad_sch"
+			(at 109.22 59.690000000000005 0)
+			(effects (font (size 1.27 1.27)) (justify left top))
+		)
+		(instances
+			(project "carrier"
+				(path "/0249d05f-c095-4244-a4e0-c2fe4ac2d544"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 198.12 20.32)
+		(size 76.2 38.1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "43a333d1-6b03-46db-8fa2-855fcdb022d0")
+		(property "Sheetname" "sensors"
+			(at 198.12 19.05 0)
+			(effects (font (size 1.27 1.27)) (justify left bottom))
+		)
+		(property "Sheetfile" "sheets/sensors.kicad_sch"
+			(at 198.12 59.690000000000005 0)
+			(effects (font (size 1.27 1.27)) (justify left top))
+		)
+		(instances
+			(project "carrier"
+				(path "/0249d05f-c095-4244-a4e0-c2fe4ac2d544"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 287.02000000000004 20.32)
+		(size 76.2 38.1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "d3da831b-8c0f-436d-b9fd-115cbc5119be")
+		(property "Sheetname" "scales"
+			(at 287.02000000000004 19.05 0)
+			(effects (font (size 1.27 1.27)) (justify left bottom))
+		)
+		(property "Sheetfile" "sheets/scales.kicad_sch"
+			(at 287.02000000000004 59.690000000000005 0)
+			(effects (font (size 1.27 1.27)) (justify left top))
+		)
+		(instances
+			(project "carrier"
+				(path "/0249d05f-c095-4244-a4e0-c2fe4ac2d544"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 375.92 20.32)
+		(size 76.2 38.1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "deb58dc9-a9c7-4b98-a834-74336c381412")
+		(property "Sheetname" "power_light"
+			(at 375.92 19.05 0)
+			(effects (font (size 1.27 1.27)) (justify left bottom))
+		)
+		(property "Sheetfile" "sheets/power_light.kicad_sch"
+			(at 375.92 59.690000000000005 0)
+			(effects (font (size 1.27 1.27)) (justify left top))
+		)
+		(instances
+			(project "carrier"
+				(path "/0249d05f-c095-4244-a4e0-c2fe4ac2d544"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/" (page "1"))
+	)
+	(embedded_fonts no)
+)

@@ -1,0 +1,25 @@
+"""The root sheet carries exactly the five hierarchical sheets and nothing else."""
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "hardware" / "gen"))
+import gen_carrier  # noqa: E402
+
+
+def test_root_sheet_has_the_five_named_sheets_and_no_components():
+    text = gen_carrier.build().render(paper="A2")
+    names = re.findall(r'\(property "Sheetname" "([^"]+)"', text)
+    assert names == ["pi_mcu", "reward", "sensors", "scales", "power_light"]
+    assert re.findall(r'\(property "Sheetfile" "([^"]+)"', text) == [
+        f"sheets/{n}.kicad_sch" for n in names]
+    assert "(lib_id" not in text and "(global_label" not in text
+
+
+def test_sym_lib_table_names_every_library_and_points_the_custom_one_at_hardware_lib():
+    table = gen_carrier.sym_lib_table()
+    for n in gen_carrier.STOCK_LIBS:
+        assert f'(name "{n}")' in table
+    assert '(uri "${KIPRJMOD}/../lib/wl-touchtrain.kicad_sym")' in table
+    assert (REPO / "hardware" / "lib" / "wl-touchtrain.kicad_sym").is_file()
