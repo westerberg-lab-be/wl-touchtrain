@@ -902,6 +902,9 @@ interior_max_c = 66.0              # spec s2.3 / s5: the box's interior limit
 lab_ambient_min_c = 10.0           # spec s6.4 (cited in s2.3): lab ambient 25 +- 15 C
 clamp_mpn = "BAT54,215"            # D2, D3: Nexperia (gen_juicer_interface.py CLAMP_MPN)
 witness_pullup_floor_kohm = 4.7    # spec s2.3, ruling R-L64 (was 3.3 kOhm)
+# wl-juicer's local step9h (60f468e, ruling R-L65) makes the floor "10 kOhm or more -- a
+# requirement". Not on wl-juicer-build or origin on 2026-12-07, so not taken here: tracked as
+# procurement-check.md B8 (ruling R63).
 witness_pullup_recommended_kohm = 10.0
 witness_low_req_v = 0.65           # spec s2.3: wl-sync's LVC541A V_IL 0.8 V less 0.15 V
 witness_low_worst_25c_10k_v = 0.399  # spec s2.3 table (5.25 V rail): ours is computed in Task 10

@@ -12,9 +12,9 @@ number that no source gives, written from the design files.
 
 These items were still open when Task 13 finished (`procurement-check.md` §1; the controller's
 Task 13 closing note: "pre-order blockers B1 (TLP291 SE p.4), B4/B5 measurements, R60 storage
-decision, Pi PCB thickness measured not printed"). If the board was ordered before they were
-cleared, assume each one is still open, check it here, and write what you found in
-`docs/next-session.md`.
+decision, Pi PCB thickness measured not printed"); B8 was added after the final review
+(ruling R63). If the board was ordered before they were cleared, assume each one is still
+open, check it here, and write what you found in `docs/next-session.md`.
 
 | # | What was not verified | Source | What to check at bring-up |
 |---|---|---|---|
@@ -23,6 +23,7 @@ cleared, assume each one is still open, check it here, and write what you found 
 | **B5** | U1, the PGA2350 on its four HTSW headers: "the drawing gives **no heights** for the underside parts, which must clear the 2.54 mm insulator" (ASSUMED ≤ 1 mm) | `procurement-check.md:36`; `floorplan.md:106` | Step 1: look under the module, between it and the carrier, for any part touching the insulators or the carrier |
 | **B6** | The stackup: "The layer thicknesses in the board file are ASSUMED (PCBWay's usual 1.6 mm four-layer build)" | `procurement-check.md:37`; `floorplan.md:312` | Compare PCBWay's build sheet with the board file. Nothing is impedance-controlled, so a difference is a record, not a fault |
 | **Storage (B7)** | The recorder's storage (ruling R60, **provisional: user decision before order**): a PIM699 NVMe base fixed rigidly under the Pi with its flex retained, or a USB-attached SSD, secured. Either way, no SD card in the boot or log path and the Pi boots from the SSD (wl-sync breakout spec §4.1, `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md:211-247` at `72da929`). That section calls a flex carrying the boot device "a mechanical failure mode worth designing out", and does not consider a Pi 5 on a moving cart | ruling R60; R55; `procurement-check.md` B7, `:107-108`; `floorplan.md` §2 | Record which was fitted. The SSD's "compatibility with the Pi 5 was not checked against a list: confirm at bring-up" (`procurement-check.md:108`): check that the Pi boots from it |
+| **B8** | R34, the witness pull-up, 10 kΩ ±1 % (minimum 9.9 kΩ). wl-juicer's local `step9h` (60f468e, ruling R-L65) makes its floor "10 kΩ or more — a requirement"; on 2026-12-07 that was not on `wl-juicer-build` or origin. Not yet confirmed with wl-juicer that a nominal 10 kΩ 1 % part meets it (ruling R63) | `procurement-check.md` B8 | Record wl-juicer's answer, and R34's fitted value from the BOM line. If a larger value was fitted, `tests/test_spice_reward.py`'s released-HIGH cases must have been re-run for it. Bench-day step 12 checks the witness levels on the board |
 | **Pi PCB** | The Pi 5's PCB thickness, 1.4 mm, was "measured" off the drawing; the drawing "prints no PCB thickness" | `floorplan.md:85` | Measure it with calipers. It enters the stack total in `floorplan.md` §2 |
 
 Two more checks belong here because the order relied on them:
