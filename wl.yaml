@@ -173,8 +173,11 @@ third_party:
       configuration those commands name. Bench only; not installed here.
 
 # Tools copied from other lab repositories (CLAUDE.md, "When you copy a tool
-# from another repository"). Each is byte-identical to its original at the
-# commit named, apart from piosim.py's six-line provenance header.
+# from another repository"). Each equals its original at the commit named,
+# apart from a provenance header (four lines on the KiCad generators, six on
+# piosim.py). The KiCad generators reached this repo through wl-juicer
+# (3c5d4f4), whose copy is itself wl-sync's; wl-sync is named as the original
+# because 2a2df15 is on its main and wl-juicer's commit is not.
 tools:
   - name: kicad_sch
     at: hardware/gen/kicad_sch.py
@@ -183,9 +186,9 @@ tools:
       Writes KiCad schematic files from Python (symbols, global labels, sheet
       instances); every carrier sheet generator in hardware/gen/ builds on it.
     forked_from:
-      package: wl-juicer
+      package: wl-sync
       at: hardware/gen/kicad_sch.py
-      commit: 3c5d4f47538c3d63bec264addd19ab4e509b7382
+      commit: 2a2df15eb8989ce5a531fc821315ceacdf7c4481
   - name: kicad_pcb
     at: hardware/gen/kicad_pcb.py
     topics: [kicad, pcb, generator]
@@ -193,9 +196,9 @@ tools:
       Writes and edits KiCad board files from Python; hardware/gen/
       gen_carrier_pcb.py places the carrier with it.
     forked_from:
-      package: wl-juicer
+      package: wl-sync
       at: hardware/gen/kicad_pcb.py
-      commit: 3c5d4f47538c3d63bec264addd19ab4e509b7382
+      commit: 2a2df15eb8989ce5a531fc821315ceacdf7c4481
   - name: piosim
     at: tests/piosim.py
     topics: [pio, rp2350, rp1, simulation]
