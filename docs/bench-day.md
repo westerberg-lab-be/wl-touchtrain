@@ -10,7 +10,7 @@ source is right, and this file is the one to fix. The sources are:
 
 - **the plan's Task 14 rows**, `docs/superpowers/plans/2026-12-06-carrier-and-bridge.md:976-1001`
   ("plan row 1" to "plan row 8"). They are the rows of the design spec's §16 that this board
-  owns (`docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md:703-713`);
+  owns (`docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md:707-717`);
 - **the bench rows that were in `firmware/README.md`**, "Bench day (plan Task 14)",
   `:227-334` at `1349bd3` ("README row 1" to "README row 15"). They are **moved here**,
   rationale and all, so that one file holds the procedure. The README now points here and
@@ -63,7 +63,7 @@ netlist (`hardware/carrier/carrier.net`, J1), and the pin numbering from part-se
 The code bus is GPIO0-15 (`evt_d0`-`evt_d15`), and the strobe is GPIO16, header pin 36.
 
 **Not on this day.** The spec's §16 also has rows for direct display timing, touch latency,
-the clock map and the identity gate (`spec:705-708`, `:713`). They test the host and wl-xcon,
+the clock map and the identity gate (`spec:709-712`, `:717`). They test the host and wl-xcon,
 not this board, so the plan does not give them to Task 14.
 
 **Where results go.** Each result goes into `docs/next-session.md`, in its step's row, with
@@ -249,9 +249,9 @@ gives about 240 heartbeat answers.
 **Pass:**
 - `1209:0001`, product `wl-touchtrain bridge`, a serial, and the link present (README row 4).
 - **[composed]** `over 20 ms: 0`. The note's guarantee is that the answer "arrives within
-  **20 ms**, measured from the host's `write()` of the frame" (note §3, `:224-226`). Record
+  **20 ms**, measured from the host's `write()` of the frame" (note §3, `:227-229`). Record
   the median and the maximum: they are the first measurement of the USB path the note calls
-  unmeasured (`:227-229`).
+  unmeasured (`:230-232`).
 
 **D+ and VBUS (ruling R34).** The three passes are README row 4's sub-items, quoted above:
 D+ at or near 0 V with the host off and `VBUS_SENSE` LOW; `VBUS_SENSE` 2.6–3.1 V and D+ up at
@@ -282,7 +282,7 @@ Then run the segment summary (step 3).
 ### 7. The flood, and the tick's duration
 
 **Cite.** Plan row 3, second half (`plan:982-983`), which is spec §16's event-code row
-(`spec:707`); README row 1 (`firmware/README.md:232-233` at `1349bd3`).
+(`spec:711`); README row 1 (`firmware/README.md:232-233` at `1349bd3`).
 
 > 1. **Tick duration.** Debug build; run 10 min with a session open, the scale streaming and the
 >    code flood test; read `tt_tick_max_us`. Pass: well under 100 µs. It is not measured yet.
@@ -295,13 +295,13 @@ codes inside it, and checks the session's scale stream as `scale-dump` does:
 
 That is 240 000 codes. At one Ack per code it takes several minutes. Make it at least 10 min
 by raising `--repeat` once you know the rate **[composed]**. Meanwhile, on the host, run the
-display and face-ID load the spec names (spec:707) (below). Afterwards, run the segment
+display and face-ID load the spec names (spec:711) (below). Afterwards, run the segment
 summary, and on the recorder Pi:
 
     grep -c "full when drained" /tmp/wl-bench/kiosk.err
 
 **Pass:**
-- "flood test: every code captured under display + face-ID load" (spec:707). In the summary,
+- "flood test: every code captured under display + face-ID load" (spec:711). In the summary,
   `code words:` counts exactly what `bench` reports as strobed and Acked, with each of the
   four values 60 000 times.
 - `grep -c` prints 0. wl-sync's line is "the PIO RX FIFO was full when drained: event codes
@@ -316,7 +316,7 @@ what was used: two full-screen video players and a CPU load, for example **[comp
 row's pass needs the real load and must be run again when the real load exists.
 
 **Negative control.** The spec's: "deliberately starved drain logs 'RX FIFO was full'"
-(spec:707). The way to starve it **[composed]**: during a flood, stop the recorder process for
+(spec:711). The way to starve it **[composed]**: during a flood, stop the recorder process for
 2 s and let it go on again:
 
     kill -STOP $(pgrep -f "wl-sync record"); sleep 2; kill -CONT $(pgrep -f "wl-sync record")
@@ -369,21 +369,21 @@ Then run the segment summary for the `scale_drdy` count.
 - "`ADC_DRDY` edge count = `Scale` count over 10 min" (plan:990). `bench` prints the `Scale`
   count, `N samples, index 0..N-1`. The edge count is the segment's `scale_drdy falling`.
   A close may add strays: "at most two per close (or MCU reset), all within 1 ms after the
-  bridge acts on it" (note §7, `:527-529`). So the falling-edge count is N, N + 1 or N + 2.
+  bridge acts on it" (note §7, `:530-532`). So the falling-edge count is N, N + 1 or N + 2.
 - `bench` ends `PASS scale-dump: N samples, index 0..N-1 with no gap`. Any index gap ends it
   with `FAULT UNALIGNABLE`, which is note §7's rule: "A skipped `index` ... marks the run
-  **unalignable**" (`:534-536`).
+  **unalignable**" (`:537-539`).
 - "one 50 µL water drop on the drip cell is resolved" (plan:991). Run `scale-dump --out` with
   the drop placed mid-run. In the CSV, ch0's mean steps by one drop's worth between the
   windows before and after it, beyond its noise **[composed]**.
 - "the mass-module input reads the band table's 0 g at +0.1 V from a bench supply"
-  (plan:992). ch1 code × 1.2 / 2^23 × r is the module voltage (note §7, `:567-568`). At
-  +0.1 V it is in the band "+0.1 V | valid, zero delivered" (`:589`).
+  (plan:992). ch1 code × 1.2 / 2^23 × r is the module voltage (note §7, `:570-571`). At
+  +0.1 V it is in the band "+0.1 V | valid, zero delivered" (`:592`).
 - Every pass of README row 7, quoted above: the SWD counters (`tt_adc_clock_readback`
   `0x031E`; `tt_adc_crc_errors`, `tt_adc_double_reads`, `tt_drdy_multi` and
   `tt_adc_drdy_low_at_start` 0; `tt_adc_uncounted` ≤ 2 per close), ch1 starting about 50 ms
   after the open, the load cell's sign, and the ch1 divider ratio, recorded against the
-  board's serial (note §7, `:572-574`).
+  board's serial (note §7, `:575-577`).
 - **R32's close-then-open on consecutive ticks.** `bench` waits for each Ack, and its opens
   wait 50 ms after their close, so it never does this. To put a close and an open on
   consecutive ticks, write both frames before reading either answer, with `bench`'s own
@@ -412,8 +412,8 @@ The negative control (a dropped edge) is step 21: it needs the stack opened.
 
 ### 9. Light
 
-**Cite.** Plan row 7 (`plan:995-998`); spec §16's status-light row (`spec:713`); README row 9
-(`firmware/README.md:279` at `1349bd3`); the note's light rule (§5, `:420-446`);
+**Cite.** Plan row 7 (`plan:995-998`); spec §16's status-light row (`spec:717`); README row 9
+(`firmware/README.md:279` at `1349bd3`); the note's light rule (§5, `:423-449`);
 part-selection §14.4 (`:937-940`).
 
 Moved from `firmware/README.md`, unchanged:
@@ -473,7 +473,7 @@ of the BNC, in normal mode, so a single edge is held on screen. Then do the plan
 - 100 presses of SW2 (RUN);
 - 100 unplug-and-replug cycles of the host's USB cable.
 
-Meanwhile the recorder records `rwd_cmd`, the dose line after the buffer (note §4, `:306-307`),
+Meanwhile the recorder records `rwd_cmd`, the dose line after the buffer (note §4, `:309-310`),
 for the MCU and USB cycles. While the Pi is off, the recorder is off too.
 
 **Pass:**
@@ -503,7 +503,7 @@ cannot.
 wl-juicer's queue, and neither can `bench`. Each `bench` run checks only its own doses, and a
 new run does not know what the last one left in the juicer. The note puts this on the host:
 "**The bridge cannot see wl-juicer's queue.** Keeping wl-juicer from saturating is wl-xcon's
-pacing. Keep the doses `Ack`ed but not yet witnessed at 15 or fewer" (note §4, `:319-322`).
+pacing. Keep the doses `Ack`ed but not yet witnessed at 15 or fewer" (note §4, `:322-325`).
 wl-juicer delivers at 250 ms per dose at one revolution and 850 ms at four (`:318-319`), so
 15 doses can take almost 13 s. So **before every dose command in Parts C and D** (`bench dose`,
 `bench heartbeat-off --dose`), wait until the witness has shown every earlier dose and is LOW
@@ -580,7 +580,7 @@ commissioning (`docs/wl-juicer-counterpart-note.md:155`).
 
 ### 13. Dose and witness
 
-**Cite.** Plan row 4 (`plan:984-986`); spec §16's witness row (`spec:710`); README row 6
+**Cite.** Plan row 4 (`plan:984-986`); spec §16's witness row (`spec:714`); README row 6
 (`firmware/README.md:250-251` at `1349bd3`), ruling R24; README row 10 (`:280-285`), ruling
 R37.
 
@@ -617,7 +617,7 @@ close mid-pulse". When the witness is LOW again after the last dose (the R12 cap
 `bench dose 15` and press Ctrl-C while the pulses run: `bench` closes the
 session at once **[composed]**. **Pass:** the pulse that was HIGH at the close runs its full
 10 ms, `DOSE_OE` falls on the same tick it does, and no pulse starts after it. "A started
-pulse always completes (ruling R24)" (note §4, `:359`).
+pulse always completes (ruling R24)" (note §4, `:362`).
 
 **Unplugged.** With a session open (`bench open`), unplug the witness BNC (J7). **Pass:**
 "Unplugging the witness BNC → Fault" (plan:985). The decoder reports a `Fault` from the
@@ -629,7 +629,7 @@ The negative control (no pull-up) is step 20.
 
 ### 14. Heartbeat loss
 
-**Cite.** Plan row 5 (`plan:987-988`); the note §4 (`:351-386`).
+**Cite.** Plan row 5 (`plan:987-988`); the note §4 (`:354-389`).
 
 First wait until the witness has shown every earlier dose and is LOW (the R12 cap, above).
 
@@ -640,7 +640,7 @@ bridge is still armed, it sends `Dose(15)`, which is Acked. The bridge is idle, 
 pulse rises on the `Dose`'s own tick, and each next one 60 ms later (10 ms HIGH, at least
 50 ms LOW, note §4; `policy.py:211-215`). The 15 rises would span 14 × 60 ms = 0.84 s, so the
 loss at 1 s comes while some are still queued, and the bridge must discard them: at 1 s without a heartbeat, "the queue is cleared at once: pulses
-that have not started are discarded and never start" (note §4, `:355`). `bench` prints
+that have not started are discarded and never start" (note §4, `:358`). `bench` prints
 `at most 9 of its pulses fit before the 1 s timeout`: rises at 0.50, 0.56, ... 0.98 s, and none
 at or after 1 s, because the loss is checked before a pulse starts (`--dose-after` changes the
 0.5 s; it must be under 1 s; the count is `_pulses_before` in `bench.py`). It then waits for `State.armed=0`
@@ -664,8 +664,8 @@ queue. Sent 0.5 s in, at most 9 can **[composed]**.
   the first (nominally 8 × 60 ms = 0.48 s) **[composed]**. Ten or more rises, or a span
   clearly over 0.5 s, fails the row: the loss did not clear the queue.
 - Count `rwd_cmd` edges, not witnessed doses: "Doses already in wl-juicer's own queue may
-  still complete. They are witnessed" (note §4, `:371-372`).
-- A pulse HIGH at the loss runs its full 10 ms (R24, note §4, `:356-357`).
+  still complete. They are witnessed" (note §4, `:374-375`).
+- A pulse HIGH at the loss runs its full 10 ms (R24, note §4, `:359-360`).
 
 If the probe's `Dose(1)` is ever Acked, `bench` stops with a FAULT. That would be a dose the
 bridge should have refused, and the juicer delivers it.
@@ -675,7 +675,7 @@ Before the next dose command, wait until the witness has shown this run's doses 
 
 ### 15. Boot safety
 
-**Cite.** Plan row 2 (`plan:977-980`); spec §16's boot-safety row (`spec:709`); README row 2.
+**Cite.** Plan row 2 (`plan:977-980`); spec §16's boot-safety row (`spec:713`); README row 2.
 
 With wl-juicer armed and its witness recorded:
 
@@ -699,7 +699,7 @@ The negative control (the OE pull resistor lifted) is step 19.
 
 ### 16. Lick and camera
 
-**Cite.** Plan row 8 (`plan:999-1001`); spec §16's lick row (`spec:711`); README row 13
+**Cite.** Plan row 8 (`plan:999-1001`); spec §16's lick row (`spec:715`); README row 13
 (`firmware/README.md:318-324` at `1349bd3`), ruling R41; README row 14 (`:325-327`);
 part-selection §9.1 and §9.2 (`hardware/part-selection.md:634-637`, `:718-728`).
 
@@ -740,7 +740,7 @@ camera at 30 fps for 60 s, with the recorder running.
   Record the receiver's share.
 
 **Negative control.** The spec's: "dose with no animal → no lick edges, drip catch mass rises
-≈ one dose" (spec:711). With wl-juicer armed, the spout over the drip cell, and nothing in
+≈ one dose" (spec:715). With wl-juicer armed, the spout over the drip cell, and nothing in
 the beam, run these one after another, since one process holds the port **[composed]**:
 
     # first: the witness has shown every earlier dose and is LOW (the R12 cap, Part C)
@@ -827,13 +827,13 @@ belongs to can fail. Do them last, one at a time, and **refit the part before th
 
 ### 19. The OE pull resistor lifted: a glitch path exists
 
-**Cite.** Plan row 2's control (`plan:979-980`); spec §16 (`spec:709`); ruling R19 (the
+**Cite.** Plan row 2's control (`plan:979-980`); spec §16 (`spec:713`); ruling R19 (the
 dose buffer's active-high OE, pulled down); part-selection §15.1 (`hardware/part-selection.md:957`,
 "`DOSE_OE` pull-down | 10 kΩ").
 
 **wl-juicer disconnected.** The plan: "on the bench with the juicer **disconnected** and a
 scope on the BNC: lift the OE pull resistor, and show that a glitch path exists"
-(plan:979-980). The spec allows "the juicer disarmed or a scope only" (spec:709). This file
+(plan:979-980). The spec allows "the juicer disarmed or a scope only" (spec:713). This file
 follows the plan, which is the stricter of the two.
 
 The OE pull resistor is the resistor **R30** (a reference designator, not ruling R30), 10 kΩ
@@ -849,14 +849,14 @@ Refit R30. Run 10 RUN presses of step 10 again: no edge **[composed]**.
 
 ### 20. The witness pull-up lifted: the line floats
 
-**Cite.** Plan row 4's control (`plan:985-986`); spec §16 (`spec:710`).
+**Cite.** Plan row 4's control (`plan:985-986`); spec §16 (`spec:714`).
 
 The pull-up is the resistor **R34**, 10 kΩ from `+3V3` to `WITNESS_IN` (the netlist). Lift one end of it.
 Leave the witness BNC unplugged. Watch `WITNESS` (U6 pin 4) with a session open
 (`bench open`) for a minute, and touch the BNC's centre pin.
 
 **Pass of the control:** "without the pull-up, an unplugged line floats (not Fault)"
-(spec:710). Read as **[composed]**: `WITNESS` is not held HIGH, but reads LOW or changes
+(spec:714). Read as **[composed]**: `WITNESS` is not held HIGH, but reads LOW or changes
 with a touch, and `bench` shows no steady `witness_fault=1`. Then step 13's "unplugged →
 Fault" comes from R34.
 
@@ -864,7 +864,7 @@ Refit R34, and repeat step 13's unplugging: `witness_fault=1` after 1.45 s **[co
 
 ### 21. A dropped `ADC_DRDY` edge: the run is unalignable
 
-**Cite.** Plan row 6's control (`plan:993-994`); spec §16 (`spec:712`); note §7 (`:534-536`).
+**Cite.** Plan row 6's control (`plan:993-994`); spec §16 (`spec:716`); note §7 (`:537-539`).
 
 "lift `ADC_DRDY` at the Pi briefly" (plan:993). J1 is a socket on the Pi's header, so to lift
 one pin, fit a 2×20 stacking header between them with pin 22 (GPIO25) bent out, and bridge pin
@@ -878,7 +878,7 @@ and pull the jumper for about 100 ms in the middle, then put it back.
 The MCU's sample count is unchanged, but the segment's `scale_drdy falling` count is short by
 the edges missed (about 25 at 250 SPS for 100 ms). So the counts of step 8 differ, and by note
 §7 the run is unalignable: "a run whose edges from its first through its last index's do not
-number that index + 1, marks the run **unalignable**" (`:534-535`). `bench`'s own `PASS` here
+number that index + 1, marks the run **unalignable**" (`:537-538`). `bench`'s own `PASS` here
 is expected: it sees the MCU's indices, which are whole. The recorder's edge count is what
 fails.
 
@@ -894,7 +894,7 @@ Remove the stacking header before the board goes back into its enclosure.
   measured values, and "recorder" or "scope" where the step asks which.
 - **Per-board values** go with the board's serial (the USB serial, step 5). They are the ch1
   divider ratio (step 8) and the witness LOW and HIGH (step 12). wl-xcon logs the serial with
-  each session (note §1, `:72-73`).
+  each session (note §1, `:75-76`).
 - **Per-rig values:** the photodiode threshold and the two delays (step 17).
 - **What replaces an assumption:** the `PD_TIA` levels (`design.pd_iph_white_*`), the lick
   receiver's current (`receiver_ma_5v_assumed`), the `+5V` minimum under load

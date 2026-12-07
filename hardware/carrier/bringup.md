@@ -159,19 +159,19 @@ the light is `RED_FAST`" (`docs/wl-xcon-interface-note.md:404-405`). The firmwar
 ## 7. USB enumeration, and the udev rule
 
 **Cite.** `firmware/target/usb.c:36-37` (VID, PID) and `:78-81` (the strings);
-`docs/wl-xcon-interface-note.md` §1 (`:64-87`); `firmware/README.md:100-103`.
+`docs/wl-xcon-interface-note.md` §1 (`:67-90`); `firmware/README.md:100-103`.
 
 The device's identity comes from the firmware's own descriptor:
 
 - VID `0x1209`, PID `0x0001` (`usb.c:36-37`). This is pid.codes' test PID, "for the prototype
-  only, and other people's test devices may share it" (note §1, `:68-70`);
+  only, and other people's test devices may share it" (note §1, `:71-73`);
 - the product string, string index 2: `"wl-touchtrain bridge",     /* 2: product: the note's,
   exactly */` (`usb.c:81`). The manufacturer string is `"Westerberg Lab"` (`usb.c:80`);
 - the serial number is "the RP2350's unique chip ID" (`firmware/README.md:100-101`), read by
   `pico_get_unique_board_id_string` (`usb.c:125`).
 
 **The udev rule** (Linux). It matches the product string as well as VID:PID, "because the test
-PID is shared" (note §1, `:75-76`). This is the note's rule (`:78-82`), unchanged:
+PID is shared" (note §1, `:78-79`). This is the note's rule (`:81-85`), unchanged:
 
     # /etc/udev/rules.d/70-wl-touchtrain-bridge.rules
     SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", \
@@ -185,7 +185,7 @@ Install it, then reload the rules and replug the cable:
 CDC-ACM port by writing to it. That traffic would reach the bridge as a frame, and would not
 take the lock (below). For the bench, add `ENV{ID_MM_DEVICE_IGNORE}="1"` to the rule, or stop
 ModemManager. The note's rule does not have it, so on the kiosk host this is wl-stack's
-decision, as the rest of the device's deployment is (note §1, `:84`).
+decision, as the rest of the device's deployment is (note §1, `:87`).
 
 Who may open the node is "a host deployment decision (wl-stack), not this note's" (note §1,
 `:84`). On the bench, put yourself in the group that owns `/dev/ttyACM*` (often `dialout`).
@@ -209,7 +209,7 @@ On macOS there is no udev: the port is `/dev/cu.usbmodem<serial>`, so pass it wi
   is the protocol version, **1**", and `board_rev` "is the carrier's revision" (`:92-94`);
   the firmware reports `BOARD_REV = 1` (`wl_touchtrain/bridge/policy.py:48`).
 - With the recorder not running yet, the `State` lines show `recorder_ok=0` and the light
-  stays `RED_FAST` (note §5, `:426`). That is expected until bench-day step 3.
+  stays `RED_FAST` (note §5, `:429`). That is expected until bench-day step 3.
 
 ## 8. The device lock
 
