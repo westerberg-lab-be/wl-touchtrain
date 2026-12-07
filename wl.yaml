@@ -27,20 +27,21 @@ status:
     Board (NVMe in the IO Board's M.2), placed against the IO Board's own
     KiCad files. The
     interface note for wl-xcon is at revision 4 (restart recovery, ruling
-    R62); the counterpart note for wl-juicer is at revision 1.
+    R62); the counterpart note for wl-juicer is at revision 2 (against
+    wl-juicer-build a7c1132: its designators, 1 % R17/R18, and ruling R-L71's
+    witness floor and 43 uA leakage promise; our released-HIGH budget now
+    taken at the pull-up's +1 % end, 43.5 uA). The design rulings are
+    recorded in docs/rulings.md.
   next: >-
     A person routes the carrier, orders it from PCBWay and brings it up
     (hardware/carrier/bringup.md, with R65's checks: J8's height, the BNC
     row's support, tails over the IO Board's parts). Then bench day (docs/bench-day.md),
-    with results in docs/next-session.md. The wl-juicer counterpart note's
-    revision 2 waits for wl-juicer to commit its kiosk bound (0.613 mA) and
-    1 % resistors to its build branch: on 2026-12-07 they were only on its
-    local step9h branch (60f468e), not on wl-juicer-build or origin. The
-    same commit (ruling R-L65) makes the witness pull-up floor "10 kOhm or
-    more -- a requirement"; the fitted R34 is 10 kOhm 1 % (9.9 kOhm minimum),
-    so before the order, confirm with wl-juicer that it meets the floor or
-    fit the next value up and re-run witness_in.cir's released-HIGH case
-    (hardware/carrier/procurement-check.md B8, ruling R63).
+    with results in docs/next-session.md. B8 is closed: wl-juicer's ruling
+    R-L71 (Step 9i, merge a7c1132) sets its witness floor at 10 kOhm nominal
+    with +-1 % allowed, which R34 (10 kOhm 1 %) meets. a7c1132 is on
+    wl-juicer's local wl-juicer-build, not yet pushed; once it is, re-check
+    the counterpart note's citations against the pushed commit
+    (hardware/carrier/procurement-check.md B8).
   describes: "0ff3caf"
 
 # runs_on and requires are declared from the design
