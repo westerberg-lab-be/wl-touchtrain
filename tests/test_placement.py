@@ -287,7 +287,9 @@ def test_the_camera_barrier_and_its_spark_gap_exception_are_drc_rules():
     assert rules.index('"camera_barrier"') < rules.index('"camera_spark_gap"')
     # Fix round 1: the relaxed clearance applies only across one gap -- both items in the
     # same spark gap -- never between a spark gap and anything else (an `||` here relaxed
-    # the barrier for every pair with one end in an SG footprint).
+    # the barrier for every pair with one end in an SG footprint). R59: each point's neck
+    # is in the footprint, so this covers the necks; tracks join at the neck ends, outside
+    # it, and keep 2.5 mm (test_the_spark_gaps_route_as_floorplan_prescribes_...).
     cond = re.search(r'\(rule "camera_spark_gap".*?\(condition "([^"]+)"\)', rules, re.S).group(1)
     assert "||" not in cond.replace(") || (", ")|(")
     assert cond == ("(A.memberOfFootprint('SG1') && B.memberOfFootprint('SG1')) || "
@@ -404,3 +406,84 @@ def test_drc_finds_nothing_but_the_unrouted_connections(tmp_path):
                 if v["type"] in ("lib_footprint_mismatch", "lib_footprint_issues")]
     assert report.get("schematic_parity", []) == []
     assert len(report["unconnected_items"]) > 0
+
+
+# --- R59: the spark gaps can be routed as floorplan.md s5 prescribes ----------------------
+
+SPARK_MOD = REPO / "hardware" / "lib" / "wl-touchtrain.pretty" / "SparkGap_0.2mm.kicad_mod"
+
+
+def _attach_local_x(pad: str) -> float:
+    """Where a track may join a spark-gap pad: 0.1 mm inside the pad copper's outer end,
+    on the footprint's axis (local x; pad 1 negative, pad 2 positive). Read from the
+    footprint file, so the check follows whatever the footprint draws."""
+    text = SPARK_MOD.read_text()
+    block = re.search(r'\(pad "' + pad + r'" smd custom.*?\n\t\)', text, re.S).group(0)
+    ax = float(re.search(r"\(at ([-\d.]+) 0\)", block).group(1))
+    xs = [ax + float(x) for x, _ in re.findall(r"\(xy ([-\d.]+) ([-\d.]+)\)", block)]
+    xs += [ax + float(x) for x in re.findall(r"\((?:start|end) ([-\d.]+) [-\d.]+\)", block)]
+    outer = max(xs) if ax > 0 else min(xs)
+    return outer - 0.1 if ax > 0 else outer + 0.1
+
+
+def _board_point(at, lx, ly=0.0):
+    fx, fy, rot = at
+    c, s = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    return fx + lx * c + ly * s, fy - lx * s + ly * c
+
+
+def _segment(a, b, width, net_code):
+    import uuid
+    return (f'\t(segment\n\t\t(start {a[0]:.4f} {a[1]:.4f})\n\t\t(end {b[0]:.4f} {b[1]:.4f})\n'
+            f'\t\t(width {width})\n\t\t(layer "F.Cu")\n\t\t(net {net_code})\n'
+            f'\t\t(uuid "{uuid.uuid4()}")\n\t)\n')
+
+
+def _via(p, net_code):
+    import uuid
+    return (f'\t(via\n\t\t(at {p[0]:.4f} {p[1]:.4f})\n\t\t(size 0.6)\n\t\t(drill 0.3)\n'
+            f'\t\t(layers "F.Cu" "B.Cu")\n\t\t(net {net_code})\n\t\t(uuid "{uuid.uuid4()}")\n\t)\n')
+
+
+def test_the_spark_gaps_route_as_floorplan_prescribes_without_a_barrier_violation(tmp_path):
+    """Ruling R59. The DRU relaxes the 2.5 mm camera barrier only between two items of one
+    gap footprint, so a track joining a gap pad is held to 2.5 mm from the gap's other pad.
+    On a scratch copy of the board, add what floorplan.md s5 prescribes: a 0.3 mm stub from
+    each line pad's attach point to its J11 pin, and a 0.5 mm GND stub from each GND pad's
+    attach point 1.5 mm outward along the gap's axis to a via. DRC must find no error on any
+    of them, and no stub may dangle (each really joins its pad)."""
+    text = PCB.read_text()
+    fps = _footprints(text)
+    codes = {name: int(code) for code, name in re.findall(r'^\t\(net (\d+) "([^"]*)"\)', text, re.M)}
+    j11_nets = _pad_nets(fps["J11"]["block"])
+    j11_xy = {}
+    for child in kicad_pcb._split_children(fps["J11"]["block"]):
+        if kicad_pcb._child_tag(child) == "pad":
+            num = re.match(r'\(pad "([^"]*)"', child).group(1)
+            lx, ly = map(float, re.search(r"\(at ([-\d.]+) ([-\d.]+)", child).groups())
+            j11_xy[j11_nets[num]] = _board_point(fps["J11"]["at"], lx, ly)
+    x1, x2 = _attach_local_x("1"), _attach_local_x("2")
+    extra = ""
+    for ref in ("SG1", "SG2"):
+        at = fps[ref]["at"]
+        nets = _pad_nets(fps[ref]["block"])
+        line = _board_point(at, x1)
+        gnd = _board_point(at, x2)
+        out = _board_point(at, x2 + 1.5)
+        extra += _segment(line, j11_xy[nets["1"]], 0.3, codes[nets["1"]])
+        extra += _segment(gnd, out, 0.5, codes["GND"])
+        extra += _via(out, codes["GND"])
+    i = text.rindex("\n)")
+    board = tmp_path / "carrier.kicad_pcb"
+    board.write_text(text[:i] + "\n" + extra + text[i + 1:])
+    for suffix in (".kicad_pro", ".kicad_dru"):
+        (tmp_path / f"carrier{suffix}").write_text(PCB.with_suffix(suffix).read_text())
+    out = tmp_path / "drc.json"
+    subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "--severity-all",
+                    "-o", str(out), str(board)], check=True, capture_output=True)
+    report = json.loads(out.read_text())
+    ours = lambda v: any(i["description"].startswith(("Track", "Via")) for i in v["items"])
+    bad = [(v["type"], v["description"], [i["description"] for i in v["items"]])
+           for v in report["violations"]
+           if ours(v) and (v["severity"] == "error" or v["type"] == "track_dangling")]
+    assert bad == [], bad

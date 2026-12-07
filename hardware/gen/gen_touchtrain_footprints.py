@@ -49,6 +49,12 @@ THREE FOOTPRINTS
    netlist change, no part"). Its pads carry nets, so the ratsnest makes the router join
    pad 1 to the camera line and pad 2 to GND, and DRC reports them unconnected until it does.
    The footprint allows a solder-mask bridge: its one opening spans both nets on purpose.
+   NECKS (ruling R59). The DRU relaxes the 2.5 mm camera barrier only between two items of
+   the same gap, so a track joining a 1 mm point would sit 0.8 mm from the other point and
+   break the barrier. Each point therefore carries a 0.5 mm wide copper neck along the axis
+   to 3.2 mm from the centre (SPARK_NECK_END), part of the same pad: a track joins at the
+   neck's end, 2.95 mm or more from the other tip for any track up to 0.5 mm wide. The
+   necks are inside the footprint, so the relaxed rule covers them against the other point.
 """
 from __future__ import annotations
 
@@ -72,6 +78,12 @@ DLE_MASK = 0.05
 DLE_BODY_W, DLE_BODY_H = 2.5, 3.2
 
 SPARK_GAP = 0.20
+# Ruling R59: each point carries a 0.5 mm copper neck out to |x| = SPARK_NECK_END, so a track
+# joins the pad at least 2.5 mm (the camera barrier, which the DRU relaxes only between two
+# items of one gap) from the other point's tip: a 0.5 mm track ending 0.1 mm inside the neck
+# is 3.2 - 0.1 + 0.1 - 0.25 = 2.95 mm from it.
+SPARK_NECK_END = 3.2
+SPARK_NECK_W = 0.5
 
 
 def _fmt(v: float) -> str:
@@ -172,9 +184,14 @@ def _gap_pad(number: str, side: int) -> str:
     ax = side * (SPARK_GAP / 2 + 0.75)
     pts = [(base - ax, -0.5), (base - ax, 0.5), (tip - ax, 0)]
     poly = " ".join(f"(xy {_fmt(x)} {_fmt(y)})" for x, y in pts)
+    neck_a, neck_b = base - ax, side * SPARK_NECK_END - ax
+    hw = SPARK_NECK_W / 2
+    neck = (f"(gr_rect (start {_fmt(min(neck_a, neck_b))} {_fmt(-hw)}) "
+            f"(end {_fmt(max(neck_a, neck_b))} {_fmt(hw)}) (width 0) (fill yes))")
     return (f'\t(pad "{number}" smd custom\n\t\t(at {_fmt(ax)} 0)\n\t\t(size 0.5 0.5)\n'
             f'\t\t(layers "F.Cu" "F.Mask")\n\t\t(options (clearance outline) (anchor rect))\n'
-            f"\t\t(primitives\n\t\t\t(gr_poly (pts {poly}) (width 0) (fill yes))\n\t\t)\n\t)")
+            f"\t\t(primitives\n\t\t\t(gr_poly (pts {poly}) (width 0) (fill yes))\n"
+            f"\t\t\t{neck}\n\t\t)\n\t)")
 
 
 def build_spark_gap() -> str:
@@ -183,11 +200,12 @@ def build_spark_gap() -> str:
            fp_text("value", "SparkGap_0.2mm", 0, 1.3, "F.Fab"),
            _gap_pad("1", -1), _gap_pad("2", 1),
            fp_rect(-half - 0.1, -0.6, half + 0.1, 0.6, "F.Mask", 0.05, "yes"),
-           fp_rect(-half - 0.3, -0.8, half + 0.3, 0.8, "F.CrtYd", 0.05)]
+           fp_rect(-SPARK_NECK_END - 0.3, -0.8, SPARK_NECK_END + 0.3, 0.8, "F.CrtYd", 0.05)]
     return assemble(
         "SparkGap_0.2mm",
         "PCB spark gap, 0.20 mm tip to tip, mask open, no paste (ruling R50: CAM_IN_P/N to GND "
-        "at J11). Pad 1 the protected line, pad 2 GND. Board-only: no symbol, no BOM line",
+        "at J11). Pad 1 the protected line, pad 2 GND, each with a 0.5 mm neck to 3.2 mm from "
+        "the centre: join tracks at the neck ends (R59). Board-only: no symbol, no BOM line",
         "spark gap ESD", "smd exclude_from_pos_files exclude_from_bom allow_soldermask_bridges",
         els)
 

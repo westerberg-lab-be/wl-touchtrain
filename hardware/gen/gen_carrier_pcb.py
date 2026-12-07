@@ -104,7 +104,9 @@ FIXED: dict[str, tuple[float, float, float]] = {
 # The spark gaps (R50), (net, x, y, rot): beside J11's pins, pad 1 (the line) toward the pin
 # and pad 2 (GND) pointing outward, away from J11 and D11, so the GND tip keeps the 2.5 mm
 # barrier (fix round 1).
-SPARK_GAPS = {"SG1": ("CAM_IN_P", 132.0, 152.5, 180), "SG2": ("CAM_IN_N", 143.08, 152.5, 0)}
+# Ruling R59: each line pad's neck ends 3.2 mm from the gap centre, directly above its J11
+# pin (x 135 and 140.08), so the stub to the pin runs straight down.
+SPARK_GAPS = {"SG1": ("CAM_IN_P", 131.8, 152.5, 180), "SG2": ("CAM_IN_N", 143.28, 152.5, 0)}
 
 # Parts placed beside a given pad (ref -> (owner, owner pad)), in this order, before the rest.
 NEAR: dict[str, tuple[str, str]] = {

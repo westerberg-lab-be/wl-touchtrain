@@ -22090,7 +22090,7 @@
 	(footprint "wl-touchtrain:SparkGap_0.2mm"
 		(layer "F.Cu")
 		(uuid "e7795fb3-8480-5bf6-8ced-0cdce1291864")
-		(at 132.0 152.5 180)
+		(at 131.8 152.5 180)
 		(property "Reference" "SG1"
 			(at 0.0 1.6000000000000227 0)
 			(layer "F.Fab")
@@ -22119,7 +22119,7 @@
 			(effects (font (size 1 1) (thickness 0.15)))
 		)
 (layer "F.Cu")
-(descr "PCB spark gap, 0.20 mm tip to tip, mask open, no paste (ruling R50: CAM_IN_P/N to GND at J11). Pad 1 the protected line, pad 2 GND. Board-only: no symbol, no BOM line")
+(descr "PCB spark gap, 0.20 mm tip to tip, mask open, no paste (ruling R50: CAM_IN_P/N to GND at J11). Pad 1 the protected line, pad 2 GND, each with a 0.5 mm neck to 3.2 mm from the centre: join tracks at the neck ends (R59). Board-only: no symbol, no BOM line")
 (tags "spark gap ESD")
 (attr smd exclude_from_pos_files exclude_from_bom allow_soldermask_bridges board_only)
 (duplicate_pad_numbers_are_jumpers no)
@@ -22130,6 +22130,7 @@
 		(options (clearance outline) (anchor rect))
 		(primitives
 			(gr_poly (pts (xy -0.25 -0.5) (xy -0.25 0.5) (xy 0.75 0)) (width 0) (fill yes))
+			(gr_rect (start -2.35 -0.25) (end -0.25 0.25) (width 0) (fill yes))
 		)
 		(net 25 "CAM_IN_P")
 		(uuid "1c71eba6-969f-5b92-a899-31be4a39e83a")
@@ -22141,6 +22142,7 @@
 		(options (clearance outline) (anchor rect))
 		(primitives
 			(gr_poly (pts (xy 0.25 -0.5) (xy 0.25 0.5) (xy -0.75 0)) (width 0) (fill yes))
+			(gr_rect (start 0.25 -0.25) (end 2.35 0.25) (width 0) (fill yes))
 		)
 		(net 2 "GND")
 		(uuid "540efbd3-4d70-52f0-a072-4e7d4d948482")
@@ -22154,8 +22156,8 @@
 		(uuid "5a7ce2aa-a87b-5e05-85eb-0262524040fb")
 	)
 (fp_rect
-		(start -1.4 -0.8)
-		(end 1.4 0.8)
+		(start -3.5 -0.8)
+		(end 3.5 0.8)
 		(stroke (width 0.05) (type solid))
 		(fill no)
 		(layer "F.CrtYd")
@@ -22166,7 +22168,7 @@
 	(footprint "wl-touchtrain:SparkGap_0.2mm"
 		(layer "F.Cu")
 		(uuid "c0cadff7-7dff-5cb2-bd0c-6baeed13f085")
-		(at 143.08 152.5)
+		(at 143.28 152.5)
 		(property "Reference" "SG2"
 			(at 0.0 -1.6000000000000227 0)
 			(layer "F.Fab")
@@ -22195,7 +22197,7 @@
 			(effects (font (size 1 1) (thickness 0.15)))
 		)
 (layer "F.Cu")
-(descr "PCB spark gap, 0.20 mm tip to tip, mask open, no paste (ruling R50: CAM_IN_P/N to GND at J11). Pad 1 the protected line, pad 2 GND. Board-only: no symbol, no BOM line")
+(descr "PCB spark gap, 0.20 mm tip to tip, mask open, no paste (ruling R50: CAM_IN_P/N to GND at J11). Pad 1 the protected line, pad 2 GND, each with a 0.5 mm neck to 3.2 mm from the centre: join tracks at the neck ends (R59). Board-only: no symbol, no BOM line")
 (tags "spark gap ESD")
 (attr smd exclude_from_pos_files exclude_from_bom allow_soldermask_bridges board_only)
 (duplicate_pad_numbers_are_jumpers no)
@@ -22206,6 +22208,7 @@
 		(options (clearance outline) (anchor rect))
 		(primitives
 			(gr_poly (pts (xy -0.25 -0.5) (xy -0.25 0.5) (xy 0.75 0)) (width 0) (fill yes))
+			(gr_rect (start -2.35 -0.25) (end -0.25 0.25) (width 0) (fill yes))
 		)
 		(net 26 "CAM_IN_N")
 		(uuid "5f7c2a9a-9bd6-591d-85e1-a0be09f4d648")
@@ -22217,6 +22220,7 @@
 		(options (clearance outline) (anchor rect))
 		(primitives
 			(gr_poly (pts (xy 0.25 -0.5) (xy 0.25 0.5) (xy -0.75 0)) (width 0) (fill yes))
+			(gr_rect (start 0.25 -0.25) (end 2.35 0.25) (width 0) (fill yes))
 		)
 		(net 2 "GND")
 		(uuid "7e25aa97-6c90-5aca-b28c-88e5cc04e354")
@@ -22230,8 +22234,8 @@
 		(uuid "f519c153-4d79-5478-b512-6978b8c43af6")
 	)
 (fp_rect
-		(start -1.4 -0.8)
-		(end 1.4 0.8)
+		(start -3.5 -0.8)
+		(end 3.5 0.8)
 		(stroke (width 0.05) (type solid))
 		(fill no)
 		(layer "F.CrtYd")
