@@ -20,10 +20,11 @@ from .protocol import LightPattern
 
 def light_for(session: bool, hb_ok: bool, recorder_ok: bool, witness_fault: bool, *,
               armed: bool, hb_lost: bool) -> LightPattern:
-    """`armed`: the dose enable is up. `hb_lost`: this session's heartbeat
-    deadline passed, and the session has not been closed since. An open
-    session that is neither (waiting for its first heartbeat) falls through
-    to the table's "otherwise"."""
+    """`armed`: the bridge is accepting Doses (ruling R27; note §4). It is not
+    the DOSE_OE line, which stays up to finish a pulse already started.
+    `hb_lost`: this session's heartbeat deadline passed, and the session has
+    not been closed since. An open session that is neither (waiting for its
+    first heartbeat) falls through to the table's "otherwise"."""
     if not hb_ok:
         return LightPattern.RED_FAST
     if not recorder_ok:

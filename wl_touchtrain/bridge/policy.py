@@ -53,7 +53,8 @@ class BridgeState:
     fw: int                         # HelloAck.fw
     board_rev: int                  # HelloAck.board_rev
     session: bool                   # a session is open
-    armed: bool                     # the dose enable is up
+    armed: bool                     # accepting Doses (ruling R27); not DOSE_OE,
+                                    # which stays up to finish a started pulse
     hb_lost: bool                   # this session's heartbeat deadline passed
     opened_us: int                  # when the open session was opened
     last_hb_us: int | None          # last Heartbeat received
