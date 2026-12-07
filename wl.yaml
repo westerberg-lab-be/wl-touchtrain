@@ -171,3 +171,39 @@ third_party:
       BOOTSEL (hardware/carrier/bringup.md step 6) and the GDB server for the
       bench counters (docs/bench-day.md step 1). It needs the target/rp2350.cfg
       configuration those commands name. Bench only; not installed here.
+
+# Tools copied from other lab repositories (CLAUDE.md, "When you copy a tool
+# from another repository"). Each is byte-identical to its original at the
+# commit named, apart from piosim.py's six-line provenance header.
+tools:
+  - name: kicad_sch
+    at: hardware/gen/kicad_sch.py
+    topics: [kicad, schematic, generator]
+    what: >-
+      Writes KiCad schematic files from Python (symbols, global labels, sheet
+      instances); every carrier sheet generator in hardware/gen/ builds on it.
+    forked_from:
+      package: wl-juicer
+      at: hardware/gen/kicad_sch.py
+      commit: 3c5d4f47538c3d63bec264addd19ab4e509b7382
+  - name: kicad_pcb
+    at: hardware/gen/kicad_pcb.py
+    topics: [kicad, pcb, generator]
+    what: >-
+      Writes and edits KiCad board files from Python; hardware/gen/
+      gen_carrier_pcb.py places the carrier with it.
+    forked_from:
+      package: wl-juicer
+      at: hardware/gen/kicad_pcb.py
+      commit: 3c5d4f47538c3d63bec264addd19ab4e509b7382
+  - name: piosim
+    at: tests/piosim.py
+    topics: [pio, rp2350, rp1, simulation]
+    what: >-
+      wl-sync's capture-side PIO simulator; tests/test_code_out_pio.py runs
+      wl-sync's capture program in it against code_out.pio's simulated pins
+      (the output side is tests/piosim_out.py, written here).
+    forked_from:
+      package: wl-sync
+      at: tests/piosim.py
+      commit: 74fe837b48c7a4b7d8275c12f0ea6a79eea1f907
