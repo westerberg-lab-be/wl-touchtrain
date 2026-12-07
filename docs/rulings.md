@@ -342,8 +342,8 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 
 ### R36 — wl-juicer's floor ≥ 4.7 kΩ; Step 9f is committed
 - **Decided:** the witness pull-up floor is ≥ 4.7 kΩ (wl-juicer R-L64 at efd5a27; VCE(sat) at
-  66 °C); our 10 kΩ is unaffected. Step 9f is committed at efd5a27 (local, unpushed), so the
-  "pending" items can cite it.
+  66 °C); our 10 kΩ is unaffected. Step 9f is committed at efd5a27 (local, unpushed)
+  (since pushed: wl-juicer-build 134ff0a), so the "pending" items can cite it.
 - **Why:** wl-juicer's commit.
 - **Cost if wrong:** (no cost recorded)
 - **Superseded by:** wl-juicer's R-L65 and **R-L71**: the floor is 10 kΩ nominal with ±1 %
@@ -591,11 +591,13 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 
 ### R63 — Track wl-juicer's raised floor as blocker B8
 - **Decided:** a procurement blocker B8 and a `wl.yaml` next line for wl-juicer's R-L65 (floor
-  ≥ 10 kΩ, then on its local step9h only); no part change until it is on `wl-juicer-build`.
+  ≥ 10 kΩ, then on its local step9h only) (since pushed: wl-juicer-build 134ff0a); no part
+  change until it is on `wl-juicer-build`.
 - **Why:** our R34 (10 kΩ 1 %) can be 9.9 kΩ, under that floor read literally.
 - **Cost if wrong:** none now.
 - **Superseded by:** **closed** at counterpart note r2: wl-juicer's R-L71 (Step 9i, a7c1132, local
-  and not yet pushed) sets the floor at 10 kΩ nominal with ±1 % allowed, which R34 meets.
+  and not yet pushed) (since pushed: wl-juicer-build 134ff0a) sets the floor at 10 kΩ nominal
+  with ±1 % allowed, which R34 meets.
 
 ### R64 — Final review minors
 - **Decided:** fix minors 1, 3, 4, 5 and 6 in the fix wave; defer minor 2 (a refused code word is

@@ -803,7 +803,7 @@ git commit -m "Carrier sheets: Pi/MCU code bus, power and status light"
 
   **Ruling R35 (supersedes the part ranks and the input chain above, where they differ).**
   wl-juicer's final BNC topology was sent by `wl-juicer-c1` on 2026-12-06. It is now committed on wl-juicer-build at
-  efd5a27 (merged locally, not pushed): read it there. It is:
+  efd5a27 (merged locally, not pushed) (since pushed: wl-juicer-build 134ff0a): read it there. It is:
   - **Dose input:** our driver → our 100 Ω → coax → ferrite → 100 Ω → 3.6 kΩ → TLP291(GB,E)
     LED → J4 shell (our DGND). Rank GB is guaranteed at IF = 1 mA, saturated CTR ≥ 30 %, per
     Toshiba's TLP291 datasheet. `test_dose_on_current` asserts ≥ 0.68 mA. It records the needed

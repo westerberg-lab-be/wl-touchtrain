@@ -2,8 +2,8 @@
 hardware/spice/dose_out.cir (our dose drive into wl-juicer's input) and
 hardware/spice/witness_in.cir (wl-juicer's witness sink into our front end).
 
-wl-juicer's side is its Step 9f topology, read at wl-juicer-build a7c1132 (Step 9i merged; a
-local branch, not yet pushed), with the designators of its hardware/gen/bnc_designators.py
+wl-juicer's side is its Step 9f topology, read at wl-juicer-build a7c1132 (Step 9i merged;
+pushed since: origin/wl-juicer-build at 134ff0a contains it), with the designators of its hardware/gen/bnc_designators.py
 (datasheet-params.toml [wl_juicer]; its spec s2.3, s4.1, s12 and hardware/spice/bnc_loops.py).
 Every level is referenced to the BNC shell, which is our DGND: node 0 in both benches.
 
