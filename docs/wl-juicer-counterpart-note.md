@@ -10,8 +10,8 @@ proves each one.
 
 It is written against **wl-juicer-build at 134ff0a**: Step 9f (merge efd5a27; rulings R-L60,
 the BNC loops' isolation boundary and shell returns, R-L61, the TLP291(GB,E), and R-L62, the
-shell-referenced TVSs; and R-L64, the 4.7 kΩ witness floor that R-L65 and R-L71 have since
-replaced), Step 9h (merge a500ce9, follow-up 5e0947f; rulings R-L65, R-L66, R-L68 to R-L70a),
+shell-referenced TVSs; and R-L64, the 4.7 kΩ witness floor that R-L65 has since
+replaced and R-L71 refined), Step 9h (merge a500ce9, follow-up 5e0947f; rulings R-L65, R-L66, R-L68 to R-L70a),
 Step 9i (merge a7c1132; ruling R-L71) and Step 9k (merge 134ff0a; ruling R-L72). R-L63 is not a
 BNC ruling: it is Step 9g's, the battery power path (your plan,
 `docs/superpowers/plans/2026-09-12-wl-juicer.md` line 3392: "Step 9g: the battery power path
