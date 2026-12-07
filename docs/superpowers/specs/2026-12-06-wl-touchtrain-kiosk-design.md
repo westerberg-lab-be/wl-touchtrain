@@ -375,7 +375,11 @@ both lines uncaptured and lose lick and scale timing on the clock. That is a rea
 - **Witness:** as above, plus the required 10 kΩ pull-up (§3.5).
 - **Camera exposure output:** through an opto, as wl-sync's frame-time inputs do.
 - **Photodiode:** a comparator with hysteresis and an adjustable threshold, because the GPIO
-  reads a digital edge.
+  reads a digital edge. *As built (2026-12-07):* simulated, both `PD_COMP` edges follow the
+  light by **4.3–5.7 µs** at the 2.3 m cable (5.7 µs at 2 µA, 4.3 µs at 10 µA), equal each
+  way, and about 11.6 µs at the 25 m limit. That is a fixed per-rig delay, not a budget
+  (`hardware/part-selection.md` §16.4; `hardware/spice/pd_comp.cir`, `tests/test_spice_pd.py`).
+  The bench measures it (`docs/bench-day.md` step 17).
 
 ### 6.4 Clocks, and putting host events on the recorder's clock
 

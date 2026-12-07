@@ -39,7 +39,7 @@ signal gains a pole, rk C(PD_K): 0.42 us at 2.3 m, 3.8 us at 25 m.
 CF. The smallest E12 C0G value above two floors: the loop's (45 deg at the design run) and the
 lick residual's (design.pd_lick_residual_pf, 1 pF, an ASSUMPTION: what couples LICK_RAW into
 PD_K through two separate shielded cables, connectors and the board). 22 pF; Rf Cf = 4.4 us,
-which with R49's pole delays both PD_COMP edges equally by 4-6 us at the 2.3 m run.
+which with R49's pole delays both PD_COMP edges equally by 4.3-5.7 us at the 2.3 m run.
 
 Each case writes a copy of the .cir with its .param lines replaced, runs `ngspice -b` in a
 temporary directory, and reads back the waveform written by `wrdata`.
