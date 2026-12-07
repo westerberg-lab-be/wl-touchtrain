@@ -140,7 +140,8 @@ R_DOSE_IN_PD = ohm(D["dose_in_pulldown_kohm"] * 1e3)
 R_DOSE_OE_PD = ohm(D["dose_oe_pulldown_kohm"] * 1e3)
 R_DOSE_BNC_PD = ohm(D["dose_bnc_pulldown_kohm"] * 1e3)
 R_WIT_SER = ohm(D["witness_series_ohm"])
-R_WIT_PU = ohm(D["witness_pullup_kohm"] * 1e3)
+# Ruling R71: R34 is 0.1 %, and its Value says so ("10k 0.1%"), so it has its own BOM line.
+R_WIT_PU = f'{ohm(D["witness_pullup_kohm"] * 1e3)} {D["witness_pullup_tol_pct"]:g}%'
 R_BAR_SER = ohm(D["barcode_series_ohm"])
 R_BAR_PD = ohm(D["barcode_pulldown_kohm"] * 1e3)
 C_BYPASS = f'{PARAMS["sn74lvc1g17"]["bypass_uf"] * 1e3:g}nF X7R'
@@ -244,7 +245,7 @@ def build() -> tuple[Sheet, dict]:
         "Dose: Y = DOSE_5V -> 100R -> BNC, 47k down at the BNC side. OE released: LED < 1 nA. On: >= 0.61 mA bounded (R37).",
         "RWD_CMD: DOSE_5V -> SN74LVC1G17 (+3V3, 5 V-tolerant input) -> Pi GPIO22. A disabled enable reads LOW.",
         "Witness: BNC -> 100R -> BAT54S (GND, +3V3) + 10k to +3V3 -> SN74LVC1G17 -> WITNESS (Pi GPIO23, MCU GPIO19).",
-        "Witness: 10k 1 % fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 10k nom. +-1 %) (R38, R-L71). LOW 0.43 V at 66 C.",
+        "Witness: 10k 0.1 % fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 10k nom. +-1 %) (R38, R-L71, R71). LOW 0.43 V at 66 C.",
         "Barcode: Pi GPIO17 (BARCODE, 100k down; MCU GPIO20 on it) -> SN74LVC1G17 (+3V3) -> 100R -> BNC.",
         "BNCs: Amphenol RF 112404, BNC_TEConnectivity_1478204_Vertical. 100 nF on every IC.",
         "ESD at each BNC (R46): dose CDSOD323-T08LC (VWM 8 V); witness, barcode ESD321 (VRWM 3.6 V, <= 50 nA).",

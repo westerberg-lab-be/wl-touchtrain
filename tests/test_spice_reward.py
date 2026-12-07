@@ -260,7 +260,8 @@ def test_witness_pullup_floor_is_derived_and_10k_clears_it():
     floor). Our derived floor, at the x0.25 ageing design case and 66 C, is set by keeping U9
     in saturation: ~8.2 kOhm. wl-juicer's is now 10 kOhm nominal, a requirement, with +-1 %
     allowed, so >= 9.90 kOhm actual (its spec s2.3, rulings R-L65 and R-L71; 4.7 kOhm under
-    R-L64). It is the larger, so it binds; R34 (10 kOhm, 1 %: 9.9-10.1 kOhm) meets it."""
+    R-L64). It is the larger, so it binds; R34 (10 kOhm, 0.1 % since ruling R71:
+    9.99-10.01 kOhm) meets it."""
     f = floor_ohms()
     derived = max(f.values())
     theirs = J["witness_pullup_floor_kohm"] * 1e3
@@ -269,8 +270,8 @@ def test_witness_pullup_floor_is_derived_and_10k_clears_it():
     required = max(derived, theirs)
     assert required == theirs                                # wl-juicer's binds now
     assert R_PU >= required                                  # nominal against nominal
-    assert R_PU_MIN >= theirs_min - 1e-6                     # 9.9 kOhm against 9.90 kOhm
-    assert R_PU_MIN >= derived                               # and against ours, at -1 %
+    assert R_PU_MIN >= theirs_min - 1e-6                     # 9.99 kOhm against 9.90 kOhm
+    assert R_PU_MIN >= derived                               # and against ours, at -0.1 %
     assert max(f, key=f.get) == "saturation"
     assert derived == pytest.approx(8.24e3, abs=0.05e3)
     # Reported beside it (R38(b)): at x0.5 the derived floor would be ~4.0 kOhm.
@@ -296,15 +297,17 @@ ESD321 = dict(cesd=P["esd321"]["cline_max_pf"] * 1e-12,
 LEAK_OURS = LVC["ii_max_ua"] + P["bat54s"]["ir_max_ua_25v"]          # 7 uA, our side
 
 R_PU = D["witness_pullup_kohm"] * 1e3                                # R34, 10 kOhm nominal
-R_PU_MAX = R_PU * (1 + D["witness_pullup_tol_pct"] / 100)            # 10.1 kOhm: the HIGH's corner
-R_PU_MIN = R_PU * (1 - D["witness_pullup_tol_pct"] / 100)            # 9.9 kOhm: the LOW's corner
+R_PU_MAX = R_PU * (1 + D["witness_pullup_tol_pct"] / 100)            # 10.01 kOhm: the HIGH's corner
+R_PU_MIN = R_PU * (1 - D["witness_pullup_tol_pct"] / 100)            # 9.99 kOhm: the LOW's corner
+R_PU_1PCT = R_PU * 1.01      # the 1 % part's +1 % end, R34 until ruling R71 (for the record)
 
 
 def released_budget_ua() -> tuple[float, float]:
     """(in all, wl-juicer's share) in uA: the most that may leak out of our node with the
-    line released and leave it at VT+ max, at the +3V3 rail's low end, with R34 at its +1 %
-    end (10.1 kOhm). A larger pull-up drops more per uA, so the tolerance end, not the
-    nominal value, sets the budget: 50.5 uA in all, 43.5 uA for wl-juicer (s15.4)."""
+    line released and leave it at VT+ max, at the +3V3 rail's low end, with R34 at its
+    +0.1 % end (10.01 kOhm, ruling R71). A larger pull-up drops more per uA, so the tolerance
+    end, not the nominal value, sets the budget: 51.00 uA in all, 44.00 uA for wl-juicer
+    (s15.4)."""
     in_all = (RAIL_3V3_MIN - VT_POS_MAX) / R_PU_MAX * 1e6
     return in_all, in_all - LEAK_OURS
 
@@ -332,7 +335,7 @@ def d5_66c_scaled() -> float:
 def test_witness_reads_high_when_the_juicer_releases_it():
     """Juicer powered, U9 off (a dose, or a fault), at 25 C: IC(off) 10 uA (p.4, at VCE 48 V),
     D5 (Nexperia BAT54, Table 7: 2 uA) and TVS2 (2 uA at VWM) still read HIGH, with R34 at
-    nominal and at its +1 % end (10.1 kOhm)."""
+    nominal and at its +0.1 % end (10.01 kOhm)."""
     leak = (TLP["ic_off_max_ua"] + NX["ir_max_ua_25v_25c"] + TVS["id_max_ua_vwm"]) * 1e-6
     for rpu in (R_PU, R_PU_MAX):
         r = witness(**ESD321, vrail=RAIL_3V3_MIN, rpu=rpu, armed=0, ioff=leak,
@@ -348,11 +351,11 @@ def test_witness_reads_high_when_released_at_66c():
     data, so ASSUMED: its leakage at 3.3 V and 66 C does not exceed that 2 uA. Our side,
     on the carrier at lab ambient (<= 40 C, assumed): LVC II 5 uA + BAT54S 2 uA.
 
-    The node clears VT+ max with this sum, with R34 at nominal and at its +1 % end
-    (10.1 kOhm, the released HIGH's corner). How much the unsourced terms may grow is
+    The node clears VT+ max with this sum, with R34 at nominal and at its +0.1 % end
+    (10.01 kOhm, the released HIGH's corner). How much the unsourced terms may grow is
     test_witness_released_66c_headroom_for_the_record."""
     leak = iceo_66c_interpolated() + d5_66c_scaled() + TVS["id_max_ua_vwm"]
-    for rpu, vin in ((R_PU, 2.991), (R_PU_MAX, 2.988)):
+    for rpu, vin in ((R_PU, 2.991), (R_PU_MAX, 2.991)):
         r = witness(**ESD321, vrail=RAIL_3V3_MIN, rpu=rpu, armed=0, ioff=leak * 1e-6,
                     ileak_in=LEAK_OURS * 1e-6)
         assert r["vin"] > VT_POS_MAX
@@ -362,14 +365,14 @@ def test_witness_reads_high_when_released_at_66c():
 
 def test_witness_released_66c_headroom_for_the_record():
     """R38(c), reported not designed around. (1) The juicer-side leakage that puts our node
-    exactly at VT+ max, low rail, R34 at its +1 % end (10.1 kOhm): ~43.5 uA (44 uA at nominal
-    10 kOhm, the figure s15.4 carried until counterpart note r2). (2) With only the
+    exactly at VT+ max, low rail, R34 at its +0.1 % end (10.01 kOhm): ~44.00 uA (43.5 uA at
+    the 1 % part's 10.1 kOhm, the figure of counterpart note r2 before ruling R71). (2) With only the
     guaranteed rows taken at face value -- ICEO 50 uA (p.3, 85 C) and D5 on Fig 2's 85 C
     curve x 1.25 (30 uA),
     TVS 2 uA -- the node sits at ~2.35 V, BELOW VT+ max 2.74 V: the HIGH is then not proven.
     No pull-up both clears the x0.25 floor (8.24 kOhm) and holds that case HIGH (it needs
     <= ~5.7 kOhm)."""
-    assert released_budget_ua()[1] == pytest.approx(43.5, abs=0.05)
+    assert released_budget_ua()[1] == pytest.approx(44.00, abs=0.01)
     rows = (TLP["iceo_max_ua_85c"]
             + NX["ir_typ_ua_3v3_85c"] * NX["ir_max_ua_25v_25c"] / NX["ir_typ_ua_25v_25c"]
             + TVS["id_max_ua_vwm"])
@@ -382,31 +385,45 @@ def test_witness_released_66c_headroom_for_the_record():
 
 
 def test_released_high_budget_is_taken_at_the_pullups_tolerance_end():
-    """Part-selection s15.4. The released HIGH is the pull-up less what leaks out of our
-    node, so the LARGER the pull-up, the less may leak: the budget belongs at R34's +1 % end,
-    10.1 kOhm (YAGEO RC0603FR-0710KL, 1 %), not at its nominal 10 kOhm. There it is 50.5 uA
-    in all and 43.5 uA once our own 7 uA is out; nominal would say 51 / 44 uA, which s15.4
-    said until counterpart note r2. wl-juicer's promise (its spec s12 and s14, ruling
-    R-L71: <= 43 uA at 66 C, measured on every board) must fit inside the tolerance-end
-    figure, and SPICE at 10.1 kOhm with exactly that leakage must still read HIGH."""
+    """Part-selection s15.4, ruling R71. The released HIGH is the pull-up less what leaks out
+    of our node, so the LARGER the pull-up, the less may leak: the budget belongs at R34's
+    tolerance end, not at its nominal 10 kOhm. Since R71 R34 is a 0.1 % thin-film part
+    (YAGEO RT0603BRB0710KL), so the end is 10.01 kOhm: 51.00 uA in all and 44.00 uA once our
+    own 7 uA is out. Nominal would say 51.05 / 44.05 uA (s15.4 until counterpart note r2);
+    the 1 % part's 10.1 kOhm said 50.54 / 43.54 uA (r2 until R71). wl-juicer's promise (its
+    spec s12 and s14, ruling R-L71: <= 43 uA at 66 C, measured on every board) is a hard
+    ceiling with about 0.95 uA (about 9.5 mV) left, and SPICE at 10.01 kOhm with exactly that
+    leakage must still read HIGH."""
     bom = (REPO / "hardware" / "carrier" / "carrier-bom-order.csv").read_text().splitlines()
     r34 = [row for row in bom if re.search(r"\bR34\b", row.split('"')[1] if '"' in row else "")]
-    assert len(r34) == 1 and "RC0603FR-0710KL" in r34[0] and "1 %" in r34[0]
-    assert D["witness_pullup_tol_pct"] == 1.0
+    assert len(r34) == 1 and D["witness_pullup_mpn"] in r34[0] and "0.1 %" in r34[0]
+    assert r34[0].startswith('"R34","10k 0.1%"')              # its own line, not the 1 % 10k
+    assert D["witness_pullup_mpn"] == "RT0603BRB0710KL"       # YAGEO RT: B = 0.1 %, B = 10 ppm/K
+    assert D["witness_pullup_tol_pct"] == 0.1
 
     r_max = R_PU_MAX
     in_all, theirs = released_budget_ua()
     assert in_all == pytest.approx((RAIL_3V3_MIN - VT_POS_MAX) / r_max * 1e6)
-    assert in_all == pytest.approx(50.5, abs=0.05)
-    assert theirs == pytest.approx(43.5, abs=0.05)
+    assert in_all == pytest.approx(51.00, abs=0.01)
+    assert theirs == pytest.approx(44.00, abs=0.01)
     nominal_theirs = (RAIL_3V3_MIN - VT_POS_MAX) / R_PU * 1e6 - LEAK_OURS
+    one_pct_theirs = (RAIL_3V3_MIN - VT_POS_MAX) / R_PU_1PCT * 1e6 - LEAK_OURS
     assert theirs < nominal_theirs                       # the tolerance end is the binding one
+    assert nominal_theirs == pytest.approx(44.05, abs=0.01)    # neither of the superseded
+    assert one_pct_theirs == pytest.approx(43.54, abs=0.01)    # figures passes the asserts above
+    # R34's TCR (10 ppm/K) on the carrier at <= 40 C, assumed: <= 0.015 %, about 8 nA.
+    r_hot = r_max * (1 + D["witness_pullup_tcr_ppm"] * 1e-6 * (D["carrier_ambient_max_c"] - 25))
+    assert in_all - (RAIL_3V3_MIN - VT_POS_MAX) / r_hot * 1e6 < 0.01
 
     promise = J["witness_leak_promise_ua_66c"]
     assert promise == 43.0
     assert promise <= theirs
-    # Our ESD321 at J7 (R46, <= 50 nA) is outside s15.4's 7 uA; it still fits.
-    assert promise + LEAK_OURS + P["esd321"]["ileak_max_na_vrwm_temp"] * 1e-3 <= in_all
+    # Our ESD321 at J7 (R46, <= 50 nA) is outside s15.4's 7 uA; it still fits. What is left
+    # is the headroom R71 asks to be stated: about 0.95 uA, about 9.5 mV at 10.01 kOhm.
+    esd = P["esd321"]["ileak_max_na_vrwm_temp"] * 1e-3
+    headroom = in_all - promise - LEAK_OURS - esd
+    assert headroom == pytest.approx(0.95, abs=0.01)
+    assert headroom * 1e-6 * r_max * 1e3 == pytest.approx(9.5, abs=0.1)    # mV
     # The promise is wl-juicer's measured TOTAL at J5 (its s12 fixture reads all of it), so
     # the bench's own juicer-side leaks (the 2.75 MOhm TVS shunt, D5's model current) are
     # switched off here rather than counted twice.
@@ -414,17 +431,40 @@ def test_released_high_budget_is_taken_at_the_pullups_tolerance_end():
                 ileak_in=LEAK_OURS * 1e-6)
     r = witness(**once, ioff=promise * 1e-6)
     assert r["vin"] > VT_POS_MAX
-    assert r["vin"] == pytest.approx(2.745, abs=0.002)    # 5 mV over VT+ max
+    assert r["vin"] == pytest.approx(2.7495, abs=0.001)   # about 9.5 mV over VT+ max
     assert r["vy"] == pytest.approx(3.3)
+    # One more uA than the headroom and the node is under VT+ max: the ceiling is hard.
+    assert witness(**once, ioff=(promise + 1.0) * 1e-6)["vin"] < VT_POS_MAX
     # For the record: wl-juicer's Step 9h promise (44 uA, its R-L69, taken from our nominal
-    # figure) would NOT have held at 10.1 kOhm. That is why R-L71 replaced it.
-    assert witness(**once, ioff=44e-6)["vin"] < VT_POS_MAX
+    # figure) would NOT have held at the 1 % part's 10.1 kOhm. That is why R-L71 replaced it.
+    assert witness(**dict(once, rpu=R_PU_1PCT), ioff=44e-6)["vin"] < VT_POS_MAX
 
-    # The document carries the tolerance-end figures, not the nominal ones.
+    # The document carries the tolerance-end figures, not the nominal or the 1 % ones.
     ps = (REPO / "hardware" / "part-selection.md").read_text()
     s154 = " ".join(ps[ps.index("### 15.4"):ps.index("\n---", ps.index("### 15.4"))].split())
-    assert "at most **50.5 µA in all, 43.5 µA** once our own 7 µA" in s154
-    assert "at most 51 µA in all" not in s154 and "44 µA once our own" not in s154
+    assert "at most **51.00 µA in all, 44.00 µA** once our own 7 µA" in s154
+    assert "at most **50.5 µA in all" not in s154 and "at most 51 µA in all" not in s154
+    assert "**43 µA is a hard ceiling**" in s154
+
+
+def test_lvc1g34_is_the_bom_only_fallback_receiver():
+    """Ruling R71 item 4 (part-selection s6, s15.4). If a board's measured leakage does not
+    fit, the BOM-only fallback is TI's SN74LVC1G34 (no hysteresis): the same DBV pinout as the
+    LVC1G17 (SCES519O s4 against SCES351Y s4), so it drops onto U-witness's footprint with no
+    board change, and VIH 2.0 V at VCC 3-3.6 V (SCES519O s5.3) is a guaranteed row at our
+    rail, unlike the 1G17's 2.74 V, taken from its 4.5 V row. Its II is 1 uA (-40 to 85 C).
+    Budget at 10.01 kOhm: ~124.9 uA in all, ~121.9 uA for wl-juicer. The cost: its Delta t /
+    Delta v limit at 3.3 V is 10 ns/V, and U9's release edge is microseconds, so the 1G34
+    would run outside its recommended conditions and could double-count edges."""
+    g34, g17 = P["sn74lvc1g34"], LVC
+    assert g34["pins_dbv"] == g17["pins_dbv"]
+    assert g34["vih_min_v_3v_3v6"] == 2.0
+    ours = g34["ii_max_ua_85c"] + P["bat54s"]["ir_max_ua_25v"]
+    in_all = (RAIL_3V3_MIN - g34["vih_min_v_3v_3v6"]) / R_PU_MAX * 1e6
+    assert in_all == pytest.approx(124.9, abs=0.1)
+    assert in_all - ours == pytest.approx(121.9, abs=0.1)
+    assert in_all - ours > released_budget_ua()[1]
+    assert g34["dt_dv_max_ns_per_v_3v3"] == 10.0
 
 
 def low(rpu_k: float, hot: bool, k_age: float = K_AGE) -> dict[str, float]:
@@ -433,13 +473,13 @@ def low(rpu_k: float, hot: bool, k_age: float = K_AGE) -> dict[str, float]:
 
 
 @pytest.mark.parametrize("hot", [False, True], ids=["25C", "66C"])
-@pytest.mark.parametrize("rpu", [R_PU, R_PU_MIN], ids=["10k", "9k9"])
+@pytest.mark.parametrize("rpu", [R_PU, R_PU_MIN], ids=["10k", "9k99"])
 def test_witness_reads_low_when_sunk(hot, rpu):
     """The fitted 10 kOhm, U9 sinking at Toshiba's 0.3 V VCE(sat) guarantee (25 C) and
     scaled to 66 C (x1.20), its sink derated at the x0.25 ageing design case (R38(b)), the
     +3V3 rail at its +1.5 % high end, leakage sourced into our node: the LOW at the buffer
     input sits under VT- min 0.89 V less the 0.15 V guard, and the loop current stays inside
-    the saturation limit the floor is derived from. Also at R34's -1 % end, 9.9 kOhm (the
+    the saturation limit the floor is derived from. Also at R34's -0.1 % end, 9.99 kOhm (the
     LOW's corner: the lower the pull-up, the more U9 must sink)."""
     r = low(rpu / 1e3, hot)
     assert r["vin"] <= LOW_REQ

@@ -18333,7 +18333,7 @@
 			(uuid "3c52ce5a-7ea3-5b67-9c3e-a3d7b02a7f60")
 			(effects (font (size 0.8 0.8) (thickness 0.15)))
 		)
-		(property "Value" "10k"
+		(property "Value" "10k 0.1%"
 			(at 0 0 90)
 			(layer "F.Fab")
 			(hide yes)
@@ -18354,7 +18354,7 @@
 			(uuid "1d11f275-f685-5f18-8019-1c7fce9c9698")
 			(effects (font (size 1 1) (thickness 0.15)))
 		)
-		(property "MPN" "RC0603FR-0710KL"
+		(property "MPN" "RT0603BRB0710KL"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -18366,7 +18366,7 @@
 			(hide yes)
 			(effects (font (size 1 1) (thickness 0.15)))
 		)
-		(property "BOM Comments" "0603, 1 %"
+		(property "BOM Comments" "0603 thin film, 0.1 %, 10 ppm/K: the witness pull-up (ruling R71). Do not substitute a 1 % part"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)

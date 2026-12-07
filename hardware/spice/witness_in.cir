@@ -5,7 +5,8 @@
 * where U9's emitter returns (WIT_RTN, Step 9f). Every level is against it.
 *
 * OUR SIDE (hardware/gen/gen_carrier_reward.py; spec s6.3):
-*   BNC -> 100 Ohm -> WIN, with a BAT54S (to 0 and to +3V3), a 10k pull-up to +3V3 (rpu),
+*   BNC -> 100 Ohm -> WIN, with a BAT54S (to 0 and to +3V3), a 10k pull-up to +3V3 (rpu;
+*   R34, 0.1 % since ruling R71, so the tests run it at 9.99k and 10.01k as well as 10k),
 *   and an SN74LVC1G17 input. The pull-up sits on our side of our 100 Ohm, so both 100 Ohm
 *   resistors lie between U9 and the buffer pin (wl-juicer's conservative placement).
 *   `vrail` is +3V3 (AP2112K-3.3, +-1.5 %: 3.2505-3.3495 V). `ileak_in` is drawn OUT of

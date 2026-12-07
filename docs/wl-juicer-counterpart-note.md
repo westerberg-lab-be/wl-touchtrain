@@ -1,8 +1,9 @@
 # wl-touchtrain → wl-juicer counterpart note: the dose and witness BNCs
 
-**Note revision 2, written 2026-12-07** (revision 1: 2026-12-06, sha256 `013eb661…61ee2e`,
-against wl-juicer efd5a27). wl-juicer's spec records wl-sync's driver (its §2.1) and asks
-wl-sync's receiver for a front end and a pull-up (its §2.3). This note says how the kiosk's
+**Note revision 2, written 2026-12-07, amended the same day for our ruling R71** (revision 1:
+2026-12-06, sha256 `013eb661…61ee2e`, against wl-juicer efd5a27). wl-juicer's spec records
+wl-sync's driver (its §2.1) and asks wl-sync's receiver for a front end and a pull-up (its
+§2.3). This note says how the kiosk's
 carrier drives the same input and receives the same line, with the numbers and the test that
 proves each one.
 
@@ -57,11 +58,16 @@ Designators are yours at a7c1132, from your designator map; §6 maps them to r1'
 | 7 | The witness pull-up floor is your R-L71 requirement (10–47 kΩ to +5V or 10–18 kΩ to +3V3; 10 kΩ nominal, ±1 % allowed), not "≥ 4.7 kΩ, 10 kΩ recommended"; your floor now binds, not our 8.24 kΩ | §3 |
 | 8 | Ageing: Toshiba's AKX00788 gives Dt = 0.5 over ten years, so our × 0.25 is our own extra conservatism | §3 |
 | 9 | The 66 °C factors: × 0.75 is the IC–Ta curve at IF = 1 mA, the steeper one; Nexperia gives only a 2 µA maximum, so the BAT54 scaling is Fig 2's typical times (maximum / Fig 2's typical); the cold end is cited from your §2.3 | §1, §3 |
-| 10 | **Our released-HIGH budget was computed at nominal 10 kΩ (51 µA in all, 44 µA yours). At R34's +1 % end, 10.1 kΩ, it is 50.5 µA and 43.5 µA**: our error. Your R-L71 promise, ≤ 43 µA at 66 °C on every board, fits; your Step 9h 44 µA would not have | §3 |
+| 10 | **Our released-HIGH budget was computed at nominal 10 kΩ (51 µA in all, 44 µA yours). At R34's +1 % end, 10.1 kΩ, it was 50.5 µA and 43.5 µA**: our error (R34 is 0.1 % now, row 13). Your R-L71 promise, ≤ 43 µA at 66 °C on every board, fits; your Step 9h 44 µA would not have | §3 |
 | 11 | U9's dark current at 66 °C is an estimate (≈ 7.5 µA), TVS2's 66 °C leakage an assumption, and your §12 hot-soak row measures their sum per board; your ≈ 18 µA estimate is not a datasheet guarantee | §3, §4 |
 | 12 | r1 said "We fit no TVS on our side". Since our ruling R46 each of our BNCs has its own ESD part, and the benches whose figures this note quotes include them | §4 |
+| 13 | **R34 is now 0.1 % (our ruling R71): YAGEO RT0603BRB0710KL, 9.99–10.01 kΩ.** The budget at its +0.1 % end is **51.00 µA in all, 44.00 µA yours**. Your §2.3 describes R34 as "10 kΩ ±1 % (at most 10.1 kΩ)"; at most 10.01 kΩ now, and the 10.2 kΩ ceiling is still met | §3 |
+| 14 | **Your 43 µA is a hard ceiling**, with about 0.95 µA (about 9.5 mV) left; why it is that tight, and that the hot case rests on your measurement alone | §3 |
+| 15 | **An ask: send each board's raw readings**, not only pass or fail | §3 |
+| 16 | Our fallback receiver is named: TI SN74LVC1G34, same footprint, BOM-only, with its cost | §3 |
 
-Nothing changes on either board: no part value on our carrier changed for this revision.
+One part changes on our carrier: R34 goes from 1 % to 0.1 % (row 13). Nothing changes on
+yours.
 
 ---
 
@@ -116,7 +122,7 @@ parts: "at 5 % it would fall to ~0.59 mA".
 **One assumption remains under the bounded case: the buffer's VCC is ≥ 4.5 V under load.** The
 buffer runs from the recorder header's +5V. Since our ruling R65 the recorder is a Raspberry Pi
 CM5 on the CM5 IO Board, so that rail is the CM5's own 5 V input, and the CM5 datasheet §3.1
-(power-up sequencing) requires that "The 5 V rail should rise monotonically to at least 4.75 V
+(power-up sequencing) says "The 5 V rail should rise monotonically to at least 4.75 V
 and remain above this level during operation." That leaves 0.25 V for the IO Board's J8, our
 J1 and the carrier's trace, which is assumed, and measured under load on the bench
 (`docs/bench-day.md` step 13; `hardware/part-selection.md` §5).
@@ -164,9 +170,10 @@ front end, 100 Ω → BAT54S → buffer, as your §2.3 asks of wl-sync.
 lines 122–124; your interface note, lines 101–104): "**a bias pull-up on that channel, of
 10–47 kΩ to +5V or 10–18 kΩ to +3V3 — a requirement**", the floor "10 kΩ nominal with ±1 %
 allowed, so ≥ 9.90 kΩ actual". It was "4.7 kΩ or more, 10 kΩ recommended" under R-L64, which
-r1 cited. **Ours: R34, 10 kΩ to +3V3**, a YAGEO **RC0603FR-0710KL** (1 %: 9.9–10.1 kΩ), at the
-node: on our side of our 100 Ω, so both 100 Ω resistors (ours and your R23) lie between U9 and
-our buffer pin. It meets the floor: nominal against nominal, and 9.9 kΩ against 9.90 kΩ.
+r1 cited. **Ours: R34, 10 kΩ to +3V3**, since our ruling R71 a YAGEO **RT0603BRB0710KL**
+(thin film, 0.1 %: 9.99–10.01 kΩ, 10 ppm/°C; it was a 1 % RC0603FR-0710KL), at the node: on
+our side of our 100 Ω, so both 100 Ω resistors (ours and your R23) lie between U9 and our
+buffer pin. It meets the floor: nominal against nominal, and 9.99 kΩ against 9.90 kΩ.
 Unplugged, the node reads HIGH: a fault.
 
 **The ceilings are not ours.** Your 47 kΩ and 18 kΩ ceilings "are computed against wl-sync's
@@ -174,7 +181,8 @@ receiver, its LVC541's V_IH of 2.0 V plus the same 0.15 V guard", and "**a recei
 higher threshold computes its own ceiling**" (your §2.3, line 584; your interface note, lines
 131–133). Ours is the LVC1G17 at VT+ max 2.74 V: your §2.3 computes (3.2505 − 2.74) V / 50 µA
 = 10.2 kΩ for it, "which its 10 kΩ ±1 % (at most 10.1 kΩ) meets; the +3V3 ceiling above is not
-its ceiling". Our own budget, below, is the same arithmetic.
+its ceiling". Since R71 R34 is at most 10.01 kΩ, which meets it too; that sentence of yours can
+say 0.1 % when you next touch it. Our own budget, below, is the same arithmetic.
 
 **Our LOW.** `witness_in.cir` models U9 as `bnc_loops.py` does. Our rail is at most 3.3495 V
 (AP2112K-3.3, ±1.5 %), not 5.25 V. Our threshold is the LVC1G17's VT− minimum of 0.89 V
@@ -184,11 +192,11 @@ derated as below. Leakage into our node is sourced in its worst direction.
 | Pull-up | U9 ageing | 25 °C (VCE(sat) 0.30 V) | 66 °C (0.36 V) | Yours, at 5.25 V (your §2.3 table, line 632) |
 |---|---|---|---|---|
 | **10 kΩ, fitted** | **CTR × 0.25 (our design case)** | **0.365 V** | **0.425 V** | 0.399 / 0.458 V |
-| 9.9 kΩ, R34's −1 % end | × 0.25 | 0.366 V | 0.426 V | |
+| 9.99 kΩ, R34's −0.1 % end | × 0.25 | 0.365 V | 0.425 V | |
 | 10 kΩ | × 0.5 (reported) | 0.363 V | 0.4225 V | |
 | 4.7 kΩ, your floor under R-L64 (retired) | × 0.5 (reported) | 0.430 V | 0.4885 V | 0.505 / 0.564 V |
 
-The fitted 10 kΩ keeps 0.31 V under 0.74 V at 66 °C at the design ageing, and so does 9.9 kΩ
+The fitted 10 kΩ keeps 0.31 V under 0.74 V at 66 °C at the design ageing, and so does 9.99 kΩ
 (`test_witness_reads_low_when_sunk`, `test_witness_low_numbers_for_the_record`). Our LOW is
 below yours because our rail is lower. At × 0.25, 4.7 kΩ would ask U9 for more than it can give
 inside the VCE(sat) guarantee (0.61 mA against 0.354 mA at 66 °C), so we claim no LOW for 4.7 kΩ
@@ -200,9 +208,9 @@ ISINK_WORST) × **0.75** × **0.25** = **1.18 mA**.
 
 - **× 0.75** is TLP291 p.7's IC–Ta reference curve from 25 to 66 °C **at IF = 1 mA, the steeper
   of its curves** (your §2.3, lines 604–606; your part selection §13.2, line 1377: "IC–Ta, IF
-  1 mA (curve), 25 → 66 °C, ≈ ×0.75"). U9 runs at 6.3–8.1 mA, where the curve is shallower
-  (wl-juicer-c1 read about × 0.87 at IF = 5 mA in its review of r1; that figure is not in your
-  documents), so × 0.75 is the conservative reading. It is a reference curve, not a guarantee.
+  1 mA (curve), 25 → 66 °C, ≈ ×0.75"). U9 runs at 6.3–8.1 mA; p.7's IF = 5 mA and 10 mA
+  curves fall less than the 1 mA one between 25 and 66 °C (our reading of the figure), so
+  × 0.75 is the conservative choice. It is a reference curve, not a guarantee.
 - **× 0.25** is LED ageing, **our own extra conservatism**. The TLP291 data sheet gives no
   CTR-against-hours figure. Toshiba's one published ageing figure is generic: application note
   AKX00788 Rev 3.0, p.12, "consider the degradation of CTR to be 50% (Dt =0.5)" over ten years,
@@ -220,46 +228,63 @@ The floor is the largest of three constraints at 66 °C:
 
 **The fitted pull-up must clear max(our derived floor, yours) = max(8.24 kΩ, 10 kΩ nominal
 ±1 %). Yours binds now, and R34 meets it** (`test_witness_pullup_floor_is_derived_and_10k_clears_it`).
-At 10 kΩ and 66 °C the loop asks 0.299 mA, against the 0.354 mA limit (0.302 mA at 9.9 kΩ).
+At 10 kΩ and 66 °C the loop asks 0.299 mA, against the 0.354 mA limit (0.300 mA at 9.99 kΩ).
 
 **Our HIGH.**
 - Unplugged, at the low rail of 3.2505 V and with every leakage drawn out of the node, the node
   is at **3.18 V**, above the buffer's VT+ maximum of 2.74 V (`test_witness_reads_fault_when_unplugged`).
 - Your box powered with U9 off (a dose, or a fault), at 25 °C, drawing IC(off) 10 µA (p.4) plus
-  D5's 2 µA (Nexperia BAT54 Table 7) and TVS2's 2 µA: **3.03 V**, at 10 kΩ and at 10.1 kΩ
+  D5's 2 µA (Nexperia BAT54 Table 7) and TVS2's 2 µA: **3.03 V**, at 10 kΩ and at 10.01 kΩ
   (`test_witness_reads_high_when_the_juicer_releases_it`).
-- **Our budget for your side, at 66 °C (corrected in r2).** The node must stay above VT+ max
-  2.74 V at the +3V3 rail's low end, 3.2505 V. The larger the pull-up, the less may leak, so
-  the budget belongs at R34's +1 % end, **10.1 kΩ: 50.5 µA in all, 43.5 µA yours** once our own
-  7 µA (LVC1G17 II 5 µA, BAT54S 2 µA) is out; our ESD321 at J7 (ruling R46) adds ≤ 50 nA, which
-  leaves 43.49 µA (`hardware/part-selection.md` §15.4). **r1 and our §15.4 used nominal
-  10 kΩ (51 µA in all, 44 µA yours): our error.** Your Step 9h took that 44 µA as its promise
-  (R-L69); at 10.1 kΩ a 44 µA leak puts our node at 2.735 V, under VT+ max.
+- **Our budget for your side, at 66 °C (corrected in r2, then at our ruling R71).** The node
+  must stay above VT+ max 2.74 V at the +3V3 rail's low end, 3.2505 V. The larger the pull-up,
+  the less may leak, so the budget belongs at R34's tolerance end. R34 is 0.1 % since R71, so
+  that is **10.01 kΩ: 51.00 µA in all, 44.00 µA yours** once our own 7 µA (LVC1G17 II 5 µA,
+  BAT54S 2 µA) is out; our ESD321 at J7 (ruling R46) adds ≤ 50 nA, which leaves 43.95 µA
+  (`hardware/part-selection.md` §15.4). **r1 and our §15.4 used nominal 10 kΩ (51 µA in all,
+  44 µA yours): our error.** Your Step 9h took that 44 µA as its promise (R-L69); at the 1 %
+  part's 10.1 kΩ a 44 µA leak put our node at 2.735 V, under VT+ max. r2 as first written took
+  the 1 % part's end, 50.5 µA and 43.5 µA, which left your 43 µA only 0.45 µA; R71 made R34
+  0.1 % to widen that.
 - **Your promise (ruling R-L71):** "≤ 43 µA at 66 °C, i.e. ≥ 4.57 V on this fixture", the
   fixture being 5.00 V through 10 kΩ, a 0.1 % part, measured **on every board** at your §12
   hot soak and at lab ambient, and "Send every board's measured leakage and its soak
   temperature to `wl-touchtrain`, passing or failing" (your §12, "Released witness leakage at
   `J5`, hot", line 3100; your §14, lines 3390–3410; your part selection §13.3). 43 µA fits
-  inside our 43.49 µA. With exactly 43 µA drawn at 10.1 kΩ and the low rail, SPICE puts our
-  node at **2.745 V, 5 mV over VT+ max**; the bench's own juicer-side shunt and diode model are
-  switched off for this case, because your promise is the measured total
-  (`test_released_high_budget_is_taken_at_the_pullups_tolerance_end`). Measuring at 5 V is
-  conservative for our 3.3 V node, as your §12 says, since the leakages rise with voltage.
+  inside our 43.95 µA. With exactly 43 µA drawn at 10.01 kΩ and the low rail, SPICE puts our
+  node at **2.7495 V, 9.5 mV over VT+ max**, and 44 µA puts it under; the bench's own
+  juicer-side shunt and diode model are switched off for this case, because your promise is
+  the measured total (`test_released_high_budget_is_taken_at_the_pullups_tolerance_end`).
+  Measuring at 5 V is conservative for our 3.3 V node, as your §12 says, since the leakages
+  rise with voltage.
+- **43 µA is a hard ceiling** (our ruling R71). Under it there is about **0.95 µA, about
+  9.5 mV** at our node. The bound it is held against is tight on purpose: VT+ max 2.74 V is
+  SCES351Y §5.5's **VCC 4.5 V row**. The table has no 3.3 V row, and its 3 V row's maximum is
+  1.92 V, so 2.74 V is conservative at our rail, but it is the only bound the datasheet
+  guarantees there. **The hot case rests entirely on your per-board measurement:** our own
+  commissioning row (bench row 11) checks the released HIGH at lab ambient, so nothing on our
+  side tests it at 66 °C.
+- **An ask (our ruling R71): send the raw readings, not only pass or fail.** For each board,
+  at the hot soak and at lab ambient: the fixture supply as measured, the reading at J5, both
+  unrounded and resolving 1 mV or better, the soak temperature, and the meter's model and
+  resolution. Your §12 already says "Send every board's measured leakage and its soak
+  temperature to `wl-touchtrain`, passing or failing"; with the raw voltages we can recompute the leakage ourselves at our
+  10.01 kΩ and 3.2505 V, and see how close a board sits to 43 µA rather than only which side
+  it is on.
 - **Your design estimate is ≈ 18 µA, and it is not a data-sheet guarantee** (your §14 and
   part selection §13.3: "U9 7.5, D5 8.3, TVS2 2 assumed"). Taken term by term:
   - **U9's dark current at 66 °C is an estimate, about 7.5 µA**, with no guarantee: your §13.3
     carries the 85 °C row (≤ 50 µA) down Fig. 11.9's slope to 7.4 µA and the 25 °C row
-    (≤ 0.08 µA) up it to 4.9 µA, and takes the larger; wl-juicer-c1's review of r1 put it at
-    about 6.5–7.5 µA. r1 called it "TLP291 p.3's guaranteed 50 µA at 85 °C, carried down p.6's
-    ICEO–Ta reference curve": the carrying is a reference curve, so the 7.5 µA is not
-    guaranteed.
+    (≤ 0.08 µA) up it to 4.9 µA, and takes the larger, 7.5 µA in your §14. r1 called it
+    "TLP291 p.3's guaranteed 50 µA at 85 °C, carried down p.6's ICEO–Ta reference curve": the
+    carrying is a reference curve, so the 7.5 µA is not guaranteed.
   - **D5, 8.3 µA:** Nexperia's Table 7 gives only a maximum, IR ≤ 2 µA at VR 25 V, 25 °C. We
     take Fig 2's typical curve at VR 3.3 V (0.42 µA at 25 °C, 24 µA at 85 °C), log-interpolate
     to 66 °C (6.7 µA) and scale by Table 7's 2 µA maximum over Fig 2's own 1.6 µA typical
     reading at 25 V (× 1.25). Your §13.3 reads it the same way.
   - **TVS2, 2 µA, is an assumption:** Bourns gives ID ≤ 2 µA at VWM 8 V and 25 °C only, and no
     temperature data.
-  - With those three, our node is **2.99 V** at 66 °C (2.988 V at 10.1 kΩ), 0.25 V above VT+
+  - With those three, our node is **2.99 V** at 66 °C (also at 10.01 kΩ), 0.25 V above VT+
     max (`test_witness_reads_high_when_released_at_66c`). **Your §12 hot-soak row measures
     their sum on every board, and that measurement, not this estimate, is what we rely on.**
 - **Not proven on the unscaled hot rows.** Taking ICEO at its 85 °C guarantee (50 µA) and D5
@@ -274,9 +299,16 @@ arrives, the Acked-but-unwitnessed doses reach the 15 our interface note §4 let
 (ruling R12, the same 15 as the bridge's `DOSE_QUEUE`), dosing stops, and the recorder log shows
 Acks with no witnesses. Each carrier is measured at commissioning with your box connected: LOW
 ≤ 0.89 V and released HIGH ≥ 2.74 V at our pin. **If boards leak more than expected, our
-fallback is a receiver with a lower guaranteed V_IH**, decided on your measured figures. Your
-§14 (lines 3406–3408) names it as our action: "`wl-touchtrain`'s is its own stated fallback, a
-receiver with a lower guaranteed V_IH". Nothing changes on your side.
+fallback is a receiver with a lower guaranteed V_IH**, decided on your per-board figures,
+before or at bring-up. Your §14 (lines 3406–3408) names it as our action: "`wl-touchtrain`'s
+is its own stated fallback, a receiver with a lower guaranteed V_IH". Since our ruling R71 it
+is named: **TI SN74LVC1G34**, the same SOT-23-5 pinout as the LVC1G17 (SCES519O §4), so it is
+a BOM change with no board change. Its V_IH is 2.0 V, guaranteed at VCC 3–3.6 V (SCES519O
+§5.3), which would give you about 121.9 µA at 10.01 kΩ instead of 44.00 µA. Its cost is
+hysteresis: it has none, its datasheet limits the input edge to 10 ns/V at 3.3 V, and U9's
+release edge through 10 kΩ is thousands of times slower, so it could count one release as
+several edges at the MCU and the recorder (`hardware/part-selection.md` §15.4). We would fit it
+only if your figures need it. Nothing changes on your side.
 
 ## 4. Your TVSs
 
@@ -309,10 +341,11 @@ is in every released-HIGH case. Our witness input also has its BAT54S, and our d
 | ON: bounded worst case > 0.5 mA (your R17/R18 at +1 %), nominal VF ≥ 0.68 mA; CTR needed against the GB row | `::test_dose_on_current_bounded_worst_case`, `::test_dose_on_current`, `::test_dose_ctr_needed_against_the_gb_guarantee` |
 | ≥ 5 ms LOW between commands; 10 ms HIGH ≥ your 1 ms | `::test_dose_line_falls_within_microseconds_and_the_low_meets_5_ms` |
 | The front end: 100 Ω, BAT54S, 10 kΩ to +3V3, Schmitt buffer | `test_sheet_reward.py::test_witness_front_end_bnc_100_ohm_bat54s_pullup_schmitt` |
-| The pull-up against max(ours 8.24 kΩ, your 10 kΩ nominal ±1 %), at 10 kΩ and 9.9 kΩ | `test_spice_reward.py::test_witness_pullup_floor_is_derived_and_10k_clears_it` |
-| The LOW at 25 °C and 66 °C, 10 kΩ and 9.9 kΩ at × 0.25, 10 kΩ and 4.7 kΩ at × 0.5 | `::test_witness_reads_low_when_sunk`, `::test_witness_4k7_leaves_saturation_at_the_design_ageing`, `::test_witness_low_numbers_for_the_record` |
-| Unplugged reads Fault; released reads HIGH at 25 °C and 66 °C, at 10 kΩ and 10.1 kΩ | `::test_witness_reads_fault_when_unplugged`, `::test_witness_reads_high_when_the_juicer_releases_it`, `::test_witness_reads_high_when_released_at_66c`, `::test_witness_released_66c_headroom_for_the_record` |
-| The released-HIGH budget at R34's +1 % end (50.5 / 43.5 µA), your 43 µA inside it, and 43 µA at 10.1 kΩ reading HIGH in SPICE | `::test_released_high_budget_is_taken_at_the_pullups_tolerance_end` |
+| The pull-up against max(ours 8.24 kΩ, your 10 kΩ nominal ±1 %), at 10 kΩ and 9.99 kΩ | `test_spice_reward.py::test_witness_pullup_floor_is_derived_and_10k_clears_it` |
+| The LOW at 25 °C and 66 °C, 10 kΩ and 9.99 kΩ at × 0.25, 10 kΩ and 4.7 kΩ at × 0.5 | `::test_witness_reads_low_when_sunk`, `::test_witness_4k7_leaves_saturation_at_the_design_ageing`, `::test_witness_low_numbers_for_the_record` |
+| Unplugged reads Fault; released reads HIGH at 25 °C and 66 °C, at 10 kΩ and 10.01 kΩ | `::test_witness_reads_fault_when_unplugged`, `::test_witness_reads_high_when_the_juicer_releases_it`, `::test_witness_reads_high_when_released_at_66c`, `::test_witness_released_66c_headroom_for_the_record` |
+| The released-HIGH budget at R34's +0.1 % end (51.00 / 44.00 µA), your 43 µA inside it with about 0.95 µA left, 43 µA at 10.01 kΩ reading HIGH in SPICE and 44 µA not | `::test_released_high_budget_is_taken_at_the_pullups_tolerance_end` |
+| The fallback receiver: the LVC1G34's pinout, V_IH and budget | `::test_lvc1g34_is_the_bom_only_fallback_receiver` |
 
 ## 6. Your designators, efd5a27 → a7c1132
 

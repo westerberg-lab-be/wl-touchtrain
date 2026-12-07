@@ -1,10 +1,10 @@
-# Design rulings, R1–R70
+# Design rulings, R1–R71
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
 `docs/superpowers/plans/2026-12-06-carrier-and-bridge.md`, 2026-12-06 to 2026-12-07), and were
 first written in that work's progress ledger, which is not committed. This file is their
-committed record. *(Written 2026-12-07, at counterpart note r2.)*
+committed record. *(Written 2026-12-07, at counterpart note r2; R71 added the same day.)*
 
 Each entry gives what was decided, why, what it costs if it is wrong, and what superseded it.
 The wording follows the ledger. Where the ledger gives no reason or no cost, the entry says
@@ -19,6 +19,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 (R28–R33) · [Tasks 9–12](#tasks-912-the-schematic) (R34–R52) ·
 [Tasks 13–14](#tasks-1314-placement-order-bench) (R53–R61) ·
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
+[Counterpart note r2](#counterpart-note-r2-review) (R71) ·
 [Other decisions](#other-recorded-decisions).
 
 ---
@@ -199,7 +200,9 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   threshold was asked of wl-juicer.
 - **Amended** when wl-juicer answered: its dose input and witness are both TLP291(Y,E), so there
   is no IFHL; switching rests on CTR (≈ 6 % needed at our 0.84 mA worst case then).
-- **Why:** wl-juicer's spec named a different part from its generator.
+- **Why:** (no reason recorded on the ruling's line). The Task 4 review, round 0, item 3
+  (ledger line 87), had found that wl-juicer §4.1 was misquoted as TLP291: "the spec says
+  TLP2361-class; TLP291 is the generator's part".
 - **Cost if wrong:** (no cost recorded)
 - **Superseded by:** R25 (0.68 mA floor), then **R37** (the requirement is wl-juicer §12's
   ≤ 0.5 mA, against the bounded 0.613 mA); wl-juicer's final parts are rank GB (R35).
@@ -356,14 +359,14 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Superseded by:** — (Result: 0.613 mA bounded, 23 % over 0.5 mA. wl-juicer's §4.1 now quotes it.)
 
 ### R38 — The witness floor, ageing and the released HIGH
-- **Decided:** (a) the fitted pull-up must clear max(our derived floor, wl-juicer's floor);
+- **Decided:** (a) the fitted pull-up must clear max(our derived floor, wl-juicer's 4.7 kΩ);
   (b) the design ageing case is × 0.25, with × 0.5 reported beside it; tests at 4.7 kΩ are
   informational about wl-juicer's floor; (c) the released HIGH must hold at 66 °C with the
   leakages at temperature (TLP291 ICEO, Nexperia BAT54 from its own datasheet).
 - **Why:** a missed witness edge hides a dose; (b) there was no primary source for × 0.5.
 - **Cost if wrong:** one more SPICE corner.
-- **Since:** (a) wl-juicer's floor is now 10 kΩ nominal ±1 % (R-L71) and binds, not ours
-  (8.24 kΩ). (b) Toshiba's AKX00788 gives a generic Dt = 0.5 over ten years, so × 0.25 is our own
+- **Since:** (a) wl-juicer's floor is now 10 kΩ nominal ±1 % (R-L71), not 4.7 kΩ, and binds,
+  not ours (8.24 kΩ); the rule max(ours, theirs) stands. (b) Toshiba's AKX00788 gives a generic Dt = 0.5 over ten years, so × 0.25 is our own
   extra conservatism (counterpart note r2).
 
 ### R39 — The released HIGH is designed on scaled guaranteed rows
@@ -377,7 +380,9 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Cost if wrong:** commissioning finds a board whose released HIGH is under VT+; the fallback
   is a receiver with a lower guaranteed VIH (e.g. a non-Schmitt LVC, VIH 2.0 V) at Task 13.
 - **Since:** counterpart note r2 takes the budget at R34's +1 % end (43.5 µA, not 44 µA), and
-  wl-juicer promises ≤ 43 µA at 66 °C, measured on every board (its R-L71).
+  wl-juicer promises ≤ 43 µA at 66 °C, measured on every board (its R-L71). **R71** makes R34
+  0.1 % (budget 44.00 µA), names the fallback (SN74LVC1G34, BOM-only) and moves the decision to
+  wl-juicer's per-board figures, before or at bring-up.
 
 ### R40 — The photodiode must be immune to the lick edge (carrier-side means)
 - **Decided:** prove immunity in SPICE with the core-to-core capacitance of a cited M12 cable at
@@ -386,7 +391,8 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   works, report and stop.
 - **Why:** a false `PD_COMP` edge corrupts the display-timing record silently.
 - **Cost if wrong:** a front-module PCB.
-- **Superseded by:** **R44**.
+- **Superseded by:** **R44**, in its allowed means only (the photodiode leaves the shared cable).
+  The immunity requirement and the 100-toggle bench row stand.
 
 ### R41 — The front-module +5V is fused
 - **Decided:** a resettable fuse (MF-MSMF family) on the front module's +5V, sized to its own
@@ -411,7 +417,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Why:** the spec gives no numeric photodiode budget and the delay is constant per kiosk; 3 m
   leaves 18 mV.
 - **Cost if wrong:** a longer cable needs a shorter one, or the front-module TIA.
-- **Superseded by:** **R44** (the delay and the 2 m limit lapse).
+- **Superseded by:** **R44** (the delay and the 2 m limit lapse unless re-derived).
 
 ### R44 — The photodiode gets its own shielded cable
 - **Decided** (supersedes R40's allowed means and R43): `PD_K`/`PD_BIAS` get their own
@@ -661,6 +667,27 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Why:** the re-review found R69 weak (a 0.51 mm shim overshoots a ~0.1 mm gap) and R68's
   thread depth unread.
 - **Cost if wrong:** a roll of film and a screw length.
+- **Superseded by:** —
+
+---
+
+## Counterpart note r2 review
+
+### R71 — R34 becomes 0.1 %; 43 µA is a hard ceiling; the fallback receiver is named
+- **Decided** (by the controller, on the counterpart note r2 review): R34, the witness pull-up,
+  becomes 10 kΩ 0.1 % (a cited, orderable 0603 part: YAGEO RT0603BRB0710KL), so its +0.1 % end
+  is 10.01 kΩ and its −0.1 % end, 9.99 kΩ, still meets wl-juicer's R-L71 floor. The margin under
+  wl-juicer's 43 µA promise (about 0.95 µA, about 9.5 mV) is stated in r2 and part-selection
+  §15.4, with why it is tight: VT+ 2.74 V is the 4.5 V row's bound, and the hot case rests on
+  wl-juicer's per-board measurement because bench row 11 runs at lab ambient. r2 asks wl-juicer
+  for each board's raw supply and J5 readings and its meter's model and resolution (1 mV or
+  better). A footprint-compatible receiver with a lower guaranteed V_IH is named as a BOM-only
+  fallback (SN74LVC1G34, checked against its datasheet), with its no-hysteresis trade-off
+  recorded. The decision point is "on wl-juicer's per-board figures, before or at bring-up".
+- **Why:** the r2 review's Important finding: at the 1 % part's 10.1 kΩ the promise cleared
+  VT+ by 5 mV, a margin stated without its context. A 0.1 % part doubles the headroom (the
+  ledger: "to ~0.94 µA (~9 mV)"; 0.95 µA and 9.5 mV as computed in §15.4).
+- **Cost if wrong:** a 0.1 % resistor.
 - **Superseded by:** —
 
 ---

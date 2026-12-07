@@ -40,6 +40,9 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
                        ("10k", "10K"), ("22k", "22K"), ("47k", "47K"), ("68k", "68K"),
                        ("100k", "100K"), ("200k", "200K"), ("220k", "220K")]},
     ("Device:R", "100 0.1%"): ("RT0603BRD07100RL", "YAGEO", "0603 thin film, 0.1 %"),
+    ("Device:R", "10k 0.1%"): ("RT0603BRB0710KL", "YAGEO",
+                           "0603 thin film, 0.1 %, 10 ppm/K: the witness pull-up (ruling R71). "
+                           "Do not substitute a 1 % part"),
     ("Device:R", "82.5k 0.1%"): ("RT0603BRD0782K5L", "YAGEO", "0603 thin film, 0.1 %"),
     ("Device:R", "22.1k 0.1%"): ("RT0603BRD0722K1L", "YAGEO", "0603 thin film, 0.1 %"),
     ("Device:R", "1k 1% 1W"): ("RC2512FK-071KL", "YAGEO",

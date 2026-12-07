@@ -30,15 +30,16 @@ status:
     R62); the counterpart note for wl-juicer is at revision 2 (against
     wl-juicer-build a7c1132: its designators, 1 % R17/R18, and ruling R-L71's
     witness floor and 43 uA leakage promise; our released-HIGH budget now
-    taken at the pull-up's +1 % end, 43.5 uA). The design rulings are
-    recorded in docs/rulings.md.
+    taken at the pull-up's tolerance end, and ruling R71 made that pull-up
+    0.1 %, so the budget is 44.00 uA and 43 uA a hard ceiling). The design
+    rulings are recorded in docs/rulings.md.
   next: >-
     A person routes the carrier, orders it from PCBWay and brings it up
     (hardware/carrier/bringup.md, with R65's checks: J8's height, the BNC
     row's support, tails over the IO Board's parts). Then bench day (docs/bench-day.md),
     with results in docs/next-session.md. B8 is closed: wl-juicer's ruling
     R-L71 (Step 9i, merge a7c1132) sets its witness floor at 10 kOhm nominal
-    with +-1 % allowed, which R34 (10 kOhm 1 %) meets. a7c1132 is on
+    with +-1 % allowed, which R34 (10 kOhm 0.1 % since ruling R71) meets. a7c1132 is on
     wl-juicer's local wl-juicer-build, not yet pushed; once it is, re-check
     the counterpart note's citations against the pushed commit
     (hardware/carrier/procurement-check.md B8).

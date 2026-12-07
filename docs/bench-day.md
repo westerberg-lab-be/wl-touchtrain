@@ -433,7 +433,7 @@ Moved from `firmware/README.md`, unchanged:
 
 **A stand-in for the armed juicer.** With wl-juicer disconnected, the witness reads HIGH,
 because the carrier's side reads an unplugged line as a fault (3.18 V,
-`docs/wl-juicer-counterpart-note.md:226`, r2). With a session open, that turns the light red after
+`docs/wl-juicer-counterpart-note.md:234`, r2). With a session open, that turns the light red after
 1.45 s. So for this step, short J7's centre to its shell through 100 Ω or less, which is what
 an armed, idle juicer does when it sinks the line **[composed]**. Then:
 
@@ -566,7 +566,9 @@ unchanged only if step 12's polarity check passes.
 **Cite.** README row 11 (`firmware/README.md:286-292` at `1349bd3`), ruling R39; README row 8,
 first half (`:277-278`).
 
-Moved from `firmware/README.md`, unchanged:
+Moved from `firmware/README.md`, unchanged but for one phrase in row 11, re-timed by ruling
+R71 (it said "decided at plan Task 13"; the fallback is named in `hardware/part-selection.md`
+§15.4):
 
 > 8. **Inputs.** `WITNESS` reads HIGH when wl-juicer's witness line is HIGH (polarity through the
 >    buffer); `BARCODE` edges keep `recorder_ok` true.
@@ -577,7 +579,8 @@ Moved from `firmware/README.md`, unchanged:
 >     ≤ VT− min **0.89 V** (`sn74lvc1g17.vt_neg_min_v_3v`) and the released HIGH is ≥ VT+ max
 >     **2.74 V** (`sn74lvc1g17.vt_pos_max_v_4v5`). The design predicts 0.365–0.425 V and 2.99 V at
 >     66 °C (`hardware/part-selection.md` §7, §15.4). If the HIGH fails, the fallback is a receiver
->     with a lower guaranteed VIH, decided at plan Task 13. No circuit change before then.
+>     with a lower guaranteed VIH, decided on wl-juicer's per-board figures, before or at
+>     bring-up. No circuit change before then.
 
 `WITNESS_IN` is U6 pin 2. The released HIGH is held for a dose's length, so catch it on the
 scope during `bench dose 1` **[composed]**.
@@ -587,7 +590,7 @@ wl-juicer's witness line is HIGH (polarity through the buffer)". `WITNESS` is U6
 header pin 16.
 
 Send the two levels to wl-juicer: its counterpart note says each carrier is measured at
-commissioning (`docs/wl-juicer-counterpart-note.md:275`, r2).
+commissioning (`docs/wl-juicer-counterpart-note.md:300`, r2).
 
 ### 13. Dose and witness
 
@@ -641,7 +644,7 @@ pulse always completes (ruling R24)" (note §4, `:362`).
 "Unplugging the witness BNC → Fault" (plan:985). The decoder reports a `Fault` from the
 unplugging on, and after 1.45 s `bench` shows `witness_fault=1` and `light=RED_FAST`. The
 carrier's side is designed to read HIGH, unplugged, at 3.18 V
-(`docs/wl-juicer-counterpart-note.md:226`, r2).
+(`docs/wl-juicer-counterpart-note.md:234`, r2).
 
 The negative control (no pull-up) is step 20.
 
