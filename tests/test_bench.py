@@ -96,6 +96,23 @@ def test_code_repeat_sends_the_list_that_many_times():
     assert fake.strobed == [1, 2] * 3
 
 
+def test_code_with_session_floods_inside_an_open_session_and_checks_the_scales(capsys):
+    # firmware/README.md's tick-duration row: codes, a session and the scale
+    # stream at once, from the one process that may hold the port.
+    with FakeBridge(scale_hz=200) as fake:
+        assert run(fake, "code", "0xA5A5", "0x5A5A", "--repeat", "50", "--session") == 0
+    assert fake.strobed == [0xA5A5, 0x5A5A] * 50
+    assert sessions(fake) == [False, True, False]
+    out = capsys.readouterr().out
+    assert "samples, index 0.." in out and "PASS code" in out
+
+
+def test_code_with_session_faults_on_a_skipped_scale_index(capsys):
+    with FakeBridge(scale_hz=200, skip_scale_index=3) as fake:
+        assert run(fake, "code", "1", "--repeat", "200", "--session") == bench.EXIT_FAULT
+    assert "UNALIGNABLE" in capsys.readouterr().out
+
+
 def test_a_code_outside_u16_is_a_usage_error():
     with FakeBridge() as fake:
         with pytest.raises(SystemExit) as e:

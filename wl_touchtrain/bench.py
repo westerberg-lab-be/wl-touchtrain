@@ -5,8 +5,9 @@
     hello [--hold S]              Hello; print HelloAck; heartbeat for S seconds
     open [--hold S]               close, open, arm; hold until Ctrl-C (or S s); close
     close                         Session(open=False)
-    code WORD [WORD ...]          strobe each word (0x0000-0xFFFF), in order
-         [--repeat R] [--window W]
+    code WORD [WORD ...]          strobe each word (0x0000-0xFFFF), in order;
+         [--repeat R] [--window W] with --session, inside an open session whose
+         [--session]                  scale stream is checked as scale-dump does
     dose K [--hold S]             open, arm, Dose(K), wait for the K pulses, close
     heartbeat-off [--dose K]      open, arm, stop heartbeats: time the disarm, probe
                                   that Dose is Nacked, re-arm by close and open, close
@@ -438,14 +439,24 @@ def cmd_close(link: Link, a) -> None:
 def cmd_code(link: Link, a) -> None:
     _begin(link)
     words = a.words * a.repeat
-    outstanding: list[int] = []
-    for w in words:
-        if len(outstanding) >= a.window:
-            link.wait_answer(outstanding.pop(0))
-        outstanding.append(link.send(Code(w)))
-    for seq in outstanding:
-        link.wait_answer(seq)
-    link.log(f"PASS code: {len(words)} code(s) strobed and Acked")
+
+    def send_all() -> None:
+        outstanding: list[int] = []
+        for w in words:
+            if len(outstanding) >= a.window:
+                link.wait_answer(outstanding.pop(0))
+            outstanding.append(link.send(Code(w)))
+        for seq in outstanding:
+            link.wait_answer(seq)
+
+    if a.session:
+        run = _ScaleRun(link)
+        n = run.check(_session_with_scales(link, run, send_all))
+        link.log(f"PASS code: {len(words)} code(s) strobed and Acked inside a session; "
+                 f"{n} samples, index 0..{n - 1} with no gap")
+    else:
+        send_all()
+        link.log(f"PASS code: {len(words)} code(s) strobed and Acked")
 
 
 def _drain_s(k: int) -> float:
@@ -495,44 +506,65 @@ def cmd_heartbeat_off(link: Link, a) -> None:
     link.log("PASS heartbeat-off: disarmed on silence, Dose refused until close and open")
 
 
-def cmd_scale_dump(link: Link, a) -> None:
-    rows = open(a.out, "w") if a.out else None
-    seen: list[int] = []
-    overruns = 0
-    if rows:
-        rows.write("t_host_s,index,ch0,ch1,status\n")
+class _ScaleRun:
+    """One session's Scale frames, with the index run checked as note §7 asks:
+    from 0 at the open, no index skipped, no overrun flag."""
 
-    def on_scale(t: float, s: Scale) -> None:
-        nonlocal overruns
-        seen.append(s.index)
-        overruns += s.status & 1
-        if rows:
-            rows.write(f"{t - link.t0:.6f},{s.index},{s.ch0},{s.ch1},{s.status}\n")
+    def __init__(self, link: Link, csv_path: str | None = None):
+        self.link = link
+        self.seen: list[int] = []
+        self.overruns = 0
+        self.rows = open(csv_path, "w") if csv_path else None
+        if self.rows:
+            self.rows.write("t_host_s,index,ch0,ch1,status\n")
 
+    def __call__(self, t: float, s: Scale) -> None:
+        self.seen.append(s.index)
+        self.overruns += s.status & 1
+        if self.rows:
+            self.rows.write(f"{t - self.link.t0:.6f},{s.index},{s.ch0},{s.ch1},{s.status}\n")
+
+    def close(self) -> None:
+        if self.rows:
+            self.rows.close()
+
+    def check(self, elapsed: float) -> int:
+        seen, n = self.seen, len(self.seen)
+        gaps = [(x, y) for x, y in zip(seen, seen[1:]) if y != x + 1]
+        rate = n / elapsed if elapsed > 0 else 0.0
+        self.link.log(f"{n} samples, index {seen[0] if seen else '-'}..{seen[-1] if seen else '-'}, "
+                      f"{rate:.1f} SPS, overrun flags {self.overruns}")
+        if not seen:
+            raise Fault("no Scale frames arrived (docs/bench-day.md, the scales step: check "
+                        "the GPIO interrupt on ADC_DRDY first)")
+        if seen[0] != 0 or gaps or self.overruns:
+            where = (f"first index {seen[0]}" if seen[0] != 0
+                     else f"index skipped at {gaps[0]}" if gaps else "overrun flagged")
+            raise Fault(f"UNALIGNABLE: {where} (note §7: an index gap marks the run unalignable)")
+        return n
+
+
+def _session_with_scales(link: Link, run: _ScaleRun, body: Callable[[], None]) -> float:
+    """Open and arm a session with `run` collecting its Scales from index 0, run
+    `body`, close, and return the seconds the session was open."""
     try:
-        _begin(link)
-        _open_session(link, before_open=lambda: setattr(link, "on_scale", on_scale))
+        _open_session(link, before_open=lambda: setattr(link, "on_scale", run))
         t_open = link.clock()
-        _hold(link, a.seconds)
+        body()
         elapsed = link.clock() - t_open
         _close_session(link)
         link.pump(0.05)             # a run's last Scales may follow the close's Ack
         link.on_scale = None
+        return elapsed
     finally:
-        if rows:
-            rows.close()
-    n = len(seen)
-    gaps = [(x, y) for x, y in zip(seen, seen[1:]) if y != x + 1]
-    rate = n / elapsed if elapsed > 0 else 0.0
-    link.log(f"{n} samples, index {seen[0] if seen else '-'}..{seen[-1] if seen else '-'}, "
-             f"{rate:.1f} SPS, overrun flags {overruns}")
-    if not seen:
-        raise Fault("no Scale frames arrived (firmware/README.md bench row 7: check "
-                    "the GPIO interrupt on ADC_DRDY first)")
-    if seen[0] != 0 or gaps or overruns:
-        where = (f"first index {seen[0]}" if seen[0] != 0
-                 else f"index skipped at {gaps[0]}" if gaps else "overrun flagged")
-        raise Fault(f"UNALIGNABLE: {where} (note §7: an index gap marks the run unalignable)")
+        run.close()
+
+
+def cmd_scale_dump(link: Link, a) -> None:
+    _begin(link)
+    run = _ScaleRun(link, a.out)
+    elapsed = _session_with_scales(link, run, lambda: _hold(link, a.seconds))
+    n = run.check(elapsed)
     link.log(f"PASS scale-dump: {n} samples, index 0..{n - 1} with no gap")
 
 
@@ -596,6 +628,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--repeat", type=_positive, default=1, help="send the list this many times")
     s.add_argument("--window", type=_positive, default=1,
                    help="codes outstanding at once (default 1: each waits for its Ack)")
+    s.add_argument("--session", action="store_true",
+                   help="send them inside an open, armed session, and check its scale stream")
     s = sub.add_parser("dose", help="open, arm, Dose(K), wait for the pulses, close")
     s.add_argument("k", type=_k, metavar="K")
     s.add_argument("--hold", type=_seconds, default=0.0,
