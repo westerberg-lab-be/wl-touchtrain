@@ -46,7 +46,7 @@ that it has none.
 | SW1, SW2, PTS645SM43SMTR92 LFS | DigiKey lists the maker as "Littelfuse/C&K". Same part. |
 | ESQ-120-23-G-D, PIM722, 1407285, 1556854 | Low or unshown stock: confirm the lead time before PCBWay's quote is accepted. |
 | U1, PIM722 | **The lab supplies it** (consigned), **pre-pinned** (B5). The method, for PCBWay's assembly notes: "U1 is a customer-supplied module, already fitted with four 2.54 mm pin headers. Insert its 64 pins (0.64 mm square, 2.54 mm tails) into U1's 1.02 mm holes from the top, with the header insulators resting on the board, and hand- or selective-solder them on the bottom. Do not reflow it." Fallback, if PCBWay asks for parts instead: ship the module and the four HTSW headers loose, and ask them to pin the module first. |
-| J3, TSW-103-07-G-S | Samtec F-226 rates TSW (PBT) "Lead Wave Only", not lead-free solderable. If PCBWay solders lead-free, order **HTSW-103-07-G-S** instead (same footprint). Not changed in this round. |
+| J3, HTSW-103-07-G-S | **Cleared (ruling R58, fix round 1).** Samtec F-226 rates TSW (PBT) "Lead Wave Only" and HTSW (LCP) lead-free solderable; PCBWay assembles lead-free, so J3 moved from TSW-103-07-G-S to HTSW-103-07-G-S. Same F-226 page, same 2.54 mm pitch, 0.64 mm post and recommended 1.02 ± 0.03 mm hole, so the footprint is unchanged: KiCad's PinHeader_1x03_P2.54mm_Vertical, 1.0 mm drill. DigiKey Active, 8 380 in stock (2026-12-07). |
 | J1 | **Bottom side**, through-hole: PCBWay must fit it on the opposite side to every other part. Hand-solder after reflow is the fallback. Put both in the assembly notes. |
 
 ## 3. Every board line (DigiKey, 2026-12-07)
@@ -84,7 +84,7 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | CDC6CE008192ADLER | TI | X1 | 2 598 |
 | ESQ-120-23-G-D | Samtec | J1 | 165 |
 | USB4105-GF-A | GCT | J2 | 296 283 |
-| TSW-103-07-G-S | Samtec | J3 | 65 362 |
+| HTSW-103-07-G-S | Samtec | J3 (R58) | 8 380 |
 | 1803277, 1803293, 1803280, 1803332, 1803303 | Phoenix Contact | J4, J5, J9, J10, J13 | 49 984, 19 080, 12 210, 2 385, 2 106 |
 | 1757242 | Phoenix Contact | J11 (MSTBA 5.08) | 51 171 |
 | 112404 | Amphenol RF | J6–J8, J12 | 15 136 |

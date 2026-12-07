@@ -17,7 +17,7 @@
 "16","1","F2","MF-MSMF014-2","Bourns Inc.","MF-MSMF014; DigiKey status Not For New Designs (2026-12-07)","Fuse_1812_4532Metric","SMD"
 "17","1","J1","ESQ-120-23-G-D","Samtec Inc.","RPi5_GPIO_2x20; BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the Pi's header (HAT+ spec ch.7: 16 mm spacers). Hand-solder after reflow","PinSocket_2x20_P2.54mm_Vertical","THT"
 "18","1","J2","USB4105-GF-A","GCT","USB4105-GF-A","USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal","SMD"
-"19","1","J3","TSW-103-07-G-S","Samtec Inc.","SWD; bench debug","PinHeader_1x03_P2.54mm_Vertical","THT"
+"19","1","J3","HTSW-103-07-G-S","Samtec Inc.","SWD; bench debug. HTSW (LCP), lead-free solderable; TSW is Lead Wave Only (Samtec F-226, ruling R58)","PinHeader_1x03_P2.54mm_Vertical","THT"
 "20","1","J4","1803277","Phoenix Contact","12V_IN MC1,5/2-G-3,81; 3.81 mm pitch; mates MC 1,5/2-ST-3,81 (1803578)","PhoenixContact_MC_1,5_2-G-3.81_1x02_P3.81mm_Horizontal","THT"
 "21","1","J5","1803293","Phoenix Contact","LIGHT MC1,5/4-G-3,81; mates MC 1,5/4-ST-3,81 (1803594)","PhoenixContact_MC_1,5_4-G-3.81_1x04_P3.81mm_Horizontal","THT"
 "22","1","J6","112404","Amphenol RF","DOSE OUT BNC Amphenol RF 112404; PCB vertical BNC","BNC_TEConnectivity_1478204_Vertical","THT"

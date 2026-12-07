@@ -88,7 +88,10 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
         "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the Pi's "
         "header (HAT+ spec ch.7: 16 mm spacers). Hand-solder after reflow"),
     ("Connector:USB_C_Receptacle_USB2.0_16P", "USB4105-GF-A"): ("USB4105-GF-A", "GCT", ""),
-    ("Connector_Generic:Conn_01x03", "SWD"): ("TSW-103-07-G-S", "Samtec Inc.", "bench debug"),
+    ("Connector_Generic:Conn_01x03", "SWD"): (
+        "HTSW-103-07-G-S", "Samtec Inc.",
+        "bench debug. HTSW (LCP), lead-free solderable; TSW is Lead Wave Only (Samtec F-226, "
+        "ruling R58)"),
     ("Connector_Generic:Conn_01x02", "12V_IN MC1,5/2-G-3,81"): (
         "1803277", "Phoenix Contact", "3.81 mm pitch; mates MC 1,5/2-ST-3,81 (1803578)"),
     ("Connector_Generic:Conn_01x04", "LIGHT MC1,5/4-G-3,81"): (

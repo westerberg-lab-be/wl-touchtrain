@@ -270,3 +270,15 @@ def test_the_off_board_items_are_in_the_order():
     qty = {r["Order Code"]: int(r["Qty"]) for r in off}
     assert qty["HTSW-110-07-G-D"] * 20 + qty["HTSW-106-07-G-D"] * 12 == 64  # R57
     assert "PIM722" in note["HTSW-110-07-G-D"]
+
+
+def test_the_swd_header_is_lead_free_solderable_on_its_unchanged_footprint(bom_parts):
+    """Ruling R58: Samtec's TSW/HTSW catalog (F-226) rates TSW (PBT) "Lead Wave Only" and
+    HTSW (LCP) lead-free solderable; PCBWay assembles lead-free. J3 is HTSW-103-07-G-S on the
+    same KiCad PinHeader_1x03 footprint, whose 1.0 mm drill is inside F-226's recommended
+    1.02 +- 0.03 mm hole for both series."""
+    raw = _by_ref(_rows(RAW_BOM), "Reference", "Value")
+    assert raw["J3"]["MPN"] == "HTSW-103-07-G-S"
+    assert raw["J3"]["Footprint"] == "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
+    for row in _rows(RAW_BOM) + _rows(ORDER_BOM):
+        assert not row.get("MPN", row.get("Order Code", "")).startswith("TSW-"), row

@@ -350,7 +350,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "a7000fe5-c9e4-4f05-ac2b-e5e9dce2b05e")
+			(tstamps "aeb706c6-c7ca-4f9a-a3bf-fbde0689f51b")
 			(units
 				(unit
 					(name "A")
@@ -537,7 +537,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "1cba56bf-f10e-4d7c-a666-ef1d26f0fa4c")
+			(tstamps "a5ff597f-9564-4331-9612-2c9b192f1339")
 			(units
 				(unit
 					(name "A")
@@ -603,11 +603,11 @@
 			(footprint "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical")
 			(fields
 				(field
-					(name "MPN") "TSW-103-07-G-S")
+					(name "MPN") "HTSW-103-07-G-S")
 				(field
 					(name "Manufacturer") "Samtec Inc.")
 				(field
-					(name "BOM Comments") "bench debug")
+					(name "BOM Comments") "bench debug. HTSW (LCP), lead-free solderable; TSW is Lead Wave Only (Samtec F-226, ruling R58)")
 				(field
 					(name "Footprint") "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical")
 				(field
@@ -624,7 +624,7 @@
 			)
 			(property
 				(name "MPN")
-				(value "TSW-103-07-G-S")
+				(value "HTSW-103-07-G-S")
 			)
 			(property
 				(name "Manufacturer")
@@ -632,7 +632,7 @@
 			)
 			(property
 				(name "BOM Comments")
-				(value "bench debug")
+				(value "bench debug. HTSW (LCP), lead-free solderable; TSW is Lead Wave Only (Samtec F-226, ruling R58)")
 			)
 			(property
 				(name "Sheetname")
@@ -654,7 +654,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "9ca2e082-6b55-4243-b89f-9d555532e40f")
+			(tstamps "1394f898-5df4-40e2-aa01-f915426fab6e")
 			(units
 				(unit
 					(name "A")
@@ -729,7 +729,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "bebad2ba-def9-4017-94cc-f30f068415ae")
+			(tstamps "152a0cea-8f71-47bd-83e7-acd765620aac")
 			(units
 				(unit
 					(name "A")
@@ -801,7 +801,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "0fa820ab-2ab9-4d08-9f41-fae0c452fab3")
+			(tstamps "2285277c-8cce-4ef4-bef3-f980cf9d9181")
 			(units
 				(unit
 					(name "A")
@@ -873,7 +873,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "5d11d8ce-d8d1-44d8-8970-bad337c359bd")
+			(tstamps "0f58d9cd-8b4d-4fae-a8f7-364dbc65e34c")
 			(units
 				(unit
 					(name "A")
@@ -945,7 +945,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "d2323aa3-316d-45fc-9941-3685f6f86d10")
+			(tstamps "0716c8ee-5a8c-4857-b9a3-dc0a948d872a")
 			(units
 				(unit
 					(name "A")
@@ -1017,7 +1017,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "452cb9af-cde1-4368-9357-ad4597ab3bbe")
+			(tstamps "16de2dcb-013d-43e1-af6e-ccf59ee5b280")
 			(units
 				(unit
 					(name "A")
@@ -1089,7 +1089,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "095bf4df-3dbc-4688-b59e-b6e7b5d0a54f")
+			(tstamps "bf144f38-d17d-4312-94f6-e4643d6c1d59")
 			(units
 				(unit
 					(name "A")
@@ -1161,7 +1161,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "58a27091-1420-4943-989d-e1db80d0f275")
+			(tstamps "f0390079-1fda-42cd-9858-60ed135e0b1f")
 			(units
 				(unit
 					(name "A")
@@ -1233,7 +1233,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "4871889e-3a3a-4556-bf17-a52833fcb742")
+			(tstamps "28ead8ad-f6c4-4085-a530-1eabed39803d")
 			(units
 				(unit
 					(name "A")
@@ -1305,7 +1305,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "1d5d0104-494c-4989-be3f-e38185aa415a")
+			(tstamps "4f316cd0-2578-49c2-8270-ce7e58ef26f7")
 			(units
 				(unit
 					(name "A")
@@ -1377,7 +1377,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "d83f00ff-175d-427a-bc17-a40e6ed0bd2c")
+			(tstamps "8bc4beb6-f1d3-448b-b08b-d69629a01113")
 			(units
 				(unit
 					(name "A")
@@ -1449,7 +1449,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "3897273b-9d68-4ead-8d77-3b8afff22535")
+			(tstamps "172e5292-66bd-45b5-b0fe-67dc72a2adc1")
 			(units
 				(unit
 					(name "A")
@@ -1521,7 +1521,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "4b3a2207-b045-45c9-b4a4-c78cdf4c8228")
+			(tstamps "961752f9-3c09-456e-a8e6-0dbf8b8ccc08")
 			(units
 				(unit
 					(name "A")
@@ -1593,7 +1593,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "aad69449-6eb2-49ad-b80c-afa55f69c67f")
+			(tstamps "0bc3bf32-69d0-4c3e-bebb-99ae2cb20a34")
 			(units
 				(unit
 					(name "A")
@@ -1665,7 +1665,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "cde584a0-8dd0-4dcd-8829-5fae57f08cbf")
+			(tstamps "fa9a4af1-add6-47ac-b9bb-abd2a6bca6e0")
 			(units
 				(unit
 					(name "A")
@@ -1737,7 +1737,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "785ce676-c4eb-478a-86db-319a806fd8e6")
+			(tstamps "6be7c452-4011-40e5-ad3c-6185fdf9bede")
 			(units
 				(unit
 					(name "A")
@@ -1809,7 +1809,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "973a783b-01cf-40b6-a530-6b1493149549")
+			(tstamps "a43dc68e-c552-4619-9abd-cb7cb995792f")
 			(units
 				(unit
 					(name "A")
@@ -1881,7 +1881,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "8b31a682-ccc0-46d1-a219-1d57c40ca170")
+			(tstamps "03751c94-cb71-4b3c-8943-a6f43fdfa5de")
 			(units
 				(unit
 					(name "A")
@@ -1953,7 +1953,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "57cc2380-532d-4264-92ad-e37fabad1858")
+			(tstamps "2937e14b-bc2e-4f27-8df8-9c43a1c472a6")
 			(units
 				(unit
 					(name "A")
@@ -2025,7 +2025,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "8b6d87b9-18b7-4dce-9468-7f4d189c76d2")
+			(tstamps "f3b900d5-8816-4e62-8926-99a7b2b62c9c")
 			(units
 				(unit
 					(name "A")
@@ -2097,7 +2097,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "24a8cb4d-7a32-4ebd-8185-8f85079095ac")
+			(tstamps "defc41e0-7576-49a1-a69e-207db6616165")
 			(units
 				(unit
 					(name "A")
@@ -2169,7 +2169,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "5e8f6539-9fde-4981-b8dc-861a22000ae9")
+			(tstamps "2379c95d-1e37-4b0f-a4d1-233c8e42023b")
 			(units
 				(unit
 					(name "A")
@@ -2241,7 +2241,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "c71a5b62-66ef-4ecb-a2a9-545f3f079280")
+			(tstamps "e1d6ca88-7755-4794-a27e-843b9a2dd28d")
 			(units
 				(unit
 					(name "A")
@@ -2310,7 +2310,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "0a3d4a08-f6bd-42ac-afef-009b2291a66e")
+			(tstamps "afae89ea-ee83-4720-a9a4-91a1ad9ded1d")
 			(units
 				(unit
 					(name "A")
@@ -2379,7 +2379,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "cec9d682-b147-4c19-9150-ba97c5167bb9")
+			(tstamps "590245c4-0433-4f7e-a50f-12fea7f44f93")
 			(units
 				(unit
 					(name "A")
@@ -2447,7 +2447,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "5ee198c3-24d8-492a-b02c-d859cf4df0fc")
+			(tstamps "e9f91646-ee69-49b8-8ffb-421b3f114852")
 			(units
 				(unit
 					(name "A")
@@ -2706,7 +2706,7 @@
 				(names "/pi_mcu/")
 				(tstamps "/3f57de7c-768d-40bf-9e4d-330f4c4a2a51/")
 			)
-			(tstamps "ffe06cd1-c8c9-4199-9481-42061e232942")
+			(tstamps "95fda755-646f-4c5e-ba17-0699df6291c2")
 			(units
 				(unit
 					(name "A")
