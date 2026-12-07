@@ -287,6 +287,16 @@ def outputs_from_oracle(o) -> dict:
             "adc_run": o.adc_run, "light": o.light.name, "scale_index": o.scale_index}
 
 
+# Note §4: "The queue holds 15 pulses, counting the one in progress", wl-juicer's own
+# depth. A literal, not policy.DOSE_QUEUE, so a change to the constant cannot move it.
+IN_FLIGHT_MAX = 15
+
+
+def in_flight(state) -> int:
+    """Pulses queued plus the one HIGH, from an oracle BridgeState or a CState."""
+    return state.queued + (1 if state.pulse_high else 0)
+
+
 class CBridge:
     """One bridge_core instance driven tick by tick."""
 
@@ -342,6 +352,7 @@ def c_run(sc: dict) -> list[dict]:
                 frame = bytes.fromhex(r["frame_hex"])
             edge, drdy = r.get("barcode_edge", False), r.get("adc_drdy", False)
         raw = br.tick_raw((i - base) * tick_us, frame, level, edge, drdy)
+        assert in_flight(br.state) <= IN_FLIGHT_MAX, (sc["name"], i)
         if raw != prev_raw:
             cur = outputs_from_c(br.out)
             if cur != prev:
@@ -541,12 +552,15 @@ def test_c_invariants_hold_on_every_scenario():
 # --- scripted runs, C against the oracle directly --------------------------------------
 
 def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
-             tick_us: int = policy.TICK_US) -> list[dict]:
+             tick_us: int = policy.TICK_US, peak: list[int] | None = None) -> list[dict]:
     """Feed the same inputs to policy.tick and bc_tick; assert they agree on
     every tick and return the outputs. A script entry may hold "frame" (bytes),
-    "reset", "witness_high" (a level that holds), "barcode_edge", "adc_drdy"."""
+    "reset", "witness_high" (a level that holds), "barcode_edge", "adc_drdy".
+    On every tick, both states hold at most IN_FLIGHT_MAX pulses; `peak`, if given,
+    receives the most either held."""
     s, br = BridgeState.reset(), CBridge()
     base, offset, level, outs = 0, start_us, False, []
+    peak = peak if peak is not None else [0]
     for i in range(ticks):
         e = script.get(i, {})
         if e.get("reset"):                  # the clock restarts at 0
@@ -561,8 +575,12 @@ def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
                               e.get("adc_drdy", False)))
         want = outputs_from_oracle(o)
         got = br.tick(now, frame, level, e.get("barcode_edge", False), e.get("adc_drdy", False))
+        # The 15-pulse bound, on both states, every tick.
+        assert in_flight(s) <= IN_FLIGHT_MAX, ("oracle", i, now, s.queued, s.pulse_high)
+        assert in_flight(br.state) <= IN_FLIGHT_MAX, ("C", i, now, br.state.queued)
         assert got == want, (i, now, got, want)
         outs.append(got)
+        peak[0] = max(peak[0], in_flight(s), in_flight(br.state))
     assert br.max_tx <= TX_MAX
     return outs
 
@@ -646,7 +664,10 @@ def test_random_ticks_match_the_oracle():
             e["reset"] = True
         if e:
             script[i] = e
-    run_both(script, 60_000)
+    peak = [0]
+    run_both(script, 60_000, peak=peak)
+    # The bound is reached, so the per-tick check in run_both is not vacuous here.
+    assert peak[0] == IN_FLIGHT_MAX
 
 
 # --- decode fuzz ------------------------------------------------------------------------
