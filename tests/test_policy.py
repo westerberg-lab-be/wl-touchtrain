@@ -546,3 +546,78 @@ def test_heartbeat_gap_before_the_first_arm_latches_the_loss():
     assert lights[1_500_400] == LightPattern.GREEN_SLOW          # reopened and armed
     for t, st in trace.states:
         assert not (st.armed and not st.hb_ok)
+
+
+# --- Restart recovery (note §1, §4; ruling R62) ---------------------------------
+#
+# Closing and reopening the port does not reach the policy: the firmware's DTR-up
+# handling only clears the CDC buffers and the frame splitter (firmware/target/usb.c,
+# usb_poll), and the policy has no input for it. So a host process that restarts
+# without an MCU reset finds whatever session the last one left. The note's host rule:
+# after HelloAck, and before the first Session(open=True) on a newly opened port,
+# send Session(open=False), which is always Acked. wl_touchtrain/bench.py's
+# _open_session is the reference host and does exactly that.
+
+def _answer_at(trace: Trace, t: int):
+    [answer] = [m for m in trace.outs[trace.times.index(t)].tx if isinstance(m, ANSWERS)]
+    return answer
+
+
+def _state_before(trace: Trace, t: int) -> State:
+    return [st for ts, st in trace.states if ts < t][-1]
+
+
+def test_a_restart_inside_1s_finds_the_session_armed_and_its_pulses_running():
+    # Process A opens, arms and queues Dose(5). It dies while pulse 1 is HIGH and
+    # process B takes the port at 52 ms; heartbeats never stop for 1 s (B starts its
+    # own at once), so no loss latches. B follows the note: Hello, then an open.
+    trace = run([Session(True), Heartbeat(), Dose(5), ("wait", 51_700),
+                 Hello(), Session(True)], heartbeats_every_us=250_000, until_us=500_000)
+    st = _state_before(trace, 52_000)
+    assert st.session and st.armed                      # A's session, armed
+    assert trace.dose_mcu[52_000]                       # A's pulse is HIGH as B arrives
+    assert _answer_at(trace, 52_000) == HelloAck(1, 0, 1)
+    assert _answer_at(trace, 52_100) == Nack(trace.seq_at[52_100], NackReason.BAD_ARG)
+    # Left alone, the rest of A's queue runs under B: all five pulses rise.
+    assert len(rising_edges(trace.dose_mcu)) == 5
+
+
+def test_a_restart_that_never_opens_inherits_the_armed_session_and_its_queue():
+    # The hazard the rule closes: B heartbeats (as it must from the port's open) and
+    # never sends an open, so A's session is B's. A Dose from B is Acked on top of
+    # A's queue.
+    trace = run([Session(True), Heartbeat(), Dose(5), ("wait", 51_700),
+                 Hello(), Heartbeat(), Dose(1)], until_us=500_000)
+    assert _answer_at(trace, 52_200) == Ack(trace.seq_at[52_200], 52_200)
+    assert len(rising_edges(trace.dose_mcu)) == 6
+
+
+def test_close_first_on_a_reopened_port_discards_the_old_queue_and_open_arms():
+    # B follows the r4 rule: Hello, close (always Acked), open, heartbeat. A's
+    # pulse in progress completes (R24); A's four queued pulses never start; B's
+    # own Dose(1) is the only pulse after it.
+    trace = run([Session(True), Heartbeat(), Dose(5), ("wait", 51_700),
+                 Hello(), Session(False), Session(True), Heartbeat(), Dose(1)],
+                heartbeats_every_us=250_000, until_us=500_000)
+    assert _answer_at(trace, 52_100) == Ack(trace.seq_at[52_100], 52_100)     # close
+    assert _answer_at(trace, 52_200) == Ack(trace.seq_at[52_200], 52_200)     # open
+    assert _answer_at(trace, 52_400) == Ack(trace.seq_at[52_400], 52_400)     # B's Dose
+    assert rising_edges(trace.dose_mcu) == [DOSE_LOW_MIN_US, 60_000 + DOSE_LOW_MIN_US]
+    assert pulse_widths_us(trace.dose_mcu) == [DOSE_HIGH_US, DOSE_HIGH_US]
+    st = _state_before(trace, 52_500)
+    assert st.session and st.armed
+
+
+def test_a_restart_after_a_heartbeat_loss_finds_the_session_open_and_disarmed():
+    # A dies; B takes the port 1.5 s later. A's session is still open, disarmed by
+    # the loss (§4). B's open is Nack(BAD_ARG), which the note classes as a fault
+    # unless B closed first; the close, the open and a heartbeat arm it.
+    trace = run([Session(True), Heartbeat(), ("wait", 1_500_000), Hello(), Heartbeat(),
+                 Session(True), Session(False), Session(True), Heartbeat(), Dose(1)],
+                until_us=1_700_000)
+    st = _state_before(trace, 1_500_400)
+    assert st.session and not st.armed and st.light == LightPattern.RED_FAST
+    assert _answer_at(trace, 1_500_400) == Nack(trace.seq_at[1_500_400], NackReason.BAD_ARG)
+    assert _answer_at(trace, 1_500_500) == Ack(trace.seq_at[1_500_500], 1_500_500)
+    assert _answer_at(trace, 1_500_800) == Ack(trace.seq_at[1_500_800], 1_500_800)
+    assert len(rising_edges(trace.dose_mcu)) == 1

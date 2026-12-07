@@ -19,8 +19,10 @@ from pathlib import Path
 import pytest
 
 from wl_touchtrain import bench
+from wl_touchtrain.bridge.policy import Inputs as PolicyInputs
+from wl_touchtrain.bridge.policy import tick as policy_tick
 from wl_touchtrain.bridge.protocol import (
-    T_CODE, T_DOSE, Code, Dose, Heartbeat, Hello, NackReason, Session,
+    T_CODE, T_DOSE, Code, Dose, Heartbeat, Hello, Nack, NackReason, Session,
 )
 
 from fake_bridge import FakeBridge
@@ -78,6 +80,27 @@ def test_open_closes_first_opens_arms_and_closes_on_exit(capsys):
     out = capsys.readouterr().out
     assert "armed=1" in out and "light=GREEN_SLOW" in out
     assert not fake.state.session
+
+
+def test_open_on_a_port_a_previous_process_left_open_closes_first(capsys):
+    """Restart recovery (note §1 and §4, r4; ruling R62). A process that died without
+    closing leaves the bridge's session open: closing the port does not close it
+    (firmware/target/usb.c clears only the buffers). An open sent straight after
+    Hello would be Nack(BAD_ARG), a fault. _open_session closes first, so the open
+    is legal: it is the note's reference host for the rule."""
+    fake = FakeBridge()
+    # What the last process left: an open session with Dose(5) queued, armed by its
+    # heartbeat, on the fake's clock, set before the fake's loop starts.
+    st = fake.state
+    for seq, msg in enumerate([Session(True), Heartbeat(), Dose(5)], start=1):
+        st, _ = policy_tick(st, PolicyInputs(fake._now_us(), (seq, msg)))
+    fake.state = st
+    assert st.session and st.armed and st.queued == 5
+    with fake:
+        assert run(fake, "open", "--hold", "0.3") == 0
+    assert sessions(fake) == [False, True, False]
+    assert not [m for m in fake.answers if isinstance(m, Nack)]
+    assert "PASS open" in capsys.readouterr().out
 
 
 def test_close_sends_hello_then_one_close(capsys):
