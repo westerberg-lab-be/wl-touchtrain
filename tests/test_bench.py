@@ -170,10 +170,33 @@ def test_heartbeat_off_dose_15_is_cut_short_by_the_loss(capsys):
     t_hb = max(t for t, _, m in fake.received[:i_dose] if isinstance(m, Heartbeat))
     t_dose = fake.received[i_dose][0]
     assert t_dose - t_hb >= 0.45
-    assert 1 <= fake.dose_rises < 15
+    assert 1 <= fake.dose_rises <= bench._pulses_before(15, 0.5) == 9
     # Every rise is within 1 s of the last heartbeat, plus the fake's tick.
     assert max(fake.dose_rise_times) - t_hb <= 1.0 + 0.01
     assert "PASS heartbeat-off" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("k, after, n", [
+    (15, 0.5, 9),     # the default: rises at 0.50, 0.56, ... 0.98 s
+    (15, 0.53, 8),    # 0.53 + 7 x 0.06 = 0.95; the 9th would be 1.01
+    (15, 0.0, 15),    # all fit: 15 x 60 ms = 0.9 s
+    (3, 0.5, 3),
+    (15, 0.99, 1),    # the first pulse rises on the Dose's own tick
+])
+def test_pulses_before_the_loss(k, after, n):
+    # policy.py: after idle, the first pulse starts on the Dose's own tick
+    # (fall_us is long past); each next one 60 ms later; none at or past 1 s,
+    # because the loss is checked before a pulse starts in the same tick.
+    assert bench._pulses_before(k, after) == n
+
+
+def test_heartbeat_off_dose_15_gives_exactly_the_bound(capsys):
+    # 0.53 s leaves margin on both sides of the 1 s line for the fake's
+    # coarse ticks, so the count is exact: 8, from _pulses_before.
+    with FakeBridge() as fake:
+        assert run(fake, "heartbeat-off", "--dose", "15", "--dose-after", "0.53") == 0
+    assert fake.dose_rises == bench._pulses_before(15, 0.53) == 8
+    assert "at most 8 of its pulses" in capsys.readouterr().out
 
 
 def test_scale_dump_counts_a_contiguous_run_and_writes_csv(tmp_path, capsys):
@@ -340,6 +363,55 @@ def test_an_open_whose_ack_is_lost_is_still_closed(capsys):
         assert sessions(fake) == [False, True, False]
         assert not fake.state.session
     assert "no answer" in capsys.readouterr().out
+
+
+class _PipeThatBreaks:
+    """stdout that breaks, as `bench ... | head` does, once the session is armed."""
+
+    def __init__(self):
+        self.broken = False
+        self.text = []
+
+    def write(self, text):
+        if self.broken or "armed=1" in text:
+            self.broken = True
+            raise BrokenPipeError(32, "Broken pipe")
+        self.text.append(text)
+        return len(text)
+
+    def flush(self):
+        if self.broken:
+            raise BrokenPipeError(32, "Broken pipe")
+
+
+def test_a_broken_stdout_after_the_open_still_closes_the_session(monkeypatch):
+    out = _PipeThatBreaks()
+    monkeypatch.setattr(sys, "stdout", out)
+    with FakeBridge() as fake:
+        with pytest.raises(BrokenPipeError):
+            run(fake, "open", "--hold", "5")
+        time.sleep(0.05)
+        assert out.broken
+        assert sessions(fake) == [False, True, False]
+        assert not fake.state.session and not fake.state.armed
+
+
+def test_a_second_interrupt_during_the_close_does_not_abandon_it(monkeypatch):
+    def first(link, seconds):
+        bench._interrupted.set()
+        raise bench.Interrupted()
+    real_close = bench._close_session
+
+    def second(link):
+        bench._interrupted.set()            # Ctrl-C again, as the close starts
+        real_close(link)
+    monkeypatch.setattr(bench, "_hold", first)
+    monkeypatch.setattr(bench, "_close_session", second)
+    with FakeBridge() as fake:
+        assert run(fake, "open", "--hold", "5") == bench.EXIT_INTERRUPTED
+        time.sleep(0.05)
+        assert sessions(fake) == [False, True, False]
+        assert not fake.state.session
 
 
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])

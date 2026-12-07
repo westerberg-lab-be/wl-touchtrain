@@ -83,7 +83,7 @@ How to fill a row:
 | 13 | `+5V` at U4 VCC ≥ 4.5 V under load (R37) | | | | |
 | 13 | A close mid-pulse: the pulse completes, `DOSE_OE` falls with it (R24) | | | | |
 | 13 | Witness BNC unplugged → Fault | | | | |
-| 14 | Heartbeat loss: disarm time; `rwd_cmd` rises (fewer than 15, last ≤ 0.45 s after the first); `Dose` Nacked until open; re-arm | | | | |
+| 14 | Heartbeat loss: disarm time; `rwd_cmd` rises (at most 9, first to last ≤ about 0.5 s); `Dose` Nacked until open; re-arm | | | | |
 | 15 | Boot safety, wl-juicer armed: Pi ×100, MCU ×100, USB ×100, zero witnessed doses | | | | |
 | 16 | Finger in the beam → `lick` edges (recorder or scope) | | | | |
 | 16 | Camera at 30 fps → 30 `cam_frame_beh` edges/s; interval spread | | | | |

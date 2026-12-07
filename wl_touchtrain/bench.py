@@ -47,8 +47,8 @@ The port: it refuses to start if another process holds the advisory lock on the
 device. The lock is flock(LOCK_EX | LOCK_NB) on the opened tty, taken before the
 line settings are touched. pyserial's `exclusive=True` takes the same lock
 (serialposix.py:381-389, pyserial 3.5; [unverified here]: pyserial is not
-installed in this repository's environment), so a wl-xcon that opens the port
-that way and bench exclude each other. A process that opens the port without taking the lock
+installed in this environment), so a wl-xcon that opens the port that way
+and bench exclude each other. A process that opens the port without taking the lock
 is not detected (hardware/carrier/bringup.md, "The device lock").
 
 Exit status: 0 pass, 1 fault, 2 usage, 3 port not opened or held, 4 device
@@ -189,6 +189,10 @@ class Link:
         self.on_scale: Callable[[float, Scale], None] | None = None
         self.rtts: list[float] = []
         self.session_open = False
+        # Set by the clean-up. From then on a log that fails (a broken pipe
+        # under `| head`) is dropped, and a second SIGINT or SIGTERM is
+        # ignored, so nothing but the answer threshold can stop the close.
+        self.cleaning = False
 
     @classmethod
     def open(cls, path: str, out: TextIO,
@@ -202,7 +206,11 @@ class Link:
         os.close(self.fd)           # releases the lock
 
     def log(self, text: str) -> None:
-        print(f"{self.clock() - self.t0:8.3f}  {text}", file=self.out, flush=True)
+        try:
+            print(f"{self.clock() - self.t0:8.3f}  {text}", file=self.out, flush=True)
+        except Exception:
+            if not self.cleaning:
+                raise
 
     # -- sending ----------------------------------------------------------
     def _write(self, data: bytes) -> None:
@@ -211,7 +219,7 @@ class Link:
         view = memoryview(data)
         deadline = self.clock() + self.timeout
         while view:
-            if _interrupted.is_set():
+            if _interrupted.is_set() and not self.cleaning:
                 raise Interrupted()
             left = deadline - self.clock()
             if left <= 0:
@@ -272,7 +280,7 @@ class Link:
 
     # -- receiving --------------------------------------------------------
     def _step(self, deadline: float) -> None:
-        if _interrupted.is_set():
+        if _interrupted.is_set() and not self.cleaning:
             raise Interrupted()
         if self._frames:
             self._dispatch_frames()
@@ -535,21 +543,26 @@ def cmd_dose(link: Link, a) -> None:
 
 
 def _pulses_before(k: int, after_s: float) -> int:
-    """Pulses of a Dose(k) sent after_s into the silence that can start before
-    the 1 s heartbeat timeout: the first waits the minimum LOW, each then takes
-    HIGH + LOW (note §4)."""
-    left_us = HEARTBEAT_TIMEOUT_US - after_s * 1e6 - DOSE_LOW_MIN_US
-    if left_us < 0:
+    """Pulses of a Dose(k) that rise before the 1 s heartbeat timeout, when it
+    reaches an idle bridge after_s into the silence. Idle, the last pulse fell
+    long ago, so the first rises on the Dose's own tick (policy.tick: a pulse
+    starts once now - fall_us >= the 50 ms LOW); each next one HIGH + LOW =
+    60 ms later. None rises at or past 1 s: the loss is checked first in the
+    same tick and disarms. So the rises are at after_s + n x 60 ms < 1 s."""
+    left_us = HEARTBEAT_TIMEOUT_US - round(after_s * 1e6)
+    if left_us <= 0:
         return 0
-    return min(k, int(left_us // (DOSE_HIGH_US + DOSE_LOW_MIN_US)) + 1)
+    period_us = DOSE_HIGH_US + DOSE_LOW_MIN_US
+    return min(k, -(-left_us // period_us))
 
 
 def cmd_heartbeat_off(link: Link, a) -> None:
     """With --dose K, Dose(K) is sent --dose-after seconds into the silence,
-    while the bridge is still armed. With K = 15 the pulses need 0.95 s, so the
-    loss at 1 s finds some still queued and must discard them: fewer than 15
-    pulses, the last within 1 s of the last heartbeat, is the row's pass, and
-    the recorder's rwd_cmd count shows it (docs/bench-day.md, step 14)."""
+    while the bridge is still armed. With K = 15 the rises span 14 x 60 ms =
+    0.84 s, so from 0.5 s in the loss at 1 s finds some still queued and must
+    discard them: at most 9 pulses (_pulses_before), the last within 1 s of the
+    last heartbeat, is the row's pass, and the recorder's rwd_cmd count shows
+    it (docs/bench-day.md, step 14)."""
     _begin(link)
     _open_session(link)
     link.stop_heartbeats()
@@ -558,10 +571,11 @@ def cmd_heartbeat_off(link: Link, a) -> None:
     timeout_s = HEARTBEAT_TIMEOUT_US / 1e6
     if a.dose:
         link.pump(max(0.0, t_last + a.dose_after - link.clock()))
+        after = link.clock() - t_last
         link.request(Dose(a.dose))
-        link.log(f"Dose({a.dose}) Acked {(link.clock() - t_last) * 1000:.0f} ms after the "
-                 f"last heartbeat; at most {_pulses_before(a.dose, a.dose_after)} of its "
-                 "pulses fit before the 1 s timeout")
+        link.log(f"Dose({a.dose}) sent {after * 1000:.0f} ms after the last heartbeat; at "
+                 f"most {_pulses_before(a.dose, after)} of its pulses fit before the 1 s "
+                 "timeout")
     if not link.wait_for(lambda: bool(link.state and not link.state.armed),
                          timeout_s + link.timeout + 0.5):
         raise Fault("still armed well past 1 s after the last heartbeat")
@@ -609,8 +623,9 @@ class _ScaleRun:
         seen, n = self.seen, len(self.seen)
         gaps = [(x, y) for x, y in zip(seen, seen[1:]) if y != x + 1]
         rate = n / elapsed if elapsed > 0 else 0.0
-        self.link.log(f"{n} samples, index {seen[0] if seen else '-'}..{seen[-1] if seen else '-'}, "
-                      f"{rate:.1f} SPS, overrun flags {self.overruns}")
+        first, last = (seen[0], seen[-1]) if seen else ("-", "-")
+        self.link.log(f"{n} samples, index {first}..{last}, {rate:.1f} SPS, "
+                      f"overrun flags {self.overruns}")
         if not seen:
             raise Fault("no Scale frames arrived (docs/bench-day.md, the scales step: check "
                         "the GPIO interrupt on ADC_DRDY first)")
@@ -752,6 +767,7 @@ def main(argv: list[str] | None = None) -> int:
                 link.log(f"REFUSED the device, and sent nothing more: {e}")
                 rc = EXIT_REFUSED
             except (Fault, Interrupted) as e:
+                link.cleaning = True        # from here no log can stop the close
                 if isinstance(e, Interrupted):
                     link.log("interrupted")
                     rc = EXIT_INTERRUPTED
@@ -762,7 +778,9 @@ def main(argv: list[str] | None = None) -> int:
             except BaseException as e:
                 # Anything else (a bug, a full disk under --out, KeyboardInterrupt
                 # off the main thread): close the session, then re-raise. bench
-                # never leaves a session armed on exit.
+                # never leaves a session armed on exit. Logs cannot stop the
+                # close from here on, and a failing one does not replace `e`.
+                link.cleaning = True
                 link.log(f"CRASH {type(e).__name__}: {e}")
                 _clean_up(link)
                 link.report()
@@ -779,6 +797,7 @@ def _clean_up(link: Link) -> None:
     """After a fault, an interrupt or a crash: close the session if this run
     may have opened one. A close is never Nacked, and it disarms (note §3).
     Not after a refusal: a refused device is sent nothing more (note §1)."""
+    link.cleaning = True
     link.abandon_outstanding()
     link.on_scale = None            # it may be what raised
     _interrupted.clear()

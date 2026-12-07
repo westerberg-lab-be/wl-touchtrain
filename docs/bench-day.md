@@ -636,19 +636,21 @@ First wait until the witness has shown every earlier dose and is LOW (the R12 ca
     bench heartbeat-off --dose 15
 
 It opens and arms a session, then stops the heartbeats. **0.5 s into the silence**, while the
-bridge is still armed, it sends `Dose(15)`, which is Acked. Fifteen pulses need 0.95 s (50 ms,
-then 15 × 60 ms, note §4), so the loss at 1 s comes while some are still queued, and the
-bridge must discard them: at 1 s without a heartbeat, "the queue is cleared at once: pulses
+bridge is still armed, it sends `Dose(15)`, which is Acked. The bridge is idle, so the first
+pulse rises on the `Dose`'s own tick, and each next one 60 ms later (10 ms HIGH, at least
+50 ms LOW, note §4; `policy.py:211-215`). The 15 rises would span 14 × 60 ms = 0.84 s, so the
+loss at 1 s comes while some are still queued, and the bridge must discard them: at 1 s without a heartbeat, "the queue is cleared at once: pulses
 that have not started are discarded and never start" (note §4, `:355`). `bench` prints
-`at most 8 of its pulses fit before the 1 s timeout`
-(`--dose-after` changes the 0.5 s; it must be under 1 s). It then waits for `State.armed=0`
+`at most 9 of its pulses fit before the 1 s timeout`: rises at 0.50, 0.56, ... 0.98 s, and none
+at or after 1 s, because the loss is checked before a pulse starts (`--dose-after` changes the
+0.5 s; it must be under 1 s; the count is `_pulses_before` in `bench.py`). It then waits for `State.armed=0`
 and times it from the last heartbeat's `write()`. It sends `Dose(1)`, declared beforehand to
 expect `Nack(NOT_ARMED)`, while silent and again after heartbeats resume. Then it re-arms by
 close and open, and closes.
 
 **Why not `Dose(15)` before the silence.** Sent just after a heartbeat, the 15 pulses can all
-leave in 0.95 s, before the 1 s loss, and the row passes whether or not the loss clears the
-queue. Sent 0.5 s in, at most 8 can **[composed]**.
+rise within 0.84 s, before the 1 s loss, and the row passes whether or not the loss clears the
+queue. Sent 0.5 s in, at most 9 can **[composed]**.
 
 **Pass:**
 - "`bench dose 15` then `heartbeat-off` → doses stop within 1 s, and `dose` is NACKed until
@@ -656,11 +658,11 @@ queue. Sent 0.5 s in, at most 8 can **[composed]**.
   armed=0 arrived <t> ms after the last heartbeat's write`, then two `Dose(k=1) ...:
   Nack(NOT_ARMED), as probed` lines, `re-armed by close, open and a heartbeat`, and
   `PASS heartbeat-off`.
-- In the segment: **fewer than 15 `rwd_cmd` rising edges** from this run (at most 8), and
-  **all of them within 1 s of the last heartbeat**. The recorder does not see the heartbeat,
-  but the first rise comes 0.55 s after it, so the check is that the last rise is at most
-  0.45 s after the first **[composed]**. Fifteen rises, or a rise later than that, fails the
-  row: the loss did not clear the queue.
+- In the segment: **at most 9 `rwd_cmd` rising edges** from this run, and **all of them within
+  1 s of the last heartbeat**. The recorder does not see the heartbeat, but the first rise
+  comes about 0.50 s after it, so the check is that the last rise is at most about 0.5 s after
+  the first (nominally 8 × 60 ms = 0.48 s) **[composed]**. Ten or more rises, or a span
+  clearly over 0.5 s, fails the row: the loss did not clear the queue.
 - Count `rwd_cmd` edges, not witnessed doses: "Doses already in wl-juicer's own queue may
   still complete. They are witnessed" (note §4, `:371-372`).
 - A pulse HIGH at the loss runs its full 10 ms (R24, note §4, `:356-357`).
