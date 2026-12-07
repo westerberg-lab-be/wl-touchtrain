@@ -23,8 +23,8 @@ status:
     simulation) and the bench client (wl_touchtrain/bench.py, against a fake
     bridge). The carrier board is designed and placed in KiCad 10, with root
     ERC and placement DRC clean; it is not routed, ordered or built. The
-    interface note for wl-xcon is at revision 3; the counterpart note for
-    wl-juicer is at revision 1.
+    interface note for wl-xcon is at revision 4 (restart recovery, ruling
+    R62); the counterpart note for wl-juicer is at revision 1.
   next: >-
     A person routes the carrier, orders it from PCBWay and brings it up
     (hardware/carrier/bringup.md); the recorder's storage (ruling R60) is
@@ -32,8 +32,13 @@ status:
     with results in docs/next-session.md. The wl-juicer counterpart note's
     revision 2 waits for wl-juicer to commit its kiosk bound (0.613 mA) and
     1 % resistors to its build branch: on 2026-12-07 they were only on its
-    local step9h branch (60f468e), not on wl-juicer-build or origin.
-  describes: "9491b03"
+    local step9h branch (60f468e), not on wl-juicer-build or origin. The
+    same commit (ruling R-L65) makes the witness pull-up floor "10 kOhm or
+    more -- a requirement"; the fitted R34 is 10 kOhm 1 % (9.9 kOhm minimum),
+    so before the order, confirm with wl-juicer that it meets the floor or
+    fit the next value up and re-run witness_in.cir's released-HIGH case
+    (hardware/carrier/procurement-check.md B8, ruling R63).
+  describes: "91bd7a2"
 
 # runs_on and requires are declared from the design
 # (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md); builds_on
