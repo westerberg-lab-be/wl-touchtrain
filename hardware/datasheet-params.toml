@@ -79,10 +79,6 @@ module_ldo = "AP7366EA-33SN-7"   # schematic sheet 2: U1, VIN = VBUS, VOUT = 3V3
 feeds = ["Task 8 PGA2350 symbol and footprint", "Task 9 pi_mcu"]
 note = "GND pads read from Pimoroni's pinout diagram (see gnd_pads). GPIO47 is PSRAM CS by a cuttable trace. The module carries its own 27.4 Ohm USB series resistors, VBUS and 3V3 capacitors and 3V3_EN pull-up."
 
-# ---------------------------------------------------------------------------
-# Scale ADCs
-# ---------------------------------------------------------------------------
-
 [samtec_htsw]
 part = "Samtec HTSW-110-07-G-D (x2) and HTSW-106-07-G-D (x2): the PGA2350's 64 header pins (ruling R57)"
 document = "Samtec TSW/HTSW Series catalog page F-226, .025\" SQ post header, 2.54 mm pitch"
@@ -96,6 +92,10 @@ tail_mm = 2.54                     # lead style -07, B; DigiKey "Contact Length 
 hole_mm = 1.02                     # "Recommended hole size (1.02 mm +- 0.03 mm)"
 hole_tol_mm = 0.03
 lead_free_solderable = "HTSW: Yes; TSW: No, Lead Wave Only"   # specifications block; why HTSW (LCP), not TSW (PBT)
+
+# ---------------------------------------------------------------------------
+# Scale ADCs
+# ---------------------------------------------------------------------------
 
 [ads131m02]
 part = "ADS131M02IPWR (TSSOP-20), ch1: mass module"

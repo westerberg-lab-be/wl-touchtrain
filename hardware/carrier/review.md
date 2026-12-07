@@ -249,7 +249,7 @@ short (R52). Left:
    resistor is now 1 kΩ (was 100 Ω). The short back-feeds at most (5.25 − 3.25) V / 1 kΩ =
    2.0 mA through the BAT54S, with the diode drop taken as 0 (about 1.7 mA at 0.3 V), plus
    0.2 mA through the 10 kΩ pull-up: ≤ 2.2 mA into +3V3, against about 20 mA at 100 Ω. LICK_IN
-   stays within 0.32 V of +3V3 (DS11005, VF at 1 mA), inside the SN74LVC1G17's 5.5 V input.
+   stays within 0.40 V of +3V3 (DS11005 VF at 10 mA, bounding 2 mA), inside the LVC1G17's 5.5 V input.
    The lick edge is unaffected. 1 kΩ × 27.5 pF (the buffer's CI 4.5 pF typical, the BAT54S at
    2 × 10 pF max, 3 pF of trace assumed) is 28 ns, against a beam break of milliseconds. The
    LOW moves 7 mV (7 µA of leakage). A strike that the T08LC clamps at 13.4 V puts ≤ 10 mA into

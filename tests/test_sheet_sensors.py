@@ -370,8 +370,9 @@ def test_the_m12_lines_have_a_t08lc_to_gnd(nl, refs, net, key):
 def test_the_lick_front_end_tolerates_5v_on_lick_raw(nl, refs):
     """R51, R52: a short from FM_5V (5.25 V taken) to LICK_RAW. The pull-up passes 0.2 mA
     back into +3V3. The 1 kOhm and the BAT54S's upper diode pass <= (5.25 - 3.25) / 1k =
-    2.0 mA (the diode drop taken as 0; ~1.7 mA at a 0.3 V drop) and hold LICK_IN within 0.32 V
-    of +3V3 (DS11005 VF <= 320 mV at 1 mA). The SN74LVC1G17's input takes 5.5 V at any VCC
+    2.0 mA (the diode drop taken as 0; ~1.7 mA at a 0.3 V drop) and hold LICK_IN within 0.40 V
+    of +3V3 (DS11005 VF <= 400 mV at 10 mA, which bounds the 2 mA case; the 1 mA row's 320 mV
+    does not). The SN74LVC1G17's input takes 5.5 V at any VCC
     (SCES351Y s5.3), so even LICK_RAW itself would be in range. All the short costs +3V3 is
     <= 2.2 mA of back-feed, which the AP2112K cannot sink: at 100 Ohm it was ~20 mA."""
     v5, v33 = 5.25, 3.3 * 0.985
@@ -384,7 +385,8 @@ def test_the_lick_front_end_tolerates_5v_on_lick_raw(nl, refs):
     assert i_d < P["bat54s"]["io_ma"] * 1e-3
     assert i_pu + i_d < 2.25e-3                      # the whole back-feed into +3V3
     assert (v5 - v33 - 0.3) / value_si(nl.comps[rs][0]) == pytest.approx(1.7e-3, abs=0.01e-3)
-    assert 3.3 * 1.015 + P["bat54s"]["vf_max_mv_1ma"] * 1e-3 < P["sn74lvc1g17"]["vi_max_v"]
+    assert i_d < 10e-3                               # inside the 10 mA row's VF bound
+    assert 3.3 * 1.015 + P["bat54s"]["vf_max_mv_10ma"] * 1e-3 < P["sn74lvc1g17"]["vi_max_v"]
     assert v5 < P["sn74lvc1g17"]["vi_max_v"]
 
 

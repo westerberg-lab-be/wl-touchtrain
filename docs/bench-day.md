@@ -637,16 +637,16 @@ First wait until the witness has shown every earlier dose and is LOW (the R12 ca
 
 It opens and arms a session, then stops the heartbeats. **0.5 s into the silence**, while the
 bridge is still armed, it sends `Dose(15)`, which is Acked. The bridge is idle, so the first
-pulse rises on the `Dose`'s own tick, and each next one 60 ms later (10 ms HIGH, at least
-50 ms LOW, note §4; `policy.py:211-215`). The 15 rises would span 14 × 60 ms = 0.84 s, so the
-loss at 1 s comes while some are still queued, and the bridge must discard them: at 1 s without a heartbeat, "the queue is cleared at once: pulses
-that have not started are discarded and never start" (note §4, `:358`). `bench` prints
-`at most 9 of its pulses fit before the 1 s timeout`: rises at 0.50, 0.56, ... 0.98 s, and none
-at or after 1 s, because the loss is checked before a pulse starts (`--dose-after` changes the
-0.5 s; it must be under 1 s; the count is `_pulses_before` in `bench.py`). It then waits for `State.armed=0`
-and times it from the last heartbeat's `write()`. It sends `Dose(1)`, declared beforehand to
-expect `Nack(NOT_ARMED)`, while silent and again after heartbeats resume. Then it re-arms by
-close and open, and closes.
+pulse rises on the `Dose`'s own tick, and each next one 60 ms later (10 ms HIGH, at least 50 ms
+LOW, note §4; `policy.py:212-216`). The 15 rises would span 14 × 60 ms = 0.84 s, so the loss at
+1 s comes while some are still queued, and the bridge must discard them: at 1 s without a
+heartbeat, "the queue is cleared at once: pulses that have not started are discarded and never
+start" (note §4, `:358`). `bench` prints `at most 9 of its pulses fit before the 1 s timeout`:
+rises at 0.50, 0.56, ... 0.98 s, and none at or after 1 s, because the loss is checked before a
+pulse starts (`--dose-after` changes the 0.5 s; it must be under 1 s; the count is
+`_pulses_before` in `bench.py`). It then waits for `State.armed=0` and times it from the last
+heartbeat's `write()`. It sends `Dose(1)`, declared beforehand to expect `Nack(NOT_ARMED)`,
+while silent and again after heartbeats resume. Then it re-arms by close and open, and closes.
 
 **Why not `Dose(15)` before the silence.** Sent just after a heartbeat, the 15 pulses can all
 rise within 0.84 s, before the 1 s loss, and the row passes whether or not the loss clears the
@@ -755,7 +755,7 @@ mean in the second CSV is about one dose above its mean in the first. This needs
 ### 17. The photodiode
 
 **Cite.** README row 12 (`firmware/README.md:293-317` at `1349bd3`), rulings R40, R44 and R49;
-part-selection §16 (`hardware/part-selection.md:1095`, `:1241-1264`).
+part-selection §16 (`hardware/part-selection.md:1095`, `:1243-1266`).
 
 Moved from the README, unchanged:
 

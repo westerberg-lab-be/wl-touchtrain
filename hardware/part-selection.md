@@ -81,7 +81,7 @@ Active.
 **Alternative:** RP2350B chip-down, the plan's fallback. It costs a QFN-80 and an
 external flash, crystal and regulator for no gain on this board.
 
-**JLCPCB:** not a JLCPCB part. It is hand-fitted or consigned.
+**JLCPCB:** not a JLCPCB part. It is consigned to PCBWay, pre-pinned on its headers (R57).
 
 ### Check 1: GPIO0–38 are on its pins
 
@@ -463,8 +463,8 @@ bound.
 Source: TI SCES351Y, *SN74LVC1G17*, revised October 2025. DigiKey: SN74LVC1G17DBVR Active.
 jlcsearch: **not found**.
 
-Used for: `RWD_CMD` (the 5 V dose line, tapped), `WITNESS`, `LICK`, and `BARCODE`'s tap to the
-MCU.
+Used for: `RWD_CMD` (the 5 V dose line, tapped), `WITNESS`, `LICK`, `CAM_FRAME`, and the drive
+from `BARCODE` to its BNC. `BARCODE` reaches the MCU directly, unbuffered (§15.1).
 
 | Check | Value | Source |
 |---|---|---|
@@ -684,13 +684,13 @@ is active. For an open-collector output pulled to V_ext, V_in = V_ext − the ou
 are from Diodes DS11005 Rev. 35-2. VF is 1.1 min, 1.25 typ and 1.4 max at 10 mA.
 
 - **Least LED current**, at V_in = 2.9 V with VF taken at its 1.4 V maximum:
-  - I(R_s) = (2.9 − 1.4) / 1010 Ω = 1.49 mA;
+  - I(R_s) = (2.9 − 1.4) / 1010 Ω (R_s at +1 %) = 1.49 mA;
   - R_sh takes at most 1.4 / 4.7 kΩ = 0.30 mA;
   - **I_F ≥ 1.19 mA**. That is above the 1 mA at which Toshiba guarantees rank GB's
     saturated CTR (≥ 30 % at IF = 1 mA, VCE = 0.4 V).
 - **Most LED current**, at V_in = 24 V with VF taken at its 1.1 V minimum (VF rises with current,
   so 1.1 V is a floor above 10 mA):
-  - (24 − 1.1) / 990 Ω = **23.1 mA** (less R_sh's 0.23 mA);
+  - (24 − 1.1) / 990 Ω (R_s at −1 %) = **23.1 mA** (less R_sh's 0.23 mA);
   - that is within the TLP291's 50 mA IF rating, Basler's 50 mA and the BFS's 25 mA;
   - R_s dissipates 23.1² mA² × 1.0 kΩ = **0.53 W**, so it is rated ≥ 1 W.
 - **One resistor covers the range**, because 2.9–24 V spans 8.3× and the allowed current spans
@@ -817,7 +817,7 @@ from Raspberry Pi's documentation (§14.2).
 | Amphenol 112404 | C3172567 | extended (57 in stock) |
 | USB4105-GF-A | C3020560 | extended |
 | ADS131M02, ADS1220, SN74AHCT1G126, SN74LVC1G17, OPA376, CDC6CE008192, BPW34 | not found by MPN | **UNVERIFIED** |
-| PGA2350, load cell, signal light, M12, break-beam | modules or off-board | hand-fitted or wired |
+| PGA2350, load cell, signal light, M12, break-beam | modules or off-board | PGA2350 consigned pre-pinned (R57); the rest off-board, wired |
 
 The LCSC website API (`wmsc.lcsc.com`) returned non-JSON on 2026-12-06. Passives are not listed;
 JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
@@ -977,9 +977,9 @@ the LED about 2 µA (0.682 mA in SPICE, not 0.684 mA, in the nominal-VF case).
 100 Ω → BAT54S to its own +3V3. A 5 V drive through our 100 Ω and theirs would push about
 (5 − 3.3 − 0.3) V / 200 Ω ≈ 7 mA into that receiver's 3.3 V rail. The LVC1G17's VOH ≥ 2.4 V at
 −16 mA (§6) still clears a TTL VIH of 2.0 V. `BARCODE` reaches MCU GPIO20 directly (3.3 V to
-3.3 V), as the plan's pin table has it: §6's list of LVC1G17 uses named "BARCODE's tap to the
-MCU", but the pin table and the `pi_mcu` sheet put both pins on one net, and no 5 V is
-involved, so no buffer is needed there.
+3.3 V), as the plan's pin table has it: the pin table and the `pi_mcu` sheet put both pins on
+one net, and no 5 V is involved, so no buffer is needed there. (An earlier §6 listed a buffered
+"tap to the MCU"; there is none.)
 
 ### 15.2 The witness pull-up floor, derived (rulings R21, R35, R36, R38)
 
@@ -1158,10 +1158,12 @@ MCU pulls both chip selects LOW, and both ADCs drive MISO at once. 4.7 kΩ to +3
 36 / 40.7 = 0.885 DVDD, above the ADS131M02's VIH 0.8 DVDD (`ads131m02.vih_frac_dvdd`). 10 kΩ
 would leave 0.78 DVDD.
 
-**The ADS131M02's VIH against the RP2350's VOH.** VIH is 0.8 DVDD = 2.64 V at 3.3 V
-(SBAS853A §6.5). The RP2350's guaranteed VOH is 2.62 V at 4 mA (`rp2350.voh_min_v`, Table 1683).
-The ADC's inputs draw microamps, so the pad sits much nearer the rail, but no guaranteed row
-covers that load. **UNVERIFIED margin**; bench row 7's CRC count would show a failure.
+**The ADS131M02's VIH against the RP2350's VOH.** VIH is 0.8 DVDD = 2.64 V at DVDD 3.3 V, the
+carrier's +3V3 from the AP2112K (SBAS853A §6.5). The RP2350's guaranteed VOH is 2.62 V at 4 mA
+(`rp2350.voh_min_v`, Table 1683), on its IOVDD: the module's own 3V3, from its AP7366
+(`pga2350.module_ldo`), a different regulator. The ADC's inputs draw microamps, so the pad sits
+much nearer IOVDD, but no guaranteed row covers that load. **UNVERIFIED margin**; bench row 7's
+CRC count would show a failure.
 
 **Superseded from the brief.** The brief's ch1 "100 Ω + clamp" is §4.1's "no clamp to AGND"
 (the ADS131M02's input diodes "cannot be used to clamp excessive negative input voltages",

@@ -197,8 +197,8 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
   - SG1 sits left of J11 pin 1 and SG2 right of pin 2, with D11 (the differential clamp)
     between the pins. Each line pad's neck ends directly above its J11 pin (x 135 and
     140.08, y 152.5): route the line as a straight stub down to the pin, with no via.
-  - Each GND pad's neck points outward, away from J11 and D11 (x 128.6 and 146.48). Route
-    it 1.5 mm further outward, on the gap's axis, to a GND via.
+  - Each GND pad's neck points outward, away from J11 and D11 (x 128.6 and 146.48). Route a
+    stub from 0.1 mm inside the neck end 1.5 mm outward, on the gap's axis, to a GND via.
   - The rule `camera_spark_gap` relaxes the barrier only between two items of the *same* gap
     footprint (fix round 1). The necks are in the footprint, so the rule covers them
     against the other point. A track joining a neck is outside it and is held to 2.5 mm,

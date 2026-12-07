@@ -148,7 +148,7 @@ def c(s: Sheet, f: float, diel: str, x: float, y: float, a: str, b: str, fp: str
     return s.two_pin("Device", "C", "C", farad(f, diel), x, y, a, b, fp)
 
 
-def pytest_free_approx(x: float) -> float:
+def round_nano(x: float) -> float:
     """Round to 1e-9, so a sum of parts compares equal to its total."""
     return round(x, 9)
 
@@ -239,7 +239,7 @@ def build() -> tuple[Sheet, dict]:
     refs["LC_RF_N"] = r(s, D["lc_rf_ohm"], 58.42, Y_LC + 25.4, "LC_SIG_N", "LC_AINN")
     # CDIF1 is two 0.47 uF C0G in parallel (ruling R56): 0.94 uF.
     n_cdif = round(D["lc_cdif_uf"] / D["lc_cdif_part_uf"])
-    assert pytest_free_approx(n_cdif * D["lc_cdif_part_uf"]) == pytest_free_approx(D["lc_cdif_uf"])
+    assert round_nano(n_cdif * D["lc_cdif_part_uf"]) == round_nano(D["lc_cdif_uf"])
     refs["LC_CDIF"] = [c(s, D["lc_cdif_part_uf"] * 1e-6, "C0G", 83.82 + 12.7 * k, Y_LC,
                          "LC_AINP", "LC_AINN", FP_C1206) for k in range(n_cdif)]
     refs["LC_CCM_P"] = c(s, D["lc_ccm_nf"] * 1e-9, "C0G", 96.52, Y_LC - 25.4, "LC_AINP", "GND",

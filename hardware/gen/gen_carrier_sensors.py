@@ -115,8 +115,9 @@ gets a clamp at its connector:
     two share the M12 cable, and a short between them would hold an ESD321 (VBRF 4.5 V min)
     in breakdown from FM_5V through the polyfuse, up to ~0.7 W in a SOD-523. The T08LC does
     not conduct at 5 V. 5 V on LICK_RAW is otherwise tolerated: the 10 kOhm pull-up passes
-    0.2 mA back into +3V3; the 1 kOhm (ruling R52) and the BAT54S hold LICK_IN at most 0.32 V
-    above +3V3 (bat54s.vf_max_mv_1ma), passing <= 2.0 mA (FM_5V taken at 5.25 V, the rail at
+    0.2 mA back into +3V3; the 1 kOhm (ruling R52) and the BAT54S hold LICK_IN at most 0.40 V
+    above +3V3 (bat54s.vf_max_mv_10ma: 2 mA lies between the 1 mA and 10 mA rows, so the 10 mA
+    row bounds it), passing <= 2.0 mA (FM_5V taken at 5.25 V, the rail at
     3.25 V, the diode drop at 0); the SN74LVC1G17 takes 5.5 V at its input at any VCC
     (sn74lvc1g17.vi_max_v). So the short back-feeds <= 2.2 mA into +3V3, which the AP2112K
     cannot sink; at 100 Ohm it was ~20 mA.
@@ -126,7 +127,9 @@ gets a clamp at its connector:
     the 1 kOhm, the BAT54 and the LED see the clamp (43 V at 1 A, vc_max_v_1a), 42 mA into
     the 1 kOhm. A common-mode strike, the whole input against carrier GND, it does not take:
     that stands on the TLP291's barrier, BVS 3750 Vrms (tlp291), about 5.3 kV peak, below an
-    8 kV contact discharge. Recorded in hardware/carrier/review.md (J11).
+    8 kV contact discharge. Recorded in hardware/carrier/review.md (J11). Since Task 13 the
+    common-mode strike fires two PCB spark gaps, SG1/SG2 at J11, 0.2 mm to GND (ruling R50;
+    copper only, so not on this sheet: gen_carrier_pcb.py, floorplan.md s5).
   ESD321 pins: DYA 1 GND, 2 IO (esd321.pins_dya). Every clamp is drawn with KiCad's two-pin
   Device:D_TVS (numbered, not polarised); pad 1 against the ESD321's GND is Task 13's check.
 
@@ -351,10 +354,10 @@ def build() -> tuple[Sheet, dict]:
         "Camera (R22, R26): isolated, driven from the camera side, 2.9-24 V. 1k 2512 + 4.7k shunt + BAT54 reverse -> TLP291 GB.",
         "Camera, carrier side: phototransistor to GND, 22k to +3V3 -> SN74LVC1G17 -> CAM_FRAME (Pi GPIO27). Active = LOW.",
         "D_r is a BAT54-7-F (SOT-23: 1 A, 2 NC, 3 K) drawn with KiCad's BAT54W symbol (same numbering).",
-        "Layout (Task 13): LED-side copper (CAM_IN_P, CAM_IN_N, CAM_LED_A) kept clear of GND; PD_K short and guarded.",
+        "Layout (Task 13): LED-side copper (CAM_IN_P, CAM_IN_N, CAM_LED_A) kept clear of GND.",
         "Layout (Task 13, R44): PD_K short and guarded; unshielded PD_K and LICK_RAW runs <= 5 cm, >= 10 mm apart, over GND.",
         "ESD (R46, R51): ESD321 on PD_K, PD_BIAS (<= 50 nA: <= 10 mV on PD_TIA); T08LC on LICK_RAW, FM_5V; T24LC across CAM_IN_P/N.",
-        "Camera: the T24LC takes differential strikes only; common mode stands on the TLP291 barrier (3750 Vrms).",
+        "Camera: the T24LC takes differential strikes; common mode fires spark gaps SG1/SG2 at J11 (R50, PCB copper only).",
     ], X_NOTE, Y_NOTE)
     return s, refs
 

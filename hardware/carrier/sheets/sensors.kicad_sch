@@ -5689,7 +5689,7 @@
 		(effects (font (size 1.27 1.27)))
 		(uuid "97ae0ada-7300-4c9c-bcda-0be09fd0e4c2")
 	)
-	(text "Layout (Task 13): LED-side copper (CAM_IN_P, CAM_IN_N, CAM_LED_A) kept clear of GND; PD_K short and guarded."
+	(text "Layout (Task 13): LED-side copper (CAM_IN_P, CAM_IN_N, CAM_LED_A) kept clear of GND."
 		(at 342.9 106.68 0)
 		(effects (font (size 1.27 1.27)))
 		(uuid "854ff11d-1190-4b33-b07d-dcb602ca7ac4")
@@ -5704,7 +5704,7 @@
 		(effects (font (size 1.27 1.27)))
 		(uuid "d32f27d0-8a2f-459e-8199-90804f300520")
 	)
-	(text "Camera: the T24LC takes differential strikes only; common mode stands on the TLP291 barrier (3750 Vrms)."
+	(text "Camera: the T24LC takes differential strikes; common mode fires spark gaps SG1/SG2 at J11 (R50, PCB copper only)."
 		(at 342.9 121.92 0)
 		(effects (font (size 1.27 1.27)))
 		(uuid "a536bc66-938f-44f7-8bf2-722bfe233c67")
