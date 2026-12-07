@@ -12,10 +12,11 @@
 	(constraint clearance (min 2.5mm))
 	(condition "(A.NetName == 'CAM_IN_P' || A.NetName == 'CAM_IN_N' || A.NetName == 'CAM_LED_A') && B.NetName != 'CAM_IN_P' && B.NetName != 'CAM_IN_N' && B.NetName != 'CAM_LED_A' && B.NetName != '' && B.NetName != 'unconnected-*'"))
 
-# ...except inside the two spark gaps (R50), which are 0.2 mm to GND by design.
+# ...except across each spark gap (R50), 0.2 mm to GND by design: both items in the same
+# gap footprint, and nothing else.
 (rule "camera_spark_gap"
 	(constraint clearance (min 0.15mm))
-	(condition "A.memberOfFootprint('SG*') || B.memberOfFootprint('SG*')"))
+	(condition "(A.memberOfFootprint('SG1') && B.memberOfFootprint('SG1')) || (A.memberOfFootprint('SG2') && B.memberOfFootprint('SG2'))"))
 
 # Stock footprints whose own geometry is finer than the board default, and inside PCBWay's
 # four-layer minimums (0.09 mm spacing): the SOT-553 at 0.5 mm pitch, and the USB4105's

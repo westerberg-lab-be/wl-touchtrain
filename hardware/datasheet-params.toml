@@ -83,6 +83,20 @@ note = "GND pads read from Pimoroni's pinout diagram (see gnd_pads). GPIO47 is P
 # Scale ADCs
 # ---------------------------------------------------------------------------
 
+[samtec_htsw]
+part = "Samtec HTSW-110-07-G-D (x2) and HTSW-106-07-G-D (x2): the PGA2350's 64 header pins (ruling R57)"
+document = "Samtec TSW/HTSW Series catalog page F-226, .025\" SQ post header, 2.54 mm pitch"
+retrieved = "2026-12-07"
+url = "https://suddendocs.samtec.com/catalog_english/tsw_th.pdf (DigiKey's datasheet link for TSW-110-07-G-D)"
+sha256 = "3a5770b11668f4e5a11ba9ceeb4817a23f467b8507e3592f55fb6bd8f96e71bc"
+post_mm = 0.64                     # .025" square post
+insulator_mm = 2.54                # DigiKey "Insulation Height 0.100 in"; the module's underside sits this far above the carrier
+mating_post_mm = 5.84              # lead style -07, C; DigiKey "Contact Length - Mating 0.230 in"
+tail_mm = 2.54                     # lead style -07, B; DigiKey "Contact Length - Post 0.100 in"
+hole_mm = 1.02                     # "Recommended hole size (1.02 mm +- 0.03 mm)"
+hole_tol_mm = 0.03
+lead_free_solderable = "HTSW: Yes; TSW: No, Lead Wave Only"   # specifications block; why HTSW (LCP), not TSW (PBT)
+
 [ads131m02]
 part = "ADS131M02IPWR (TSSOP-20), ch1: mass module"
 document = "TI SBAS853A"
@@ -853,8 +867,9 @@ lick_in_trace_pf = 3.0             # R52 ASSUMPTION: LICK_IN copper, for the 1 k
 # Task 11, scales sheet (part-selection s16).
 loadcell_pins = { EXC_P = 1, EXC_N = 2, SIG_P = 3, SIG_N = 4, SHIELD = 5 }  # [call]; Tedea 1004 green, black, red, white, spiral shield (tedea_1004.wiring)
 lc_rf_ohm = 1000.0                 # s16 [call]: RF1, RF2 of SBAS501D Figure 9-11
-lc_cdif_uf = 1.0                   # s16 [call]: CDIF1; differential corner 76 Hz, inside s9.1.2's 20-200 Hz
-lc_ccm_nf = 100.0                  # s16 [call]: CCM1, CCM2; Cdif >= 10 Ccm
+lc_cdif_uf = 0.94                  # ruling R56: CDIF1, two lc_cdif_part_uf in parallel; differential corner 1/(2 pi 2k 0.99u) = 80 Hz, inside s9.1.2's 20-200 Hz
+lc_cdif_part_uf = 0.47             # ruling R56: Murata GRM31C5C1E474JE01L, C0G 25 V 1206 (no 1 uF C0G was found at Task 13; the reviewer's DigiKey facet lists some, R56 chose 2 x 0.47)
+lc_ccm_nf = 100.0                  # s16 [call]: CCM1, CCM2; Cdif/Ccm = 9.4 (R56; SBAS501D s9.2.1.2 asks >= 10)
 lc_cref_uf = 0.1                   # s16 [call]: CDIF2 across REFP0-REFN0 (Figure 9-11 names it, gives no value)
 adc_cs_pullup_kohm = 4.7           # s16 [call]: ADC_CS_N, LC_CS_N; 36/(36+4.7) = 0.885 DVDD > VIH 0.8 DVDD
 adc_sync_pulldown_kohm = 10.0      # ruling R33: ADC_SYNC_RST_N pulled DOWN

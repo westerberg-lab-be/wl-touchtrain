@@ -43,8 +43,9 @@ _REF_RE = re.compile(r"^([A-Za-z#]+)(\d+)$")
 # Copper, not parts: their symbols are out of the BOM. Pinned, so a new net tie is a decision.
 NOT_IN_BOM = {"NT1", "NT2"}
 # Lines with no orderable part. Each is a blocker in procurement-check.md. Pinned by
-# reference, so a line that loses its MPN fails here instead of reaching an order.
-BLOCKED = {"C23"}
+# reference, so a line that loses its MPN fails here instead of reaching an order. Empty since
+# ruling R56 (CDIF1 is two orderable 0.47 uF C0G).
+BLOCKED: set[str] = set()
 # The off-board order codes the board cannot be used without (rulings R40, R44; part-selection
 # §16.4). Every one must have a row.
 OFF_BOARD_CODES = {
@@ -55,6 +56,10 @@ OFF_BOARD_CODES = {
     "NC3MXX",           # its XLR cable plug (K7: the shell must not link pin 1)
     "8761 06010000",    # Belden 8761, cut to length (the photodiode cable, <= 25 m)
     "GENERIC M2.5 x 16 mm standoff",
+    # ruling R57: the PGA2350's 64 header pins, fitted to the consigned module by the lab
+    "HTSW-110-07-G-D", "HTSW-106-07-G-D",
+    # ruling R55: the recorder's NVMe SSD on a base under the Pi (wl-sync's practice)
+    "PIM699", "OM8SGP4256K2-A00",
 }
 
 
@@ -219,9 +224,10 @@ def test_the_pcbway_bom_has_pcbways_columns_and_is_todays(tmp_path):
 def test_the_pcbway_bom_marks_mount_type_and_the_consigned_module():
     rows = {r["Designator"]: r for r in _rows(PCBWAY_BOM)}
     assert rows["U1"]["Type"] == "THT" and "SUPPLIED BY THE LAB" in rows["U1"]["Description"]
+    assert "PRE-PINNED" in rows["U1"]["Description"] and "HTSW" in rows["U1"]["Description"]
     assert rows["J1"]["Type"] == "THT" and "BOTTOM SIDE" in rows["J1"]["Description"]
     assert rows["U13"]["Type"] == "SMD"
-    assert rows["C23"]["MPN"] == "NONE (BLOCKED)"
+    assert not [d for d, r in rows.items() if r["MPN"] == "NONE (BLOCKED)"]
     for d, r in rows.items():
         assert r["Type"] in ("SMD", "THT"), d
         assert int(r["Qty"]) == len(d.split(",")), d
@@ -261,3 +267,6 @@ def test_the_off_board_items_are_in_the_order():
     note = {r["Order Code"]: r["Note"] for r in off}
     assert "25 m" in note["8761 06010000"]
     assert "pin 1" in note["NC3MXX"] and "shell" in note["NC3MXX"]
+    qty = {r["Order Code"]: int(r["Qty"]) for r in off}
+    assert qty["HTSW-110-07-G-D"] * 20 + qty["HTSW-106-07-G-D"] * 12 == 64  # R57
+    assert "PIM722" in note["HTSW-110-07-G-D"]

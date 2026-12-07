@@ -83,10 +83,13 @@ ch0, THE LOAD CELL: TI ADS1220IPWR (SBAS501D), TSSOP-16 (ads1220.pins_tssop), ra
     LC_REFP and LC_REFN are their own nets, tied to +3V3 (= EXC+) and GND (= EXC-) by net ties
     that the board places on J13's EXC pads. 100 nF across REFP0-REFN0 (CDIF2 of Figure 9-11, which gives no value; design.lc_cref_uf [call]). The
     two must be routed from the connector's EXC pins (Task 13).
-  - Signal: SIG+ -> 1 kOhm -> AIN1, SIG- -> 1 kOhm -> AIN2 (RF1, RF2; design.lc_rf_ohm), 1 uF
-    C0G across AIN1-AIN2 (CDIF1; design.lc_cdif_uf), 100 nF C0G from each to GND (CCM1, CCM2;
-    design.lc_ccm_nf). Differential corner 76 Hz: inside s9.1.2's "the output data rate or
-    10 times higher" (20-200 Hz); CDIF >= 10 CCM. AIN1/AIN2 is what firmware/target/adc.c's
+  - Signal: SIG+ -> 1 kOhm -> AIN1, SIG- -> 1 kOhm -> AIN2 (RF1, RF2; design.lc_rf_ohm; s9.2.1.2:
+    "Limit the filter resistor values to below 1kOhm, if possible"). CDIF1 across AIN1-AIN2 is
+    two 0.47 uF C0G 1206 in parallel, 0.94 uF (ruling R56; design.lc_cdif_uf,
+    lc_cdif_part_uf; Murata GRM31C5C1E474JE01L). 100 nF C0G from each to GND (CCM1, CCM2;
+    design.lc_ccm_nf). Differential corner 1/(2 pi 2 kOhm 0.99 uF) = 80 Hz: inside s9.1.2's
+    "the output data rate or 10 times higher" (20-200 Hz). CDIF/CCM = 9.4, just under
+    s9.2.1.2's "at least an order of magnitude (10 times)"; accepted by R56. AIN1/AIN2 is what firmware/target/adc.c's
     LC_REG0 0x3E selects (MUX 0011b: AINP = AIN1, AINN = AIN2).
   - Unused: AIN0/REFP1 and AIN3/REFN1 float (s9.1.5: "leave AIN3/REFN1 floating").
   - CLK to GND: the internal oscillator (s9.1.5). DRDY -> LC_DRDY (GPIO24).
@@ -143,6 +146,11 @@ def r(s: Sheet, value: float, x: float, y: float, a: str, b: str, suffix: str = 
 
 def c(s: Sheet, f: float, diel: str, x: float, y: float, a: str, b: str, fp: str = FP_C) -> str:
     return s.two_pin("Device", "C", "C", farad(f, diel), x, y, a, b, fp)
+
+
+def pytest_free_approx(x: float) -> float:
+    """Round to 1e-9, so a sum of parts compares equal to its total."""
+    return round(x, 9)
 
 
 def build() -> tuple[Sheet, dict]:
@@ -229,8 +237,11 @@ def build() -> tuple[Sheet, dict]:
     refs["LC_J"] = j
     refs["LC_RF_P"] = r(s, D["lc_rf_ohm"], 58.42, Y_LC - 12.7, "LC_SIG_P", "LC_AINP")
     refs["LC_RF_N"] = r(s, D["lc_rf_ohm"], 58.42, Y_LC + 25.4, "LC_SIG_N", "LC_AINN")
-    refs["LC_CDIF"] = c(s, D["lc_cdif_uf"] * 1e-6, "C0G", 83.82, Y_LC, "LC_AINP", "LC_AINN",
-                        FP_C1206)
+    # CDIF1 is two 0.47 uF C0G in parallel (ruling R56): 0.94 uF.
+    n_cdif = round(D["lc_cdif_uf"] / D["lc_cdif_part_uf"])
+    assert pytest_free_approx(n_cdif * D["lc_cdif_part_uf"]) == pytest_free_approx(D["lc_cdif_uf"])
+    refs["LC_CDIF"] = [c(s, D["lc_cdif_part_uf"] * 1e-6, "C0G", 83.82 + 12.7 * k, Y_LC,
+                         "LC_AINP", "LC_AINN", FP_C1206) for k in range(n_cdif)]
     refs["LC_CCM_P"] = c(s, D["lc_ccm_nf"] * 1e-9, "C0G", 96.52, Y_LC - 25.4, "LC_AINP", "GND",
                          FP_C1206)
     refs["LC_CCM_N"] = c(s, D["lc_ccm_nf"] * 1e-9, "C0G", 96.52, Y_LC + 25.4, "LC_AINN", "GND",
@@ -248,7 +259,7 @@ def build() -> tuple[Sheet, dict]:
         "ADS131M02: AVDD, DVDD 1 uF each; CAP 220 nF; ch0 inputs to AGND; pins 7-10 NC.",
         "ADS1220 (ch0, load cell, ratiometric): REFP0 = LC_REFP = EXC+, REFN0 = LC_REFN = EXC-, AIN1/AIN2 (adc.c LC_REG0 MUX 0011b).",
         "Kelvin (Task 13): LC_REFP/LC_REFN join +3V3/GND only at net ties NT on J13's EXC pins; route them from there.",
-        "Load cell filter (SBAS501D Fig 9-11): 1k + 1k, 1 uF C0G across, 100 nF C0G each to GND: 76 Hz differential.",
+        "Load cell filter (SBAS501D Fig 9-11): 1k + 1k, 2 x 0.47 uF C0G across (0.94 uF, R56), 100 nF C0G each to GND: 80 Hz differential.",
         "ADS1220: CLK to DGND (internal oscillator); AIN0, AIN3 float; AVDD, DVDD 100 nF each; 100 nF across LC_REFP-LC_REFN.",
         "Layout (Task 13): REFP0/REFN0 from the connector's EXC pins (Kelvin); MISO <= 10 ns; clock trace short.",
     ], X_NOTE, Y_NOTE)

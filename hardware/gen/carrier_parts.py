@@ -9,8 +9,8 @@ without a buying decision.
 
 Every MPN was looked up in the DigiKey Product Information API v4 on 2026-12-07 and was an
 exact match there, with the status given; hardware/carrier/procurement-check.md records the
-lookup row by row. An MPN of "" is a line with no orderable part, and its BOM comment says
-why; procurement-check.md lists each as a blocker.
+lookup row by row. An MPN of "" would be a line with no orderable part; procurement-check.md
+would list it as a blocker. Since ruling R56 there is none.
 """
 from __future__ import annotations
 
@@ -27,9 +27,9 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("Device:C", "22pF C0G 1%"): ("CC0603FRNPO9BN220", "YAGEO",
                                   "TIA Cf: C0G and 1 % are the design, do not substitute X7R"),
     ("Device:C", "10nF C0G"): ("GRM1885C1H103JA01D", "Murata Electronics", "0603 C0G, 50 V"),
-    ("Device:C", "1uF C0G"): ("", "",
-                              "BLOCKED: no orderable 1 uF C0G in 1206 found (DigiKey, Newark, "
-                              "2026-12-07). procurement-check.md B2"),
+    ("Device:C", "470nF C0G"): ("GRM31C5C1E474JE01L", "Murata Electronics",
+                                "1206 C0G 25 V; two in parallel are CDIF1 (ruling R56). C0G is the "
+                                "design, do not substitute X7R"),
     ("Device:C", "100nF C0G"): ("C3216C0G1H104J160AA", "TDK",
                                 "1206: no 100 nF C0G in 0805 was orderable (DigiKey, Newark, "
                                 "2026-12-07)"),
@@ -60,8 +60,12 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
                                         "DigiKey status Not For New Designs (2026-12-07)"),
     ("wl-touchtrain:AO3400A", "AO3400A"): ("AO3400A", "Alpha & Omega Semiconductor", ""),
     # -- ICs ------------------------------------------------------------------------------
-    ("wl-touchtrain:PGA2350", "PGA2350"): ("PIM722", "Pimoroni",
-                                           "module: not PCBWay-sourced; hand-fit or consign"),
+    ("wl-touchtrain:PGA2350", "PGA2350"): (
+        "PIM722", "Pimoroni",
+        "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and "
+        "2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its top; "
+        "its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts the "
+        "2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced"),
     ("Power_Protection:TPD2E2U06DRL", "TPD2E2U06DRLR"): ("TPD2E2U06DRLR", "Texas Instruments", ""),
     ("Regulator_Linear:AP2112K-3.3", "AP2112K-3.3TRG1"): ("AP2112K-3.3TRG1",
                                                           "Diodes Incorporated", ""),

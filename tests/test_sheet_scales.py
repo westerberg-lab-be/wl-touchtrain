@@ -347,8 +347,9 @@ def test_loadcell_signal_reaches_ain1_and_ain2_as_the_firmware_muxes_it(nl, refs
         assert other_end(nl, rf, net) == nl.net_of(lc, LC[ain])
         (ccm,) = caps_between(nl, nl.net_of(lc, LC[ain]), "GND")
         assert value_si(nl.comps[ccm][0]) == pytest.approx(D["lc_ccm_nf"] * 1e-9)
-    (cdif,) = caps_between(nl, nl.net_of(lc, LC["AIN1"]), nl.net_of(lc, LC["AIN2"]))
-    assert value_si(nl.comps[cdif][0]) == pytest.approx(D["lc_cdif_uf"] * 1e-6)
+    cdif = caps_between(nl, nl.net_of(lc, LC["AIN1"]), nl.net_of(lc, LC["AIN2"]))
+    assert sorted(cdif) == sorted(refs["LC_CDIF"])
+    assert sum(value_si(nl.comps[c][0]) for c in cdif) == pytest.approx(D["lc_cdif_uf"] * 1e-6)
 
 
 def test_loadcell_input_filter_corner_follows_s9_1_2():
@@ -360,7 +361,24 @@ def test_loadcell_input_filter_corner_follows_s9_1_2():
     f = 1 / (2 * math.pi * 2 * r * (cdif + ccm / 2))
     dr = P["ads1220"]["data_rate_sps"]
     assert dr <= f <= 10 * dr
-    assert cdif >= 10 * ccm * (1 - 1e-9)
+    assert f == pytest.approx(80.4, abs=0.1)  # ruling R56: 1/(2 pi 2 kOhm 0.99 uF)
+    # s9.2.1.2: "Limit the filter resistor values to below 1kOhm, if possible."
+    assert r <= 1000.0
+    # s9.2.1.2 asks CDIF >= 10 CCM; ruling R56 accepts 9.4 (two 0.47 uF C0G against 100 nF).
+    assert cdif / ccm == pytest.approx(9.4)
+
+
+def test_cdif_is_two_orderable_c0g_parts_in_parallel(nl, refs):
+    """Ruling R56: no single orderable 1 uF C0G was found at Task 13; CDIF1 is two Murata
+    GRM31C5C1E474JE01L (0.47 uF, C0G, 25 V, 1206; DigiKey Active, 76 160 in stock,
+    2026-12-07) in parallel."""
+    import carrier_parts
+    assert len(refs["LC_CDIF"]) == 2
+    for c in refs["LC_CDIF"]:
+        assert nl.comps[c][0] == "470nF C0G"
+    assert carrier_parts.PARTS[("Device:C", "470nF C0G")][:2] == (
+        "GRM31C5C1E474JE01L", "Murata Electronics")
+    assert ("Device:C", "1uF C0G") not in carrier_parts.PARTS
 
 
 def test_ads1220_unused_inputs_float_and_supplies_are_bypassed(nl, refs):

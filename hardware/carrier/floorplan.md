@@ -22,6 +22,9 @@ git-ignored, in `.superpowers/sdd/2026-12-06-carrier-and-bridge/datasheets/`:
 | Raspberry Pi Active Cooler product brief (`rpi-active-cooler-brief.pdf`) | `8cfa494a…2eed3` | 63.5 × 42.5 × 13.7 mm |
 | KiCad 10's `template/RaspberryPi-HAT/RaspberryPi-HAT.kicad_pcb` | (installed with KiCad 10.0.5) | the socket as KiCad draws it on a HAT: `PinSocket_2x20_P2.54mm_Vertical` on **B.Cu** at (108.37, 48.77, −90) for a board whose corner is (100, 44) |
 | Samtec ESQ catalog (`samtec-esq.pdf`) | `a2145f4f…55b8` | ESQ-120-23-G-D, lead style −23: body 13.59 mm |
+| Samtec TSW/HTSW catalog, page F-226 (`samtec-tsw-htsw.pdf`) | `3a5770b1…e71bc` | the PGA2350's headers (ruling R57): 0.64 mm square posts, 2.54 mm insulator, lead style −07 (5.84 mm post, 2.54 mm tail), recommended hole 1.02 ± 0.03 mm |
+| Pimoroni PGA2350 mechanical diagram (`PGA2350-mechanical-diagram.pdf`) | `deb185ce…2e04` | 25.4 mm square, 2.54 mm grid; its second view shows the underside carrying an IC and passives, with no heights |
+| Pimoroni NVMe Base drawing (`pimoroni-nvme-base-drawing.pdf`, PIM699) | `03ddf302…7309` | 87.6 × 56, holes on 58 × 49 (the Pi's grid), Z heights "PCB: 1.6mm, M.2 Connector: 3.2mm, Standoffs: 7mm" |
 
 ## 2. The stack
 
@@ -55,14 +58,59 @@ takes the Pi's header.
   is the 2.3 mm. `test_no_through_hole_pad_is_over_the_active_cooler` checks it. Every
   bottom-side part is excluded, except J1
   (`test_only_the_socket_is_on_the_bottom_side`).
-- **NVMe.** The spec's NVMe drive cannot be on an M.2 HAT on top of the Pi, because the
-  carrier is there. It goes under the Pi (an "NVMe base" type board), on the Pi's PCIe FFC.
-  That FFC connector is at the Pi's left edge, under the carrier's left extension. Fit the
-  FFC before the carrier.
-- **MIPI connectors.** The kiosk uses neither the Pi's camera nor its DSI connectors: the
-  display is on the UM890 host (spec §6, D11). The carrier covers both, which HAT+ ch.7
-  advises against. This is a deliberate deviation. Fitting a camera or DSI flex later means
-  lifting the carrier.
+- **The stack, bottom to top (ruling R55).** The recorder stores to an NVMe SSD, as wl-sync's
+  recorders do: wl-sync chose NVMe because "SD cards fail abruptly and on power loss"
+  (`docs/superpowers/specs/2026-08-16-syncbox-continuous-recording-design.md:335–336`), on
+  an adapter fed by the PCIe flex, never a header HAT (its breakout spec §4.1). An M.2 HAT+
+  cannot go on top here anyway, because the carrier is there.
+
+  | Layer | Height | Source |
+  |---|---|---|
+  | Pimoroni NVMe Base PIM699, SSD on its top face | PCB 1.6 mm, M.2 connector 3.2 mm | PIM699 drawing |
+  | standoffs, base to Pi | 7 mm | PIM699 drawing |
+  | Raspberry Pi 5, Active Cooler on top (13.7 mm) | — | Pi drawing; cooler brief |
+  | standoffs, Pi to carrier | 16 mm (the socket stack is about 16.1 mm: above) | HAT+ ch.7; Samtec ESQ |
+  | the carrier | 1.6 mm (ASSUMED, PCBWay standard) | §7 |
+  | PGA2350 on its HTSW headers, on the carrier's top | module underside 2.54 mm above the carrier; post tips 8.38 mm above it | Samtec F-226 |
+
+  **The base does not change the carrier's standoffs.** It hangs 7 mm under the Pi on the
+  same four holes (the drawing's 58 × 49 is the Pi's grid). The Pi-to-carrier spacing stays
+  16 mm. Only the fastening changes: 16 mm male-female standoffs, male end down through the
+  Pi's holes into the base's 7 mm standoffs (`carrier-bom-order.csv`). The base's FFC
+  connector is at its left end, beside the Pi's PCIe connector, which is under the
+  carrier's left extension: fit the FFC before the carrier.
+- **MIPI connectors: accepted (R55).** The carrier covers the Pi's camera and DSI
+  connectors, which HAT+ ch.7 advises against. The kiosk uses neither: the display is on the
+  UM890 host (spec §6, D11), and wl-sync uses no MIPI on any of its boards. Fitting a flex
+  there later means lifting the carrier.
+- **The PGA2350 on headers (ruling R57).** The module cannot sit on the carrier: Pimoroni's
+  drawing shows parts on its underside. It stands on four Samtec HTSW dual-row headers
+  (HTSW-110-07-G-D on rows A–B and I–J, HTSW-106-07-G-D on columns 1–2 and 9–10 over rows
+  C–H: 64 pins). Their 2.54 mm insulators hold the module's underside 2.54 mm above the
+  carrier. The drawing gives no heights for the underside parts; a QFN and passives are
+  normally ≤ 1 mm (ASSUMED). **Measure one module before the order** (procurement-check
+  B5). The 2.54 mm tails pass through U1's 1.02 mm holes and stand 0.94 mm below the
+  1.6 mm carrier. U1 is outside the Pi's outline (y < 100), so nothing is under them.
+- **Tails over the Pi's plugs (fix round 1).** The bottom extension (y 156–166.5) is over
+  where the Pi's USB-C and micro-HDMI plugs enter. The Pi 5 drawing puts those connectors on
+  its bottom edge, centred 11.2, 25.8 and 39.2 mm from its left edge: board x 111.2, 125.8
+  and 139.2 at y = 156. The drawing's side elevation dimensions the bodies along that edge
+  at 3.2 to 4.4 mm above the Pi's board; which figure belongs to which connector is read
+  approximately.
+  - **Plan view.** J10's eight pins run x 99–125.67 at y 158, over the USB-C (x 111.2)
+    and level with HDMI0 (x 125.8). J11's two, at x 135 and 140.08, y 156, are beside
+    HDMI1 (x 139.2). J9's three, at x 150–157.62, are past the last connector.
+  - **The tails.** The headers' solder pins are 3.5 mm long. Phoenix gives that figure for
+    the MSTB 2,5 family's PCB headers in `phoenix-1757019.pdf` ("solder pin [P]: 3.5 mm").
+    The MC 1,5 page opened does not print it, so the same 3.5 mm is ASSUMED. Through
+    1.6 mm, a tail stands 1.9 mm below the carrier: its tip is 16.1 − 1.9 ≈ **14.2 mm
+    above the Pi's board**.
+  - **The plugs.** A plug's overmold is centred on its connector, about 2 mm up. Neither
+    the Pi drawing nor anything opened here gives a plug's size; a USB-C or micro-HDMI
+    overmold up to 8 mm thick (ASSUMED) reaches 2 + 4 = 6 mm.
+  - **Clearance: about 8 mm** (14.2 − 6). Only the USB-C carries a plug in service (power);
+    the micro-HDMI ports are unused (D11) and only matter on the bench.
+  - **Check at first fit** with the power plug actually used.
 
 ## 3. The outline
 
@@ -128,8 +176,13 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 - **Spark gaps SG1 (CAM_IN_P) and SG2 (CAM_IN_N).** Each is two copper points 0.20 mm apart,
   mask open, no paste. Pad 1 faces J11 and pad 2 is GND.
   - Route each pad 1 straight to its J11 pin: a short stub, no via.
-  - Route each pad 2 straight up to a GND via, at least 2.5 mm from J11's pads. The rule
-    `camera_spark_gap` relaxes the barrier only inside the two footprints.
+  - SG1 sits left of J11 pin 1 and SG2 right of pin 2, with D11 (the differential clamp)
+    between the pins. Each pad 2 (GND) points outward, away from J11 and D11. Route it
+    outward to a GND via, at least 2.5 mm from every camera pad.
+  - The rule `camera_spark_gap` relaxes the barrier only between two items of the *same* gap
+    footprint (fix round 1). Its first form (`A.memberOfFootprint('SG*') ||
+    B.memberOfFootprint('SG*')`) relaxed every pair with one end in a gap, and so hid D11
+    1.72 mm from SG1's GND tip.
   - They are board-only footprints: no symbol, no BOM line, no position-file line
     (`wl-touchtrain:SparkGap_0.2mm`, generated by `gen_touchtrain_footprints.py`).
   - **Why a footprint and not a net-tie construct:** a net tie joins two nets in copper, and

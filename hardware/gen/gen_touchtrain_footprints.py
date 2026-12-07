@@ -15,12 +15,20 @@ THREE FOOTPRINTS
    inner one under it, ... J the outer row along the bottom; column 1 is the left edge, 10
    the right. Its top edge reads, left to right, VBUS A3, 3V3 B4, 3V3_EN A4, ADC_VREF B5,
    RUN A5, SWCLK B6, USB_DP A6, SWDIO B7, USB_DM A7, BOOTSEL A8; its bottom edge GP18 J3,
-   GP19 I3 ... GP31 I9; its right edge GP32 I10 ... GP46 B10 (part-selection s2, s14.1).
+   GP19 I3 ... GP31 I9; its right edge GP32 I10 ... GP45 B10, and GP46 is A9 on the top edge
+   (part-selection s2, s14.1; the symbol's pin numbers).
    So pad <row><col> sits at ((col - 5.5) x 2.54, (row - 4.5) x 2.54) about the module
    centre, rows A..J counted 0..9, +y down: the KiCad top view of the module mounted
-   component side up. The drawing gives no pad or drill size. 1.7 mm pads on 1.0 mm drills
-   are the 2.54 mm pin-header land (KiCad's PinHeader_1x01_P2.54mm_Vertical) [call]: the
-   module fits on headers or flush. A1 is the square pad.
+   component side up. The drawing gives no pad or drill size.
+   MOUNTING (ruling R57). The drawing's second view shows the module's underside carrying an
+   IC and passives, so it cannot sit on the carrier. It stands on four Samtec HTSW
+   dual-row headers, which are the ring: HTSW-110-07-G-D on rows A-B and on rows I-J,
+   HTSW-106-07-G-D on columns 1-2 and on columns 9-10 over rows C-H (64 pins). Samtec's
+   TSW/HTSW catalog (F-226, sha256 3a5770b1...71bc): 0.025" (0.64 mm) square posts,
+   insulator 2.54 mm, lead style -07 a 5.84 mm mating post and a 2.54 mm tail, and a
+   recommended PCB hole of 1.02 +- 0.03 mm. So the drill is 1.02 mm; the 1.7 mm pad
+   (KiCad's PinHeader_1x01_P2.54mm_Vertical land) leaves a 0.34 mm ring. The tails enter
+   the carrier; the module sits on the insulators, 2.54 mm up. A1 is the square pad.
 
 2. TI_DLE0004A_VSON-4_2.5x3.2mm -- the CDC6CE008192ADLER's DLE package, from SNAS843D
    p.55-56 (DLE0004A, 4225945/C 08/2025). Body 2.4-2.6 x 3.1-3.3 mm (package outline).
@@ -56,7 +64,7 @@ LIB = "wl-touchtrain"
 PGA_ROWS = "ABCDEFGHIJ"          # Pimoroni's row letters, top to bottom (I is used)
 PGA_PITCH = 2.54
 PGA_BODY = 25.40
-PGA_PAD, PGA_DRILL = 1.7, 1.0
+PGA_PAD, PGA_DRILL = 1.7, 1.02   # Samtec F-226: hole 1.02 +- 0.03 mm (ruling R57)
 
 DLE_PADS = {"1": (-0.8, -1.05), "2": (-0.8, 1.05), "3": (0.8, 1.05), "4": (0.8, -1.05)}
 DLE_PAD_W, DLE_PAD_H = 0.6, 0.7
@@ -134,7 +142,8 @@ def build_pga2350() -> str:
     return assemble(
         "PGA2350",
         "Pimoroni PGA2350 (PIM722), 25.4 x 25.4 mm, 64 pads A1..J10 on a 2.54 mm grid, two deep. "
-        "Pimoroni mechanical diagram (2024) and pinout diagram; pads 1.7/1.0 mm [call]",
+        "Pimoroni mechanical diagram (2024) and pinout diagram; on 4 Samtec HTSW headers (R57), "
+        "pads 1.7 mm, drill 1.02 mm (Samtec F-226 recommended hole)",
         "PGA2350 RP2350B Pimoroni pin grid array", "through_hole", els)
 
 

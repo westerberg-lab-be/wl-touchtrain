@@ -24,7 +24,8 @@ a look at the outputs, never for an order. It writes into `hardware/carrier/fab/
 - the PCBWay BOM again, and the DRC report.
 
 PCBWay's order (lab standard, ruling R53): 5 boards, 1 of them assembled. Partial turnkey,
-because the PGA2350 module (PIM722) is supplied by the lab. See procurement-check.md.
+because the PGA2350 module (PIM722) is supplied by the lab, pre-pinned on its four Samtec
+HTSW headers (ruling R57). See procurement-check.md.
 """
 from __future__ import annotations
 
@@ -52,7 +53,9 @@ PCBWAY_COLUMNS = ["Line#", "Qty", "Designator", "MPN", "Manufacturer", "Descript
                   "Type"]
 GERBER_LAYERS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Mask,B.Mask,F.Silkscreen,B.Silkscreen,"
                  "F.Paste,B.Paste,Edge.Cuts")
-CONSIGNED = {"PIM722": "SUPPLIED BY THE LAB (consigned): Pimoroni PGA2350 module"}
+CONSIGNED = {"PIM722": "SUPPLIED BY THE LAB (consigned), PRE-PINNED on 2 x HTSW-110-07-G-D + "
+                       "2 x HTSW-106-07-G-D (ruling R57): insert the pinned module's 2.54 mm "
+                       "tails into U1 and solder them (THT)"}
 
 
 def run(*args: str) -> None:

@@ -296,3 +296,24 @@ def test_pga2350_footprint_is_the_generated_pad_ring_and_every_pin_has_a_pad(u):
     assert numbers <= set(pads), sorted(numbers - set(pads))
     sheet, _ = g.build()
     assert sheet.sch.footprints[u] == "wl-touchtrain:PGA2350"
+
+
+def test_pga2350_holes_take_the_header_pins_it_is_mounted_on():
+    """Ruling R57: the module has parts on its underside (Pimoroni's mechanical diagram, the
+    second view), so it cannot sit flush. It is mounted on Samtec HTSW-110-07-G-D x 2 and
+    HTSW-106-07-G-D x 2 (0.025" = 0.64 mm square posts, 2.54 mm insulator; DigiKey Active
+    2026-12-07). Samtec's TSW/HTSW catalog (F-226) recommends a 1.02 +- 0.03 mm hole. The
+    four headers' positions are the ring: rows A-B and I-J whole (2 x 10 each), columns 1-2
+    and 9-10 over rows C-H (2 x 6 each)."""
+    import re
+    fp = (REPO / "hardware" / "lib" / "wl-touchtrain.pretty" / "PGA2350.kicad_mod").read_text()
+    drills = {float(d) for d in re.findall(r"\(drill ([\d.]+)\)", fp)}
+    assert drills == {1.02}
+    assert "flush" not in fp.lower()
+    rows = "ABCDEFGHIJ"
+    pads = set(re.findall(r'\(pad "([A-J]\d+)"', fp))
+    strips = ({f"{r}{c}" for r in "AB" for c in range(1, 11)}
+              | {f"{r}{c}" for r in "IJ" for c in range(1, 11)}
+              | {f"{r}{c}" for r in rows[2:8] for c in (1, 2)}
+              | {f"{r}{c}" for r in rows[2:8] for c in (9, 10)})
+    assert pads == strips and len(strips) == 2 * 20 + 2 * 12

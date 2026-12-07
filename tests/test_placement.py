@@ -285,7 +285,13 @@ def test_the_camera_barrier_and_its_spark_gap_exception_are_drc_rules():
     assert re.search(r'\(rule "camera_barrier"\s*\(constraint clearance \(min 2.5mm\)\)', rules)
     # the exception comes later, so it outranks the barrier (KiCad: later rules win)
     assert rules.index('"camera_barrier"') < rules.index('"camera_spark_gap"')
-    assert "memberOfFootprint('SG*')" in rules
+    # Fix round 1: the relaxed clearance applies only across one gap -- both items in the
+    # same spark gap -- never between a spark gap and anything else (an `||` here relaxed
+    # the barrier for every pair with one end in an SG footprint).
+    cond = re.search(r'\(rule "camera_spark_gap".*?\(condition "([^"]+)"\)', rules, re.S).group(1)
+    assert "||" not in cond.replace(") || (", ")|(")
+    assert cond == ("(A.memberOfFootprint('SG1') && B.memberOfFootprint('SG1')) || "
+                    "(A.memberOfFootprint('SG2') && B.memberOfFootprint('SG2'))")
 
 
 # --- 3: the ADS131M02's MISO path (K11, R31) -----------------------------------------------

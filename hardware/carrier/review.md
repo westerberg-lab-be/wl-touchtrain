@@ -61,7 +61,7 @@ is R41.
 | RC-DET | R40/C10 "RC filter at 723 kHz" | **Explained (false grouping).** R40 is the comparator's 10 kΩ hysteresis input and C10 is the TIA's Cf. They share only the PD_TIA node and do not form a filter. The pd_comp SPICE tests cover the real dynamics. |
 | RC-DET | RV1/C12 at 159 Hz | **Explained.** This is the intended 100 nF on the comparator threshold (`design.pd_vth_cap_nf`). |
 | RC-DET | R56/C19 at 15.9 kHz | **Explained.** This is the ADS131M02 antialias filter (SBAS853A Fig. 9-1, 1 kΩ / 10 nF). The analyzer takes one 1 kΩ. The differential corner, with 2 × 1 kΩ, is 7.96 kHz. |
-| RC-DET | R57, R58 with C23, C24, C25 at 159 Hz and 1.59 kHz | **Explained.** This is the ADS1220 input filter (CDIF 1 µF, CCM 100 nF, 2 × 1 kΩ). The analyzer pairs the parts singly. The differential corner is 1/(2π · 2 kΩ · (1 µF + 50 nF)) = 76 Hz, as the scales docstring states. |
+| RC-DET | R57, R58 with C23, C24, C25 at 159 Hz and 1.59 kHz | **Explained.** This is the ADS1220 input filter (CDIF 1 µF, CCM 100 nF, 2 × 1 kΩ). The analyzer pairs the parts singly. The differential corner is 1/(2π · 2 kΩ · (1 µF + 50 nF)) = 76 Hz, as the scales docstring states. **Since ruling R56 (Task 13 fix round 1)** CDIF is two 0.47 µF C0G in parallel (C23, C24; CCM is C25, C26) and the corner is 1/(2π · 2 kΩ · 0.99 µF) = 80 Hz. |
 | VD-DET | R17/R18 (33 Ω / 10 kΩ), R31/R32 (100 Ω / 47 kΩ), R55/R54 | **Explained.** These are not dividers. Each is a series resistor followed by a pull-down, or a filter resistor behind the ch1 divider. SPICE: ratio 0.997 and 0.998. |
 | VD-DET | R21/R22, R37/R38, R53/R54 | **Explained.** These are the intended dividers: VBUS_SENSE at 0.591 (R34), PD_BIAS at 0.388 V, and ch1 at 0.211 (≈ 1/4.74 unloaded; 4.98 with the ADC's input in parallel, scales docstring). |
 | VD-004 | R22 (68k) package over-designed (0.4 mW in 0603) | **Explained.** All the 0603s are one size by choice. No action. |
@@ -208,9 +208,11 @@ the root schematic. They assert:
     probing off at the knees".
   - `dtparam=i2c_arm` and `i2c_vc` must stay off: those buses are on GPIO2/3 and GPIO0/1,
     which carry code bits.
-  - No pull-up on GPIO16 (STROBE): against the 10 kΩ pull-down, RP1's 37 kΩ minimum pull-up
+  - `gpio=16=ip,pd` in `config.txt` (ruling R54), and no pull-up on GPIO16 (STROBE): against the 10 kΩ pull-down, RP1's 37 kΩ minimum pull-up
     puts STROBE at 0.70 V, against VIL 0.8 V (Raspberry Pi documentation, "GPIO on
-    Raspberry Pi", RP1 voltage specifications).
+    Raspberry Pi", RP1 voltage specifications). wl-sync sets no pad bias (its
+    `wl_sync/rp1/backend.py:1343`, libgpiod AS_IS), so config.txt sets it; bring-up checks
+    `pinctrl get 16`.
   - The settings, with their sources, are `firmware/README.md` "Recorder Pi configuration".
     Bench row 15 checks them: a logic analyser on header pins 27 and 28 across a warm
     `reboot`, with the MCU holding word 0x0003. Pass: no I²C activity.
@@ -270,9 +272,9 @@ board has no tracks, vias or zones, so several rules cannot run yet. **Re-run af
 | GP-001 (info) | No return-path data | **Routing.** It needs tracks. Re-run after routing. |
 | VS-001 (warning) | No stitching vias | **Routing.** Stitching at ≤ 10 mm along the edges and around the connectors. Re-run after routing. |
 | DC-001 (error) | Decoupling cap 8 mm from U11 | **False positive.** U11 is the TLP291 optocoupler. It has no supply pin: its pins are the LED's anode and cathode and the transistor's emitter and collector (`tlp291.pins`). C14 is U12's bypass. |
-| DC-002 (error) | No capacitor within 10 mm of U1 | **Explained, with an open item.** U1 is the Pimoroni PGA2350 module, which carries its own 3.3 V regulator and the RP2350's decoupling (review VM-001; Pimoroni's schematic). Its VBUS pad (A3) takes +5V straight from the Pi's header pins 2 and 4. This pass did not read the module's input capacitance off Pimoroni's schematic: the text extract does not give it. **Open (controller):** whether to add a 10 µF on +5V at A3. That is a schematic change and was not made at Task 13. |
+| DC-002 (error) | No capacitor within 10 mm of U1 | **Closed (fix round 1): no capacitor added.** U1 is the Pimoroni PGA2350 module, which carries its own 3.3 V regulator and the RP2350's decoupling (review VM-001). Its VBUS pad (A3) takes +5V from the Pi's header pins 2 and 4. Pimoroni's schematic (PGA2350 (PIM722), sheet 2/2, "LDO", generated 29/08/2024) puts C3 = 2.2 µF from VBUS to GND at U1 = AP7366EA-33SN-7's VIN, and Diodes' AP7366EA datasheet (DS43719 Rev. 1-2, Pin Descriptions, IN) asks: "Bypass to ground through at least 1µF MLCC capacitor". The module meets its own regulator's requirement on the module; the analyser cannot see inside it. |
 | IO-001 (error) | J12 (mass BNC): no filtering | **False positive for ESD.** D13 (CDSOD323-T08LC) sits at J12's centre pin (`test_every_esd_part_and_bat54s_is_within_10_mm_of_its_connector_pin`). No ferrite is fitted, by design: ch1 is a precision analogue input behind 100 Ω + 82.5k/22.1k + the 1k/10 nF antialiasing filter. |
-| IO-001 (error) | J13 (load cell): no filtering | **Explained** (EP-AUD above). The signals sit behind 1 kΩ + 100 nF C0G to GND and 1 µF C0G across, a 76 Hz filter. The cable stays inside the kiosk enclosure. Layout: J13's GND pins 2 and 5 go straight to In1 (floorplan.md §5). |
+| IO-001 (error) | J13 (load cell): no filtering | **Explained** (EP-AUD above). The signals sit behind 1 kΩ + 100 nF C0G to GND and 0.94 µF C0G across (two 0.47 µF, R56), an 80 Hz filter. The cable stays inside the kiosk enclosure. Layout: J13's GND pins 2 and 5 go straight to In1 (floorplan.md §5). |
 | IO-001 (info) | J1, J3, J4 | **Explained.** J1 is board-to-board onto the Pi. J3 is SWD, a bench connector that is empty in service. J4 is 12 V power, with PTC, series Schottky and 10 µF only (§3). |
 | IO-002 (info) | J5 (light) has no GND pin | **Explained.** The light's return is its common +12V on pin 1: the three FETs sink R, A and G. No signal returns through GND. |
 | EE-001 (info) | Cavity resonances 741 MHz and up | **Noted** for the lab. Nothing on the board runs near them (the fastest clock is 8.192 MHz; edges on the code bus are softened by 33 Ω). |
