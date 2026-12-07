@@ -18,6 +18,30 @@ That item is this repository. Three questions arrive with it:
 - **The host's roles.** The class is `kiosk`, added 2026-11-20; roles `host` and `sync` are
   expected and are this repo's to confirm.
 
+## Status
+
+Built and tested in simulation only. The frame codec, the policy oracle and the C core are
+held to each other under `pytest`; the firmware builds for the RP2350, and its platform C and
+code strobe are tested on the host and in a simulator; the bench client is tested against a
+fake bridge. The carrier board is designed and placed in KiCad; it is not routed or ordered.
+**Nothing has been measured**: no board exists, and the firmware has not run on an RP2350.
+
+## What's here
+
+| Document | What it is |
+|---|---|
+| [`docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md`](docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md) | The design spec |
+| [`docs/superpowers/plans/`](docs/superpowers/plans/) | The plans: the phase-0 spike, then the carrier and bridge |
+| [`docs/wl-xcon-interface-note.md`](docs/wl-xcon-interface-note.md) | The USB bridge protocol, for wl-xcon |
+| [`docs/wl-juicer-counterpart-note.md`](docs/wl-juicer-counterpart-note.md) | The dose and witness BNCs, for wl-juicer |
+| [`firmware/README.md`](firmware/README.md) | The bridge firmware: build, flash, host tests, bench counters |
+| [`wl_touchtrain/bench.py`](wl_touchtrain/bench.py) | The bench client (`python -m wl_touchtrain.bench`) |
+| [`docs/bench-day.md`](docs/bench-day.md) | The bench day: what to measure on the first board |
+| [`hardware/carrier/bringup.md`](hardware/carrier/bringup.md) | The first power-up of a carrier |
+| [`hardware/carrier/floorplan.md`](hardware/carrier/floorplan.md) | The carrier's placement, routing rules and after-routing steps |
+| [`hardware/carrier/procurement-check.md`](hardware/carrier/procurement-check.md) | The order, and the blockers to clear before it |
+| [`wl.yaml`](wl.yaml) | This package's manifest for wl-orchestrator, with its current status |
+
 ## License
 
 Apache-2.0 — see `LICENSE`. Copyright 2026 Jacob A. Westerberg.
