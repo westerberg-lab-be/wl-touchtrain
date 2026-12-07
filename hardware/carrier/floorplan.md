@@ -308,6 +308,21 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
    skips itself once the board has tracks, because a routed board is no longer the
    generator's. Every other placement test reads the routed file just as well. Do not run
    the generator on a routed board: it refuses unless `--force` is given.
+5. **Re-check the spark gaps on the routed board** (rulings R50, R59). The stub-route test,
+   `test_the_spark_gaps_route_as_floorplan_prescribes_without_a_barrier_violation`, adds trial
+   stubs to the placed board and counts DRC errors and `track_dangling` among them; it does
+   not count `via_dangling` (a deferred Task 13 minor). On the routed board, where the real
+   stubs, the GND vias and the GND pour now exist, run the DRC of step 1 and check SG1's and
+   SG2's line and GND stubs: no error, no `track_dangling`, and **no `via_dangling`** on either
+   GND via, so each via really lands in the pour. A via the pour does not reach leaves that
+   gap's GND point floating, and the gap fires nowhere.
+6. **Decide the VBUS_HOST strike question** (a deferred Task 12 minor; ruling R46 and
+   `review.md` UC-002). VBUS_HOST has no clamp at J2: R46 clamped USB_DP and USB_DM only,
+   and UC-002 explains VBUS as feeding only the 47 kΩ / 68 kΩ divider into VBUS_SENSE, an
+   FT pad, so a strike "meets 47 kΩ before the pad". The deferred question is whether 47 kΩ
+   alone is enough against a strike on VBUS. Now that the routing is final, look at
+   VBUS_HOST's path from J2 to the 47 kΩ and its distance to other nets, and either record
+   the answer in `review.md` (UC-002) or add a clamp before the order.
 
 ## 7. Stackup (ASSUMED)
 
