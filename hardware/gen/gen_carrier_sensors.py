@@ -22,8 +22,8 @@ photodiode has its own cable (R44); the lick module keeps the M12. Nothing excee
     header [call], pin n to XLR pin n. Pins (design.pd_pins [call]): 1 GND (the drain:
     the shield is bonded to carrier GND here and left open at the front module), 2 PD_K
     (cathode), 3 PD_BIAS (anode). The receptacle's optional pin-1-to-shell link is not
-    fitted. The cable at the front module (an XLR male cable plug) is not cited: no plug
-    datasheet was opened (part-selection s16.4).
+    fitted. The cable's plug into that receptacle is a Neutrik NC3MXX, its shell not linked
+    to pin 1 (procurement-check.md s4; review.md K7; part-selection s16.4).
   - FM_5V (R41): +5V -> Bourns MF-MSMF014 PTC (1812) -> FM_5V. The front module draws about
     40 mA (design.fm_5v_load_ma: the emitter's 20 mA, adafruit_breakbeam.emitter_ma_5v, plus
     the receiver, ASSUMED 20 mA; the photodiode draws nothing from +5V). It holds 0.12 A at

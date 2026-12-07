@@ -1217,8 +1217,8 @@ already fitted at the 12 V input) → `FM_5V` → J pin 3.
   [call], pin n to XLR pin n (`design.pd_pins`): **1 GND (the drain), 2 `PD_K`, 3 `PD_BIAS`**.
   The shield is bonded to carrier GND there and nowhere else: the front-module end leaves the
   drain open, and the receptacle's optional pin-1-to-shell link is not fitted. The mating XLR
-  male cable plug was **not cited** (no plug datasheet was opened); any XLR-3 plug to
-  IEC 61076-2-103 mates, and the front module's end is the front module's design.
+  male cable plug is a **Neutrik NC3MXX**, its shell not linked to pin 1 (`procurement-check.md`
+  §4; review K7). The cable's front-module end is the front module's design.
 - **The M12** (J, `design.front_module_pins`) now carries `FM_5V` on 3, `LICK_RAW` on 5 and GND
   on 7 and 8. Pins 1, 2, 4 and 6 are spare and unconnected. Netlist tests check both connectors
   carry exactly these nets, and that `PD_K` and `PD_BIAS` reach no other connector
