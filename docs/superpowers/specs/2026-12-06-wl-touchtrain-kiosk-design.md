@@ -133,13 +133,29 @@ That second requirement is what drives the spout design (§9).
   commanded, the reservoir at start and end, and a verdict.
 - **A dead kiosk alerts nobody.** "Only a light at the cage can report that" (same spec §5).
 - **Water is water *received*.** A commanded figure must never reach a water entry, and a
-  group's reservoir drop is no single animal's. Under current rulings, a group kiosk files no
-  automatic per-animal water. Whether a camera-witnessed dose counts as received is a PI
-  question for wl-works' queued brainstorm ("ONE KIOSK SESSION, SEVERAL ANIMALS",
-  `docs/superpowers/brainstorm-queue.md`). That brainstorm wants a measurement of how often a
-  delivered dose is not drunk. **This kiosk is built to produce that measurement** (§9).
-- **Not settled:** wl-works' lean for multi-animal sessions is one ELN session per
-  (kiosk session, animal). It is explicitly not a ruling.
+  group's reservoir drop is no single animal's.
+- **Settled 2026-12-07: one kiosk session, several animals.** wl-works' design of that name
+  (`wl-works/docs/superpowers/specs/2026-12-07-one-kiosk-session-several-animals-design.md`,
+  on wl-works' branch `brainstorm-kiosk` at `0b4e6060`, not pushed when read; approved by the
+  PI as written) answers the brainstorm this section used to call open:
+  - **The record.** One ELN session per (kiosk session, animal, lab day), siblings found by the
+    kiosk session (its §3, approach A, chosen; its R1, relayed from wl-xcon).
+  - **The water.** A dose counts as received by the animal the camera sees drink it
+    (`seen_drinking`); if no confirmed animal is seen drinking it, it is credited to the animal
+    that earned it (`credited_to_earner`). Both reach wl.works as received, marked (its R2), and
+    both count toward the daily water: the PI chose that over the recommendation (its answer 2).
+  - **The reservoir** is reconciled per kiosk session per lab day, never per animal (its R5). A
+    verdict that disagrees, or is missing, is shown beside each animal's water, not held (its
+    answer 3).
+  - **Filing** is as the animal drinks, at most one change per (animal session, mark) every
+    15 minutes (its answer 4).
+  - **Who judges.** Face recognition, the per-dose drinking judgement and the reservoir
+    reconciliation are wl-touchtrain's and wl-xcon's (its §2 non-goals, citing our §9.2); wl.works
+    consumes one mark per figure through wl-xcon's listing. Its §9, "What is asked of wl-xcon and wl-touchtrain",
+    is sent to `xcon`, and every ask in it concerns that listing's fields.
+  - **Our reading, not theirs:** the measurement this kiosk is built to make, how often a
+    delivered dose is not drunk (§9), now bounds how often a `credited_to_earner` dose is
+    water the animal never received.
 
 ### 3.4 The multi-animal session is not designed here
 
