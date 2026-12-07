@@ -1,0 +1,719 @@
+# Design rulings, R1–R72
+
+Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
+made while the carrier and the bridge were built (plan
+`docs/superpowers/plans/2026-12-06-carrier-and-bridge.md`, 2026-12-06 to 2026-12-07), and were
+first written in that work's progress ledger, which is not committed. This file is their
+committed record. *(Written 2026-12-07, at counterpart note r2; R71 and R72 added the same day.)*
+
+Each entry gives what was decided, why, what it costs if it is wrong, and what superseded it.
+The wording follows the ledger. Where the ledger gives no reason or no cost, the entry says
+**(no reason recorded)** or **(no cost recorded)**; where the reason is the review finding the
+ruling answers, it says so. Later facts that change a ruling are under **Since**.
+
+"Controller" is the session that ran the plan and made these rulings; "the user" is the PI.
+Rulings named R-L*n* or F-R*n* are wl-juicer's, and are recorded in wl-juicer's own spec, not here.
+
+Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17, Fix A) ·
+[Task 4](#task-4-part-selection) (R18–R27) · [Tasks 5–7](#tasks-57-c-core-pio-firmware)
+(R28–R33) · [Tasks 9–12](#tasks-912-the-schematic) (R34–R52) ·
+[Tasks 13–14](#tasks-1314-placement-order-bench) (R53–R61) ·
+[Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
+[Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
+[Other decisions](#other-recorded-decisions).
+
+---
+
+## Tasks 1–3: protocol, policy and the interface note
+
+### R1 — `LightPattern` is a wire enum in the codec
+- **Decided:** `LightPattern` is defined in `wl_touchtrain/bridge/protocol.py` in Task 1 (a
+  wire enum: `OFF=0, GREEN_SLOW=1, AMBER_IDLE=2, RED_FAST=3`); Task 3's `light.py` imports it.
+- **Why:** Task 1's roundtrip test needs it before Task 3 exists.
+- **Cost if wrong:** a trivial move.
+- **Superseded by:** —
+
+### R2 — The scale stream is defined independent of rate
+- **Decided:** Task 2's interface note defines the scale stream independent of rate and holds a
+  per-`board_rev` table (gain, reference, divider, sample rate) whose values are marked "set by
+  part selection"; Task 4 fills the row.
+- **Why:** Task 2 precedes Task 4, and wl-xcon needs the note now.
+- **Cost if wrong:** one note edit.
+- **Superseded by:** — (Task 4 filled the row: R18.)
+
+### R3 — Task 7 before Task 6
+- **Decided:** execute Task 7 before Task 6.
+- **Why:** Task 6 consumes Task 7's PIO program.
+- **Cost if wrong:** nothing.
+- **Superseded by:** —
+
+### R4 — `requires: wl-sync`, and the remote
+- **Decided:** Task 1 uses `requires: wl-sync` (the registry slug; wl-sync announced a rename
+  is pending) and sets `remote:` to `https://github.com/westerberg-lab-be/wl-touchtrain.git`.
+- **Why:** the registry slug is `wl-sync` today, and `git remote -v` and the registry agree on
+  the remote.
+- **Cost if wrong:** if the rename lands first, the slug changes in one line.
+- **Superseded by:** —
+
+### R5 — `Outputs.strobe` is the hand-off tick
+- **Decided:** in Task 3, `Outputs.strobe` is True exactly on the tick a word is handed to the
+  PIO (`code_word is not None`). At most one word per tick, so handed words are ≥ 1 tick
+  (100 µs) apart; the test's "≥ 10" is read in µs. Sub-µs strobe timing is Task 7's.
+- **Why:** one word per 100 µs tick already exceeds the 10 µs PIO period.
+- **Cost if wrong:** a field rename.
+- **Superseded by:** —
+
+### R6 — Agents do not execute [human] steps
+- **Decided:** the [human] steps (Task 13 routing and ordering, Task 14's bench run) are not
+  executed by agents; agent portions are done and the human steps are listed as pending.
+- **Why:** the plan says who executes what.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+### R7 — The kiosk profile comes from wl-sync's `board-profiles` branch
+- **Decided:** wl-sync's `board-profiles` branch (approved by the PI 2026-12-06) gives the kiosk
+  profile; until it is merged, Task 14 verifies the lick and scale lines by scope, as the plan says.
+- **Why:** (no reason recorded)
+- **Cost if wrong:** (no cost recorded)
+- **Since:** the kiosk profile merged on wl-sync's origin/main (72da929 → 1519c0c):
+  `wl-sync record --board kiosk`.
+
+### R8 — The codec exposes the received seq
+- **Decided:** add `decode_frame(frame) -> tuple[int, Msg] | DecodeError` (seq, msg), keeping
+  `decode` as `decode_frame` minus the seq. Task 3's `Inputs.rx` becomes `tuple[int, Msg] | None`,
+  so the tick can Ack or Nack the host frame's own seq.
+- **Why:** the MCU must answer with the seq it received (interface note §3).
+- **Cost if wrong:** a signature change.
+- **Superseded by:** —
+
+### R9 — After heartbeat loss, re-arming needs close then open
+- **Decided:** after heartbeat loss the session stays open but disarmed; re-arming requires
+  `Session(open=False)` then `Session(open=True)` (a second open while open is `Nack(BAD_ARG)`).
+- **Why:** it keeps sample indices from silently restarting and makes re-arm an explicit act.
+- **Cost if wrong:** a note edit if wl-xcon prefers otherwise.
+- **Since:** R15(c) lets the host do the close and open automatically; Fix A and R17 define when
+  the loss latches; R62 adds a close on every newly opened port.
+
+### R10 — Which frames get an answer
+- **Decided:** frames failing COBS, length or CRC get no answer; frames passing CRC then failing
+  get a Nack with the frame's seq (`BAD_VERSION`; `K_RANGE` for a Dose's k; `BAD_ARG`
+  otherwise). `DecodeError` gains `seq` and `type`, set only when the CRC passed.
+- **Why:** a reasoned Nack beats a timeout in wl-xcon's logs, at near-zero cost.
+- **Cost if wrong:** one paragraph and a small codec revert.
+- **Superseded by:** —
+
+### R11 — The interface note's smaller rules bind Task 3
+- **Decided:** HelloAck answers Hello (no Ack); Code is accepted regardless of session; closing a
+  closed session is Acked; the dose enable rises only on the first Heartbeat after the open's
+  Ack; the 15-pulse queue counts the pulse in progress; `QUEUE_FULL` queues none of that Dose;
+  the ADC stops at close and each open restarts the sample index at 0.
+- **Why:** (no reason recorded beyond the note being binding)
+- **Cost if wrong:** (no cost recorded)
+- **Since:** R32 defines how indices pair with `scale_drdy` edges.
+
+### R12 — wl-xcon holds at most 15 unwitnessed doses
+- **Decided:** wl-xcon keeps acknowledged-but-unwitnessed doses ≤ 15; accepted.
+- **Why:** the bridge emits ~16 doses/s, wl-juicer runs ≤ 4/s and its queue saturates at 15;
+  consistent with the spec's §8.1 one-at-a-time rule.
+- **Cost if wrong:** (no cost recorded)
+- **Since:** at R39's commit (32fb5a3) the ledger corrected the attribution: the 15 cap is
+  wl-xcon's (interface note §4), while `DOSE_QUEUE` = 15 is the bridge's own queue.
+
+### R13 — `WITNESS_FAULT_US` is 1.45 s
+- **Decided:** `WITNESS_FAULT_US = 1_450_000`, not 1_000_000.
+- **Why:** wl-juicer §2.2.1 bounds its largest legal T_fault (+50 ms) at 1450 ms, covering
+  4 revolutions at the 300 ms fallback; 1.0 s would show `RED_FAST` on a healthy 4-revolution dose.
+- **Cost if wrong:** the light reports a dead pump ≤ 0.45 s later.
+- **Superseded by:** —
+
+### R14 — Open but disarmed shows red
+- **Decided:** the light rule gains a row: session open but disarmed (heartbeat lost, not yet
+  re-armed by close and open) → `RED_FAST`.
+- **Why:** green while every Dose is `NOT_ARMED` misleads staff (Task 2 review minor 10, promoted).
+- **Cost if wrong:** one table row.
+- **Superseded by:** —
+
+### R15 — wl-xcon's fit check: three additions to the note
+- **Decided:** the next note revision adds: (a) §3, 20 ms is the bridge's guarantee; the host's
+  fault threshold is a wl-xcon setting, unmeasured until a host round-trip script measures it;
+  (b) the bridge carries dose counts only; µL per dose and revolutions per dose come from
+  wl-juicer's calibration in the session snapshot (wl-juicer §9, §2.2.1), never from the note;
+  (c) §4/§5, the host may re-arm automatically (close then open, logged); no human required.
+  Then tell wl-xcon the commit.
+- **Why:** wl-xcon's fit check of the note (2026-12-06).
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+### R16 — Task 3's concerns accepted
+- **Decided:** `light_for` gains keyword-only `armed=` and `hb_lost=`; an open session awaiting
+  its first heartbeat shows `AMBER_IDLE`; `Outputs.scale_index` is added (Task 5's C struct
+  mirrors it); a pulse HIGH at heartbeat loss or close is cut; a heartbeat exactly 1 s late is
+  lost; an open gets 1 s for its first heartbeat; an MCU reset counts as a fall (the first pulse
+  after power-up waits 50 ms).
+- **Why:** on the cut pulse, the note wins over the plan's Review Focus 1 wording; otherwise (no
+  reason recorded).
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** **R24** for the cut pulse: a started pulse is never cut by policy.
+
+### Fix A — Heartbeat loss latches (Task 3 review)
+- **Decided** (controller's ruling on Task 3's review, round 0): once any heartbeat has been
+  seen, an open session's heartbeat loss latches `hb_lost`; the `opened_us` grace applies only
+  before the first heartbeat since reset. Pinned with a vector.
+- **Why:** the review's Important finding: an open session whose host went > 1 s silent (light
+  red) still armed on a later heartbeat with no close and open, which interface note §4 forbids.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** — (R17 states its two edges.)
+
+### R17 — Two edges of the heartbeat latch
+- **Decided:** (a) the host must resume heartbeats before a close and open re-arms (a reopen
+  during silence is lost on the next tick); the note §4 says so. (b) Before any heartbeat since
+  reset, an open keeps the 1 s first-heartbeat grace even though the light is red.
+- **Why:** (a) correct as the review read it; (b) no contact has been lost, and arming still needs
+  a heartbeat after the open.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+---
+
+## Task 4: part selection
+
+### R18 — Two ADCs
+- **Decided:** ch0 (load cell) is an ADS1220, ratiometric, gain 128, 20 SPS, its latest
+  conversion held between updates; ch1 (mass module) is an ADS131M02, gain 1, 250 SPS, through a
+  ÷4.98 divider measured per board. `index` and `scale_drdy` stay on the ADS131M02, which starts
+  only after the ADS1220's first conversion. The MCU gains `LC_CS_N` and `LC_DRDY`.
+- **Why:** the ADS131M02 alone fails ch0 (1.77σ for 50 mg).
+- **Cost if wrong:** a second SPI device.
+- **Superseded by:** —
+
+### R19 — The dose buffer's enable is active high, pulled down
+- **Decided:** the dose buffer is a 74AHCT1G126 with active-high OE pulled down: net
+  `DOSE_OE_N` becomes `DOSE_OE` everywhere.
+- **Why:** default-off is preserved (pull-down = disabled).
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+### R20 — wl-juicer's input coupler, and the dose current band
+- **Decided:** wl-juicer's dose-input opto is "TLP2361-class" (wl-juicer spec §4.1), not TLP291.
+  Task 10's 0.9–1.2 mA band is replaced by "≥ 1.5 × wl-juicer's guaranteed input threshold at
+  VCC 4.5 V and guaranteed VOH, ≤ the opto's absolute max; ≈ 1.03 mA nominal at 5.0 V"; the
+  threshold was asked of wl-juicer.
+- **Amended** when wl-juicer answered: its dose input and witness are both TLP291(Y,E), so there
+  is no IFHL; switching rests on CTR (≈ 6 % needed at our 0.84 mA worst case then).
+- **Why:** (no reason recorded on the ruling's line). The Task 4 review, round 0, item 3
+  (ledger line 87), had found that wl-juicer §4.1 was misquoted as TLP291: "the spec says
+  TLP2361-class; TLP291 is the generator's part".
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** R25 (0.68 mA floor), then **R37** (the requirement is wl-juicer §12's
+  ≤ 0.5 mA, against the bounded 0.613 mA); wl-juicer's final parts are rank GB (R35).
+
+### R21 — The witness pull-up floor is derived, not "never below 2.2 kΩ"
+- **Decided:** "never below 2.2 kΩ" is unsourced (wl-juicer §2.3 says the value is the recorder
+  side's); the floor is computed from wl-juicer's witness opto worst-case CTR in Task 10.
+- **Amended:** from wl-juicer's answer (witness LED ≈ 8.1 mA, sink ≈ 4 mA at 25 °C on rank Y),
+  Task 10 derives the floor with temperature and LED-ageing derating and checks VCE(sat) + the
+  100 Ω drop < VIL.
+- **Why:** the 2.2 kΩ figure had no source.
+- **Cost if wrong:** (no cost recorded)
+- **Since:** R36 and R38; wl-juicer's own floor is now 10 kΩ nominal ±1 % (its R-L71), which binds.
+
+### R22 — The camera input takes any line output
+- **Decided:** the camera exposure front end accepts any camera line output (opto LED, series R
+  sized for 3.3–24 V, reverse-protected); a camera with a suitable output is chosen in the host plan.
+- **Why:** the Basler ace 2 Basic has no opto output.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** **R26** (isolated, driven from the camera side).
+
+### R23 — The drip catch reads step differences
+- **Decided:** the drip catch reads per-dose step differences over short windows, not absolute
+  mass; the spec §9.3 says so at the final refresh; the ch1 divider ratio is measured per board
+  at bring-up.
+- **Why:** drift (cell 24 mg/°C, ADS1220 offset 16–61 mg/°C) exceeds noise.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+### R24 — A started dose pulse is never cut by policy
+- **Decided:** on heartbeat loss or close the queue clears and the enable drops only after the
+  pulse in progress completes its 10 ms HIGH. Only a hardware or watchdog reset can cut a pulse
+  (the pull-down), and the note says such a pulse is ambiguous and the witness decides.
+- **Why:** every edge must be unambiguous at wl-juicer's slow phototransistor input; holding HIGH
+  after a loss delivers nothing extra (the edge already counted).
+- **Cost if wrong:** a policy change and a vector regeneration; protocol stays v1 (wire and
+  host-visible counts unchanged).
+- **Superseded by:** — (it supersedes R16's cut pulse.)
+
+### R25 — The dose LED-current floor is 0.68 mA
+- **Decided:** 0.68 mA, from VOH 3.8 V at −8 mA (SCLS380L §5.5, the guaranteed row covering the
+  load); CTR needed ≈ 7.4 % at 0.05 mA collector.
+- **Why:** the review's Important finding: the 0.84 mA floor used the 4.4 V row at −50 µA, which
+  does not cover the load.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** **R37**: 0.68 mA is the nominal-VF figure; the bounded worst case is 0.613 mA.
+
+### R26 — The camera input is isolated and driven from the camera side
+- **Decided:** the connector carries the LED's anode and cathode; the series R and reverse diode
+  sized for 3.3–24 V camera outputs (or a constant-current input) sit on the camera side; the
+  carrier side is the phototransistor only.
+- **Why:** the review's Important finding: the camera opto did not isolate, and above ~8.3 V the
+  LED is reverse-biased.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** — (it supersedes R22.)
+
+### R27 — `armed` means "accepting Doses"
+- **Decided:** `State.armed` means accepting Doses (policy armed), not the `DOSE_OE` line; for
+  ≤ 10 ms after a loss or close, `armed` is false while `DOSE_OE` is up finishing the pulse.
+- **Why:** follows from R24. (no further reason recorded)
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+---
+
+## Tasks 5–7: C core, PIO, firmware
+
+### R28 — A local output-side PIO simulator
+- **Decided:** vendor wl-sync's piosim (74fe837) unchanged for the capture side; add
+  `tests/piosim_out.py` (output-side interpreter, same `Unmodelled` discipline, encodings pinned to
+  the RP2350 datasheet table); assemble with adafruit_pioasm; commit `code_out.pio.hex` for Task 6
+  to cross-check against pico-sdk's pioasm.
+- **Why:** wl-sync's piosim is capture-only (it raises `Unmodelled` on delay and side-set; no PULL
+  or OUT), so "vendored unchanged" cannot simulate `code_out.pio`.
+- **Cost if wrong:** one small test module.
+- **Superseded by:** —
+
+### R29 — "Ack after the strobe falls" holds by construction
+- **Decided:** the oracle hands ≤ 1 word per 100 µs tick, the PIO completes a word ≤ 5 µs after
+  the put, and the Ack goes out on the next tick. Task 6 uses a non-blocking put, only from the
+  tick, after checking the TX FIFO is empty; a non-empty FIFO is a fault. No PIO IRQ.
+- **Why:** the timing above.
+- **Cost if wrong:** nothing, if the one-word-per-tick invariant holds (pinned by R5 and the vectors).
+- **Superseded by:** —
+
+### R30 — STROBE is pulled down
+- **Decided:** the carrier adds a 10 kΩ pull-down on STROBE (Pi side of the 33 Ω).
+- **Why:** a floating or resetting MCU must not strobe a bogus code into the record.
+- **Cost if wrong:** one resistor.
+- **Superseded by:** —
+
+### R31 — The ADS131M02's SPI clock keeps margin
+- **Decided:** not its 25 MHz maximum; the fastest RP2350-reachable rate leaving ≥ 30 % of the
+  datasheet setup/hold margin (12.5 MHz if it qualifies, else 9.375 MHz). Applied: 9.375 MHz.
+- **Why:** 25 MHz leaves 0 ns setup margin, and the frame rate at 250 SPS needs < 1 MHz.
+- **Cost if wrong:** nothing.
+- **Superseded by:** —
+
+### R32 — `scale_drdy` edges pair with indices from the record alone
+- **Decided:** (a) index 0 of a session is the first edge of that session's ch1 run, never an edge
+  of the previous run; (b) ch1 stops as close to the closing tick as the platform allows, without
+  policy in `target/`; (c) remaining stray edges are bounded and lie outside the indexed span, and
+  the note states the offline pairing rule. Reconfiguration races must not put wrong-rate edges on
+  the recorder line.
+- **Why:** the review's Important finding: a stray `ADC_DRDY` edge at close reached the recorder
+  unindexed, and a close and open within one pass shifted the indices.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+### R33 — `ADC_SYNC_RST_N` is pulled down
+- **Decided:** a 10 kΩ pull-down on the carrier (not merely no pull-up); and tell wl-xcon to log
+  each `Session(open)` send instant (CLOCK_MONOTONIC) for the note §7 pairing rule.
+- **Why:** a resetting or unflashed MCU then holds the ADS131M02 in reset, so nothing free-runs at
+  4 kSPS onto `scale_drdy`.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+---
+
+## Tasks 9–12: the schematic
+
+### R34 — VBUS sense gates the D+ pull-up
+- **Decided:** `VBUS_HOST` → divider (≤ 3.3 V at 5.25 V, ≥ VIH at 4.4 V, high impedance) → MCU
+  GPIO25; firmware gates the D+ pull-up on it.
+- **Why:** a self-powered USB device with no VBUS sense back-drives an unpowered host through its
+  D+ pull-up (USB 2.0 §7.1.5.1), and TinyUSB forces VBUS detect.
+- **Cost if wrong:** two resistors and one pin.
+- **Superseded by:** —
+
+### R35 — Task 10 models wl-juicer's final BNC topology from its message
+- **Decided:** Task 10 models wl-juicer's final topology (rank GB, shell returns, TVS, 5 ms LOW)
+  as wl-juicer-c1 described it on 2026-12-06; values cited to the message are marked "pending
+  wl-juicer commit" and re-checked before the final review.
+- **Why:** wl-juicer's committed generator (b59ee19) still showed (Y,E).
+- **Cost if wrong:** SPICE and note numbers rerun.
+- **Superseded by:** **R36** (Step 9f committed at efd5a27).
+
+### R36 — wl-juicer's floor ≥ 4.7 kΩ; Step 9f is committed
+- **Decided:** the witness pull-up floor is ≥ 4.7 kΩ (wl-juicer R-L64 at efd5a27; VCE(sat) at
+  66 °C); our 10 kΩ is unaffected. Step 9f is committed at efd5a27 (local, unpushed), so the
+  "pending" items can cite it.
+- **Why:** wl-juicer's commit.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** wl-juicer's R-L65 and **R-L71**: the floor is 10 kΩ nominal with ±1 %
+  allowed (a7c1132; counterpart note r2, B8 closed).
+
+### R37 — The dose requirement is wl-juicer's ≤ 0.5 mA row
+- **Decided:** the dose-drive requirement is wl-juicer §12 "switches at ≤ 0.5 mA"; our test
+  asserts the datasheet-bounded worst case (TLP291 VF max, 1 % resistors, the 74AHCT VOH row at
+  its VCC, the +5V minimum cited or stated as an assumption with a bench row) > 0.5 mA with its
+  margin; 0.68 mA is relabelled the nominal-VF figure everywhere. Tell wl-juicer to correct §4.1.
+- **Why:** R25's 0.68 mA was derived with nominal VF, and wl-juicer quoted it as our guarantee.
+- **Cost if wrong:** wl-juicer's CTR need ~8 % instead of 7.4 %, still far under GB's 30 %.
+- **Superseded by:** — (Result: 0.613 mA bounded, 23 % over 0.5 mA. wl-juicer's §4.1 now quotes it.)
+
+### R38 — The witness floor, ageing and the released HIGH
+- **Decided:** (a) the fitted pull-up must clear max(our derived floor, wl-juicer's 4.7 kΩ);
+  (b) the design ageing case is × 0.25, with × 0.5 reported beside it; tests at 4.7 kΩ are
+  informational about wl-juicer's floor; (c) the released HIGH must hold at 66 °C with the
+  leakages at temperature (TLP291 ICEO, Nexperia BAT54 from its own datasheet).
+- **Why:** a missed witness edge hides a dose; (b) there was no primary source for × 0.5.
+- **Cost if wrong:** one more SPICE corner.
+- **Since:** (a) wl-juicer's floor is now 10 kΩ nominal ±1 % (R-L71), not 4.7 kΩ, and binds,
+  not ours (8.24 kΩ); the rule max(ours, theirs) stands. (b) Toshiba's AKX00788 gives a generic Dt = 0.5 over ten years, so × 0.25 is our own
+  extra conservatism (counterpart note r2).
+
+### R39 — The released HIGH is designed on scaled guaranteed rows
+- **Decided:** the released-HIGH design case uses the guaranteed leakage rows scaled to 66 °C
+  along the vendors' own reference curves (Toshiba p.6, Nexperia Fig 2 × 1.25); the unscaled
+  85 °C stack with the × 0.25 ageing is reported, not designed to. A per-board commissioning row
+  measures the witness LOW and released HIGH at our pin.
+- **Why:** that stack combines two worst cases that have no source at this temperature, and a
+  lost released HIGH is not silent: unwitnessed doses hit the R12 cap and stop dosing, and the
+  recorder log shows Acks without witnesses.
+- **Cost if wrong:** commissioning finds a board whose released HIGH is under VT+; the fallback
+  is a receiver with a lower guaranteed VIH (e.g. a non-Schmitt LVC, VIH 2.0 V) at Task 13.
+- **Since:** counterpart note r2 takes the budget at R34's +1 % end (43.5 µA, not 44 µA), and
+  wl-juicer promises ≤ 43 µA at 66 °C, measured on every board (its R-L71). **R71** makes R34
+  0.1 % (budget 44.00 µA) and moves the decision to wl-juicer's per-board figures, before or at
+  bring-up. **R72**: no verified fallback receiver exists yet (the SN74LVC1G34 R71 named is
+  unusable on this line; the SN74AUP1G17 is the candidate to evaluate).
+
+### R40 — The photodiode must be immune to the lick edge (carrier-side means)
+- **Decided:** prove immunity in SPICE with the core-to-core capacitance of a cited M12 cable at
+  the longest run, plus a bench row (100 lick toggles, patch dark and white, 0 `PD_COMP` edges);
+  carrier-side means only (pin assignment, larger Cf within budget, a slew limit on LICK); if none
+  works, report and stop.
+- **Why:** a false `PD_COMP` edge corrupts the display-timing record silently.
+- **Cost if wrong:** a front-module PCB.
+- **Superseded by:** **R44**, in its allowed means only (the photodiode leaves the shared cable).
+  The immunity requirement and the 100-toggle bench row stand.
+
+### R41 — The front-module +5V is fused
+- **Decided:** a resettable fuse (MF-MSMF family) on the front module's +5V, sized to its own
+  load, cited; hold ≥ 2× load, trip ≤ the M12's 2 A.
+- **Why:** a cable short on a moving cart must not collapse the Pi's 5 V mid-session.
+- **Cost if wrong:** one part.
+- **Superseded by:** —
+
+### R42 — ch1's fault claim states the range actually protected
+- **Decided:** rewrite ch1's fault claim to the range actually protected (SBAS853A §6.1, §8.3.1,
+  with ÷4.98 and the 100 Ω), name the intended source (wl-juicer's mass module, ±5 V), declare
+  sustained faults beyond it out of scope, and put a bidirectional TVS on the panel BNC (or show
+  the divider alone suffices).
+- **Why:** the review's Important finding: the claimed fault range was false, and ESD on the panel
+  BNC was unaddressed.
+- **Cost if wrong:** one part.
+- **Superseded by:** —
+
+### R43 — The photodiode's fixed delay is accepted; cable ≤ 2 m
+- **Decided:** the photodiode adds a fixed 0.51–0.77 ms delay, measured at commissioning and
+  corrected offline; the front-module cable run is ≤ 2 m.
+- **Why:** the spec gives no numeric photodiode budget and the delay is constant per kiosk; 3 m
+  leaves 18 mV.
+- **Cost if wrong:** a longer cable needs a shorter one, or the front-module TIA.
+- **Superseded by:** **R44** (the delay and the 2 m limit lapse unless re-derived).
+
+### R44 — The photodiode gets its own shielded cable
+- **Decided** (supersedes R40's allowed means and R43): `PD_K`/`PD_BIAS` get their own
+  individually shielded cable and panel connector (shield to carrier GND at the carrier end);
+  LICK and FM_5V stay on the M12. Cf returns to the smallest value stable with the datasheet's
+  Ro 150 Ω and the cable's capacitance, with a phase-margin check; a lick-coupling case stays.
+- **Why:** R40's carrier-side means trade coupling immunity against TIA stability and leave mV
+  margins; removing the aggressor from the cable removes the trade.
+- **Cost if wrong:** one panel connector and one cable.
+- **Superseded by:** —
+
+### R45 — Cf = 22 pF; the 8-pole M12 stays
+- **Decided:** Cf 22 pF accepted; the 8-pole M12 is kept with spare pins.
+- **Why:** R44's "smallest stable" meant smallest meeting both PM ≥ 45° and the lick-coupling
+  margin (6.8 pF leaves 34 mV); the M12 is a stock part with room for later sensors.
+- **Cost if wrong:** none material.
+- **Superseded by:** —
+
+### R46 — ESD on every panel conductor, in the schematic
+- **Decided:** every conductor that leaves the carrier on a panel connector, and USB D+/D−, get
+  ESD protection in the schematic before layout, each part cited and sized so the SPICE claims
+  still hold (re-run).
+- **Why:** panel connectors on a cart in an animal room will see discharges, and layout cannot
+  fix a missing part.
+- **Cost if wrong:** ~6 parts.
+- **Since:** R51 changes LICK_RAW's part.
+
+### R47 — The recorder's HAT EEPROM probe and I²C stay off
+- **Decided:** no circuit change. The recorder runs `force_eeprom_read=0` with a bootloader
+  ≥ 2025-08-20, keeps `dtparam=i2c_arm`/`i2c_vc` off, and enables no pull-up on GPIO16. A bench
+  row checks header pins 27/28 across a warm reboot with the MCU holding 0x0003.
+- **Why:** RP1 driving I²C low against the MCU's push-pull through 33 Ω is 15–30 mA per line,
+  outside both documents.
+- **Cost if wrong:** a firmware rule returning data lines to 0 after each strobe (deferred; needs
+  wl-xsync's strobe contract).
+- **Since:** R54 adds the GPIO16 pull-down; under R65 the recorder is a CM5, whose datasheet
+  §2.6.2 also requires `force_eeprom_read=0`.
+
+### R48 — `carrier.net` is committed normalised
+- **Decided:** no date, the source path relative to the repository; the tool line is kept and the
+  freshness test compares it deliberately.
+- **Why:** the repository must not carry a local absolute path.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+### R49 — 1 kΩ before the OPA376's IN−
+- **Decided:** 1 kΩ 0603 in series between the J9/ESD321 node and OPA376 IN− (Rf/Cf on the IN− side).
+- **Why:** without it the residual strike current into IN− is ~0.6–1.5 A against a 10 mA absolute
+  maximum; with it, ~2.8–5 mA, and the phase margin improves.
+- **Cost if wrong:** one resistor; rerun the photodiode SPICE tests.
+- **Superseded by:** —
+
+### R50 — A spark gap for the floating camera input
+- **Decided:** a PCB spark gap from `CAM_IN_N` and `CAM_IN_P` to carrier GND (~0.2 mm, 1–2 kV) at
+  layout; until then `review.md` records it as a Task 13 requirement.
+- **Why:** 8 kV common-mode across ~1–4 pF leaves ~7.8 kV on a 6 kV VTR barrier with an undefined
+  breakdown point, landing on U12 and the Pi GPIO.
+- **Cost if wrong:** a layout feature.
+- **Superseded by:** — (R59 gives the footprint its necks.)
+
+### R51 — LICK_RAW's clamp is the T08LC
+- **Decided:** LICK_RAW's clamp is the 8 V-standoff bidirectional T08LC, as on FM_5V, not the
+  ESD321; check that the lick front end tolerates 5 V and rerun the affected tests.
+- **Why:** LICK_RAW shares the M12 with FM_5V, and a pin-3/pin-5 short would hold the ESD321
+  (VBRF 4.5 V min) in breakdown at up to ~0.7 W through the polyfuse.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+### R52 — LICK_RAW's series resistor is 1 kΩ
+- **Decided:** 100 Ω → 1 kΩ before the BAT54S.
+- **Why:** an FM_5V↔LICK_RAW short then back-feeds ≤ ~1.4 mA into +3V3 (the AP2112K cannot sink,
+  and no +3V3 minimum load is cited); the lick edge is unaffected (1 kΩ × pF). As built: ≤ 2.2 mA,
+  edge 28 ns.
+- **Cost if wrong:** a value change.
+- **Superseded by:** —
+
+---
+
+## Tasks 13–14: placement, order, bench
+
+### R53 — PCBWay, 5 boards, 1 assembled (the user's standing rule)
+- **Decided:** fab is PCBWay, 5 boards with 1 assembled. Task 13 uses the BOM tooling then
+  PCBWay's, not JLCPCB's; the BOM carries MPNs for PCBWay assembly; the order itself stays [human].
+- **Why:** the user's standing rule for PCB fab orders ("use PCBWay and order 5 boards with 1
+  assembled, the current lab standard") overrides the plan's "JLCPCB … 5 boards, assembled".
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+### R54 — The recorder pulls GPIO16 down
+- **Decided:** the kiosk recorder's `config.txt` adds `gpio=16=ip,pd`, with a bring-up check
+  `pinctrl get 16`; cite wl-sync `deploy/README.md:551` for the HAT probe. It goes in
+  `firmware/README.md`'s recorder block.
+- **Why:** wl-sync sets no pad bias on GPIO 0–16 (`backend.py:1343`, AS_IS; PIO, PADS_BANK0
+  untouched).
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+### R55 — The carrier may cover the MIPI connectors; NVMe under the Pi
+- **Decided:** the carrier covering the Pi 5's MIPI connectors is accepted; the kiosk recorder's
+  storage is an NVMe SSD on a bottom-mounted M.2 base under the Pi, an off-board order item, with
+  the stack-up in `floorplan.md`.
+- **Why:** wl-sync uses no MIPI on any board, and its design puts the record on NVMe.
+- **Cost if wrong:** the stack height and standoffs change.
+- **Superseded by:** **R65** (CM5 on the CM5 IO Board, NVMe in its M.2 slot; PIM699 off the order).
+
+### R56 — C23 is two 0.47 µF C0G in parallel
+- **Decided:** C23 = two Murata GRM31C5C1E474JE01L (0.47 µF C0G 25 V 1206) in parallel, 0.94 µF;
+  keep 2 × 1 kΩ; corner ≈ 80 Hz; CDIF/CCM 9.4 accepted. Reject 0.47 µF + 2 kΩ.
+- **Why:** the "no 1 µF C0G" blocker was false; the 0.47 µF part is in stock; SBAS501D §9.2.1.2
+  asks for filter resistors "below 1kΩ".
+- **Cost if wrong:** one extra 1206.
+- **Superseded by:** —
+
+### R57 — The PGA2350 stands on 64 header pins
+- **Decided:** the PGA2350 mounts on 64 × 2.54 mm male header pins soldered to the module and the
+  carrier; the pins are in the order file and PCBWay's assembly notes state the method; B5's drill
+  is tied to the pin's datasheet; the "flush" claim is removed; the stack height includes the
+  module's underside parts.
+- **Why:** the review's Important finding: the module has parts on its underside, so it cannot
+  sit flush, and the pins were in no BOM.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** —
+
+### R58 — J3 is Samtec HTSW
+- **Decided:** J3 changes to Samtec HTSW-103-07-G-S.
+- **Why:** TSW-103-07-G-S is "Lead Wave Only", and PCBWay assembles lead-free.
+- **Cost if wrong:** none.
+- **Superseded by:** —
+
+### R59 — The spark gap carries its own necks
+- **Decided:** the spark-gap footprint carries its own copper necks (≥ 2.5 mm from the opposite
+  pad, inside the footprint) so outside tracks attach beyond the barrier; the DRU relaxes only
+  within one gap; a test adds trial stub tracks to a scratch board and expects 0 DRC errors.
+- **Why:** the camera_spark_gap rule was too narrow: any track to a gap pad violated the 2.5 mm
+  barrier against the other pad (trial stubs: 0.825 mm).
+- **Cost if wrong:** a footprint change.
+- **Superseded by:** —
+
+### R60 — Storage, provisional (for the user)
+- **Decided (provisional):** keep the PIM699 NVMe base rigidly fixed under the Pi with its flex,
+  boot from NVMe, no SD in the boot or log path; the alternative is a secured USB SSD. The user
+  decides before ordering.
+- **Why:** wl-sync's design keeps SD out of the boot and log paths and has no header-mounted
+  storage HAT; the flex is a failure mode its rig designed out with CM5 + IO Board, which does not
+  transfer to a Pi 5; USB SSD against a retained flex on a Pi 5 cart was not settled.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** **R65** (the user's decision).
+
+### R61 — Task 14 fix round scope
+- **Decided:** fix all five Important findings and minors 6–10 in round 1; minor 11 marks the
+  pyserial citation "[unverified here]" rather than installing pyserial.
+- **Why:** (no reason recorded)
+- **Cost if wrong:** none.
+- **Superseded by:** —
+
+---
+
+## Final review
+
+### R62 — Restart recovery (interface note r4)
+- **Decided:** interface note r4 (no change to the wire bytes, same commit discipline): the host
+  sends `Session(open=False)` after HelloAck, before its first open, on a newly opened port; the
+  note states that a reopened port can find the bridge armed with a previous process's pulses
+  running. Announce r4's sha, not r3's, to wl-xcon once.
+- **Why:** the final review's Important finding: a reopened port found the session open, so
+  `Session(open)` Nacked `BAD_ARG` and the host faulted; a restart within 1 s inherited an armed
+  session and queue.
+- **Cost if wrong:** one more pin update for wl-xcon.
+- **Superseded by:** —
+
+### R63 — Track wl-juicer's raised floor as blocker B8
+- **Decided:** a procurement blocker B8 and a `wl.yaml` next line for wl-juicer's R-L65 (floor
+  ≥ 10 kΩ, then on its local step9h only); no part change until it is on `wl-juicer-build`.
+- **Why:** our R34 (10 kΩ 1 %) can be 9.9 kΩ, under that floor read literally.
+- **Cost if wrong:** none now.
+- **Superseded by:** **closed** at counterpart note r2: wl-juicer's R-L71 (Step 9i, a7c1132, local
+  and not yet pushed) sets the floor at 10 kΩ nominal with ±1 % allowed, which R34 meets.
+
+### R64 — Final review minors
+- **Decided:** fix minors 1, 3, 4, 5 and 6 in the fix wave; defer minor 2 (a refused code word is
+  invisible to the host) to protocol v2, recorded in the note's v2 list and known gaps.
+- **Why:** (no reason recorded)
+- **Cost if wrong:** the host learns of a refusal only from the recorder.
+- **Superseded by:** —
+
+---
+
+## The CM5 change
+
+### R65 — The recorder is a CM5 on the CM5 IO Board (the user's decision)
+- **Decided:** the recorder is a CM5 (with eMMC, or Lite with NVMe boot as wl-sync's rig) on the
+  official CM5 IO Board, the NVMe in its onboard M.2; the carrier keeps its J1 and hole geometry.
+  Before routing: relocate or replace the H5 BNC-row support so it needs no IO Board hole, and add
+  an IO Board keep-out on the carrier's top extension (including IO H7 against J12). The recorder
+  config adds the J6 jumpers open, `camera_auto_detect=0`, `display_auto_detect=0` and a CR2032.
+  PIM699 and its SSD leave the order. Work on branch `kiosk-cm5`.
+- **Why:** the user's decision, after asking "can it use the CM5 with the expansion board which
+  includes an m.2 slot?". The research behind it: the IO Board's J8 and HAT holes match the
+  carrier's J1 and holes, with the same pinout; its M.2 slot removes the PCIe flex; NVMe boot is
+  proven on wl-sync's rig.
+- **Cost if wrong:** (no cost recorded)
+- **Superseded by:** — (it supersedes R55 and R60.)
+- **With it, the user's second decision:** the CM5 uses the **passive CM5 Cooler**, with a bench
+  heat-soak check.
+
+### R66 — A compression support at the BNC row's right end
+- **Decided:** reserve a part-free, copper-free spot of Ø ≥ 5 mm (with an NPTH) at the BNC row's
+  right end, where the IO Board below is also clear, for a compression-only nylon support bearing
+  on the IO Board; bring-up step 2.7 gets a number (≤ 0.2 mm corner deflection under a hand mating
+  push).
+- **Why:** the review's Important finding: the BNC row's right end was a true cantilever (J8
+  ~18.6 mm outside the support line), and the fallback was unbuildable.
+- **Cost if wrong:** nudging R36/D5 before routing.
+- **Since:** R69 and R70 add shims.
+
+### R67 — H5 is nylon; J12 clears it
+- **Decided:** the H5 standoff is nylon (an order line), and J12 moves so its GND pad (not its
+  drill) clears a 5.5 mm hex plus washer by ≥ 1.5 mm; the test measures from the pad radius.
+- **Why:** the review found J12's GND pad 0.87 mm from a 5 mm hex at H5 (the test had measured
+  from the drill).
+- **Cost if wrong:** a small move before routing.
+- **Superseded by:** —
+
+### R68 — H5 is clamped by the floor standoff's stud
+- **Decided:** at IO H7 the floor standoff is an M2.5 male-female nylon whose male thread passes up
+  through IO H7 into H5's female-female nylon standoff, clamping the IO Board between them, with
+  no screw head.
+- **Why:** the re-review found H5's screw from below collides with the back box's floor standoff
+  at IO H7.
+- **Cost if wrong:** one standoff type in the order.
+- **Superseded by:** — (R70 fixes the top screw's length.)
+
+### R69 — Shims for the support
+- **Decided:** add nylon M2.5 shim washers (≈ 0.25 and 0.5 mm, cited) for the R66 support;
+  bring-up 2.7 shims until a 0.05 mm feeler just fails to pass, with no preload lifting the
+  carrier off its HAT standoffs, then the ≤ 0.2 mm deflection test.
+- **Why:** the support may not touch (16.0 mm against ~16.1 mm), with no remedy.
+- **Cost if wrong:** a few washers.
+- **Superseded by:** **R70** for the fine step (no ~0.25 mm nylon washer was found; the 0.51 mm
+  MFW020A stays as the coarse step).
+
+### R70 — A polyimide fine shim; a 5 mm top screw
+- **Decided:** the R66 support's fine shim is cited polyimide film or tape cut to a ring (Ø 2.7 mm
+  hole, ≤ 6 mm outside), stacked to fit; MFW020A stays as the coarse step. H5's top screw becomes
+  M2.5 × 5 mm nylon, so stud and screw cannot meet in a 16 mm female-female body whatever its
+  thread depth.
+- **Why:** the re-review found R69 weak (a 0.51 mm shim overshoots a ~0.1 mm gap) and R68's
+  thread depth unread.
+- **Cost if wrong:** a roll of film and a screw length.
+- **Superseded by:** —
+
+---
+
+## Counterpart note r2 review
+
+### R71 — R34 becomes 0.1 %; 43 µA is a hard ceiling; the fallback receiver is named
+- **Decided** (by the controller, on the counterpart note r2 review): R34, the witness pull-up,
+  becomes 10 kΩ 0.1 % (a cited, orderable 0603 part: YAGEO RT0603BRB0710KL), so its +0.1 % end
+  is 10.01 kΩ and its −0.1 % end, 9.99 kΩ, still meets wl-juicer's R-L71 floor. The margin under
+  wl-juicer's 43 µA promise (about 0.95 µA, about 9.5 mV) is stated in r2 and part-selection
+  §15.4, with why it is tight: VT+ 2.74 V is the 4.5 V row's bound, and the hot case rests on
+  wl-juicer's per-board measurement because bench row 11 runs at lab ambient. r2 asks wl-juicer
+  for each board's raw supply and J5 readings and its meter's model and resolution (1 mV or
+  better). A footprint-compatible receiver with a lower guaranteed V_IH is named as a BOM-only
+  fallback (SN74LVC1G34, checked against its datasheet), with its no-hysteresis trade-off
+  recorded. The decision point is "on wl-juicer's per-board figures, before or at bring-up".
+- **Why:** the r2 review's Important finding: at the 1 % part's 10.1 kΩ the promise cleared
+  VT+ by 5 mV, a margin stated without its context. A 0.1 % part doubles the headroom (the
+  ledger: "to ~0.94 µA (~9 mV)"; 0.95 µA and 9.5 mV as computed in §15.4).
+- **Cost if wrong:** a 0.1 % resistor.
+- **Superseded by:** **R72**, in its fallback item only (the SN74LVC1G34 is withdrawn). The
+  0.1 % R34, the stated margin, the raw-readings ask and the decision point stand.
+
+### R72 — No verified fallback receiver yet; the SN74AUP1G17 is the candidate
+- **Decided** (by the controller, on the fix-round-1 re-review): the docs say **no verified
+  fallback receiver exists yet**. The SN74LVC1G34 is unusable on this line: SCES519O's 10 ns/V
+  input edge limit against U9's release of about 150 µs (our reading of TLP291 p.7); its budget
+  figures are dropped. The SN74LVC1G14 (SCES218AA) gives no guaranteed gain at 3.3 V (VT+ max
+  1.87 V at 3 V, 2.74 V at 4.5 V, the 1G17's shape) and inverts. The candidate to evaluate is
+  the SN74AUP1G17 (SCES579J): non-inverting Schmitt, the same DBV pinout, VT+ 1.88–2.29 V at
+  VCC 3 V, VCC max 3.6 V. What SCES579J says is filled in (II ≤ 0.5 µA; ±4 mA at 3 V); its VT+
+  at 3.3 V (no row), its input-edge requirement and its drive into `WITNESS`'s loads are open.
+  The decision point stays: on wl-juicer's per-board figures, before or at bring-up.
+- **Why:** the re-review found that fix round 1's own finding (the 10 ns/V limit) disqualifies
+  the LVC1G34, yet the documents still presented it as the named fallback with a budget.
+- **Cost if wrong:** none now (no part is fitted or ordered on this ruling).
+- **Superseded by:** —
+
+---
+
+## Other recorded decisions
+
+### Task 2: an unknown `board_rev` runs
+- **Decided** (controller's ruling on Task 2's review, round 0, item 4; unnumbered in the ledger):
+  an unknown `board_rev` runs; the host logs the raw codes and does not convert them.
+- **Why:** the review found the note contradicted itself (refuse versus run). (no further reason
+  recorded)
+- **Cost if wrong:** (no cost recorded)

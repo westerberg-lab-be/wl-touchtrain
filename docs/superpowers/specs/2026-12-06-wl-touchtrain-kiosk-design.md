@@ -297,7 +297,7 @@ GPIO0–16, which on a Pi 5 header includes its I²C, SPI and UART pins:
 ```
  inside cage │ adapter plate (stainless, stays with cage)
              │┌──────── front module (stainless, ≤12 V) ────────┐   ┌──── back box (outside reach) ────┐
-  animal ──▶ ││ funnel, aperture ≤ screen    camera ▣ (window)   │   │ UM890 host  │ Pi 5 + carrier     │
+  animal ──▶ ││ funnel, aperture ≤ screen    camera ▣ (window)   │   │ UM890 host  │ CM5 IO + carrier   │
              ││  ~28 cm eye→screen      ┌────────────┐           │   │ PSUs        │ (recorder + MCU)   │
              ││ PEEK spout ═╗ IR lick ⟂ │ Beetronics │           │──▶│ wl-juicer   │ BNC/status panel   │
              ││ drip tray ▼ ║           │ 19TS7M     │           │   │ mass module (2 bottles)          │
@@ -345,6 +345,10 @@ placement → routing → DRC → procurement check → bring-up.
 
 It runs `wl-xsync record`, **unforked**, with its session endpoint. Pi 5 rather than CM5 is a
 [call]: it is one prototype, and a CM5 carrier is a later step if a fleet follows.
+
+**Ruling R65 (2026-12-07) supersedes the platform above:** the recorder is a CM5 (`CM5004000`)
+on the official CM5 IO Board, its NVMe SSD in the IO Board's M.2 socket, as wl-sync's rig box;
+the carrier stays a HAT+ on the IO Board's 40-pin header (`hardware/carrier/floorplan.md` §2).
 
 ### 6.2 Kiosk GPIO map
 
@@ -448,6 +452,7 @@ design, §14]
 ### 6.6 Power
 
 The carrier takes 5 V from the Pi header, or a separate 5 V input sized for the Pi 5 (builder).
+(R65: the header is the CM5 IO Board's, whose 5 V is its USB-C input.)
 It also powers the wl-juicer status isolator's host side if that cable lands on the carrier.
 
 ---
@@ -658,7 +663,7 @@ its DIO "Hardware" form (which owns the USB port and logs send times), and Appen
 | To | What | Kind |
 |---|---|---|
 | wl-xsync | Per-board `GPIO_MAP` with `lick` (24) and `scale_drdy` (25) on a kiosk board (§6.2) | ask |
-| wl-xsync | Confirm `wl-xsync record` + session endpoint on a Pi 5 with the kiosk map, and bench-day flood under kiosk load | ask |
+| wl-xsync | Confirm `wl-xsync record` + session endpoint on a Pi 5 (R65: a CM5 on the CM5 IO Board) with the kiosk map, and bench-day flood under kiosk load | ask |
 | wl-xcon | Touch input device (evdev, kernel stamps; `RESPONSE_TOUCH` code); identity input device + "identified" trial-start guard, accepting both *camera* and *staff-asserted* identity (D17); the bridge as a DIO Hardware form that owns the port and logs send times (§6.5); juicer status reader on the host; `runs_on` gains `kiosk/host`; Python 3.12 on Fedora 44 | ask |
 | wl-xcon | **Interface note**: bridge protocol, kiosk GPIO map, identity-sample format, scale stream, clock-map method | owed by this repo |
 | wl-xcon (lead) | The multi-animal session/welfare design (D6) | PI + `xcon` |
@@ -725,7 +730,7 @@ failing.
 |---|---|
 | Beetronics 19TS7M | 569 |
 | Minisforum UM890 Pro | ~995 |
-| Raspberry Pi 5 8 GB, NVMe, cooler, PSU | ~180 |
+| Recorder (R65): CM5 4 GB Lite, CM5 IO Board, NVMe, CR2032, CM5 Cooler, PSU | **unpriced** (the ~180 here was R55's Pi 5 figure, kept in the total until it is re-priced) |
 | Carrier board: fab and assembly (5 pcs), parts | ~250 |
 | Machine-vision camera, lens, I/O cable | ~600 |
 | IR lick pair, drip-catch load cell, photodiode | ~70 |

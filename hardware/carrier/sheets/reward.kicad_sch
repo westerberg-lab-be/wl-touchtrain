@@ -2419,7 +2419,7 @@
 			(at 103.63199999999999 172.72 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Value" "10k"
+		(property "Value" "10k 0.1%"
 			(at 103.63199999999999 175.26 0)
 			(effects (font (size 1.27 1.27)))
 		)
@@ -2431,7 +2431,7 @@
 			(at 101.6 172.72 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "MPN" "RC0603FR-0710KL"
+		(property "MPN" "RT0603BRB0710KL"
 			(at 101.6 172.72 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -2439,7 +2439,7 @@
 			(at 101.6 172.72 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "BOM Comments" "0603, 1 %"
+		(property "BOM Comments" "0603 thin film, 0.1 %, 10 ppm/K: the witness pull-up (ruling R71). Do not substitute a 1 % part"
 			(at 101.6 172.72 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -3093,7 +3093,7 @@
 		(effects (font (size 1.27 1.27)))
 		(uuid "0dd08f8b-7ed0-41ce-8692-e8a6c8214406")
 	)
-	(text "Witness: 10k fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 4.7k) (R38). LOW 0.43 V at 66 C."
+	(text "Witness: 10k 0.1 % fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 10k nom. +-1 %) (R38, R-L71, R71). LOW 0.43 V at 66 C."
 		(at 228.6 60.96 0)
 		(effects (font (size 1.27 1.27)))
 		(uuid "3cb36461-22e0-4438-8e13-9b92d745e98b")

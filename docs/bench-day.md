@@ -16,7 +16,7 @@ source is right, and this file is the one to fix. The sources are:
   rationale and all, so that one file holds the procedure. The README now points here and
   maps its old row numbers to the steps below;
 - **the design rulings** each step names (R19, R24, R31, R32, R34, R37, R39, R40, R41, R44,
-  R47, R49, R54). They are recorded in `.superpowers/sdd/2026-12-06-carrier-and-bridge/progress.md`;
+  R47, R49, R54). They are recorded in [`docs/rulings.md`](rulings.md);
 - the requests for bench checks in `hardware/part-selection.md` and `hardware/carrier/review.md`,
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
@@ -35,7 +35,8 @@ source is right, and this file is the one to fix. The sources are:
   - **The host:** the PC with the carrier's USB-C cable (J2). `bench` runs here, from a
     checkout of this repository: `.venv/bin/python -m wl_touchtrain.bench ...`, written
     `bench ...` below.
-  - **The recorder Pi:** the Pi 5 under the carrier. wl-sync runs here.
+  - **The recorder:** the CM5 on the CM5 IO Board under the carrier (ruling R65; a Pi 5 until
+    R65). wl-sync runs here.
   - **The scope:** a 4-channel oscilloscope, a logic analyser and a DMM, on the carrier.
 
 **The recorder's name.** The command today is **`wl-sync record --board kiosk`**. wl-sync's
@@ -77,7 +78,7 @@ the date and the measured values. Do not edit the pass lines here to match a res
 | B. The board alone: power, USB, codes, scales, light, reset | 4-11 | no | no |
 | C. With wl-juicer: witness, dose, heartbeat loss, boot safety | 12-15 | **armed** | no |
 | D. The front module and the camera | 16-17 | no | no |
-| E. The recorder Pi's boot | 18 | no | no |
+| E. The recorder's boot, and its heat | 18, 18a | no | no |
 | F. The negative controls that rework the board | 19-21 | **disconnected** | resistors R30 and R34 lifted, then refitted |
 | G. Afterwards | 22 | — | — |
 
@@ -110,7 +111,7 @@ boot safety meanwhile.
 
   A halted core stops the tick, and then `bench` sees silence, which is a fault. So read the
   counters after a run, with `bench` stopped **[composed]**.
-- **The recorder Pi,** with wl-sync installed at origin/main `72da929` or later as
+- **The recorder,** with wl-sync installed at origin/main `72da929` or later as
   `deploy/README.md` "Installing wl-sync and its hardware backend" says (wl-sync
   `deploy/README.md:618`), and configured as in step 2.
 - **The instruments:** a 4-channel scope, a logic analyser (step 18), a DMM, a bench supply
@@ -120,32 +121,42 @@ boot safety meanwhile.
   photodiode on its shielded cable, and the face camera on J11.
 - **wl-juicer, built, calibrated and able to arm,** for Part C (above).
 
-### 2. The recorder Pi's configuration
+### 2. The recorder's configuration
 
-**Cite.** README "Recorder Pi configuration" (`firmware/README.md:200-211`), rulings R47 and
-R54.
+**Cite.** README "Recorder configuration (CM5 on the CM5 IO Board)"
+(`firmware/README.md:215-236`), rulings R47, R54 and R65.
 
-On the recorder Pi:
+Before the carrier goes on, look at the IO Board: J6 (between J8 and the BNC row) shows four
+bare pins, and BT1 holds a CR2032 (`:233`, `:235`). Then, on the recorder:
 
-    grep -E "^(force_eeprom_read|dtparam=i2c_arm|dtparam=i2c_vc|gpio=16)" /boot/firmware/config.txt
+    grep -E "^(force_eeprom_read|dtparam=i2c_arm|dtparam=i2c_vc|gpio=16|camera_auto_detect|display_auto_detect)" /boot/firmware/config.txt
     sudo rpi-eeprom-update
+    rpi-eeprom-config | grep BOOT_ORDER
+    findmnt -n -o SOURCE /
     pinctrl get 16
+
+The `findmnt` line is wl-sync's own check (wl-sync `deploy/README.md:572`); the
+`rpi-eeprom-config` line is **[composed]**.
 
 **Pass:**
 - `force_eeprom_read=0`, and no `i2c_arm` or `i2c_vc` line turning a bus on
-  (`firmware/README.md:208`, `:210`).
-- The bootloader is dated "**2025-08-20 or later**" (`:209`).
-- "`pinctrl get 16` must report `ip`, `pd` and `lo` with the MCU idle" (`:211`, R54).
+  (`firmware/README.md:229`, `:231`).
+- `camera_auto_detect=0` and `display_auto_detect=0`, and no `=1` line for either (`:234`).
+- J6 open, BT1 fitted (`:233`, `:235`).
+- The bootloader is dated "**2025-08-20 or later**" (`:230`).
+- `BOOT_ORDER=0xf2461`, and `/` is `/dev/nvme0n1p2` (`:236`).
+- "`pinctrl get 16` must report `ip`, `pd` and `lo` with the MCU idle" (`:232`, R54).
 
 **A fail** is a configuration change, not a board fault. Fix `config.txt` and reboot before
-anything else: with I²C on, a kernel driver owns two code lines (`:210`).
+anything else: with I²C on, a kernel driver owns two code lines (`:231`). A fitted J6 jumper
+is taken off with the carrier lifted.
 
 ### 3. Start the recorder, and check its map
 
 **Cite.** wl-sync `docs/boards.md:52-56` (the kiosk check) and `:82-84` (the command); wl-sync
 `deploy/README.md:679-680` (the GPIO chip).
 
-On the recorder Pi, in its own terminal, kept running for the day:
+On the recorder, in its own terminal, kept running for the day:
 
     gpiodetect
     wl-sync record --out /tmp/wl-bench/kiosk --board kiosk 2>&1 | tee /tmp/wl-bench/kiosk.err
@@ -155,7 +166,7 @@ On the recorder Pi, in its own terminal, kept running for the day:
 
 **The segment summary.** Steps 6 to 17 read the segment with wl-sync's own reader
 (`wl_sync/log.py:729`, `read_log`, used the same way at wl-sync `docs/bench-day.md:265`).
-Save this once on the recorder Pi as `/tmp/wl-bench/segsum.py` **[composed]**. It names every
+Save this once on the recorder as `/tmp/wl-bench/segsum.py` **[composed]**. It names every
 edge from the segment's own `gpio_map`:
 
     import collections, pathlib, sys
@@ -296,7 +307,7 @@ codes inside it, and checks the session's scale stream as `scale-dump` does:
 That is 240 000 codes. At one Ack per code it takes several minutes. Make it at least 10 min
 by raising `--repeat` once you know the rate **[composed]**. Meanwhile, on the host, run the
 display and face-ID load the spec names (spec:711) (below). Afterwards, run the segment
-summary, and on the recorder Pi:
+summary, and on the recorder:
 
     grep -c "full when drained" /tmp/wl-bench/kiosk.err
 
@@ -422,7 +433,7 @@ Moved from `firmware/README.md`, unchanged:
 
 **A stand-in for the armed juicer.** With wl-juicer disconnected, the witness reads HIGH,
 because the carrier's side reads an unplugged line as a fault (3.18 V,
-`docs/wl-juicer-counterpart-note.md:136`). With a session open, that turns the light red after
+`docs/wl-juicer-counterpart-note.md:234`, r2). With a session open, that turns the light red after
 1.45 s. So for this step, short J7's centre to its shell through 100 Ω or less, which is what
 an armed, idle juicer does when it sinks the line **[composed]**. Then:
 
@@ -555,7 +566,9 @@ unchanged only if step 12's polarity check passes.
 **Cite.** README row 11 (`firmware/README.md:286-292` at `1349bd3`), ruling R39; README row 8,
 first half (`:277-278`).
 
-Moved from `firmware/README.md`, unchanged:
+Moved from `firmware/README.md`, unchanged but for one phrase in row 11, re-timed by ruling
+R71 (it said "decided at plan Task 13"; the fallback is named in `hardware/part-selection.md`
+§15.4):
 
 > 8. **Inputs.** `WITNESS` reads HIGH when wl-juicer's witness line is HIGH (polarity through the
 >    buffer); `BARCODE` edges keep `recorder_ok` true.
@@ -566,7 +579,8 @@ Moved from `firmware/README.md`, unchanged:
 >     ≤ VT− min **0.89 V** (`sn74lvc1g17.vt_neg_min_v_3v`) and the released HIGH is ≥ VT+ max
 >     **2.74 V** (`sn74lvc1g17.vt_pos_max_v_4v5`). The design predicts 0.365–0.425 V and 2.99 V at
 >     66 °C (`hardware/part-selection.md` §7, §15.4). If the HIGH fails, the fallback is a receiver
->     with a lower guaranteed VIH, decided at plan Task 13. No circuit change before then.
+>     with a lower guaranteed VIH, decided on wl-juicer's per-board figures, before or at
+>     bring-up. No circuit change before then.
 
 `WITNESS_IN` is U6 pin 2. The released HIGH is held for a dose's length, so catch it on the
 scope during `bench dose 1` **[composed]**.
@@ -576,7 +590,7 @@ wl-juicer's witness line is HIGH (polarity through the buffer)". `WITNESS` is U6
 header pin 16.
 
 Send the two levels to wl-juicer: its counterpart note says each carrier is measured at
-commissioning (`docs/wl-juicer-counterpart-note.md:155`).
+commissioning (`docs/wl-juicer-counterpart-note.md:300`, r2).
 
 ### 13. Dose and witness
 
@@ -584,7 +598,7 @@ commissioning (`docs/wl-juicer-counterpart-note.md:155`).
 (`firmware/README.md:250-251` at `1349bd3`), ruling R24; README row 10 (`:280-285`), ruling
 R37.
 
-Moved from `firmware/README.md`, unchanged:
+Moved from `firmware/README.md`, unchanged but for one bracketed R65 note:
 
 > 6. **Dose.** Scope a `Dose(3)`: three 10 ms pulses ≥ 50 ms apart on `DOSE_MCU`, `DOSE_OE` up
 >    around them, and `DOSE_OE` falling with the pulse after a close mid-pulse (R24).
@@ -593,8 +607,15 @@ Moved from `firmware/README.md`, unchanged:
 >     pin while a `Dose(3)` drives wl-juicer's input, with the Pi 5 under its usual load. Pass:
 >     ≥ 4.5 V throughout, including the pulse edges. The bounded dose current (0.613 mA against
 >     wl-juicer's 0.5 mA) uses the buffer's VOH 3.8 V row, which holds only at VCC ≥ 4.5 V, and no
->     Raspberry Pi document found states a minimum for the Pi 5's +5V
+>     Raspberry Pi document found states a minimum for the Pi 5's +5V [R65: for the CM5 one does,
+>     "at least 4.75 V and remain above this level during operation", CM5 datasheet §3.1; below]
 >     (`design.dose_vcc_min_v`; `hardware/part-selection.md` §5).
+
+**R65.** The recorder is now a CM5 on the CM5 IO Board. Its header's +5V (J8 pins 2 and 4) is
+the IO Board's USB-C input, unswitched (RP-008099-DD-1's netlist: `hardware/carrier/floorplan.md`
+§2). The CM5 datasheet, §3.1, does state a floor for the module: "The 5 V rail should rise
+monotonically to at least 4.75 V and remain above this level during operation." The row's
+pass, ≥ 4.5 V at the buffer, is unchanged; read the IO Board's 5 V as well, at the same time.
 
 Scope `DOSE_MCU` (U4 pin 2), `DOSE_OE` (U4 pin 1), the dose BNC (J6), and `+5V` at the
 buffer's VCC (U4 pin 5). With the Pi under its usual load and wl-juicer armed:
@@ -623,7 +644,7 @@ pulse always completes (ruling R24)" (note §4, `:362`).
 "Unplugging the witness BNC → Fault" (plan:985). The decoder reports a `Fault` from the
 unplugging on, and after 1.45 s `bench` shows `witness_fault=1` and `light=RED_FAST`. The
 carrier's side is designed to read HIGH, unplugged, at 3.18 V
-(`docs/wl-juicer-counterpart-note.md:136`).
+(`docs/wl-juicer-counterpart-note.md:234`, r2).
 
 The negative control (no pull-up) is step 20.
 
@@ -799,7 +820,7 @@ backlight at its operating PWM duty").
 
 ---
 
-## E. The recorder Pi's boot
+## E. The recorder's boot
 
 ### 18. No I²C on the code bus at boot
 
@@ -817,6 +838,37 @@ backlight at its operating PWM duty").
 
 **Pass:** README row 15's, above: "no I²C activity on either pin from the reboot until the OS
 is up; both stay HIGH throughout."
+
+**R65: also on the CM5 IO Board.** The CM5's camera/display I²C on the IO Board is the same
+pair, GPIO0/GPIO1, "routed through J6" (Raspberry Pi documentation, Compute Module hardware),
+so a firmware camera or display probe would show here as well. Before this step, confirm
+README rows `:233` (J6 open) and `:234` (`camera_auto_detect=0`, `display_auto_detect=0`) as
+step 2 does. **A fail** with them both right is the R47 fault itself; with either wrong, fix
+it and repeat.
+
+### 18a. The CM5's temperature in the closed box (R65)
+
+**Cite.** The cooler is Raspberry Pi's passive CM5 Cooler, by the user's decision on
+2026-12-07 (`hardware/carrier/carrier-bom-order.csv`). Raspberry Pi documentation, "Frequency
+management and thermal control": "When the core temperature is between 80°C and 85°C, the
+Arm cores will be progressively throttled back"; `vcgencmd measure_temp` gives "an accurate
+and instantaneous reading of the current SoC temperature". The `get_throttled` bits
+(Raspberry Pi documentation, `vcgencmd`): bit 2 "Currently throttled", bit 3 "Soft
+temperature limit active", bit 18 "Throttling has occurred", bit 19 "Soft temperature limit
+has occurred". wl-sync's own boxes read `0x0` (wl-sync `deploy/README.md:573`).
+
+With the back box closed and its lid on, the recorder running `wl-sync record` as in step 3
+and the bench's flood (step 7's codes) or a training session driving it, for **one hour**
+**[composed]**, on the recorder every 5 minutes:
+
+    vcgencmd measure_temp; vcgencmd get_throttled
+
+**Pass:** every `get_throttled` reads `0x0`, so neither throttling nor the soft limit ever
+occurred, and every temperature is below 80 °C, the documented start of throttling. Record
+the peak and the ambient. **Flag [composed]:** a peak above 65 °C at the lab's 25 °C leaves
+less than the 15 °C the box may still gain at a 40 °C ambient (`design.carrier_ambient_max_c`),
+so report it as a concern even on a pass. **A fail** is
+a thermal change (a fan on the IO Board's fan header, vents), not a board fault.
 
 ---
 

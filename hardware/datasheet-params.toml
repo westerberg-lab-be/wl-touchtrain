@@ -278,6 +278,54 @@ pins_dbv = { NC = 1, A = 2, GND = 3, Y = 4, VCC = 5 }   # s4 Pin Functions
 bypass_uf = 0.1                  # s8.3: "For devices with a single supply, a 0.1 uF capacitor"
 feeds = ["Task 10 reward, witness_in.cir", "Task 11 sensors (lick)"]
 
+[sn74lvc1g34]
+part = "SN74LVC1G34DBVR, single buffer, no hysteresis: evaluated for the witness (R71) and ruled out (R72: its 10 ns/V edge limit); not fitted"
+document = "TI SCES519O"
+revised = "2025-10"
+retrieved = "2026-12-07"
+url = "https://www.ti.com/lit/ds/symlink/sn74lvc1g34.pdf"
+sha256 = "67596fccee8d650bff715d70723db78486ae8c38d4c207ae1b05cfb27ca72391"
+lifecycle = "Active (DigiKey, Texas Instruments, 55 003 in stock, 2026-12-07)"
+pins_dbv = { NC = 1, A = 2, GND = 3, Y = 4, VCC = 5 }   # s4 Table 4-1: the same as [sn74lvc1g17]
+vih_min_v_3v_3v6 = 2.0           # s5.3, VCC = 3 V to 3.6 V: a guaranteed row at our 3.3 V rail
+vil_max_v_3v_3v6 = 0.8           # s5.3
+ii_max_ua_85c = 1.0              # s5.5, VI = 5.5 V or GND, -40 to 85 C
+ii_max_ua_125c = 2.0             # s5.5, -40 to 125 C
+dt_dv_max_ns_per_v_3v3 = 10.0    # s5.3, input transition rise or fall rate, VCC = 3.3 V +- 0.3 V
+
+[sn74aup1g17]
+part = "SN74AUP1G17DBVR, Schmitt buffer: the witness fallback CANDIDATE (R72), not verified, not fitted"
+document = "TI SCES579J"
+revised = "2017-09"
+retrieved = "2026-12-07"
+url = "https://www.ti.com/lit/ds/symlink/sn74aup1g17.pdf"
+sha256 = "b59bfa5c4d9d6b4cd91efd46edec046b94670ebe894f3a46ce8089801ac3f36a"
+lifecycle = "Active (DigiKey, Texas Instruments, 93 795 in stock, 2026-12-07)"
+pins_dbv = { NC = 1, A = 2, GND = 3, Y = 4, VCC = 5 }   # s5 Pin Functions: the same as [sn74lvc1g17]
+vcc_max_v = 3.6                  # s6.3 (absolute maximum 4.6 V, s6.1)
+vi_max_v = 3.6                   # s6.3 recommended; s6.1 absolute maximum 4.6 V
+vt_pos_min_v_3v = 1.88           # s6.5, VCC 3 V, -40 to 85 C; NO row above 3 V
+vt_pos_max_v_3v = 2.29
+vt_neg_min_v_3v = 0.88           # s6.5, VCC 3 V
+vt_neg_max_v_3v = 1.24
+hyst_min_v_3v = 0.79             # s6.5, VCC 3 V
+ii_max_ua_85c = 0.5              # s6.5, VI = GND to 3.6 V, -40 to 85 C (0.1 uA at 25 C)
+ioh_max_ma_3v = 4.0              # s6.3, VCC 3 V
+voh_min_v_3v_4ma = 2.55          # s6.5, VCC 3 V, IOH -4 mA, -40 to 85 C
+vol_max_v_3v_4ma = 0.45          # s6.5, VCC 3 V, IOL 4 mA, -40 to 85 C
+ta_max_c = 85                    # s6.3
+
+[sn74lvc1g14]
+part = "SN74LVC1G14, Schmitt INVERTER: considered for the witness (R72) and ruled out"
+document = "TI SCES218AA"
+revised = "2025-10"
+retrieved = "2026-12-07"
+url = "https://www.ti.com/lit/ds/symlink/sn74lvc1g14.pdf"
+sha256 = "744dfc4231654ba6c29f3e9a1d581f967067208c818f7987049d4601232e4a22"
+vt_pos_max_v_3v = 1.87           # s5.5, VCC 3 V, -40 to 85 C and to 125 C
+vt_pos_max_v_4v5 = 2.74          # s5.5, VCC 4.5 V: the same bound as the 1G17 at our rail
+inverting = true                 # s1: "performs the Boolean function Y = A" (A-bar)
+
 # ---------------------------------------------------------------------------
 # Discretes
 # ---------------------------------------------------------------------------
@@ -358,8 +406,22 @@ cp_typ_pf = 1.0                  # 0 V, 1 MHz
 esd_contact_min_kv = 8.0         # IEC 61000-4-2
 feeds = ["Task 10 dose_out.cir, witness_in.cir (leakage on wl-juicer's side)"]
 
+[yageo_rt]
+part = "YAGEO RT0603BRB0710KL, 10 kOhm 0.1 % thin film: R34, the witness pull-up (ruling R71)"
+document = "YAGEO RT series product specification V.17"
+revised = "2026-02-12"
+retrieved = "2026-12-07"
+url = "https://yageogroup.com/content/datasheet/asset/file/PYU-RT_1-TO-0-01_ROHS_L"
+sha256 = "00a9148c2958122200e8a93292e389392a795adcfe40562d6ca4f690d1e5d7d1"
+lifecycle = "Active (DigiKey, 5 986 in stock, 2026-12-07)"
+tol_pct = 0.1                    # p.2 ordering code field (2): B = +-0.1 %
+tcr_ppm = 10.0                   # p.2 ordering code field (4): B = 10 ppm/C
+power_w_70c = 0.1                # Table 2 and p.6: RT0603 1/10 W at 70 C
+range_0p1pct_10ppm = "4.7 Ohm - 680 kOhm"   # Table 2, RT0603, +-10 ppm/C, +-0.1 % column
+op_temp_c = [-55, 155]           # Table 2, RT0603
+
 [nexperia_bat54]
-part = "Nexperia BAT54,215 (wl-juicer's D2/D3 reverse clamps; modelled by Task 10)"
+part = "Nexperia BAT54,215 (wl-juicer's D4/D5 reverse clamps, D2/D3 before its Step 9g; modelled by Task 10)"
 document = "Nexperia BAT54 series product data sheet (BAT54_SER)"
 revised = "Rev. 5, 5 October 2012"
 retrieved = "2026-12-06"
@@ -370,7 +432,7 @@ ir_typ_ua_25v_25c = 1.6          # Fig 2 (typical), curve (3) 25 C, read at VR 2
 ir_typ_ua_25v_85c = 55.0         # Fig 2 (typical), curve (2) 85 C, read at VR 25 V
 ir_typ_ua_3v3_25c = 0.42         # Fig 2 (typical), curve (3) 25 C, read at VR 3.3 V
 ir_typ_ua_3v3_85c = 24.0         # Fig 2 (typical), curve (2) 85 C, read at VR 3.3 V
-feeds = ["Task 10 witness_in.cir (R38(c): D3's leakage at 66 C)"]
+feeds = ["Task 10 witness_in.cir (R38(c): wl-juicer D5's leakage at 66 C)"]
 
 [ao3400a]
 part = "AO3400A, light low-side switch"
@@ -803,6 +865,9 @@ dose_led_floor_ma = 0.68           # s5, ruling R25: (3.8 - 1.2) / 3800, NOMINAL
 dose_ctr_needed_pct = 7.4          # s5: 0.05 mA (5 V / 100 kOhm at wl-juicer) / 0.68 mA
 dose_oe_pulldown_kohm = 10.0       # s5 [call]
 witness_pullup_kohm = 10.0         # s7
+witness_pullup_tol_pct = 0.1       # s15.4, ruling R71: R34 is YAGEO RT0603BRB0710KL, 0.1 % thin film; 9.99-10.01 kOhm (1 % until R71)
+witness_pullup_mpn = "RT0603BRB0710KL"   # [yageo_rt]: B = +-0.1 %, B = 10 ppm/K, 0603 1/10 W at 70 C; DigiKey Active, 5 986 (2026-12-07)
+witness_pullup_tcr_ppm = 10.0      # [yageo_rt] ordering code field (4): B = 10 ppm/C
 cam_in_vin_min_v = 2.9             # s9.2: 3.3 V less Basler's 0.4 V residual
 cam_in_vin_max_v = 24.0            # s9.2
 cam_in_rs_ohm = 1000.0             # s9.2, 1 %, rated >= 1 W
@@ -829,8 +894,8 @@ barcode_pulldown_kohm = 100.0      # Task 10 [call]: holds the barcode buffer in
 witness_low_guard_v = 0.15         # Task 10 [call]: the guard band wl-juicer uses below V_IL (its spec s2.3)
 witness_k_age = 0.25               # ruling R38(b): the design case for the floor and the LOW; no primary source (part-selection s15.2)
 witness_k_age_reported = 0.5       # R38(b): reported beside the design case, not designed to
-dose_r_tol_pct = 1.0               # R37: resistor tolerance in the bounded dose case (ours and wl-juicer's R14, R15: assumed 1 %)
-dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. ASSUMED for the Pi 5 +5V (no Raspberry Pi minimum found); bench row in firmware/README.md
+dose_r_tol_pct = 1.0               # R37: our dose resistors' tolerance in the bounded case (wl-juicer's R17, R18: wl_juicer.input_r_tol_pct)
+dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. R65: the header +5V is the CM5's 5 V input, "at least 4.75 V" in operation (CM5 datasheet s3.1); 0.25 V left for J8/J1 and the trace; bench-day step 13
 carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambient 25 +- 15 C (wl-juicer spec s6.4's lab figure)
 # Task 11, sensors sheet (part-selection s16). [call] unless a source is named.
 front_module_pins = { LICK_5V = 3, LICK_OUT = 5, LICK_GND = 7, GUARD_GND = 8 }  # R44 [call]: the M12 carries the lick module only; 1, 2, 4, 6 spare (1, 2 were PD_K, PD_BIAS until R44)
@@ -875,24 +940,28 @@ adc_cs_pullup_kohm = 4.7           # s16 [call]: ADC_CS_N, LC_CS_N; 36/(36+4.7) 
 adc_sync_pulldown_kohm = 10.0      # ruling R33: ADC_SYNC_RST_N pulled DOWN
 
 # ---------------------------------------------------------------------------
-# wl-juicer's side of the two BNC loops, read at wl-juicer-build efd5a27 (Step 9f merged).
+# wl-juicer's side of the two BNC loops, read at wl-juicer-build a7c1132 (Step 9i merged;
+# Step 9f's topology, Step 9h's 1 % resistors and designator map, Step 9i's ruling R-L71).
+# a7c1132 is on wl-juicer's LOCAL wl-juicer-build branch, not yet pushed (2026-12-07).
 # Not datasheet values: the counterpart board's own committed design. Task 10's SPICE
 # models these. Sources: docs/superpowers/specs/2026-09-12-wl-juicer-design.md (s2.3, s3.1,
-# s4.1, s12) and hardware/spice/bnc_loops.py at that commit.
+# s4.1, s12, s14), hardware/spice/bnc_loops.py and hardware/gen/bnc_designators.py (the
+# designators: Step 9g renumbered R14-R20 to R17-R23 and D2/D3 to D4/D5) at that commit.
 # ---------------------------------------------------------------------------
 
 [wl_juicer]
-commit = "efd5a27f11c04f5ba54f7be7d4e46e302cb47c30"
-branch = "wl-juicer-build"
-input_series_ohm = 100.0           # R14 (bnc_loops.py SHEET; spec s4.1 drawing)
-input_led_ohm = 3600.0             # R15
-input_collector_pullup_kohm = 100.0  # R16 to its +5V
+commit = "a7c1132869f5cb9d69174c1413dcb766bea03468"
+branch = "wl-juicer-build"     # local only on 2026-12-07; efd5a27 before counterpart note r2
+input_series_ohm = 100.0           # R17, "100 1%" (bnc_designators.py input_series_r; spec s4.1 drawing)
+input_led_ohm = 3600.0             # R18, "3.6k 1%"
+input_r_tol_pct = 1.0              # R17, R18: "R17 and R18 are 1 % parts" (spec s4.1, ruling R-L66)
+input_collector_pullup_kohm = 100.0  # R19 to its +5V
 input_led_vf_v = 1.2               # spec s4.1: (5 V - 1.2 V) / 3700 Ohm
-input_ctr_needed_pct_068ma = 7.4   # spec s4.1 CTR argument, at the kiosk's 0.68 mA
+input_ctr_needed_pct_068ma = 7.4   # at the nominal-VF 0.68 mA (our R25); spec s4.1 quoted it until Step 9h, now 8.2 % at 0.613 mA
 input_switch_max_ma = 0.5          # spec s12 per-board input threshold row: switches at <= 0.5 mA
 input_min_low_between_commands_ms = 5.0  # spec s3.1 row; s4.1 Propagation: turn-off ~2 ms
-witness_series_ohm = 100.0         # R20
-witness_led_ohm = 470.0            # R19
+witness_series_ohm = 100.0         # R23
+witness_led_ohm = 470.0            # R22
 witness_if_nominal_ma = 8.1        # spec s2.3 / bnc_loops.py IF_U9
 witness_if_worst_ma = 6.3          # bnc_loops.py ISINK_WORST: VF 1.4 V max, +4.75 V, ~0.4 V across the mux
 witness_vce_sat_worst_v = 0.30     # spec s2.3: TLP291 p.4 guarantee, Ta 25 C
@@ -900,12 +969,12 @@ witness_vce_sat_k_66c = 1.20       # spec s2.3: p.7 VCE(sat)-Ta reference curve,
 witness_ic_k_66c = 0.75            # spec s2.3: p.7 IC-Ta reference curve, 25 -> 66 C (IF 1 mA curve)
 interior_max_c = 66.0              # spec s2.3 / s5: the box's interior limit
 lab_ambient_min_c = 10.0           # spec s6.4 (cited in s2.3): lab ambient 25 +- 15 C
-clamp_mpn = "BAT54,215"            # D2, D3: Nexperia (gen_juicer_interface.py CLAMP_MPN)
-witness_pullup_floor_kohm = 4.7    # spec s2.3, ruling R-L64 (was 3.3 kOhm)
-# wl-juicer's local step9h (60f468e, ruling R-L65) makes the floor "10 kOhm or more -- a
-# requirement". Not on wl-juicer-build or origin on 2026-12-07, so not taken here: tracked as
-# procurement-check.md B8 (ruling R63).
-witness_pullup_recommended_kohm = 10.0
+clamp_mpn = "BAT54,215"            # D4, D5 (D2, D3 before Step 9g): Nexperia (gen_juicer_interface.py CLAMP_MPN)
+witness_pullup_floor_kohm = 10.0   # spec s2.3: a requirement (R-L65), "10 kOhm nominal with +-1 % allowed" (R-L71); 4.7 under R-L64
+witness_pullup_floor_tol_pct = 1.0 # spec s2.3, R-L71: "so >= 9.90 kOhm actual"
+witness_leak_promise_ua_66c = 43.0 # spec s12 "Released witness leakage at J5, hot" and s14 (R-L71): <= 43 uA at 66 C, every board, sent to us
+witness_leak_fixture_v_min = 4.57  # spec s12: the same promise on its 5.00 V / 10 kOhm 0.1 % fixture
+witness_leak_estimate_ua_66c = 18.0  # spec s14, part-selection s13.3: U9 7.5 + D5 8.3 + TVS2 2 (scaled reference curves; not a guarantee)
 witness_low_req_v = 0.65           # spec s2.3: wl-sync's LVC541A V_IL 0.8 V less 0.15 V
 witness_low_worst_25c_10k_v = 0.399  # spec s2.3 table (5.25 V rail): ours is computed in Task 10
 witness_low_worst_66c_10k_v = 0.458

@@ -7,12 +7,15 @@ the rules in §5 are theirs to keep, and the ones marked **DRC** are also enforc
 rules file.
 
 Regenerating overwrites the board. The generator refuses to run over a board with tracks
-unless `--force` is given.
+unless `--force` is given (`test_the_generator_refuses_to_overwrite_a_routed_board`).
 
 ## 1. Sources
 
 Every Raspberry Pi dimension is from Raspberry Pi's own documents. The PDFs are kept,
-git-ignored, in `.superpowers/sdd/2026-12-06-carrier-and-bridge/datasheets/`:
+git-ignored, in `.superpowers/sdd/2026-12-06-carrier-and-bridge/datasheets/`. The rows for the
+Active Cooler and the PIM699 are the R55 stack's, kept for the record: ruling R65 replaced the
+Pi 5 and its NVMe base with a CM5 on the CM5 IO Board (§2). The Pi 5 drawing still defines the
+frame (the Pi frame), which the IO Board's header and HAT holes reproduce.
 
 | Document | sha256 | Used for |
 |---|---|---|
@@ -24,80 +27,145 @@ git-ignored, in `.superpowers/sdd/2026-12-06-carrier-and-bridge/datasheets/`:
 | Samtec ESQ catalog (`samtec-esq.pdf`) | `a2145f4f…55b8` | ESQ-120-23-G-D, lead style −23: body 13.59 mm |
 | Samtec TSW/HTSW catalog, page F-226 (`samtec-tsw-htsw.pdf`) | `3a5770b1…e71bc` | the PGA2350's headers (ruling R57): 0.64 mm square posts, 2.54 mm insulator, lead style −07 (5.84 mm post, 2.54 mm tail), recommended hole 1.02 ± 0.03 mm |
 | Pimoroni PGA2350 mechanical diagram (`PGA2350-mechanical-diagram.pdf`) | `deb185ce…2e04` | 25.4 mm square, 2.54 mm grid; its second view shows the underside carrying an IC and passives, with no heights |
-| Pimoroni NVMe Base drawing (`pimoroni-nvme-base-drawing.pdf`, PIM699) | `03ddf302…7309` | 87.6 × 56, holes on 58 × 49 (the Pi's grid), Z heights "PCB: 1.6mm, M.2 Connector: 3.2mm, Standoffs: 7mm" |
+| Pimoroni NVMe Base drawing (`pimoroni-nvme-base-drawing.pdf`, PIM699) | `03ddf302…7309` | (R55 only) 87.6 × 56, holes on 58 × 49 (the Pi's grid), Z heights "PCB: 1.6mm, M.2 Connector: 3.2mm, Standoffs: 7mm" |
+| **RP-008099-DD-1**, "CM5 IO Board, revision 2, KiCAD files" (`cm5io-rev2-kicad-RP-008099-DD-1.zip`, from <https://rpltd.co/cm5io-design-files>, the link in IO-DS Appendix A), `CM5IO.kicad_pcb` | zip `48b14a67…496b` | the IO Board's outline, eight holes, J8's pads and every part's extent (`hardware/gen/cm5io.py`, read by `extract_cm5io.py`); its 1.6 mm thickness; its netlist (`kicad-cli sch export netlist`): J8 pins 2/4 on the USB-C VBUS net, 27/28 on ID_SD/ID_SC and J6 |
+| Raspberry Pi CM5 IO Board datasheet (**IO-DS**, `cm5io-datasheet.pdf`), build 11/09/2026 | `4fd7f9ed…3f8f8e` | §1.3 features, §2.1 USB-C PD 5 V 5 A, §2.4 CR2032, §3.2 and §5.3 J6, §4.1 M.2 Gen 2 ×1, §4.2 the HAT connector and holes, §5.1 J2 |
+| Raspberry Pi CM5 datasheet (**CM5-DS**, `cm5-datasheet.pdf`), build 19/11/2026 | `47f4eada…1f92` | §2.6.2 `force_eeprom_read=0`, §2.9 GPIO, §4.1.1 module height |
+| CM5 IO Board product brief (`cm5io-product-brief.pdf`, "Published December 2025") | `251f5d5c…28d0` | 160 × 90 mm, the physical drawing |
+| Raspberry Pi documentation, Compute Module hardware (<https://www.raspberrypi.com/documentation/computers/compute-module.html>, read 2026-12-07) | — | M.2 "compatible with the 2230, 2242, 2260, and 2280 form factors"; the CM5 Cooler "approximately 41 mm × 56 mm × 12.7 mm"; CAM1 on CM5IO uses "GPIOs 0 and 1 (i2c-0), routed through J6" |
 
 ## 2. The stack
 
-**The carrier is a HAT+ above the Pi.** Its 2×20 socket J1 is on its **bottom** side and
-takes the Pi's header.
+**The carrier is a HAT+ above the recorder.** Its 2×20 socket J1 is on its **bottom** side
+and takes the recorder's 40-pin header.
 
-- Neither the design spec (§6.1: "a Raspberry Pi 5 with NVMe storage, plus one custom
-  carrier board") nor the plan states how the two stack. part-selection §11 does: J1 is "a
-  2×20, 2.54 mm socket mating the Pi 5's header, e.g. Samtec ESQ-120-xx-G-D (elevated)".
-  An elevated socket that mates the Pi's male header has to come down onto it from above.
-  The brief asks for a board that fits a HAT+ footprint.
-- Review K10 said the header "mounts under the Pi". That came from the Task 9 report, which
-  left it to the mechanical choice. A board under the Pi cannot reach a header on the Pi's
-  top side, so K10's premise does not hold. Its requirement does: pin 1 must meet the Pi's
-  pin 1.
+**The recorder is a Compute Module 5 on the official CM5 IO Board (ruling R65),** with its
+NVMe SSD in the IO Board's own M.2 socket: wl-sync's rig platform (wl-sync breakout spec
+§4.1–4.2, `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md:211-262` at
+`72da929`; its box `wl-rig-sync0`, `deploy/README.md:531-616`). It replaces R55's Pi 5 and
+PIM699 base, and closes R60. The carrier is still a HAT+: the IO Board's header and four HAT
+holes are a Pi 5's, in the same place relative to its left and bottom edges.
+
+- **The IO Board in the carrier's frame.** In RP-008099-DD-1 the IO Board's J8 pin 1 is at
+  (87.37, 108.77) and its pin 2 at (87.37, 106.23). The carrier's frame is the Pi frame
+  (a Pi 5's top-left corner at (100, 100)), so **Pi frame = IO KiCad + (21, −4)**. Then:
+  - J8's 40 pads land on J1's, pin 1 (the square pad, the only one) on pin 1;
+  - the IO Board's HAT holes H3, H5, H2, H4 land on the Pi's four holes (103.5, 103.5),
+    (161.5, 103.5), (103.5, 152.5), (161.5, 152.5);
+  - the IO Board spans **x 100–260, y 66–156**: its left and bottom edges are the Pi 5's.
+  `test_the_socket_and_hat_holes_land_on_the_io_boards_j8_and_hat_holes` checks all of it
+  against `hardware/gen/cm5io.py`, which `hardware/gen/extract_cm5io.py` reads out of the
+  KiCad file with KiCad's own pcbnew (`test_the_io_board_table_is_raspberry_pis_kicad_file`
+  re-runs it). IO-DS §4.2: "the HAT should be oriented such that it covers the battery on the
+  CM5IO"; it does.
+- **Same pinout, same power pins.** IO-DS §4.2: "The CM5IO provides a standard 40-pin Raspberry Pi
+  HAT connector"; "The connector exposes GPIO, I2C, SPI, UART, PWM, and power rails as defined
+  in the Raspberry Pi HAT specification." In RP-008099-DD-1's netlist
+  (`kicad-cli sch export netlist`), J8 pins 2 and 4 are on `/+5v` with the USB-C input's VBUS
+  pins (J11 A4, A9, B4, B9) and the CM5's 5 V pins, with no switch: the raw input rail. J8
+  pins 27 and 28 are ID_SD and ID_SC (module pins 36 and 35), which the CM5 datasheet calls
+  RP1 GPIO 0 and 1. CM5-DS §2.9: the 28 GPIOs "correspond to the GPIO pins on the Raspberry Pi
+  5 40-pin header". The pin map is unchanged.
+- Neither the design spec nor the plan states how the two stack. part-selection §11 does: J1
+  is "a 2×20, 2.54 mm socket mating the Pi 5's header, e.g. Samtec ESQ-120-xx-G-D
+  (elevated)". An elevated socket that mates a male header has to come down onto it from
+  above. Review K10 said the header "mounts under the Pi". That came from the Task 9 report,
+  which left it to the mechanical choice. A board under the recorder cannot reach a header on
+  its top side, so K10's premise does not hold. Its requirement does: pin 1 must meet pin 1.
 - **Is the footprint mirrored?** Not as drawn from above. A socket on the bottom side,
-  looking down through the carrier, has pad n over the Pi's pin n. So J1 is KiCad's own
+  looking down through the carrier, has pad n over the header's pin n. So J1 is KiCad's own
   footprint, *flipped* to B.Cu, exactly as KiCad's HAT template places it. Pin 1 is at
-  (108.37, 104.77), the square pad, on the inner row at the microSD end. Pin 2 is at
-  (108.37, 102.23). Pin 2k+1 is at x = 108.37 + 2.54k.
+  (108.37, 104.77), the square pad, on the inner row at the microSD end of a Pi 5 (the end
+  away from the IO Board's RJ45 and USB). Pin 2 is at (108.37, 102.23). Pin 2k+1 is at
+  x = 108.37 + 2.54k.
   `test_the_40_pin_socket_is_on_the_pi_header_grid_and_on_the_bottom_side` checks all 40
-  pads. It also checks that a top-side copy at the same position would put pin 3 elsewhere.
-  DRC's `lib_footprint_mismatch` check finds the flipped part identical to the library's.
-- **Height.** ESQ-120-23-G-D is a 13.59 mm body. With the Pi header's plastic (about 2.5 mm,
-  ASSUMED: not read from a drawing), the boards are about 16.1 mm apart. HAT+ ch.7 asks for
-  16 mm spacers over the Active Cooler. **[call]** Confirm the lead style against the
-  standoffs bought; `procurement-check.md` B4.
-- **The Active Cooler** is 13.7 mm tall, which leaves about 2.3 mm under the carrier. No
-  through-hole tail may enter its footprint. `COOLER_ZONE` is x 100–164, y 106–149. It was
-  estimated from the cooler's holes on the Pi drawing, so it is approximate; the margin
-  is the 2.3 mm. `test_no_through_hole_pad_is_over_the_active_cooler` checks it. Every
-  bottom-side part is excluded, except J1
-  (`test_only_the_socket_is_on_the_bottom_side`).
-- **The stack, bottom to top (ruling R55).** The recorder stores to an NVMe SSD, as wl-sync's
-  recorders do: wl-sync chose NVMe because "SD cards fail abruptly and on power loss"
-  (`docs/superpowers/specs/2026-08-16-syncbox-continuous-recording-design.md:335–336`), on
-  an adapter fed by the PCIe flex, never a header HAT (its breakout spec §4.1). An M.2 HAT+
-  cannot go on top here anyway, because the carrier is there.
+  pads against the Pi frame. It also checks that a top-side copy at the same position would
+  put pin 3 elsewhere. DRC's `lib_footprint_mismatch` check finds the flipped part identical
+  to the library's.
+- **Height.** ESQ-120-23-G-D is a 13.59 mm body. With J8's plastic (about 2.5 mm, ASSUMED:
+  RP-008099-DD-1 names J8 only as `THD-20-R`, a generic `PinHeader_2x20_P2.54mm_Vertical`,
+  and its datasheet link, `toby.co.uk/uploads/publications/1673.pdf`, served HTML), the boards
+  are about 16.1 mm apart. **[call]** Measure J8 and confirm the lead style against the
+  standoffs bought: `procurement-check.md` B4.
+- **No through-hole tail over `COOLER_ZONE`** (x 100–164, y 106–149). It was the Pi 5's
+  Active Cooler, 13.7 mm tall under a 16 mm stack. There is no cooler under the carrier now:
+  the CM5 and its cooler are at the IO Board's far end (below). The zone is kept: over the IO
+  Board it covers BT1, the CR2032 holder (Pi frame 100.5–121.5 × 106.8–131.6), the IO Board's
+  H1, and the backs of the two HDMI receptacles.
+  `test_no_through_hole_pad_is_over_the_active_cooler` checks it. Every bottom-side part is
+  excluded, except J1 (`test_only_the_socket_is_on_the_bottom_side`).
+- **No tail on an IO Board part (R65).** Every through-hole tail but J1's keeps **1.0 mm in
+  plan** from every top-side IO Board part under the carrier. A part is the union of its
+  courtyard and its footprint's extent in RP-008099-DD-1 (a courtyard is not always an
+  extent: wl-shook `docs/lessons-for-future-projects.md` §3). A tail is taken as its drill
+  hole, since the pin is no wider. No vertical margin is counted on: the BNC tail length
+  (Amphenol's 112404 drawing never downloaded, part-selection §11) and the IO Board's part
+  heights are UNCONFIRMED. The IO Board's underside carries only test-point pads (TP1–TP5).
+  `test_no_through_hole_tail_lands_on_an_io_board_part`, with a negative control
+  (`test_the_tail_check_finds_a_tail_on_an_io_board_part`). The tightest, on the placed board:
 
-  **The storage is provisional: user decision before order (ruling R60).** wl-sync's rules
-  for its recorder are: no SD card in the boot or log path, boot from NVMe, and no
-  header-mounted storage HAT (wl-sync
-  `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md` §4.1, lines 211–247 at
-  `72da929`). The same section calls a flex ribbon carrying the boot device "a mechanical
-  failure mode worth designing out", and wl-sync designs it out with the CM5 IO Board's own
-  M.2 socket. It does not consider a Pi 5 that rides a moving cart, as this one does (design
-  spec §5.2, D19). The two options are:
-  - the PIM699 base below, its flex retained, and the base fixed rigidly to the Pi; or
-  - a USB-attached SSD, secured. This keeps SD out of the boot and log path, but it is not the
-    PCIe adapter that wl-sync's §4.1 names.
+  | Carrier tail | IO Board part | Plan gap |
+  |---|---|---|
+  | J11 pin 2 (camera, 140.08, 158) | J10, HDMI1 receptacle | 1.21 mm |
+  | J8 shell pin (barcode BNC, 155.63, 78.33) | R8, a 2.2 kΩ 0402 | 1.39 mm |
+  | U1 pad J10 (PGA2350, 100.93, 73.57) | J5, CAM/DISP0 FPC connector | 1.46 mm |
+  | J12 shell pin (mass BNC, 117.83, 78.33) | H7, the IO Board's corner hole (its DIN965 courtyard) | 3.42 mm |
+  | J7 shell pin | J16, CAM/DISP1 FPC connector | 3.52 mm |
+  | J6 shell pin | J16 | 4.02 mm |
+  | J10 pin 8, J9 pin 2 | J22 HDMI0, J10 HDMI1 | 3.31 mm |
 
-  The table and the total assume the PIM699.
+  Before R65 moved them, the BNC row's shell pins stood on J5, J16, SW1 and H7, and J11's
+  pins on the IO Board's D1/D2 LEDs and HDMI1.
+- **The stack, bottom to top (R65).** IO Board on the back box's floor on its own standoffs;
+  CM5 and SSD on the IO Board; the carrier on 16 mm standoffs in the IO Board's HAT holes.
 
   | Layer | Height | Source |
   |---|---|---|
-  | Pimoroni NVMe Base PIM699, SSD on its top face | PCB 1.6 mm, M.2 connector 3.2 mm | PIM699 drawing |
-  | standoffs, base to Pi | 7 mm | PIM699 drawing |
-  | Raspberry Pi 5, Active Cooler on top (13.7 mm) | PCB 1.4 mm | Pi drawing, side elevation, measured: the drawing is 1:1 at A4, the board edge is 67 px thick at 1200 dpi against 144 px for the drawing's own 3 mm dimension (48 px/mm). The drawing prints no PCB thickness; cooler brief |
-  | standoffs, Pi to carrier | 16 mm (the socket stack is about 16.1 mm: above) | HAT+ ch.7; Samtec ESQ |
+  | back-box floor standoffs, under the IO Board's four corner holes (H1, H6, H7, H8) and its HAT holes; at H7 a nylon male-female standoff whose stud goes up into H5's (R68, §3) | not set: the back box is not drawn yet (971100155's 10 mm is provisional) | they must clear the IO Board's through-hole tails underneath (J8, J9, J6, J2, BT1, SW1, the USB, RJ45, HDMI and M.2 pins): length UNCONFIRMED |
+  | CM5 IO Board PCB | 1.6 mm | RP-008099-DD-1, `CM5IO.kicad_pcb` `(general (thickness 1.6))` |
+  | J8 + J1: IO Board top to the carrier's underside | about 16.1 mm (J8's plastic about 2.5 mm, **ASSUMED**; ESQ body 13.59 mm) | Samtec ESQ; **bring-up measurement: B4** |
+  | standoffs, IO Board to carrier | 16 mm: M2.5 male-female, metal, in the IO Board's four HAT holes; H5's, nylon female-female (Würth 970160155), on its H7; the R66 support, the same nylon part, bearing on its PCB (§3) | HAT+ ch.7; the order |
   | the carrier | 1.6 mm (ASSUMED, PCBWay standard) | §7 |
   | PGA2350 on its HTSW headers, on the carrier's top | module underside 2.54 mm above the carrier; post tips 8.38 mm above it | Samtec F-226 |
-  | **Total**, base underside to the carrier's top | 1.6 + 7 + 1.4 + 16 + 1.6 = **27.6 mm** (27.7 at the socket's 16.1); **36.0 mm** to the PGA2350's post tips | the rows above. The BNCs and MC headers on the carrier's top were not tallied: their height datasheets were not opened |
+  | **Total**, IO Board underside to the carrier's top | 1.6 + 16 + 1.6 = **19.2 mm** (19.3 at the socket's 16.1); **27.6 mm** to the PGA2350's post tips | the rows above. **The BNCs are not in it**: the Amphenol 112404 drawing on disk (`amphenol-112404.pdf`) is a 419-byte HTML page, not a drawing, and amphenolrf.com refused a fetch (HTTP 403) on 2026-12-07, so neither the BNC's height above the carrier nor its tail length below it is known. **Bring-up measurement:** both, at step 2.6. Floor standoffs and MC headers are not tallied either (their heights were not opened) |
 
-  **The base does not change the carrier's standoffs.** It hangs 7 mm under the Pi on the
-  same four holes (the drawing's 58 × 49 is the Pi's grid). The Pi-to-carrier spacing stays
-  16 mm. Only the fastening changes: 16 mm male-female standoffs, male end down through the
-  Pi's holes into the base's 7 mm standoffs (`carrier-bom-order.csv`). The base's FFC
-  connector is at its left end, beside the Pi's PCIe connector, which is under the
-  carrier's left extension: fit the FFC before the carrier.
-- **MIPI connectors: accepted (R55).** The carrier covers the Pi's camera and DSI
-  connectors, which HAT+ ch.7 advises against. The kiosk uses neither: the display is on the
-  UM890 host (spec §6, D11), and wl-sync uses no MIPI on any of its boards. Fitting a flex
-  there later means lifting the carrier.
+  Beside the carrier, not under it: the CM5, its footprint at Pi frame x 179.9–220.1,
+  y 65.9–121.1 (RP-008099-DD-1, `Module1`),
+  mounted 4.94 mm high on the 1.5 mm-stack connector (CM5-DS §4.1.1: "4.94 mm or 7.44 mm,
+  depending on the chosen stacking height"; the 1.5 mm part, Amphenol 10164227-1001A1RLF, is
+  the one whose model ships in RP-008099-DD-1's `CM5IO.3dshapes`, so it is ASSUMED fitted),
+  under its cooler (Raspberry Pi's CM5 Cooler is "approximately 41 mm × 56 mm × 12.7 mm",
+  Raspberry Pi documentation, Compute Module hardware, "CM5 Cooler"). The M.2 SSD lies flat
+  in J4 at Pi frame x ≈ 236–259. Both are clear of the carrier, which ends at x 165.
+
+  The R55 stack (PIM699 1.6 + 7 mm under a 1.4 mm Pi 5) totalled 27.6 mm to the carrier's
+  top; this one is 19.2 mm, because the storage is on the IO Board, not under it.
+- **The back box's plan footprint.** Carrier x 76–165 × y 70–168.5; IO Board x 100–260 ×
+  y 66–156; the IO Board's power button SW1 sticks out to y 63 (its footprint, Pi frame), and
+  its RJ45, USB 3 and USB-C bodies to y 157.8. Together: **x 76–260 × y 63–168.5, about
+  184 × 105.5 mm**, before plugs, cables and their bend radii: the carrier's left-edge and
+  bottom-edge plugs (−x, +y), the IO Board's USB-C and RJ45 (+y, at Pi x 208 and 174). The
+  R55 stack was about 109 × 96.5 mm. The back box is a CadQuery model not yet written (design
+  spec §12), so this is an input to it, not a rework.
+- **Which IO Board connectors are in service.**
+  - **In service:** J11, the USB-C power input, 5 V at 5 A by USB PD (IO-DS §2.1: "You can
+    power CM5IO with a standard Raspberry Pi 5 power supply"); U3, the RJ45, wired Ethernet,
+    as on wl-sync's box (`deploy/README.md:546-549`, NTP at `:576`); J4, the M.2 socket, with
+    the NVMe SSD; BT1, the CR2032 (`deploy/README.md:758`); J8, under the carrier.
+  - **Unused:** both HDMI receptacles (the display is on the host, D11); both USB 3 ports;
+    both MIPI FPC connectors, J5 and J16 (wl-sync uses none); the microSD slot, which stays
+    empty (`deploy/README.md:543`); the PoE header J9; the fan header J14 (a fan only if the
+    cooler fitted is an active one, §4 of `procurement-check.md`); the J2 and J3 jumper
+    headers, none fitted.
+  - **Covered by the carrier, so set before it goes on:** J6 (the CAM/DISP1 I²C jumpers, Pi
+    frame 139.6–145.8 × 94.8–101.0, between J8 and the BNC row) must be **open**
+    (`firmware/README.md`, "Recorder configuration (CM5 on the CM5 IO Board)"); J2 (Pi frame 158–177 × 66–72),
+    whose pins 1–2 are nRPIBOOT (IO-DS §5.1), is at the carrier's top-right edge: plan on
+    lifting the carrier for a USB recovery boot; J5 and J16.
+- **MIPI connectors: accepted (R55, carried over).** The carrier covers the IO Board's two
+  MIPI FPC connectors, J5 and J16, as it covered the Pi 5's. The kiosk uses neither: the
+  display is on the UM890 host (spec §6, D11), and wl-sync uses no MIPI on any of its boards.
+  Fitting a flex there later means lifting the carrier.
 - **The PGA2350 on headers (ruling R57).** The module cannot sit on the carrier: Pimoroni's
   drawing shows parts on its underside. It stands on four Samtec HTSW dual-row headers
   (HTSW-110-07-G-D on rows A–B and I–J, HTSW-106-07-G-D on columns 1–2 and 9–10 over rows
@@ -105,34 +173,31 @@ takes the Pi's header.
   carrier. The drawing gives no heights for the underside parts; a QFN and passives are
   normally ≤ 1 mm (ASSUMED), which leaves an underside margin of **≥ 1.54 mm** (2.54 − 1.0) to the carrier. **Measure one module before the order** (procurement-check
   B5). The 2.54 mm tails pass through U1's 1.02 mm holes and stand 0.94 mm below the
-  1.6 mm carrier. U1 is outside the Pi's outline (y < 100), so nothing is under them.
-- **Tails over the Pi's plugs (fix round 1).** The bottom extension (y 156–166.5) is over
-  where the Pi's USB-C and micro-HDMI plugs enter. The Pi 5 drawing puts those connectors on
-  its bottom edge, centred 11.2, 25.8 and 39.2 mm from its left edge: board x 111.2, 125.8
-  and 139.2 at y = 156. The drawing's side elevation dimensions the bodies along that edge
-  at 3.2 to 4.4 mm above the Pi's board; which figure belongs to which connector is read
-  approximately.
-  - **Plan view.** J10's eight pins run x 99–125.67 at y 158, over the USB-C (x 111.2)
-    and level with HDMI0 (x 125.8). J11's two, at x 135 and 140.08, y 156, are beside
-    HDMI1 (x 139.2). J9's three, at x 150–157.62, are past the last connector.
-  - **The tails.** The headers' solder pins are 3.5 mm long. Phoenix gives that figure for
-    the MSTB 2,5 family's PCB headers in `phoenix-1757019.pdf` ("solder pin [P]: 3.5 mm").
-    The MC 1,5 page opened does not print it, so the same 3.5 mm is ASSUMED. Through
-    1.6 mm, a tail stands 1.9 mm below the carrier: its tip is 16.1 − 1.9 ≈ **14.2 mm
-    above the Pi's board**.
-  - **The plugs.** A plug's overmold is centred on its connector, about 2 mm up. Neither
-    the Pi drawing nor anything opened here gives a plug's size; a USB-C or micro-HDMI
-    overmold up to 8 mm thick (ASSUMED) reaches 2 + 4 = 6 mm.
-  - **Clearance: about 8 mm** (14.2 − 6). Only the USB-C carries a plug in service (power);
-    the micro-HDMI ports are unused (D11) and only matter on the bench.
-  - **Check at first fit** with the power plug actually used.
+  1.6 mm carrier. U1 is mostly off the IO Board (x < 100); its right column (x 100.93) is
+  over the IO Board, 1.46 mm in plan from J5 (above).
+- **Tails over the IO Board's plugs (fix round 1, revised for R65).** The bottom extension
+  (y 156–168.5) overhangs the IO Board's bottom edge (y 156), as it overhung the Pi 5's. Under
+  it now are the IO Board's two **full-size HDMI** receptacles (J22 at Pi x 123, J10 at
+  x 148; IO-DS Figure 2, 23 mm and 48 mm from the left edge), not a power plug: the IO
+  Board's USB-C power input is at Pi x 208, outside the carrier.
+  - **Plan view.** J10's eight pins run x 99–125.67 at y 160, past HDMI0's mouth (x 114.6–131.5).
+    J11's two, at x 135 and 140.08, y 158, are at HDMI1's left edge (x 139.6). J9's three, at
+    x 150–157.62, y 160, are past HDMI1's mouth.
+  - **The tails.** The headers' solder pins are 3.5 mm long (Phoenix, `phoenix-1757019.pdf`,
+    "solder pin [P]: 3.5 mm", MSTB 2,5; the same ASSUMED for MC 1,5). Through 1.6 mm, a tail
+    stands 1.9 mm below the carrier: its tip is 16.1 − 1.9 ≈ **14.2 mm above the IO Board**.
+  - **The plugs.** Full-size HDMI plugs are larger than the micro-HDMI the Pi 5 took. No size
+    for the receptacle or a plug's overmold was opened (the EDAC 690-019-298-412 drawing that
+    RP-008099-DD-1 links served HTML), so the clearance is **UNCONFIRMED**.
+  - **No plug is there in service:** HDMI is unused (D11). It matters only on the bench.
+    **Check at first fit** if a bench HDMI cable is used.
 
 ## 3. The outline
 
-x 76–165, y 70–166.5 (89 × 96.5 mm), in a frame with the Pi's top-left corner at (100, 100).
-This is the HAT+'s 65 × 56.5, extended 24 mm to the left, 30 mm up and 10 mm down. It never
-goes right: x = 165 is the HAT+'s own right edge, so nothing overhangs the Pi's USB and
-Ethernet jacks.
+x 76–165, y 70–168.5 (89 × 98.5 mm), in the Pi frame. This is the HAT+'s 65 × 56.5,
+extended 24 mm to the left, 30 mm up and 12 mm down. It never goes right: x = 165 is the HAT+'s
+own right edge. R65 added 2 mm at the bottom, so the bottom-edge connectors could move down off
+the IO Board's LEDs and HDMI1 (§2), with their mating faces still at the edge.
 
 The extension exists because the board's through-hole parts have to go somewhere:
 
@@ -141,28 +206,142 @@ The extension exists because the board's through-hole parts have to go somewhere
 - six MC/MSTB headers;
 - USB-C.
 
-None of them may sit over the cooler.
+None of them may sit over `COOLER_ZONE`, and none within 1 mm, in plan, of an IO Board part
+(§2).
 
-There are six holes:
+There are seven holes, all NPTH:
 
-- the Pi's four (`test_the_pi_mounting_holes_are_on_the_pi_5_grid`);
-- H5 at (161.5, 75.5), which carries the BNC row;
-- H6 at (80, 162.5), which carries the bottom-left corner.
+- the four HAT holes, on the IO Board's own HAT holes (`test_the_pi_mounting_holes_are_on_the_pi_5_grid`);
+- **H5 at (111, 79), which carries the BNC row's left end**, on the IO Board's corner hole H7
+  (below);
+- H6 at (80, 164.5), which carries the bottom-left corner. It is off the IO Board (x < 100,
+  y > 156) and stands on a post from the back box's floor;
+- **H7 at (161.5, 91), the BNC row's compression support** (ruling R66, below). It bears on
+  bare IO Board PCB, not in a hole.
 
-The extension's own standoffs need a support in the back box. The enclosure (generated in CadQuery,
-per the spec) must provide two posts at H5 and H6, 16 mm above the Pi's mounting plane.
+`test_every_post_needs_no_io_board_hole_it_does_not_have` checks that each post but H7 either
+stands in an IO Board hole or keeps 1 mm (as a 5 mm across-flats standoff) off the IO Board;
+`test_the_bnc_rows_compression_support_is_clear_on_both_boards` checks H7.
+
+### H5: the BNC row's support (ruling R65)
+
+**The problem.** R55 put H5 at (161.5, 75.5), at the BNC row's right end, on a post from the
+back box's floor. Over the IO Board that point is IO KiCad (140.5, 79.5), plain board: the IO
+Board's eight holes (RP-008099-DD-1) are its four HAT holes and its corner mounts H1 (111, 148),
+H7 (111, 79), H6 (232.5, 79) and H8 (232.5, 148), in the Pi frame. The whole top extension
+(y 70–100) is over the IO Board, which starts at y 66.
+
+**The options.**
+
+1. *Off the IO Board's footprint.* Nothing under the top extension is off the IO Board. A post
+   off it means growing the carrier about 15 mm up past the IO Board's top edge, with the BNC
+   row moved there too to stay on it, over the IO Board's power button and FPC connectors.
+2. *A standoff in an existing IO Board hole.* H7, the IO Board's top-left corner mount, is at
+   Pi (111, 79), under the top extension. **Chosen.**
+3. *From the back box or the BNC panel.* A post hung from the lid or panel, or a bracket.
+   Neither exists yet (the back box is not drawn), and a second support set by the box, not by
+   the IO Board, over-constrains the carrier: its height is already set by the HAT standoffs.
+
+**Why H7.** The post is a 16 mm M2.5 standoff, the HAT standoffs' height. Ruling R67 makes it
+nylon (so its hex cannot short J12's GND pad or anything else it touches): Würth 970160155,
+polyamide, female-female, 5 mm across the flats (DigiKey: "HEX STANDOFF M2.5 POLYAMIDE 16MM",
+Active, 2026-12-07; no nylon male-female part of 16 mm was confirmed: Würth's 971160155, the
+WA-SPAIE stud, is listed at L 20 in its own table). A nylon M2.5 × 5 mm screw from above
+(Essentra 50M025045P005, ruling R70) holds the carrier to it. Below it (ruling R68), the back box's floor standoff at the IO Board's H7 is a
+nylon **male-female** standoff, Würth 971100155 (M2.5, 5 mm hex, 10 mm body, 8 mm stud;
+DigiKey "HEX STANDOFF M2.5 POLYAMIDE 10MM", male-female, Active, 2026-12-07): its stud goes up
+through H7 into H5's standoff and clamps the IO Board between the two, with no screw head
+between the IO Board and the floor post. The 10 mm body is provisional: **the back box sets
+the floor height** (the same family is Active at 8 and 15 mm). The 8 mm stud reaches 6.4 mm
+into H5's standoff past the 1.6 mm IO Board, and the 5 mm top screw 3.4 mm past the 1.6 mm
+carrier: 6.4 + 3.4 = 9.8 mm of a 16 mm body, so **the stud and the screw cannot meet inside
+H5, whatever its thread depth** (6.2 mm between their tips). That depth was not read (Würth
+refuses the datasheet download), so check at assembly that both engage. The load path is plug → BNC → carrier → H5's standoff → the IO Board's
+corner → the floor post. J12 is at x 121 (R67, below), and the row moved down (y 77 → 81.5) to
+clear the IO Board's FPC connectors, power button and R8; the row is x 121–158.8 at a
+12.6 mm pitch (13 mm before R67; the courtyards, 11.1 mm across, stay 1.5 mm apart).
+
+**Is the row still supported against plug insertion force?** A vertical BNC is pushed down
+and turned to mate, and the kiosk moves between cages with "quick-disconnect cabling" (spec D19), so its BNCs
+are mated often. R55's figure of
+merit, each BNC's distance to its nearest support, a post or a J1 pin (J1 is soldered to the
+carrier and mated over 48 mm on J8, between the two upper HAT standoffs):
+
+| BNC | R55 (Pi 5) | R65 (IO Board) | R66/R67 (now) |
+|---|---|---|---|
+| J12, mass | 25.2 mm (J1) | 9.2 mm (H5's post) | 10.3 mm (H5's post) |
+| J6, dose | 25.2 mm (J1) | 20.7 mm (J1) | 20.7 mm (J1) |
+| J7, witness | 25.2 mm (J1) | 20.7 mm (J1) | 18.0 mm (the R66 support) |
+| J8, barcode | 9.6 mm (old H5) | 20.8 mm (J1) | **9.9 mm** (the R66 support) |
+
+Distance alone hid the problem (the review, fix round 1): under R65 alone the row's right end
+was a true cantilever, J8 18.6 mm and J7 12.9 mm outside the line from H5 to the upper-right
+HAT standoff (161.5, 103.5). With the R66 support they are 8.6 mm and 5.7 mm outside the line
+from H5 to it. `test_every_bnc_is_near_a_support` holds every BNC within 22 mm.
+
+### The compression support (ruling R66)
+
+R65's fallback, "the back box adds a support at that corner", cannot be built: a floor post
+there meets the IO Board (its J2 header is at Pi 158–177 × 66–72), and a lid bumper on the
+carrier's corner would press on parts (R36, D5, J8). R66 puts the support between the boards.
+
+- **Where:** H7, an NPTH at **(161.5, 91)**, the carrier's right edge below J8. Nothing above
+  J8 or to its right can take it: J8's courtyard reaches x 164.35 of the edge's 165, and
+  above the row the IO Board has J2 and J16 (y ≤ 74) and R8.
+- **The part:** the same nylon standoff as H5, Würth 970160155, 16 mm, female-female, a nylon
+  M2.5 screw from above through the carrier. Its lower face rests on the IO Board's PCB and is
+  fastened to nothing: it pushes and never pulls, so the carrier's height stays the HAT
+  standoffs'.
+- **Shims (rulings R69, R70).** The standoff is 16.0 mm and the socket stack about 16.1 mm
+  (§2), so at rest it may not touch. Shims go between it and the carrier's underside, inside
+  the 7 mm copper-free circle, until a 0.05 mm feeler just fails to pass under its lower face,
+  with no preload that lifts the carrier off its HAT standoffs (one 0.51 mm washer against a
+  0.1 mm gap would bow the carrier on its four HAT holes). The fine step (R70) is 3M 5413
+  polyimide tape, "Total Tape Thickness: 2.7 mils (.07mm)" (3M Technical Data, 5413; copy in
+  the datasheets folder, `3m-5413-tds-tedpella.pdf`), cut as rings with a 2.7 mm hole and an
+  OD of at most 6 mm and stacked: about 0.07 mm a ring. The coarse step is Essentra MFW020A,
+  a nylon washer, 0.51 mm, OD 5.99 mm (DigiKey, Active); no nylon M2.5 washer near 0.25 mm
+  was found. Both are insulators. Every washer or ring near J12 (there are none at H5) and
+  these at the support have an OD ≤ 6.0 mm, ISO 7089's d2 for M2.5, the figure R67's J12
+  clearance assumes.
+- **On the carrier:** no part's courtyard and no copper within **3.5 mm** of the hole (Ø 7:
+  the hex face's corners, 2.89 mm, below, and an M2.5 pan head, 5 mm, above), and a keepout
+  rule area on F.Cu and B.Cu, "BNC row support (R66)", so no track, via or pour goes there
+  either. The nearest courtyard is J8's, 4.0 mm from the hole; the nearest pad J8's shell pin,
+  4.4 mm.
+- **On the IO Board below:** no top-side part within 1 mm of the hex face's corners
+  (RP-008099-DD-1): the nearest are its H5 and J8 header, 7.0 mm off. The face bears on
+  **solder mask over live F.Cu traces**: within the hex's 2.89 mm corner circle, pcbnew finds
+  HDMI0_HOTPLUG, HDMI0_SDA and HDMI0_SCL tracks and the F.Cu GND pour, with HDMI0_CEC within
+  3.5 mm; no vias. Nylon on mask is harmless. **A conductive part (a metal standoff, washer
+  or shim) must never be used there.**
+- **Bring-up (step 2.7), rulings R66, R69 and R70:** shim the support first (above); then a dial
+  indicator or feeler gauge at the carrier's top-right corner; a hand mating push on J8 and J7
+  deflects it **≤ 0.2 mm**. No BNC mating
+  force was opened (the 112404 drawing is not on disk), so this measurement is the check.
+
+`test_the_bnc_rows_compression_support_is_clear_on_both_boards` holds all of it.
+
+### J12 and H5's post (ruling R67)
+
+Measured from J12's copper, not its drill. J12's GND shell pad (Ø 3.81) at (117.825, 78.325)
+keeps **1.78 mm** from a 5.5 mm hex (3.18 mm to its corners: the part bought is 5 mm, 2.89 mm)
+or an M2.5 washer (ISO 7089: d2 5.7–6.0 mm, so 3.0 mm), whichever reaches further, on H5 at
+(111, 79); 2.07 mm from the 5 mm hex itself. Before R67 (J12 at x 119.8) it was 0.58 mm.
+`test_j12_clears_the_io_boards_h7` holds it at ≥ 1.5 mm. J12's nearest tail is 3.42 mm in plan
+from H7's DIN965 courtyard in RP-008099-DD-1.
 
 ## 4. Where things are
 
 | Edge or area | Parts |
 |---|---|
-| Top edge (y ≈ 77) | the four BNCs, left to right: J12 mass, J6 dose, J7 witness, J8 barcode (`test_the_bncs_are_on_one_edge`) |
-| Bottom edge (pins at y 156–163) | J2 USB-C, J10 front module (M12), J11 camera, J9 photodiode (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`) |
+| Top edge (y 81.5) | the four BNCs, left to right: J12 mass, J6 dose, J7 witness, J8 barcode, at x 121, 133.6, 146.2, 158.8 (`test_the_bncs_are_on_one_edge`); their clamps above them, and H5's post at (111, 79) left of J12 |
+| Bottom edge (pins at y 158–165) | J2 USB-C, J10 front module (M12), J11 camera, J9 photodiode (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`) |
 | Left edge (mating faces to −x) | J13 load cell, J4 12 V in, J5 light |
 | Top left | U1 PGA2350 (rot 90: columns 1–2, the code bus, face down toward J1; rows G–I, columns 9–10, the SPI pads, face up and right) |
 | Between U1 and the BNCs | J3 SWD, U13 ADS131M02 and X1, the reward buffers U4–U7 |
 | Left extension | U14 ADS1220 beside J13, the code-bus 33 Ω resistors under U1, the 12 V entry and U3, the light FETs |
-| Over the Pi (SMD only) | SW1/SW2, the photodiode front end (U8, U9, RV1), the lick buffer U10, the camera opto U11 and U12 |
+| Over the IO Board's HAT area (SMD only) | SW1/SW2, the photodiode front end (U8, U9, RV1), the lick buffer U10, the camera opto U11 and U12 |
 
 Every clamp is within 10 mm of its connector pin:
 `test_every_esd_part_and_bat54s_is_within_10_mm_of_its_connector_pin` covers twelve parts.
@@ -196,7 +375,7 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
     there is ≥ 2.95 mm from the other tip (for tracks up to 0.5 mm wide).
   - SG1 sits left of J11 pin 1 and SG2 right of pin 2, with D11 (the differential clamp)
     between the pins. Each line pad's neck ends directly above its J11 pin (x 135 and
-    140.08, y 152.5): route the line as a straight stub down to the pin, with no via.
+    140.08, y 154.5): route the line as a straight stub down to the pin, with no via.
   - Each GND pad's neck points outward, away from J11 and D11 (x 128.6 and 146.48). Route a
     stub from 0.1 mm inside the neck end 1.5 mm outward, on the gap's axis, to a GND via.
   - The rule `camera_spark_gap` relaxes the barrier only between two items of the *same* gap
@@ -249,7 +428,7 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 - Route it on F.Cu over In1, with no via, away from MASS_AINP/N. Its 50 Ω source is
   unterminated (SNAS843D Fig. 8-1), so short is the termination.
 
-### The code bus and the Pi header
+### The code bus and the recorder header
 
 - Run R1–R17 (33 Ω, at the MCU end) to J1 pins as a bus on F.Cu or B.Cu over In1, with
   GND on the header's GND pins 6, 9, 14, 20, 25, 30, 34 and 39 stitched to In1 at each pin.
@@ -286,7 +465,9 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 
 - +12V, VIN_12V_RAW, VIN_12V_FUSED, +5V and the three LIGHT sinks are ≥ 0.5 mm wide (rule
   `power_width`; up to 0.5 A).
-- +5V comes from the Pi header's pins 2 and 4. Feed both.
+- +5V comes from the recorder header's pins 2 and 4. Feed both. On the CM5 IO Board they are
+  its USB-C input's VBUS, unswitched (RP-008099-DD-1's netlist: J11 VBUS, J8 pins 2 and 4 and
+  the CM5's 5 V pins on one net, `/+5v`).
 
 ### PCBWay — DRC
 

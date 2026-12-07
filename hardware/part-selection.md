@@ -397,17 +397,19 @@ output is already active high (`wl_touchtrain/bridge/policy.py`). See §13.
 | tpd, A to Y, CL 15 pF | 5.5 ns max at 25 °C; 7 ns max at −40 to 125 °C | §5.6 |
 | Pins (DBV) | 1 OE, 2 A, 3 GND, 4 Y, 5 VCC | §4 |
 
-**What the dose line drives at wl-juicer (updated at plan Task 10, ruling R36).** wl-juicer's
-final input is committed on `wl-juicer-build` at **efd5a27** (Step 9f merged, its rulings
-R-L60 to R-L64). Its spec §4.1 (`docs/superpowers/specs/2026-09-12-wl-juicer-design.md`) and
+**What the dose line drives at wl-juicer (updated at plan Task 10, ruling R36; designators
+and tolerances at counterpart note r2).** wl-juicer's input is Step 9f's, read now on its
+`wl-juicer-build` at **a7c1132** (Step 9i merged; a local branch, not yet pushed on
+2026-12-07). Its spec §4.1 (`docs/superpowers/specs/2026-09-12-wl-juicer-design.md`) and
 `hardware/spice/bnc_loops.py` at that commit give the loop as: our buffer → our 100 Ω → coax
-centre → J4 → FB1 (ferrite) → R14 100 Ω → R15 3.6 kΩ → U6 LED, a **TLP291(GB,E)** → `RWD_RTN`
-→ net tie NT1 → J4's own shell → coax braid → our DGND. Beside the LED, on the line: D2, a
-single BAT54 (anode on `RWD_RTN`), and TVS1, a Bourns **CDSOD323-T08L** (cathode on the line).
-The earlier wording here (rank Y, a BAT54S to their +5V/GND, the LED returning to their box GND,
-the "TLP2361-class" name) described wl-juicer before Step 9f and is retired. Their reference
-designators also moved (the generator's docstrings still say U1/U4/R1/R2; the spec and
-`bnc_loops.py` say U6/U9/R14/R15/R20).
+centre → J4 → FB1 (ferrite) → R17 100 Ω 1 % → R18 3.6 kΩ 1 % → U6 LED, a **TLP291(GB,E)** →
+`RWD_RTN` → net tie NT1 → J4's own shell → coax braid → our DGND. Beside the LED, on the line:
+D4, a single BAT54 (anode on `RWD_RTN`), and TVS1, a Bourns **CDSOD323-T08L** (cathode on the
+line). The earlier wording here (rank Y, a BAT54S to their +5V/GND, the LED returning to their
+box GND, the "TLP2361-class" name) described wl-juicer before Step 9f and is retired. Their
+designators are published in `hardware/gen/bnc_designators.py` (Step 9h, ruling R-L66): Step
+9g's power-sheet parts moved R14–R20 to R17–R23, D2/D3 to D4/D5 and C29/C30 to C31/C32 (the
+map is in `docs/wl-juicer-counterpart-note.md` §6).
 
 **LED current.** The buffer's guaranteed row that covers this load is **VOH ≥ 3.8 V at
 IOH = −8 mA, VCC 4.5 V, −40 to 125 °C** (SCLS380L §5.5). The 4.4 V row is guaranteed only at
@@ -418,11 +420,13 @@ loop (100 + 100 + 3600):
 - **bounded worst case (ruling R37): 0.613 mA** in SPICE. VOH 3.8 V; the LED at **1.4285 V**,
   the TLP291's VF max of 1.4 V (p.3, stated at IF 10 mA and 25 °C; p.5's IF–VF curves rise
   with IF, so it bounds VF at 0.6 mA) plus 15 K × 1.9 mV/K for the lab's 10 °C cold end
-  (wl-juicer spec §6.4's 25 ± 15 °C; p.5's ΔVF/ΔTa–IF reference curve near 0.6 mA);
-  our 100 Ω and wl-juicer's R14 100 Ω and R15 3.6 kΩ at +1 %; our 47 kΩ at −1 %
+  (wl-juicer spec §2.3's cold end, the lab's 25 ± 15 °C from its §6.4; p.5's ΔVF/ΔTa–IF
+  reference curve near 0.6 mA);
+  our 100 Ω and wl-juicer's R17 100 Ω and R18 3.6 kΩ at +1 %; our 47 kΩ at −1 %
   (`tlp291.vf_max_v_10ma`, `tlp291.vf_dvdt_mv_c_06ma`, `wl_juicer.lab_ambient_min_c`,
-  `design.dose_r_tol_pct`). Against wl-juicer §12's requirement, "switches at ≤ 0.5 mA"
-  (efd5a27), the margin is **23 %** (`test_dose_on_current_bounded_worst_case`);
+  `design.dose_r_tol_pct`, `wl_juicer.input_r_tol_pct`). Against wl-juicer §12's requirement,
+  "switches at ≤ 0.5 mA", the margin is **23 %** (`test_dose_on_current_bounded_worst_case`);
+  wl-juicer's own figure is 1.23× (its §4.1 and §12, ruling R-L66);
 - **nominal VF (wl-juicer §4.1 arithmetic):** (3.8 − 1.2) / 3800 = **0.68 mA** (ruling R25).
   SPICE with the BNC-side 47 kΩ pull-down and wl-juicer's TVS leakage gives 0.682 mA
   (`hardware/spice/dose_out.cir`). The LED is at its nominal 1.2 V here, so this is not a
@@ -431,12 +435,16 @@ loop (100 + 100 + 3600):
 - the most it can be, VOH = VCC max 5.5 V: 1.15 mA, against the TLP291's 50 mA IF.
 
 **Assumptions in the bounded case.** (1) **VCC ≥ 4.5 V at the buffer**, which the 3.8 V VOH
-row needs. The buffer runs from the Pi 5's +5V, and no Raspberry Pi document found states a
-minimum for it, so this is assumed (`design.dose_vcc_min_v`) and measured on the bench
-(`firmware/README.md`, bench row 10: +5V at the buffer, under load). (2) wl-juicer's R14 and
-R15 are **1 %** parts: its generator names values and footprints, not a tolerance.
+row needs. The buffer runs from the recorder header's +5V. Under R65 that is the CM5 IO
+Board's 5 V net, the CM5's own input, which the CM5 datasheet §3.1 holds "at least 4.75 V and
+remain above this level during operation". Only the drop across J8/J1 and the carrier's trace
+(≤ 0.25 V) is assumed (`design.dose_vcc_min_v`), and it is measured on the bench
+(`firmware/README.md`, bench row 10: +5V at the buffer, under load). (2) wl-juicer's R17 and
+R18 were an assumption here until its Step 9h; they are now **1 %** parts in its own
+documents: "`R17` and `R18` are 1 % parts (ruling R-L66): their Value says so (`100 1%`,
+`3.6k 1%`)" (its spec §4.1 at a7c1132).
 
-**What the drive must switch.** U6's phototransistor has R16, 100 kΩ, to wl-juicer's +5 V
+**What the drive must switch.** U6's phototransistor has R19, 100 kΩ, to wl-juicer's +5 V
 (its §4.1). It needs 5 V / 100 kΩ = 0.05 mA, so the CTR needed is **≈ 7.4 %** at the
 nominal-VF 0.68 mA and **≈ 8.2 %** at the bounded 0.613 mA.
 Rank GB is guaranteed at **IF = 1 mA: saturated CTR IC/IF(sat) ≥ 30 % at VCE 0.4 V**, and
@@ -450,6 +458,9 @@ row switches on it (`tests/test_spice_reward.py::test_dose_ctr_needed_against_th
 **Timing.** wl-juicer's input turns off in about 2 ms (TLP291 p.7 switching time at
 RL = 100 kΩ, its §4.1), so it needs **≥ 5 ms LOW between commands** (its §3.1). The bridge
 holds the line LOW for at least 50 ms (`DOSE_LOW_MIN_US`, `wl_touchtrain/bridge/policy.py`).
+Its §3.1 now also records **≥ 1 ms HIGH per command as an accepted minimum** (ruling R-L66);
+turn-on at 0.613 mA is estimated there at ~15–50 µs, not a data-sheet figure, and its §12
+per-board input row measures it with a 1 ms command. Our pulses are 10 ms (`DOSE_HIGH_US`).
 
 **Power-up:** OE pulled down (10 kΩ, [call]); A pulled down (10 kΩ, [call]); a 47 kΩ pull-down
 at the BNC side (§15). With OE low, Y is high-impedance and at most IOZ = 2.5 µA can flow. With
@@ -485,6 +496,13 @@ maximum). A 3.3 V pull-up clears 2.74 V. A low from a saturated opto transistor 
 The output goes to an MCU or Pi pin at 3.3 V, so no 5 V reaches either (§2's rule). The input
 takes the 5 V dose line directly.
 
+**Witness fallback (rulings R71, R72): none verified yet.** The SN74LVC1G34 (SCES519O) has a
+guaranteed VIH of 2.0 V at VCC 3–3.6 V, but it is unusable here: it has no hysteresis, and its
+10 ns/V input edge limit is far faster than U9's release. The SN74LVC1G14 has the same 2.74 V
+bound as this part at our rail, and it inverts. The candidate to evaluate is the SN74AUP1G17
+(SCES579J), a non-inverting Schmitt part with the same DBV pinout. Its VT+ is 1.88–2.29 V at
+VCC 3 V, but its datasheet has no row at 3.3 V. §15.4 has the details and the open items.
+
 ---
 
 ## 7. Witness and the 5 V front ends: BAT54S, 100 Ω, 10 kΩ pull-up
@@ -504,21 +522,31 @@ DigiKey: BAT54S-7-F Active.
 → 74LVC1G17. With nothing connected, the node reads HIGH, which is a fault, as plan Task 10
 wants. Every level is referenced to the BNC shell, which is our DGND.
 
-**What sinks it (updated at plan Task 10, ruling R36).** At wl-juicer-build **efd5a27**
-(its spec §2.3; `hardware/spice/bnc_loops.py`), the witness driver is U9, a **TLP291(GB,E)**.
-Its LED runs from R19, 470 Ω, at (5 V − 1.2 V) / 470 Ω ≈ 8.1 mA nominal and **6.3 mA at the
-weakest drive** (VF 1.4 V max, +4.75 V, ~0.4 V across its mux). Its collector goes through R20
-(100 Ω) and FB2 (a ferrite) to J5's centre. Its emitter returns on `WIT_RTN` to J5's own shell,
-which is our DGND through the braid. D3 (a BAT54) and TVS2 (CDSOD323-T08L) sit across it, both
-anodes on `WIT_RTN`. The rank-Y, emitter-to-GND topology this section used to quote is retired.
+**What sinks it (updated at plan Task 10, ruling R36; designators at counterpart note r2).**
+At wl-juicer-build **a7c1132** (its spec §2.3; `hardware/spice/bnc_loops.py`;
+`hardware/gen/bnc_designators.py`), the witness driver is U9, a **TLP291(GB,E)**. Its LED runs
+from R22, 470 Ω, at (5 V − 1.2 V) / 470 Ω ≈ 8.1 mA nominal and **6.3 mA at the weakest drive**
+(VF 1.4 V max, +4.75 V, ~0.4 V across its mux). Its collector goes through R23 (100 Ω) and FB2
+(a ferrite) to J5's centre. Its emitter returns on `WIT_RTN` to J5's own shell, which is our
+DGND through the braid. D5 (a BAT54) and TVS2 (CDSOD323-T08L) sit across it, both anodes on
+`WIT_RTN`. (Until wl-juicer's Step 9g these were R19, R20 and D3.) The rank-Y, emitter-to-GND
+topology this section used to quote is retired.
 
-**The floor, as wl-juicer states it: ≥ 4.7 kΩ, 10 kΩ recommended** (its §2.3, ruling R-L64;
-it was 3.3 kΩ until then). The LOW is held to ≤ 0.65 V at wl-sync's pin (an LVC541A V_IL of
-0.8 V less a 0.15 V guard). Its worst case uses VCE(sat) = 0.3 V (TLP291 p.4, a guarantee at
+**The floor, as wl-juicer states it (ruling R-L71): "10–47 kΩ to +5V or 10–18 kΩ to +3V3 — a
+requirement", the floor "10 kΩ nominal with ±1 % allowed, so ≥ 9.90 kΩ actual"** (its spec
+§2.3 and §2.2 at a7c1132; the floor became a requirement under R-L65, the rail-specific
+ceilings came with R-L70/R-L70a). It was "4.7 kΩ or more, 10 kΩ recommended" under R-L64, and
+3.3 kΩ before that. The LOW is held to ≤ 0.65 V at wl-sync's pin (an LVC541A V_IL of 0.8 V
+less a 0.15 V guard). Its worst case uses VCE(sat) = 0.3 V (TLP291 p.4, a guarantee at
 Ta = 25 °C), the 6.3 mA drive and a 5.25 V pull-up rail, and its hot case scales them to the
 box's 66 °C interior limit with p.7's reference curves: VCE(sat) × 1.20 and IC × 0.75. Its
-results: at 4.7 kΩ, **0.505 V at 25 °C and 0.564 V at 66 °C**; at 10 kΩ, **0.399 V and
-0.458 V**. At 3.3 kΩ, 66 °C met 0.65 V by only 5 mV, which is why R-L64 raised the floor.
+results at 10 kΩ: **0.399 V at 25 °C and 0.458 V at 66 °C**, and 0.511 V aged ten years at
+Toshiba's application-note Dt = 0.5 (0.512 V at 9.90 kΩ). At 4.7 kΩ the aged LOW is "not a
+LOW", which is why R-L65 made 10 kΩ the floor. **The ceilings are computed against wl-sync's
+LVC541 V_IH; "a receiver with a higher threshold computes its own ceiling"**: ours, the
+LVC1G17 at VT+ max 2.74 V, allows (3.2505 − 2.74) V / 50 µA = 10.2 kΩ, which its §2.3 says
+R34's 10 kΩ ±1 % (at most 10.1 kΩ) meets. Since our ruling R71 R34 is 0.1 %, at most
+10.01 kΩ, which meets it too (§15.4 here; counterpart note r2 §0 tells wl-juicer).
 
 **Ours, to +3V3 (plan Task 10, `hardware/spice/witness_in.cir`).** Our pull-up rail is at most
 3.3495 V (AP2112K ±1.5 %), not 5.25 V. Our threshold is the LVC1G17's VT− minimum, 0.89 V
@@ -529,18 +557,21 @@ design case being LED ageing × 0.25 (ruling R38(b)), and × 0.5 reported beside
 |---|---|---|---|---|
 | **10 kΩ (fitted)** | **× 0.25 (design)** | **0.365 V** | **0.425 V** | **0.31 V** |
 | 10 kΩ | × 0.5 (reported) | 0.363 V | 0.4225 V | 0.32 V |
-| 4.7 kΩ (wl-juicer's floor) | × 0.5 (reported) | 0.430 V | 0.4885 V | 0.25 V |
+| 4.7 kΩ (wl-juicer's floor under R-L64, retired) | × 0.5 (reported) | 0.430 V | 0.4885 V | 0.25 V |
 
 At × 0.25, 4.7 kΩ asks U9 for 0.61–0.63 mA, more than the 0.35–0.47 mA it can give and stay
-inside the VCE(sat) guarantee, so no LOW is claimed for 4.7 kΩ at the design ageing. 4.7 kΩ is
-wl-juicer's floor, not our design.
+inside the VCE(sat) guarantee, so no LOW is claimed for 4.7 kΩ at the design ageing. 4.7 kΩ was
+wl-juicer's floor under R-L64, never our design.
 
-**The fitted pull-up (10 kΩ) must clear max(our derived floor, wl-juicer's 4.7 kΩ)** (ruling
-R38(a)). Our derived floor at × 0.25 and 66 °C is **8.24 kΩ** (§15.2), the larger, so it
-binds; 10 kΩ clears it. (At × 0.5 it would be 4.0 kΩ; reported only.) Unplugged, the node
-sits at 3.18 V at the low rail, above VT+ max 2.74 V, so it reads Fault. With wl-juicer
-powered and U9 off, the node is 2.99 V at 66 °C with the leakages interpolated to 66 °C, but
-2.35 V, below VT+ max, on the unscaled 85 °C rows (§15.4).
+**The fitted pull-up must clear max(our derived floor, wl-juicer's floor)** (ruling R38(a)).
+Our derived floor at × 0.25 and 66 °C is **8.24 kΩ** (§15.2); wl-juicer's is now 10 kΩ
+nominal, ±1 % allowed (R-L71), the larger, so it binds. R34, 10 kΩ 0.1 % since ruling R71
+(9.99–10.01 kΩ; 1 % before it), meets it: nominal against nominal, and 9.99 kΩ against its
+9.90 kΩ. (At × 0.5 ours would be 4.0 kΩ;
+reported only.) Unplugged, the node sits at 3.18 V at the low rail, above VT+ max 2.74 V, so
+it reads Fault. With wl-juicer powered and U9 off, the node is 2.99 V at 66 °C with the
+leakages interpolated to 66 °C (also with R34 at 10.01 kΩ), but 2.35 V, below VT+ max, on
+the unscaled 85 °C rows (§15.4).
 
 **The earlier "never below 2.2 kΩ" was unsourced.** No wl-juicer document states it. Ruling R21
 removed it from this repository's spec. 10 kΩ is kept.
@@ -826,7 +857,7 @@ JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
 
 ## 13. What this changes, and the rulings it led to
 
-**Ruled** (progress ledger, 2026-12-06):
+**Ruled** (2026-12-06; every ruling is in `docs/rulings.md`):
 
 1. **R18, two ADCs.** ch0 is the ADS1220's latest conversion, held between its 20 SPS updates.
    `index` and `scale_drdy` stay on the ADS131M02's 250 SPS data-ready, and the ADS131M02
@@ -863,8 +894,10 @@ JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
 - The Basler GPIO pull-up rail and the break-beam's polarity are unknown (§9).
 - **Task 6 must keep `DOSE_OE` from being latched HIGH** across a switched-core power-down
   (RP2350 §9.7; §5 here).
-- wl-juicer's Step 9f return path, its witness floor (now ≥ 4.7 kΩ, ruling R-L64) and its
-  ≤ 0.5 mA acceptance row are committed at wl-juicer-build efd5a27 (§5, §7; updated at Task 10).
+- wl-juicer's Step 9f return path, its witness floor (now 10 kΩ nominal, ±1 % allowed, a
+  requirement: rulings R-L65, R-L71) and its ≤ 0.5 mA acceptance row are committed at
+  wl-juicer-build a7c1132, a local branch not yet pushed (§5, §7; updated at counterpart
+  note r2).
 - The Basler page is a draft of a model not yet in production.
 - Patlite's order code and lifecycle are unverified (§10.1).
 
@@ -947,7 +980,8 @@ view puts the pin-1 dot beside G.
 ## 15. Added at plan Task 10 (the `reward` sheet)
 
 Every number below is in `datasheet-params.toml` under the key named. wl-juicer's values are
-under `[wl_juicer]`, read at wl-juicer-build efd5a27.
+under `[wl_juicer]`, read at wl-juicer-build a7c1132 (efd5a27 until counterpart note r2; its
+designators from its `hardware/gen/bnc_designators.py`).
 
 ### 15.1 Parts and values
 
@@ -966,7 +1000,7 @@ under `[wl_juicer]`, read at wl-juicer-build efd5a27.
 | Bypass | 100 nF X7R, 0603, one per IC | SCLS380L §8.3, SCES351Y §8.3 ("0.1 µF") |
 | BNCs | Amphenol RF 112404 ×3, `BNC_TEConnectivity_1478204_Vertical` | §11; plan Global Constraints |
 | wl-juicer's TVS (modelled, not fitted here) | Bourns CDSOD323-T08L: VWM 8.0 V, VBR ≥ 8.5 V, ID ≤ 2 µA at VWM, 1.0 pF typ | Bourns CDSOD323-TxxLC data sheet REV. 04/25/23, p.1 (`[cdsod323_t08l]`) |
-| wl-juicer's D3 clamp (modelled, not fitted here) | Nexperia BAT54,215: IR ≤ 2 µA at VR 25 V, 25 °C (Table 7); Fig 2 typical IR at 25/85/125 °C | Nexperia BAT54 series product data sheet Rev. 5, 2012-10-05 (`[nexperia_bat54]`); nexperia.com refused the download (403), copy from a distributor mirror, hashed |
+| wl-juicer's D5 clamp (D3 before its Step 9g; modelled, not fitted here) | Nexperia BAT54,215: IR ≤ 2 µA at VR 25 V, 25 °C (Table 7, a maximum only); Fig 2 typical IR at 25/85/125 °C | Nexperia BAT54 series product data sheet Rev. 5, 2012-10-05 (`[nexperia_bat54]`); nexperia.com refused the download (403), copy from a distributor mirror, hashed |
 
 **The 47 kΩ.** With the buffer Hi-Z and the juicer unplugged, the line and the `RWD_CMD` tap
 are held only by this resistor, against IOZ 2.5 µA plus the tap's II 5 µA: 0.35 V, under the
@@ -988,10 +1022,10 @@ U9's sink, from the GB CTR floor at the witness LED's weakest current, derated:
 | Factor | Value | Source |
 |---|---|---|
 | CTR floor, Rank GB | ≥ 100 % at IF 5 mA, VCE 5 V; no credit taken for the rise to 6.3 mA | TLP291 2014-09-22, p.2 rank table (`tlp291.ctr_min_pct_gb_5ma`) |
-| LED current | 6.3 mA, the weakest drive | wl-juicer efd5a27, `bnc_loops.py` ISINK_WORST (`wl_juicer.witness_if_worst_ma`) |
-| Temperature, 25 → 66 °C | IC × 0.75 | TLP291 p.7 IC–Ta reference curve (IF 1 mA, the steeper), as wl-juicer's §2.3 reads it (`wl_juicer.witness_ic_k_66c`). Reference, not guaranteed |
+| LED current | 6.3 mA, the weakest drive | wl-juicer a7c1132, `bnc_loops.py` ISINK_WORST (`wl_juicer.witness_if_worst_ma`) |
+| Temperature, 25 → 66 °C | IC × 0.75 | TLP291 p.7 IC–Ta reference curve at IF 1 mA, the steeper one, as wl-juicer's §2.3 and its part-selection §13.2 read it (`wl_juicer.witness_ic_k_66c`). Reference, not guaranteed |
 | VCE(sat), 25 → 66 °C | 0.30 V × 1.20 = 0.36 V | TLP291 p.4 guarantee (25 °C) and p.7 VCE(sat)–Ta reference curve, as wl-juicer §2.3 (`wl_juicer.witness_vce_sat_k_66c`) |
-| LED ageing | CTR × 0.25, **the design case** (ruling R38(b)); × 0.5 reported beside it | **No Toshiba figure.** The TLP291 datasheet gives no CTR-against-hours curve. Toshiba's FAQ opto-009 says LED degradation dominates and is to be estimated from LED data and reflected in the initial IF; Renesas R08AN0015 (Rev.1.00, 2024-08-30) says such data is supplied per request, for a given IF and Ta. R38(b) sets a quarter of the initial CTR as the design case. wl-juicer's §12 re-measures the witness headroom after 1000 h armed. `design.witness_k_age`, `design.witness_k_age_reported` |
+| LED ageing | CTR × 0.25, **the design case** (ruling R38(b)); × 0.5 reported beside it | **The TLP291 datasheet gives no CTR-against-hours curve.** Toshiba's one published figure is generic: application note AKX00788 Rev 3.0, p.12 §2.4.1, "consider the degradation of CTR to be 50% (Dt =0.5)" over ten years, from a life test at IF 20 mA, 25 °C (read in wl-juicer's spec §2.3, which designs to it, ruling R-L65). **× 0.25 is our own extra conservatism beyond that figure**, not a source. Toshiba's FAQ opto-009 says LED degradation dominates; Renesas R08AN0015 (Rev.1.00, 2024-08-30) says such data is supplied per request. wl-juicer's §12 re-measures the witness headroom after 1000 h armed. `design.witness_k_age`, `design.witness_k_age_reported` |
 
 Sink at 66 °C: 1.00 × 6.3 mA × 0.75 × 0.25 = **1.18 mA** (× 0.5: 2.36 mA). A pull-up R asks
 I = (rail − VCE(sat)) / (R + 200 Ω), at the rail's +1.5 % end of 3.3495 V. The floor is the
@@ -1005,10 +1039,14 @@ largest R needed by three constraints, at 66 °C (the binding corner):
 | **U9 stays inside the VCE(sat) guarantee** (forced ratio IC/IF ≤ 0.3, the p.4 test point of 2.4 mA at 8 mA, scaled by the same 0.75 and ageing factor) | 0.354 mA | **8.24 kΩ** | 4.02 kΩ |
 | LOW ≤ VT− min 0.89 V − 0.15 V guard | 1.9 mA | 1.37 kΩ | 1.37 kΩ |
 
-**The fitted pull-up must clear max(our derived floor, wl-juicer's 4.7 kΩ) = max(8.24 kΩ,
-4.7 kΩ) = 8.24 kΩ: our derived floor binds, and the fitted 10 kΩ clears it** (rulings R38(a),
-R38(b)). At 10 kΩ and 66 °C the loop asks 0.299 mA, 84 % of the 0.354 mA saturation limit.
-(`tests/test_spice_reward.py::test_witness_pullup_floor_is_derived_and_10k_clears_it`.)
+**The fitted pull-up must clear max(our derived floor, wl-juicer's floor) = max(8.24 kΩ,
+10 kΩ nominal ±1 %) = 10 kΩ: since R-L65/R-L71 wl-juicer's floor binds, and the fitted 10 kΩ
+0.1 % (ruling R71) meets it** (rulings R38(a), R38(b); wl-juicer R-L71: "10 kΩ nominal with ±1 % allowed, so
+≥ 9.90 kΩ actual"). Under R-L64 (4.7 kΩ) ours bound. Since ruling R71 R34 is 0.1 %
+(§15.4), so its low end is 9.99 kΩ. At 10 kΩ and 66 °C the loop asks 0.299 mA, 84 % of the
+0.354 mA saturation limit; R34's −0.1 % end, 9.99 kΩ, is the LOW's corner and is tested too.
+(`tests/test_spice_reward.py::test_witness_pullup_floor_is_derived_and_10k_clears_it`,
+`::test_witness_reads_low_when_sunk`.)
 
 ### 15.3 TLP291 document status
 
@@ -1021,21 +1059,54 @@ the same part and inherits the same check.
 
 ### 15.4 The released HIGH at 66 °C (ruling R38(c))
 
-With wl-juicer powered and U9 off, every leakage on its side is drawn through our 10 kΩ. The
-node must stay above the LVC1G17's VT+ max, 2.74 V, at the +3V3 rail's low end, 3.2505 V: at
-most 51 µA in all, 44 µA once our own 7 µA (LVC1G17 II 5 µA, BAT54S 2 µA, the carrier at lab
-ambient ≤ 40 °C, assumed) is taken out. wl-juicer's interior is at 66 °C.
+With wl-juicer powered and U9 off, every leakage on its side is drawn through our pull-up,
+R34. The node must stay above the LVC1G17's VT+ max, 2.74 V, at the +3V3 rail's low end,
+3.2505 V. The larger the pull-up, the less may leak, so **the budget is taken at R34's
+tolerance end, 10.01 kΩ**: since ruling R71 R34 is a 0.1 % thin-film part, **YAGEO
+RT0603BRB0710KL** (YAGEO RT series product specification V.17, 2026-02-12, p.2 ordering code:
+B = ±0.1 %, B = 10 ppm/°C; Table 2: RT0603 1/10 W at 70 °C, 0.1 % at ±10 ppm/°C from 4.7 Ω to
+680 kΩ; DigiKey Active, 5 986 in stock, 2026-12-07; `[yageo_rt]`,
+`design.witness_pullup_tol_pct`, `design.witness_pullup_mpn`). It dissipates 1.1 mW. That
+gives at most **51.00 µA in all, 44.00 µA** once our own 7 µA (LVC1G17 II 5 µA, BAT54S 2 µA,
+the carrier at lab ambient ≤ 40 °C, assumed) is taken out. Our ESD321 at J7 (ruling R46) adds
+≤ 50 nA, which leaves 43.95 µA. R34's TCR, 10 ppm/°C over the carrier's ≤ 15 K above 25 °C,
+adds ≤ 0.015 %, under 10 nA. The 9.99 kΩ low end still meets wl-juicer's 9.90 kΩ floor
+(§15.2). wl-juicer's interior is at 66 °C.
+
+**43 µA is a hard ceiling** (ruling R71). Against wl-juicer's promise of ≤ 43 µA the margin
+is about **0.95 µA, about 9.5 mV** at the node (10.01 kΩ, the low rail, the ESD321 counted).
+The 2.74 V it is measured against is VT+ max from SCES351Y §5.5's **VCC 4.5 V row**:
+the table has no 3.3 V row, and its 3 V row's maximum, 1.92 V, is lower, so 2.74 V is
+conservative, but it is the only bound the datasheet guarantees at our rail (§6). The hot
+case rests entirely on wl-juicer's per-board measurement at its §12 hot soak: our own bench
+row 11 checks the released HIGH at lab ambient only, so nothing on our side tests it at
+66 °C.
+
+*Corrected at counterpart note r2, then at ruling R71.* This section used the nominal 10 kΩ
+until r2, and so said 51 µA in all and 44 µA for wl-juicer; wl-juicer adopted that 44 µA as
+its promise (its Step 9h, ruling R-L69). At the 1 % part's 10.1 kΩ, R34 until R71, a 44 µA
+leak put the node at 2.735 V, under VT+ max. Our
+error, reported to wl-juicer; its ruling R-L71 (Step 9i, a7c1132) now promises **≤ 43 µA at
+66 °C on every board**, measured at its §12 hot soak on a 5.00 V / 10 kΩ 0.1 % fixture
+(≥ 4.57 V) and sent to us per board (`wl_juicer.witness_leak_promise_ua_66c`). Its design
+estimate is ≈ 18 µA (U9 7.5, D5 8.3, TVS2 2; its part-selection §13.3, spec §14), from
+reference curves, **not a datasheet guarantee**. r2 then took the budget at the 1 % part's
+10.1 kΩ, 50.5 µA in all and 43.5 µA for wl-juicer, which left 43 µA only 0.45 µA (5 mV);
+ruling R71 made R34 0.1 % to widen that. At 10.01 kΩ with exactly 43 µA (counted once:
+the bench's own juicer-side shunt and diode model switched off) SPICE puts the node at
+2.7495 V, 9.5 mV over VT+ max, and 44 µA puts it under
+(`tests/test_spice_reward.py::test_released_high_budget_is_taken_at_the_pullups_tolerance_end`).
 
 | Leak at 66 °C | Interpolated (asserted) | Unscaled guaranteed rows (reported) | Source |
 |---|---|---|---|
 | U9 ICEO | 7.5 µA | 50 µA | TLP291 p.3, **ICEO ≤ 50 µA at Ta 85 °C, VCE 48 V** (the guaranteed hot row; `tlp291.iceo_max_ua_85c`). Carried down 19 K along p.6's ICEO–Ta reference curve, a straight line on its log axis from 0 to 110 °C at 0.0435 decade/K (`tlp291.iceo_dec_per_c`): × 0.149. The curve is a reference, not a guarantee |
-| D3, Nexperia BAT54,215 | 8.3 µA | 30 µA | Nexperia BAT54 series Rev. 5, 2012-10-05 (`[nexperia_bat54]`). **Table 7 guarantees only IR ≤ 2 µA at VR 25 V, 25 °C.** Fig 2 (typical): 0.42 µA at 25 °C and 24 µA at 85 °C at VR 3.3 V; log-interpolated to 66 °C, 6.7 µA; × Table 7's max/typ at 25 V (2 / 1.6). The 85 °C column takes Fig 2's 85 °C curve × 1.25 |
+| D5 (D3 before wl-juicer's Step 9g), Nexperia BAT54,215 | 8.3 µA | 30 µA | Nexperia BAT54 series Rev. 5, 2012-10-05 (`[nexperia_bat54]`). **Table 7 gives only a maximum, IR ≤ 2 µA at VR 25 V, 25 °C; no typical.** Fig 2 (typical): 0.42 µA at 25 °C and 24 µA at 85 °C at VR 3.3 V; log-interpolated to 66 °C, 6.7 µA; × 1.25, Table 7's 2 µA maximum over Fig 2's own 1.6 µA typical reading at 25 V, 25 °C. The 85 °C column takes Fig 2's 85 °C curve × 1.25 |
 | TVS2, CDSOD323-T08L | 2 µA (assumed) | 2 µA (assumed) | Bourns REV. 04/25/23 p.1: ID ≤ 2 µA at VWM 8 V, 25 °C. **No temperature data.** Assumed not to exceed 2 µA at 3.3 V and 66 °C |
-| **Node** | **2.99 V, clears 2.74 V by 0.25 V** | **2.35 V, below 2.74 V** | `test_witness_reads_high_when_released_at_66c`, `test_witness_released_66c_headroom_for_the_record` |
+| **Node** | **2.99 V, clears 2.74 V by 0.25 V** (also at 10.01 kΩ) | **2.35 V, below 2.74 V** | `test_witness_reads_high_when_released_at_66c`, `test_witness_released_66c_headroom_for_the_record` |
 
-The interpolated column leaves 26 µA of the 44 µA budget unused, so TVS2 could leak up to
-about 28 µA at 66 °C before the node falls to 2.74 V. **On the unscaled rows the HIGH is not
-proven.** No pull-up satisfies both: that case needs ≤ 5.7 kΩ, and the × 0.25 floor is 8.24 kΩ.
+The interpolated column leaves about 26.2 µA of the 44.00 µA budget unused, so TVS2 could leak
+up to about 28 µA at 66 °C before the node falls to 2.74 V. **On the unscaled rows the HIGH is
+not proven.** No pull-up satisfies both: that case needs ≤ 5.7 kΩ, and the × 0.25 floor is 8.24 kΩ.
 **Ruling R39.** The design case is the guaranteed leakage rows scaled to 66 °C along each
 vendor's own reference curve (Toshiba p.6, Nexperia Fig 2 × 1.25): 2.99 V. The unscaled 85 °C
 rows, taken at 66 °C beside the × 0.25 ageing floor, are reported and not designed to, because
@@ -1045,7 +1116,50 @@ that ruling R12 lets wl-xcon hold (`docs/wl-xcon-interface-note.md` §4; the sam
 `DOSE_QUEUE` in `wl_touchtrain/bridge/policy.py`), dosing stops, and the recorder log shows
 `Ack`s without witnesses. Each board is checked at commissioning (`firmware/README.md`, bench
 row 11: LOW ≤ 0.89 V and released HIGH ≥ 2.74 V at our pin). If one fails, the fallback is a
-receiver with a lower guaranteed VIH, at plan Task 13.
+receiver with a lower guaranteed VIH (none verified yet; below), decided on wl-juicer's
+per-board figures, before or at bring-up; wl-juicer's spec §14 names it as our action, fed by its per-board hot-soak leakage
+figures (§12).
+
+**No verified fallback receiver exists yet (ruling R72, replacing R71's choice).** Three TI
+single gates in the LVC1G17's SOT-23-5 (DBV) pinout were read:
+
+| Part | Input | Threshold at our 3.25–3.35 V rail | Verdict |
+|---|---|---|---|
+| SN74LVC1G34 (SCES519O, `[sn74lvc1g34]`) | buffer, **no hysteresis** | VIH ≥ 2.0 V, guaranteed at VCC 3–3.6 V (§5.3) | **Unusable on this line.** §5.3 limits the input transition rate to **10 ns/V** at VCC 3.3 V ± 0.3 V. U9's release through 10 kΩ is far slower: TLP291 p.7's Switching time–RL reference curve puts toff near 150 µs at RL 10 kΩ (IF 16 mA, VCC 5 V, 25 °C; our reading of the figure), tens of µs per volt. Outside that condition an input can oscillate as it crosses the threshold, and every extra edge reaches the MCU and the recorder. No budget is claimed for it |
+| SN74LVC1G14 (SCES218AA, `[sn74lvc1g14]`) | Schmitt, **inverting** | VT+ ≤ 1.87 V at VCC 3 V, ≤ 2.74 V at 4.5 V (§5.5): no 3.3 V row | **No gain.** The same shape as the 1G17: the only bound that covers our rail is still 2.74 V. It would also invert `WITNESS` |
+| **SN74AUP1G17** (SCES579J, September 2017, `[sn74aup1g17]`) | Schmitt, non-inverting | VT+ 1.88–2.29 V at VCC 3 V (§6.5); **no row above 3 V** | **The candidate to evaluate.** Not verified; see below |
+
+What SCES579J says about the SN74AUP1G17:
+- **Pins:** DBV 1 NC, 2 A, 3 GND, 4 Y, 5 VCC (§5 Pin Functions): the same as the LVC1G17, so it
+  would fit U6's footprint.
+- **Thresholds, −40 to 85 °C, VCC 3 V (§6.5):** VT+ 1.88–2.29 V, VT− 0.88–1.24 V, hysteresis
+  0.79–1.31 V. VT− min is 0.88 V, so the LOW requirement with the 0.15 V guard becomes 0.73 V.
+  Our LOW, 0.425 V at 66 °C (§7), meets it.
+- **Supply and input (§6.3, §6.1):** VCC 0.8–3.6 V, and VI ≤ 3.6 V recommended (4.6 V absolute).
+  The node is pulled to +3V3, which is at most 3.3495 V. The input does not take 5 V, unlike the
+  LVC1G17, which matters only for the witness, not for `RWD_CMD`. The operating range is
+  −40 to 85 °C.
+- **II (§6.5):** ≤ 0.5 µA (−40 to 85 °C; 0.1 µA at 25 °C), against the LVC1G17's 5 µA. Our own
+  leakage would fall from 7 µA to 2.5 µA.
+- **Drive (§6.3, §6.5):** IOH/IOL ±4 mA at VCC 3 V; VOH ≥ 2.55 V at −4 mA, VOL ≤ 0.45 V at
+  4 mA. Lower than the LVC1G17's.
+- **DigiKey (2026-12-07):** Texas Instruments, Active, 93 795 in stock.
+
+**Open, with SCES579J giving no answer:**
+1. **VT+ at 3.3 V is unbounded by the datasheet.** The 3 V row is the highest, and VCC max is
+   3.6 V, so no row brackets our rail from above. Whether its VT+ at 3.35 V sits below the
+   LVC1G17's 2.74 V is not guaranteed. No budget is claimed for it.
+2. **Its input-edge requirement, if any.** §6.3 has no Δt/Δv row, and §8.1 says the
+   Schmitt-trigger inputs allow "slow input transition". But §8.3.2's generic text says inputs
+   "need to have fast edge rates, as defined by Δt/Δv in Recommended Operating Conditions", a
+   row that table does not contain. That is unresolved until TI or a bench answers it.
+3. **Its drive into what `WITNESS` feeds.** In our netlist `WITNESS` runs from U6 pin 4
+   directly to J1 pin 16 (the recorder's GPIO23) and U1 GP19, with no series resistor; the
+   33 Ω parts are on the code bus (ruling R30). The DC load is two CMOS inputs. The edge into
+   that trace with a ±4 mA part has not been analysed.
+
+The decision point is unchanged: on wl-juicer's per-board figures, before or at bring-up
+(`tests/test_spice_reward.py::test_no_fallback_receiver_is_verified_yet`).
 
 
 ---

@@ -3888,15 +3888,15 @@
 		)
 		(comp
 			(ref "R34")
-			(value "10k")
+			(value "10k 0.1%")
 			(footprint "Resistor_SMD:R_0603_1608Metric")
 			(fields
 				(field
-					(name "MPN") "RC0603FR-0710KL")
+					(name "MPN") "RT0603BRB0710KL")
 				(field
 					(name "Manufacturer") "YAGEO")
 				(field
-					(name "BOM Comments") "0603, 1 %")
+					(name "BOM Comments") "0603 thin film, 0.1 %, 10 ppm/K: the witness pull-up (ruling R71). Do not substitute a 1 % part")
 				(field
 					(name "Footprint") "Resistor_SMD:R_0603_1608Metric")
 				(field
@@ -3913,7 +3913,7 @@
 			)
 			(property
 				(name "MPN")
-				(value "RC0603FR-0710KL")
+				(value "RT0603BRB0710KL")
 			)
 			(property
 				(name "Manufacturer")
@@ -3921,7 +3921,7 @@
 			)
 			(property
 				(name "BOM Comments")
-				(value "0603, 1 %")
+				(value "0603 thin film, 0.1 %, 10 ppm/K: the witness pull-up (ruling R71). Do not substitute a 1 % part")
 			)
 			(property
 				(name "Sheetname")

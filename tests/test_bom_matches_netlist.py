@@ -58,8 +58,20 @@ OFF_BOARD_CODES = {
     "GENERIC M2.5 x 16 mm standoff",
     # ruling R57: the PGA2350's 64 header pins, fitted to the consigned module by the lab
     "HTSW-110-07-G-D", "HTSW-106-07-G-D",
-    # ruling R55: the recorder's NVMe SSD on a base under the Pi (wl-sync's practice)
-    "PIM699", "OM8SGP4256K2-A00",
+    # ruling R65: the recorder is a CM5 on the CM5 IO Board, as wl-sync's rig box: the module
+    # (wl-sync's part), the IO Board, its NVMe SSD in the IO Board's M.2, the RTC battery, and
+    # the module's cooler. R65 removed R55's PIM699 NVMe base.
+    "CM5004000", "CM5 IO Board", "OM8SGP4256K2-A00", "CR2032", "CM5 Cooler",
+    # R66, R67 (fix round 1): nylon standoffs at H5 and the BNC row's compression support,
+    # their nylon screws, nuts for the bench stack, and the IO Board's 5 V 5 A supply
+    "970160155", "GENERIC M2.5 nut",
+    # R70: H5's top screw 5 mm, so it can never meet the floor stud inside H5; the support's
+    # 6 mm; polyimide tape rings as the support's fine shim
+    "50M025045P005", "50M025045P006", "5413 AMBER 1/2IN X 36YD",
+    "27W USB-C Power Supply",
+    # R68: the floor standoff under the IO Board's H7, male up into H5; R69: shims for the
+    # R66 support
+    "971100155", "MFW020A",
 }
 
 
@@ -270,6 +282,21 @@ def test_the_off_board_items_are_in_the_order():
     qty = {r["Order Code"]: int(r["Qty"]) for r in off}
     assert qty["HTSW-110-07-G-D"] * 20 + qty["HTSW-106-07-G-D"] * 12 == 64  # R57
     assert "PIM722" in note["HTSW-110-07-G-D"]
+    # R65/R67: four metal 16 mm standoffs at the HAT holes; H5 (on the IO Board's H7) and
+    # the R66 support are nylon, Wurth 970160155, female-female, 16 mm, 5 mm hex
+    assert qty["GENERIC M2.5 x 16 mm standoff"] == 4
+    assert qty["970160155"] == 2
+    assert "H5" in note["970160155"] and "R66" in note["970160155"]
+    assert qty["50M025045P005"] == 1 and "H5" in note["50M025045P005"]          # R70
+    assert qty["50M025045P006"] == 1 and "R66" in note["50M025045P006"]
+    assert "0.07" in note["5413 AMBER 1/2IN X 36YD"] and "R70" in note["5413 AMBER 1/2IN X 36YD"]
+    assert "H7" in note["971100155"] and "box" in note["971100155"]    # R68
+    assert "5.99" in note["MFW020A"] and "R69" in note["MFW020A"]      # OD <= ISO 7089's 6.0
+    assert qty["GENERIC M2.5 nut"] == 4
+    assert "5.0A" in note["27W USB-C Power Supply"] and "5000" in note["27W USB-C Power Supply"]
+    assert "passive" in note["CM5 Cooler"]
+    assert "2280" in note["OM8SGP4256K2-A00"] and "M.2" in note["OM8SGP4256K2-A00"]
+    assert not any("PIM699" in n for n in note.values())
 
 
 def test_the_swd_header_is_lead_free_solderable_on_its_unchanged_footprint(bom_parts):

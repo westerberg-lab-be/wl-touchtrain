@@ -25,14 +25,16 @@ How to fill a row:
 | 0 | B4: board-to-board gap, every J1 contact mates | | | | |
 | 0 | B5: nothing under the PGA2350 touches the insulators or the carrier | | | | |
 | 0 | B6: PCBWay's build sheet against the board file's stackup | | | | |
-| 0 | Storage (R60): what was fitted; the Pi boots from it | | | | |
-| 0 | The Pi 5's PCB thickness | | | | |
+| 0 | Storage (R60, closed by R65): the CM5 boots from the NVMe in the IO Board's M.2 (`findmnt`) | | | | |
+| 0 | R65: J6 open; CR2032 fitted | | | | |
 | 1 | Visual inspection | | | | |
 | 2.1 | The six PGA2350 GND pads (A1, B2, A10, B9, J1, J10) to GND | | | | |
 | 2.2 | The rails are not shorted | | | | |
 | 2.3 | `VBUS_HOST` is not `+5V` | | | | |
-| 2.4 | J1 pin 1 meets the Pi's pin 1 | | | | |
-| 2.5 | The stack gap (B4) | | | | |
+| 2.4 | J1 pin 1 meets the IO Board J8's pin 1 | | | | |
+| 2.5 | J8's plastic height, and the stack gap (B4) | | | | |
+| 2.6 | R65: no carrier tail touches an IO Board part; BNC tail length below the carrier | | | | |
+| 2.7 | R69/R70: support shim (washers, polyimide rings), the feeler checks at the support and the HAT standoffs; R66: the carrier's top-right corner deflection under a hand BNC mating push on J8 and J7 (pass ≤ 0.2 mm) | | | | |
 | 3 | First power from a bench supply: the current | | | | |
 | 3 | The dose BNC, `DOSE_OE` and `DOSE_MCU` LOW with no firmware | | | | |
 | 3 | 12 V on J4: `+12V` at C1, the light dark | | | | |
@@ -45,7 +47,7 @@ How to fill a row:
 | Step | Check | Result | Measured | Date, who | Notes |
 |---|---|---|---|---|---|
 | 1 | Preconditions, instruments, builds | | | | |
-| 2 | The recorder Pi's configuration (`force_eeprom_read`, I²C off, bootloader date, `pinctrl get 16`) | | | | |
+| 2 | The recorder's configuration (`force_eeprom_read`, I²C off, `camera_auto_detect=0` and `display_auto_detect=0`, bootloader date, `BOOT_ORDER`, `/` on the NVMe, J6 open, the CR2032, `pinctrl get 16`) | | | | |
 | 3 | The recorder: `gpiochip0`, the kiosk `gpio_map`, no edges on 21 and 26 | | | | |
 | 4 | Power-on: rails in range, amber idle, dose BNC LOW | | | | |
 | 4 | The two 3.3 V rails' power-up ramps (review.md O2) | | | | |
@@ -97,6 +99,7 @@ How to fill a row:
 | 17 | Latency, both edges | | | | |
 | 17 | Backlight ripple on `PD_TIA` | | | | |
 | 18 | No I²C on header pins 27 and 28 across a warm reboot | | | | |
+| 18a | The CM5 in the closed box, 1 h under recording load: peak `measure_temp`, ambient, every `get_throttled` | | | | |
 | 19 | Negative control: R30 lifted, a glitch path shows | | | | |
 | 20 | Negative control: R34 lifted, the unplugged line floats | | | | |
 | 21 | Negative control: a dropped `ADC_DRDY` edge, the run unalignable | | | | |

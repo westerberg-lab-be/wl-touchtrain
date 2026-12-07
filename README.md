@@ -24,6 +24,8 @@ Built and tested in simulation only. The frame codec, the policy oracle and the 
 held to each other under `pytest`; the firmware builds for the RP2350, and its platform C and
 code strobe are tested on the host and in a simulator; the bench client is tested against a
 fake bridge. The carrier board is designed and placed in KiCad; it is not routed or ordered.
+The recorder it sits on is a Raspberry Pi CM5 on the official CM5 IO Board (ruling R65); the
+carrier is a HAT+ on the IO Board's 40-pin header.
 **Nothing has been measured**: no board exists, and the firmware has not run on an RP2350.
 
 ## What's here
@@ -34,6 +36,7 @@ fake bridge. The carrier board is designed and placed in KiCad; it is not routed
 | [`docs/superpowers/plans/`](docs/superpowers/plans/) | The plans: the phase-0 spike, then the carrier and bridge |
 | [`docs/wl-xcon-interface-note.md`](docs/wl-xcon-interface-note.md) | The USB bridge protocol, for wl-xcon |
 | [`docs/wl-juicer-counterpart-note.md`](docs/wl-juicer-counterpart-note.md) | The dose and witness BNCs, for wl-juicer |
+| [`docs/rulings.md`](docs/rulings.md) | The design rulings R1–R72 that the other documents cite by number |
 | [`firmware/README.md`](firmware/README.md) | The bridge firmware: build, flash, host tests, bench counters |
 | [`wl_touchtrain/bench.py`](wl_touchtrain/bench.py) | The bench client (`python -m wl_touchtrain.bench`) |
 | [`docs/bench-day.md`](docs/bench-day.md) | The bench day: what to measure on the first board |

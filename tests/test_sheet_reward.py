@@ -64,6 +64,8 @@ def phys(gpio: int) -> str:
 
 
 def ohms(value: str) -> float:
+    """"10k" -> 10000.0; a tolerance after the value ("10k 0.1%") is not part of it."""
+    value = value.split()[0]
     mult = {"k": 1e3, "M": 1e6}
     return float(value[:-1]) * mult[value[-1]] if value[-1] in mult else float(value)
 
@@ -182,6 +184,10 @@ def test_witness_front_end_bnc_100_ohm_bat54s_pullup_schmitt(nl, refs):
     assert nl.net_of(d, "2") == "+3V3"
     (rpu,) = resistor_to(nl, node, "+3V3")
     assert ohms(nl.comps[rpu][0]) == D["witness_pullup_kohm"] * 1e3
+    # Ruling R71: R34 is a 0.1 % thin-film part, and its Value says so, so that it gets its
+    # own BOM line instead of joining the 1 % 10k ones.
+    assert nl.comps[rpu][0] == f'{D["witness_pullup_kohm"]:g}k {D["witness_pullup_tol_pct"]:g}%'
+    assert nl.comps[rpu][0] == "10k 0.1%"
     u = refs["WITNESS_BUF"]
     assert nl.comps[u] == ("SN74LVC1G17DBVR", "74xGxx:74LVC1G17")
     assert nl.net_of(u, LVC["A"]) == node

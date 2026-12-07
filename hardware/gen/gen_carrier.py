@@ -1,5 +1,6 @@
 """Generator for hardware/carrier/carrier.kicad_sch: the root sheet of the kiosk
-carrier's schematic hierarchy (the board under a Raspberry Pi 5).
+carrier's schematic hierarchy (a HAT+ on the recorder's 40-pin header: a CM5 on the CM5 IO
+Board since ruling R65).
 
 Five hierarchical sheet symbols and nothing else, the division of labour wl-juicer's
 gen_juicer.py established: no components, no nets, no lib_symbols. Tasks 9-11 each write

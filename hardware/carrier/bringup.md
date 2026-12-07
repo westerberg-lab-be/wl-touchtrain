@@ -13,18 +13,23 @@ number that no source gives, written from the design files.
 These items were still open when Task 13 finished (`procurement-check.md` §1; the controller's
 Task 13 closing note: "pre-order blockers B1 (TLP291 SE p.4), B4/B5 measurements, R60 storage
 decision, Pi PCB thickness measured not printed"); B8 was added after the final review
-(ruling R63). If the board was ordered before they were cleared, assume each one is still
+(ruling R63) and closed at counterpart note r2 (wl-juicer R-L71). Ruling R65 then replaced the recorder: a CM5 on the CM5 IO Board, with the NVMe
+SSD in the IO Board's M.2 socket, not a Pi 5 on a PIM699 base. It closed R60 (B7) and the Pi
+PCB row, and added the R65 rows below. If the board was ordered before they were cleared, assume each one is still
 open, check it here, and write what you found in `docs/next-session.md`.
 
 | # | What was not verified | Source | What to check at bring-up |
 |---|---|---|---|
 | **B1** | U11, TLP291 (part number `TLP291(GB-TP,SE`). Toshiba's current datasheet "could not be obtained", so its p.4 was not read. That page would confirm that rank GB still exists, that its saturated CTR is ≥ 30 % at IF 1 mA, and that VCE(sat) ≤ 0.3 V. The 2019 Farnell copy agrees with the design | `procurement-check.md:32` | Read the marking on U11, and the reel label if there is one. The camera input test (bench-day step 16) is the functional check |
-| **B4** | J1, ESQ-120-23-G-D: "The Pi header's plastic height (about 2.5 mm) is ASSUMED, not read from a drawing". It sets the 16.1 mm stack | `procurement-check.md:35`; `floorplan.md:52` | Step 2: measure the board-to-board gap with the carrier fully seated on the Pi and the 16 mm standoffs in, and check that every J1 contact mates |
+| **B4** | J1, ESQ-120-23-G-D, on the CM5 IO Board's J8: J8's plastic height, "about 2.5 mm, ASSUMED" (RP-008099-DD-1 names J8 only as a generic `THD-20-R` 2×20 header). It sets the 16.1 mm stack | `procurement-check.md:35`; `floorplan.md` §2, "Height" | Step 2: measure J8's plastic before the carrier goes on, then the board-to-board gap with the carrier fully seated on J8 and the 16 mm standoffs in, and check that every J1 contact mates |
 | **B5** | U1, the PGA2350 on its four HTSW headers: "the drawing gives **no heights** for the underside parts, which must clear the 2.54 mm insulator" (ASSUMED ≤ 1 mm) | `procurement-check.md:36`; `floorplan.md:106` | Step 1: look under the module, between it and the carrier, for any part touching the insulators or the carrier |
 | **B6** | The stackup: "The layer thicknesses in the board file are ASSUMED (PCBWay's usual 1.6 mm four-layer build)" | `procurement-check.md:37`; `floorplan.md:312` | Compare PCBWay's build sheet with the board file. Nothing is impedance-controlled, so a difference is a record, not a fault |
-| **Storage (B7)** | The recorder's storage (ruling R60, **provisional: user decision before order**): a PIM699 NVMe base fixed rigidly under the Pi with its flex retained, or a USB-attached SSD, secured. Either way, no SD card in the boot or log path and the Pi boots from the SSD (wl-sync breakout spec §4.1, `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md:211-247` at `72da929`). That section calls a flex carrying the boot device "a mechanical failure mode worth designing out", and does not consider a Pi 5 on a moving cart | ruling R60; R55; `procurement-check.md` B7, `:107-108`; `floorplan.md` §2 | Record which was fitted. The SSD's "compatibility with the Pi 5 was not checked against a list: confirm at bring-up" (`procurement-check.md:108`): check that the Pi boots from it |
-| **B8** | R34, the witness pull-up, 10 kΩ ±1 % (minimum 9.9 kΩ). wl-juicer's local `step9h` (60f468e, ruling R-L65) makes its floor "10 kΩ or more — a requirement"; on 2026-12-07 that was not on `wl-juicer-build` or origin. Not yet confirmed with wl-juicer that a nominal 10 kΩ 1 % part meets it (ruling R63) | `procurement-check.md` B8 | Record wl-juicer's answer, and R34's fitted value from the BOM line. If a larger value was fitted, `tests/test_spice_reward.py`'s released-HIGH cases must have been re-run for it. Bench-day step 12 checks the witness levels on the board |
-| **Pi PCB** | The Pi 5's PCB thickness, 1.4 mm, was "measured" off the drawing; the drawing "prints no PCB thickness" | `floorplan.md:85` | Measure it with calipers. It enters the stack total in `floorplan.md` §2 |
+| **Storage (B7)** | **Closed: decided by the user, R65.** The recorder is a CM5 (CM5004000) on the CM5 IO Board, with the NVMe SSD in the IO Board's own M.2 socket, as wl-sync's rig box (wl-sync breakout spec, `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md:35`, `:222-225` at `72da929`: the M.2 slot removes the flex R60 was about). No SD card in the boot or log path | ruling R65; `procurement-check.md` B7; `floorplan.md` §2 | That it boots from the NVMe: `firmware/README.md` "Recorder configuration", the last row (`findmnt` reads `/dev/nvme0n1p2`) |
+| **B8** | **Closed (wl-juicer ruling R-L71, its Step 9i, merge a7c1132 on its local, unpushed `wl-juicer-build`).** R34, the witness pull-up, 10 kΩ ±0.1 % since ruling R71 (9.99–10.01 kΩ), meets wl-juicer's floor, "10 kΩ nominal with ±1 % allowed, so ≥ 9.90 kΩ actual" (its spec §2.3 at a7c1132). Its promise, ≤ 43 µA released leakage at 66 °C per board, fits our 44.00 µA at 10.01 kΩ with about 0.95 µA left: a hard ceiling (part-selection §15.4) | `procurement-check.md` B8; `docs/wl-juicer-counterpart-note.md` §3 | Check that R34 as fitted is the BOM's RT0603BRB0710KL (10 kΩ 0.1 % thin film), not a 1 % 10k from the next reel. Collect wl-juicer's raw hot-soak readings for the box this carrier will run with (fixture supply and J5 voltage, unrounded to 1 mV, and the meter; its §12 sends them per board), recompute the leakage at 10.01 kΩ and hold it to 43 µA. If it does not fit, a receiver with a lower guaranteed VIH is needed, and none is verified yet (ruling R72: the SN74AUP1G17 is the candidate, with open items; part-selection §15.4), decided before or at bring-up. Bench-day step 12 checks the witness levels on the board |
+| **Pi PCB** | **Closed by R65:** there is no Pi 5 in the stack. The IO Board's PCB is 1.6 mm, from its own KiCad file (`floorplan.md` §2) | — | — |
+| **R66: BNC row support** | The BNC row's right end has no post: H5 stands in the IO Board's H7, at the row's left end. Ruling R66 adds a compression-only nylon support at the carrier's H7 (161.5, 91), bearing on bare IO Board PCB; J8 is 9.9 mm from it. No BNC mating force was opened | `floorplan.md` §3, "H5" and "The compression support" | Step 2, item 7: corner deflection ≤ 0.2 mm |
+| **R65: tails over IO Board parts** | Every carrier tail keeps 1 mm in plan from the IO Board's parts (tightest 1.21 mm, J11 to HDMI1). Vertically, nothing is known: the BNC tail length (Amphenol 112404) and the IO Board's part heights were not opened | `floorplan.md` §2, "No tail on an IO Board part" | Step 2, item 6 |
+| **R65: HDMI plugs** | Full-size HDMI plugs under the bottom extension: no receptacle or plug drawing opened. HDMI is unused in service | `floorplan.md` §2, "Tails over the IO Board's plugs" | Only if a bench HDMI cable is used: plug it in with the carrier on, and look |
 
 Two more checks belong here because the order relied on them:
 
@@ -56,7 +61,7 @@ Two more checks belong here because the order relied on them:
 **Cite.** part-selection §14.1 (`hardware/part-selection.md:877-888`); `floorplan.md:21`,
 `:41-46`; the carrier netlist (`hardware/carrier/carrier.net`).
 
-With a DMM, everything unpowered and the Pi not fitted:
+With a DMM, everything unpowered and the recorder not fitted:
 
 1. **The six PGA2350 GND pads.** U1's pads **A1, B2, A10, B9, J1 and J10** each to GND, for
    example to J1 pin 6. Pass: "continuity from each of the six pads to the module's GND
@@ -68,22 +73,50 @@ With a DMM, everything unpowered and the Pi not fitted:
    100 Ω once the capacitors have charged from the meter.
 3. **`VBUS_HOST` is not `+5V`.** J2's VBUS (A4, B4, A9, B9) to U3 pin 1: open. "The module
    runs from the Pi's +5V, never from VBUS_HOST" (part-selection §14.3,
-   `hardware/part-selection.md:910`).
-4. **J1's pin 1 against the Pi.** First on the carrier alone: J1 pins 2 and 4 read `+5V`
-   (U3 pin 1); pins 6, 9, 14, 20, 25, 30, 34 and 39 read GND; pins 1 and 17 (the Pi's 3V3)
-   are connected to nothing on the carrier (the netlist). Then fit the carrier onto an
-   **unpowered** Pi 5 with its standoffs. The Pi's pin 1 is "at the end away from the USB and
-   Ethernet jacks; odd pins on the row away from the board edge" (`floorplan.md:21`), and
-   J1's pin 1 "must meet the Pi's pin 1" (`floorplan.md:41-42`). Measure from a GND point on
-   the Pi to U3 pin 1, and to J1 pin 6's pad. Pass **[composed]**: Pi GND to J1 pin 6 is a
-   short, and Pi GND to U3 pin 1 is open. A carrier turned 180° puts the Pi's pin 39 (GND)
-   on J1 pin 2 (`+5V`), and then Pi GND to U3 pin 1 reads a short.
-5. **B4.** With the carrier seated, measure the gap between the two boards and compare it with
+   `hardware/part-selection.md:910`; under R65 the Pi is the CM5 IO Board).
+4. **J1's pin 1 against the IO Board's J8.** First on the carrier alone: J1 pins 2 and 4 read
+   `+5V` (U3 pin 1); pins 6, 9, 14, 20, 25, 30, 34 and 39 read GND; pins 1 and 17 (the
+   header's 3V3) are connected to nothing on the carrier (the netlist). Then, on the
+   **unpowered** CM5 IO Board (no supply on its USB-C): look at J6, which must show four bare
+   pins, and fit the CR2032 in BT1 (`firmware/README.md` "Recorder configuration"; both are
+   under the carrier once it is on). Fit the 16 mm standoffs: metal at the four HAT holes (nuts below),
+   H5's nylon one on the IO Board's H7, held from below by the stud of the nylon male-female
+   floor standoff (971100155) up through H7 (ruling R68; no screw head under the IO Board);
+   then the carrier, with the R66 support screwed to it. J8's pin 1 is its square pad, at the end nearer the IO Board's left edge
+   and the battery (RP-008099-DD-1; `floorplan.md` §2), and J1's pin 1 "must meet pin 1"
+   (`floorplan.md` §2). Measure from a GND point on the IO Board to U3 pin 1, and to J1 pin
+   6's pad. Pass **[composed]**: IO Board GND to J1 pin 6 is a short, and IO Board GND to U3
+   pin 1 is open. A carrier turned 180° puts the header's pin 39 (GND) on J1 pin 2 (`+5V`),
+   and then IO Board GND to U3 pin 1 reads a short.
+5. **B4.** Before the carrier goes on, measure J8's plastic height above the IO Board. With
+   the carrier seated, measure the gap between the two boards and compare it with
    `floorplan.md` §2's 16.1 mm. Check that the carrier sits on its standoffs, not on J1.
+6. **R65: tails over the IO Board's parts.** With the carrier seated, look between the boards
+   from each side, with a light. Pass **[composed]**: no carrier tail touches an IO Board
+   part; the tightest are J11 over HDMI1, J8's shell pins over R8, and U1's right column over
+   the CAM/DISP0 connector J5 (`floorplan.md` §2, the table). Record the BNC tail length below
+   the carrier, and the BNC's height above it (Amphenol's 112404 drawing was not obtained:
+   `floorplan.md` §2, the stack's total).
+7. **R66, R69, R70: the BNC row's support.** With the carrier on its four HAT standoffs and H5's
+   nylon standoff, all screwed down:
+   - **Shim the support first (R69, R70).** Slide a 0.05 mm feeler under the R66 support's
+     lower face. If it passes, measure the gap with feelers. Take the carrier off and build the
+     shim between the support's standoff and the carrier's underside: a nylon washer (MFW020A,
+     0.51 mm, OD 5.99 mm) only for each whole 0.51 mm of gap, then rings of 3M 5413 polyimide
+     tape (about 0.07 mm each), cut with a 2.7 mm hole and an OD of at most 6 mm, stacked one
+     at a time. Refit and retry after each, until the 0.05 mm feeler just fails to pass.
+     **No preload:** a 0.05 mm feeler must still fail to pass under the carrier at each HAT
+     standoff, so the shim has not lifted the carrier off them; if one has, take the last
+     ring off. Record the washers and rings fitted.
+   - **Then the deflection (R66).** Set a dial indicator (or a feeler gauge under a straight
+     edge) on the carrier's top-right corner, x 161–165, y 70–76, which carries only SMD
+     parts. Mate a BNC plug on J8 (barcode) with a firm hand push, as in use, then unmate it;
+     then on J7. Pass (ruling R66): the corner deflects **≤ 0.2 mm** under each push and
+     returns. Record the largest reading for each.
 
-Take the carrier off the Pi again for step 3.
+Take the carrier off the IO Board again for step 3.
 
-## 3. First power, without the Pi
+## 3. First power, without the recorder
 
 **[composed]** from the netlist: `+5V` reaches the carrier only through J1 pins 2 and 4, and
 the module and the LDO run from it (part-selection §14.3, `:910`). The 12 V input J4
@@ -119,7 +152,8 @@ part-selection §14.4).
 | `+12V` | C1, positive end | 11.2-11.6 V from 12.0 V (part-selection §14.4, `:937-939`) |
 
 O2 also asks for a capture of the rails' power-up: "Bench row worth adding (Task 14): scope
-both rails at power-up" (`:230`). It is bench-day step 4, on the Pi's own `+5V`.
+both rails at power-up" (`:230`). It is bench-day step 4, on the recorder's own `+5V` (on the CM5 IO Board, its USB-C
+input, `floorplan.md` §5).
 
 ## 5. Build the firmware
 
