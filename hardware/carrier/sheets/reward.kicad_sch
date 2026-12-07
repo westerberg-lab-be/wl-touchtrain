@@ -3093,7 +3093,7 @@
 		(effects (font (size 1.27 1.27)))
 		(uuid "0dd08f8b-7ed0-41ce-8692-e8a6c8214406")
 	)
-	(text "Witness: 10k fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 4.7k) (R38). LOW 0.43 V at 66 C."
+	(text "Witness: 10k 1 % fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 10k nom. +-1 %) (R38, R-L71). LOW 0.43 V at 66 C."
 		(at 228.6 60.96 0)
 		(effects (font (size 1.27 1.27)))
 		(uuid "3cb36461-22e0-4438-8e13-9b92d745e98b")

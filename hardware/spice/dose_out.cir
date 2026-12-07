@@ -17,21 +17,23 @@
 * defaults to 3.8 V: the guaranteed VOH at IOH -8 mA, VCC 4.5 V, -40 to 125 C (s5.5,
 * ruling R25), which already includes the output's own drop at a load far above ours.
 *
-* WL-JUICER'S SIDE, its final Step 9f topology at wl-juicer-build efd5a27
-* (docs/superpowers/specs/2026-09-12-wl-juicer-design.md s4.1; hardware/spice/bnc_loops.py):
-*   J4 -> FB1 (~0 Ohm DC) -> R14 100 -> RWD_IN_PROT -> R15 3.6k -> U6 LED -> RWD_RTN (= 0)
-*   D2 BAT54 (anode RWD_RTN, cathode the line); TVS1 CDSOD323-T08L the same way round,
+* WL-JUICER'S SIDE, its Step 9f topology at wl-juicer-build a7c1132
+* (docs/superpowers/specs/2026-09-12-wl-juicer-design.md s4.1; hardware/spice/bnc_loops.py;
+* designators from hardware/gen/bnc_designators.py: R17, R18 and D4 were R14, R15 and D2):
+*   J4 -> FB1 (~0 Ohm DC) -> R17 100 1% -> RWD_IN_PROT -> R18 3.6k 1% -> U6 LED -> RWD_RTN (= 0)
+*   D4 BAT54 (anode RWD_RTN, cathode the line); TVS1 CDSOD323-T08L the same way round,
 *   with its maximum leakage (2 uA at VWM 8 V, Bourns REV. 04/25/23 p.1) applied as
 *   wl-juicer's own 2.75 MOhm shunt (2 uA at 5.5 V).
 *   U6 is TLP291(GB,E). Only its LED matters here; the current through it is the result.
-* Diode models are wl-juicer's (bnc_loops.py at efd5a27): BAT54 and IRED. IRED gives
+* Diode models are wl-juicer's (bnc_loops.py at a7c1132): BAT54 and IRED. IRED gives
 * ~1.12 V at 1 mA and ~1.26 V at 10 mA (TLP291 p.3: VF 1.25 V typ at 10 mA).
 * Two ON cases override led_is (ruling R37):
 *   NOMINAL VF (wl-juicer s4.1 arithmetic): VF = 1.2 V at 0.68 mA, nominal resistors.
 *   BOUNDED WORST CASE: VF >= 1.4285 V at every current above 0.5 mA -- TLP291 p.3 VF max 1.4 V
 *   (stated at IF 10 mA, 25 C; VF rises with IF on p.5's IF-VF curve, so it bounds VF below
 *   1 mA) plus 15 K x 1.9 mV/K for the lab's 10 C cold corner (p.5 dVF/dTa-IF reference
-*   curve near 0.6 mA; wl-juicer s6.4's 25 +- 15 C); rser, r14, r15 at +1 %, rpdb at -1 %.
+*   curve near 0.6 mA; wl-juicer s2.3's cold end, the lab's 25 +- 15 C); rser, r17, r18 at
+*   +1 %, rpdb at -1 %.
 * `voh` is the buffer's 3.8 V row in both, which assumes VCC >= 4.5 V at the buffer. R65: the
 * header's +5V is the CM5's own 5 V input, which CM5 datasheet s3.1 holds "at least 4.75 V"
 * in operation; 0.25 V is left for J8/J1 and the trace (docs/bench-day.md step 13).
@@ -54,8 +56,8 @@
 .param led_is=3.7e-13
 .param rser=100
 .param rpdb=47000
-.param r14=100
-.param r15=3600
+.param r17=100
+.param r18=3600
 .param ileak_tvs=0
 
 .model BAT54 D(IS=9.9e-8 N=1.34 RS=1 CJO=10p BV=30)
@@ -90,12 +92,12 @@ CCOAX DOSE_BNC 0 300p
 DTVS0 0 DOSE_BNC TVS
 ITVS0 DOSE_BNC 0 {ileak_tvs}
 
-* -- wl-juicer's input (efd5a27) ----------------------------------------------------
-R14 J4C P {r14}
-D2 0 P BAT54
+* -- wl-juicer's input (a7c1132) ----------------------------------------------------
+R17 J4C P {r17}
+D4 0 P BAT54
 DTVS1 0 P TVS
 RLK1 P 0 2.75MEG
-R15 P A {r15}
+R18 P A {r18}
 VSENS A A2 0
 DLED A2 0 IRED
 

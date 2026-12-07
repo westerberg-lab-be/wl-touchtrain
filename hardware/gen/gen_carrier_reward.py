@@ -7,8 +7,8 @@ and RWD_CMD, WITNESS and BARCODE at the Pi's header pins; this sheet labels the 
 at its own parts, and the nets join.
 
 EVERY LEVEL IS REFERENCED TO THE BNC SHELL, WHICH IS OUR DGND. Each BNC's shell (pin 2) is on
-GND. wl-juicer returns both of its loops to its own BNC shells (Step 9f, wl-juicer-build
-efd5a27, its spec s4.1 and s2.3), so through the braid each loop closes on our GND.
+GND. wl-juicer returns both of its loops to its own BNC shells (Step 9f; read at
+wl-juicer-build a7c1132, its spec s4.1 and s2.3), so through the braid each loop closes on our GND.
 
 THE DOSE DRIVE (spec s6.5; rulings R19, R25, R35). A dose that fires while the MCU resets,
 or before it is flashed, is an unrequested reward to an animal, so the drive is off by
@@ -34,7 +34,7 @@ default, and nothing the MCU's pads do while not running firmware can turn it on
   - The LED current this drives at wl-juicer (dose_out.cir, tests/test_spice_reward.py),
     all at the buffer's guaranteed VOH 3.8 V (s5.5, IOH -8 mA, VCC 4.5 V, -40 to 125 C;
     sn74ahct1g126.voh_min_v_vcc4v5_ioh8ma). The requirement is wl-juicer s12's "switches at
-    <= 0.5 mA" (efd5a27). Bounded worst case (ruling R37): 0.613 mA, 23 % over it, with
+    <= 0.5 mA" (a7c1132). Bounded worst case (ruling R37): 0.613 mA, 23 % over it, with
     the LED at TLP291 VF max 1.4 V plus the 10 C cold corner (tlp291.vf_max_v_10ma,
     tlp291.vf_dvdt_mv_c_06ma), 1 % resistors (design.dose_r_tol_pct) and the 47k's draw.
     Nominal VF (wl-juicer s4.1 arithmetic, VF 1.2 V): 0.682 mA (R25's 0.68 mA). About
@@ -58,12 +58,13 @@ THE WITNESS (spec s6.3; rulings R21, R35, R36). Witness BNC -> 100 Ohm
 pin 1 anode to GND, pin 2 cathode to +3V3, pin 3 common on the node), 10 kOhm to +3V3
 (design.witness_pullup_kohm), SN74LVC1G17 input. Its output is WITNESS, which pi_mcu fans to
 Pi GPIO23 and MCU GPIO19. Unplugged, the pull-up reads HIGH: a fault, as wl-juicer's decoder
-wants. The fitted pull-up (10 kOhm) must clear max(our derived floor, wl-juicer's 4.7 kOhm)
-(ruling R38(a)). wl-juicer's floor is >= 4.7 kOhm, 10 kOhm recommended (its spec s2.3,
-ruling R-L64, efd5a27). Our derived floor, from its sink at the x0.25 ageing design case
-(design.witness_k_age, R38(b)) and 66 C in tests/test_spice_reward.py, is ~8.2 kOhm (set by
-keeping U9 in saturation); it is the larger, so it binds, and 10 kOhm clears it. (At x0.5 it
-would be ~4.0 kOhm, reported only.) LOW at our pin at x0.25 (witness_in.cir): 0.365 V at
+wants. The fitted pull-up (10 kOhm 1 %, design.witness_pullup_tol_pct) must clear max(our
+derived floor, wl-juicer's floor) (ruling R38(a)). wl-juicer's floor is a requirement, 10 kOhm
+nominal with +-1 % allowed, so >= 9.90 kOhm actual (its spec s2.3, rulings R-L65 and R-L71,
+a7c1132; 4.7 kOhm under R-L64). Our derived floor, from its sink at the x0.25 ageing design
+case (design.witness_k_age, R38(b)) and 66 C in tests/test_spice_reward.py, is ~8.2 kOhm (set
+by keeping U9 in saturation); wl-juicer's is the larger, so it binds, and 10 kOhm 1 % meets
+it. (At x0.5 ours would be ~4.0 kOhm, reported only.) LOW at our pin at x0.25 (witness_in.cir): 0.365 V at
 25 C, 0.425 V at 66 C, against VT- min 0.89 V. Released HIGH at 66 C: 2.99 V against VT+
 max 2.74 V with the leakages interpolated to 66 C; on the unscaled 85 C rows it would be
 2.35 V (part-selection s15.4).
@@ -243,7 +244,7 @@ def build() -> tuple[Sheet, dict]:
         "Dose: Y = DOSE_5V -> 100R -> BNC, 47k down at the BNC side. OE released: LED < 1 nA. On: >= 0.61 mA bounded (R37).",
         "RWD_CMD: DOSE_5V -> SN74LVC1G17 (+3V3, 5 V-tolerant input) -> Pi GPIO22. A disabled enable reads LOW.",
         "Witness: BNC -> 100R -> BAT54S (GND, +3V3) + 10k to +3V3 -> SN74LVC1G17 -> WITNESS (Pi GPIO23, MCU GPIO19).",
-        "Witness: 10k fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 4.7k) (R38). LOW 0.43 V at 66 C.",
+        "Witness: 10k 1 % fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 10k nom. +-1 %) (R38, R-L71). LOW 0.43 V at 66 C.",
         "Barcode: Pi GPIO17 (BARCODE, 100k down; MCU GPIO20 on it) -> SN74LVC1G17 (+3V3) -> 100R -> BNC.",
         "BNCs: Amphenol RF 112404, BNC_TEConnectivity_1478204_Vertical. 100 nF on every IC.",
         "ESD at each BNC (R46): dose CDSOD323-T08LC (VWM 8 V); witness, barcode ESD321 (VRWM 3.6 V, <= 50 nA).",

@@ -1,5 +1,5 @@
 * witness_in.cir -- wl-juicer's witness sink into the carrier's front end (plan Task 10,
-* rulings R21, R35, R36)
+* rulings R21, R35, R36, R38, R39)
 *
 * Node 0 is the witness BNC's shell: our DGND, and through the braid wl-juicer's J5 shell,
 * where U9's emitter returns (WIT_RTN, Step 9f). Every level is against it.
@@ -18,21 +18,26 @@
 *   s6): output 3.3 V at or above VT+ max 2.74 V, 0 V at or below VT- min 0.89 V, and
 *   1.65 V (undetermined) between, so a level in the band fails the tests.
 *
-* WL-JUICER'S SIDE, at wl-juicer-build efd5a27 (its spec s2.3; hardware/spice/bnc_loops.py):
-*   J5 -> FB2 (~0 Ohm DC) -> R20 100 -> WITNESS_DRV (W) -> U9 collector; U9 emitter on
-*   WIT_RTN (= 0). D3 BAT54 (Nexperia BAT54,215) and TVS2 CDSOD323-T08L across it (anodes on WIT_RTN), TVS2 with
-*   wl-juicer's 2.75 MOhm leakage shunt. U9 is TLP291(GB,E).
+* WL-JUICER'S SIDE, at wl-juicer-build a7c1132 (its spec s2.3; hardware/spice/bnc_loops.py;
+* designators from hardware/gen/bnc_designators.py: R23 and D5 were R20 and D3 at efd5a27):
+*   J5 -> FB2 (~0 Ohm DC) -> R23 100 -> WITNESS_DRV (W) -> U9 collector; U9 emitter on
+*   WIT_RTN (= 0). D5 BAT54 (Nexperia BAT54,215) and TVS2 CDSOD323-T08L across it (anodes
+*   on WIT_RTN), TVS2 with wl-juicer's 2.75 MOhm leakage shunt (`rlk2`). U9 is TLP291(GB,E).
 *   U9 is modelled as wl-juicer models it: a sink of capacity `isink` above a saturation
 *   knee `vsat`, I = isink * tanh((V_CE - vsat) / 20 mV). The test supplies both, per case:
 *     vsat 0.30 V at 25 C (TLP291 p.4 guarantee), x1.20 at 66 C (p.7 reference curve);
 *     isink = GB CTR floor (100 % at IF 5 mA, p.2) x the weakest drive 6.3 mA x the IC-Ta
 *     factor (1.0 at 25 C, 0.75 at 66 C, p.7) x the LED-ageing factor (0.25, the design
 *     case of ruling R38(b); 0.5 is reported beside it).
-*   armed=0 is U9 off: then `ioff` stands for U9's off-state current plus D3's (Nexperia
+*   armed=0 is U9 off: then `ioff` stands for U9's off-state current plus D5's (Nexperia
 *   BAT54,215) and TVS2's leakage, all drawn from the line. At 25 C: IC(off) <= 10 uA (p.4)
 *   + 2 + 2 uA. At 66 C (R38(c)): ICEO 7.5 uA (p.3's 85 C row carried down p.6's curve)
-*   + D3 8.3 uA (Nexperia Fig 2 typical x Table 7 max/typ) + TVS2 2 uA (assumed; Bourns
+*   + D5 8.3 uA (Nexperia Fig 2 typical x Table 7 max/typ) + TVS2 2 uA (assumed; Bourns
 *   gives no temperature data). The case sums are in tests/test_spice_reward.py.
+*   In those cases the 2.75 MOhm shunt and D5's model current flow as well, on top of `ioff`
+*   (about 1 uA near 2.7 V): conservative. When `ioff` is wl-juicer's MEASURED TOTAL (its
+*   s12 promise, <= 43 uA, R-L71), those two would count the same leakage twice, so that
+*   case sets `rlk2` open and `ad5` (D5's area) to ~0.
 *
 * Measured (operating point): the buffer input VIN, its output VY, and the loop current.
 
@@ -46,6 +51,8 @@
 .param ioff=1.4e-05
 .param iesd=0
 .param cesd=0
+.param rlk2=2.75e6
+.param ad5=1
 
 .model BAT54 D(IS=9.9e-8 N=1.34 RS=1 CJO=10p BV=30)
 .model TVS D(IS=1e-12 N=1 RS=0.5 CJO=1p BV=8.5 IBV=1m)
@@ -64,13 +71,13 @@ VLOOP WC WC2 0
 RCOAX WC2 J5C {rcoax}
 BY VY 0 V = V(WIN) >= 2.74 ? 3.3 : (V(WIN) <= 0.89 ? 0 : 1.65)
 
-* -- wl-juicer's witness driver (efd5a27) ---------------------------------------------
-R20 J5C W 100
+* -- wl-juicer's witness driver (a7c1132) ---------------------------------------------
+R23 J5C W 100
 BU9 W 0 I = {armed} * {isink} * tanh(max(V(W) - {vsat}, 0) / 0.02)
 IOFF W 0 {ioff * (1 - armed)}
-D3 0 W BAT54
+D5 0 W BAT54 {ad5}
 DTVS2 0 W TVS
-RLK2 W 0 2.75MEG
+RLK2 W 0 {rlk2}
 
 .op
 .control
