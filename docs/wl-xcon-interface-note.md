@@ -1,6 +1,11 @@
 # wl-touchtrain → wl-xcon interface note: the USB bridge, protocol version 1
 
-**Written 2026-12-06. Protocol version 1. Note revision 3** (2026-12-07: Status brought up to
+**Written 2026-12-06. Protocol version 1. Note revision 4** (2026-12-07: restart recovery. A
+newly opened port can find the bridge's session open, even armed with a previous process's
+pulses running, so after `HelloAck` the host closes before its first open (§1, §4, ruling R62);
+§3's `BAD_ARG` row says so; Status gains the known gaps that are candidates for protocol 2. The
+bridge's behaviour is unchanged and was already this: the note now tells the host about it. No
+byte changed, so the protocol version stays 1. Revision 3, 2026-12-07: Status brought up to
 date; the contract's scale row points to §7 for the index rule; §5's strobe row gives minimums and
 the built values; §8 names the lines from wl-sync's merged `kiosk` profile. No byte or behaviour
 changed, so the protocol version stays 1. Revision 2, 2026-12-06: §7's scale row filled
@@ -59,6 +64,7 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 | Dose pulse | **10 ms HIGH, then ≥ 50 ms LOW**, one per dose. The bridge carries **dose counts only**; volume comes from wl-juicer's calibration (§4) |
 | Dose queue | **15** pulses, the same depth as wl-juicer's own queue |
 | Re-arm after heartbeat loss | heartbeats resumed, then `Session(open=False)`, then `Session(open=True)`. wl-xcon may do it automatically (§4) |
+| Newly opened port | `Hello`, then `Session(open=False)` before the first `Session(open=True)`: the port can find a session left open, even armed (§1, §4) |
 | Host clock | `CLOCK_MONOTONIC` for code send instants and touch stamps. `t_mcu_us` is diagnostic only |
 | Scale samples | raw ADC codes, numbered by `index`: §7 says what it counts, where each run's 0 is, and how it pairs with `scale_drdy` edges. The scale factors are in §7's table, keyed by `HelloAck.board_rev`. On board revision 1, ch0 and ch1 come from two ADCs (§7) |
 
@@ -108,6 +114,31 @@ runs, logs the raw scale codes, and does not convert them.
 `HelloAck` takes the place of an `Ack` for `Hello`. It carries no `seq` field, so the host has at
 most one `Hello` outstanding. The MCU does not require `Hello` before other commands: the
 handshake is the host's obligation, and it is the only way the host learns `board_rev`.
+
+**Close before the first open (ruling R62).** After `HelloAck`, and before its first
+`Session(open=True)` on a newly opened port, the host sends `Session(open=False)`. A close is
+always `Ack`ed, open or not (§3), so this costs one round trip and cannot fault. It is needed
+because **a newly opened port can find the bridge's session open**. Opening or closing the port
+does not reach the bridge's policy: when the host raises DTR, the firmware only empties its USB
+buffers and its frame splitter (`firmware/target/usb.c`, `usb_poll`). Nothing but a
+`Session(open=False)` or an MCU reset closes the session (§3). So a wl-xcon that restarts
+without a reset finds whatever the last process left:
+
+- **a session left open and disarmed**, if heartbeats stopped for 1 s or more (§4). An open
+  sent straight after `HelloAck` is `Nack(BAD_ARG)`, which §3 makes a fault, and wl-xcon would
+  stay faulted;
+- **a session left open and armed**, with up to 15 of the previous process's pulses in its
+  queue, counting one that may be HIGH, if heartbeats resumed within 1 s (a fast restart, or
+  a second process). A host that then heartbeats and doses without an open inherits that
+  session and its queue: its own `Dose` is `Ack`ed on top of pulses it never sent.
+
+The close discards the pulses not yet started; a pulse already HIGH completes and is
+witnessed (§4). `HelloAck` cannot say which case the host is in, and the rule does not ask
+it to: the host closes unconditionally. `State`, which arrives on change and at 1 Hz, reports
+`session` and `armed` for the log. The reference host is this repository's bench client:
+`_open_session` in `wl_touchtrain/bench.py` sends the close before every open. The tests are
+the restart tests in `tests/test_policy.py` and, for the bench client,
+`test_open_on_a_port_a_previous_process_left_open_closes_first` in `tests/test_bench.py`.
 
 **What a version is.** Protocol version 1 is the frame layout, the type and enum values, and the
 behaviour in §3–§5 and §7. Any change to those is version 2. A version 2 firmware reports
@@ -251,7 +282,7 @@ duplicate on the record.
 
 | Host sends | `Ack` means | `Nack` reasons | wl-xcon's response to a `Nack` |
 |---|---|---|---|
-| `Session(open=True)` | the session is open, and the MCU has started the scale ADC sequence: the ch0 ADC now, the ch1 ADC after the ch0 ADC's first conversion (§5, §7) | `BAD_ARG`: a session is already open. The ADC is **not** restarted, so sample indices never silently restart | fault: host bug |
+| `Session(open=True)` | the session is open, and the MCU has started the scale ADC sequence: the ch0 ADC now, the ch1 ADC after the ch0 ADC's first conversion (§5, §7) | `BAD_ARG`: **a session is already open; close first.** The ADC is **not** restarted, so sample indices never silently restart. A session can be open when the port is newly opened (§1), so a host that follows §1's close-before-open rule never sees this | fault: host bug (the open was sent without the close §1 requires) |
 | `Session(open=False)` | the session is closed and disarmed. Pulses not yet started are discarded, a pulse in progress runs to its full 10 ms and `DOSE_OE` drops when it falls (§4), and the ADCs are stopped. Also `Ack`ed when already closed | — | — |
 | `Heartbeat` | the 1 s heartbeat deadline is renewed, and an open session not yet armed is armed, unless its heartbeat loss has latched (§4) | — | — |
 | `Code(word)` | the word was put on GPIO0–15 and strobed, and **the strobe has fallen** | — | — |
@@ -287,8 +318,13 @@ so the host reads the port continuously.
 **An MCU reset** leaves it closed and disarmed, with the dose line LOW from the reset on. A
 pulse HIGH at the reset is cut by the hardware pull-down, and that one dose is ambiguous (§4).
 USB
-re-enumerates, so the port closes under wl-xcon. That is a fault. Recovery is a new `Hello` and a
-new `Session(open=True)`, after which the scale index restarts at 0 (§7).
+re-enumerates, so the port closes under wl-xcon. That is a fault. Recovery is a new `Hello`, the
+close §1 requires, and a new `Session(open=True)`, after which the scale index restarts at 0
+(§7).
+
+**A port closed and reopened without an MCU reset** changes nothing on the bridge: its session,
+its arming and its queue are as the last process left them (§1). The host's recovery is the
+same sequence: `Hello`, `Session(open=False)`, `Session(open=True)`.
 
 ---
 
@@ -387,6 +423,17 @@ resume heartbeats first.** The loss deadline runs from the last heartbeat (§5),
 while heartbeats are still silent is lost again on the MCU's next tick, and stays disarmed. The
 order is: heartbeats running again, then `Session(open=False)`, then `Session(open=True)`, then
 the next `Heartbeat`, which arms.
+
+**A newly opened port can find the bridge armed** (ruling R62). Neither closing the port nor
+a host process ending disarms the bridge: only a heartbeat loss, a close or an MCU reset does.
+A wl-xcon that restarts and resumes heartbeats within 1 s of the last process's last one finds
+that process's session still armed, **with its pulses still running**: up to 15, counting one
+that may be HIGH. So **the host follows §1: after `HelloAck`, and before its first
+`Session(open=True)` on a newly opened port, it sends `Session(open=False)`**, which is always
+`Ack`ed. That close discards the queued pulses, and the one HIGH completes (above). After a
+loss it is the same close as the re-arm order above. For reconciliation, the doses the previous
+process had `Ack`ed are its own: the new process never saw those `Ack`s, and the witness on
+`rwd_dlvr` is the record of which were delivered.
 
 ---
 
@@ -656,7 +703,7 @@ map, and its later steps count each line's edges by name.
 
 ## Status
 
-As of note revision 3 (2026-12-07).
+As of note revision 4 (2026-12-07).
 
 **Built and tested** (this repository, under `pytest`):
 
@@ -682,7 +729,23 @@ As of note revision 3 (2026-12-07).
   (`tests/test_target_boundary.py`);
 - the bench client, `wl_touchtrain/bench.py` (`python -m wl_touchtrain.bench`): a host of this
   note, tested against a fake bridge on a pty that answers as the oracle does
-  (`tests/test_bench.py`).
+  (`tests/test_bench.py`). It closes before every open, so it meets §1's restart rule, and
+  the restart cases are pinned against the oracle (`tests/test_policy.py`, ruling R62).
+
+**Known gaps, candidates for protocol version 2.** Each would change the behaviour of §3–§5,
+so each is a version 2 change, not a note revision (§1):
+
+- **Disarm on DTR drop.** Today the bridge ignores the port closing (§1): only a heartbeat
+  loss, a close or a reset disarms it, and a restart that resumes heartbeats within 1 s
+  inherits an armed session. Disarming when DTR falls would end a dead process's session at
+  once. The §1 close-before-open rule is needed either way.
+- **A refused code word is invisible to the host** (ruling R64, deferred to protocol 2). If the
+  code PIO ever refuses a word, the firmware latches `tt_code_fault` and shows `RED_FAST` on the
+  light (`firmware/target/main.c:135`), but `State.light` reports the core's pattern, not the
+  pattern shown, and the core still `Ack`s that `Code` (`firmware/README.md:178`, "Platform
+  faults"). The record lacks a code that the host was told was strobed, and only the recorder
+  shows it. The refusal is never expected (the PIO is done with a word 5 µs after the put, and
+  the core hands at most one per 100 µs tick), so protocol 1 leaves it as a known gap.
 
 **The valid frame vectors are codec-valid, not behaviour-valid.** A frame in
 `protocol-v1.json` decodes, but it is not necessarily a frame the bridge would accept in every
