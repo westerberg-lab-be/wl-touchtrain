@@ -40,6 +40,7 @@ THREE FOOTPRINTS
    board_only): no schematic symbol and no BOM or position-file line, as R50 says ("no
    netlist change, no part"). Its pads carry nets, so the ratsnest makes the router join
    pad 1 to the camera line and pad 2 to GND, and DRC reports them unconnected until it does.
+   The footprint allows a solder-mask bridge: its one opening spans both nets on purpose.
 """
 from __future__ import annotations
 
@@ -178,7 +179,8 @@ def build_spark_gap() -> str:
         "SparkGap_0.2mm",
         "PCB spark gap, 0.20 mm tip to tip, mask open, no paste (ruling R50: CAM_IN_P/N to GND "
         "at J11). Pad 1 the protected line, pad 2 GND. Board-only: no symbol, no BOM line",
-        "spark gap ESD", "smd exclude_from_pos_files exclude_from_bom", els)
+        "spark gap ESD", "smd exclude_from_pos_files exclude_from_bom allow_soldermask_bridges",
+        els)
 
 
 FOOTPRINTS = {

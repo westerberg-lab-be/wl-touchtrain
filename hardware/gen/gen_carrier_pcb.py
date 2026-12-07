@@ -1,0 +1,573 @@
+"""Generator for hardware/carrier/carrier.kicad_pcb and carrier.kicad_dru: the touchtrain
+carrier's placement (plan Task 13, Step 2). A person routes it (Step 3).
+
+    .venv/bin/python hardware/gen/gen_carrier_pcb.py            # writes both files
+    .venv/bin/python hardware/gen/gen_carrier_pcb.py --force    # over a board with tracks
+
+It reads hardware/carrier/carrier.net (exported fresh and checked by the Task 12 tests), so
+every pad carries its schematic net and every footprint its schematic path. Its uuids are
+seeded: the same sources give the same file, which tests/test_placement.py compares.
+
+THE STACK (floorplan.md s2). The carrier is a HAT+ (Raspberry Pi HAT+ Specification, build
+2024-12-05, ch.7) above the Pi 5: an elevated 2x20 socket (Samtec ESQ-120-23-G-D, part-
+selection s11) on the carrier's BOTTOM side takes the Pi's header, at about 16 mm board to
+board, the spacer height HAT+ ch.7 asks for over the Active Cooler (13.7 mm tall). A socket
+hung from the bottom side puts its pad n straight over the Pi's pin n, so J1 is KiCad's own
+PinSocket_2x20 flipped to B.Cu, exactly as KiCad's RaspberryPi-HAT template places it
+(template/RaspberryPi-HAT: B.Cu, at 108.37 48.77 -90 for a board origin 100, 44). Review K10's
+"mounts under the Pi" (from the Task 9 report, which itself left it to the mechanical choice)
+does not hold for a HAT: see floorplan.md s2.
+
+THE FRAME. The Pi's top-left corner (header edge, microSD end) is (100, 100). Pi 5 drawing:
+85 x 56; four 2.7 mm holes 3.5 mm in from the edges on a 58 x 49 grid; the header centred
+29 mm right of the left hole line on the top hole line, so pin 1 is (108.37, 104.77) and pin 2
+(108.37, 102.23) (odd pins on the inner row: Raspberry Pi's GPIO pinout figure).
+
+THE OUTLINE (floorplan.md s3): x 76..165, y 70..166.5, the HAT+'s 65 x 56.5 extended 24 mm
+left, 30 mm up and 10 mm down, never right (the Pi's USB and Ethernet jacks). Through-hole
+parts stay off the Active Cooler's footprint (COOLER_ZONE): their tails would reach it.
+
+The placement is explicit for the connectors, the MCU, the ICs and every part a test names;
+every other part is put at the free spot nearest the pad it serves (`Placer.near`).
+"""
+from __future__ import annotations
+
+import math
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kicad_pcb import (  # noqa: E402
+    Board, _child_at, _child_tag, _find_balanced, _split_children, extract_footprint,
+    footprint_courtyard_bbox, four_layer_stackup, place_point, seed_uuids,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "hardware" / "carrier"
+NET_PATH = OUT / "carrier.net"
+PCB_PATH = OUT / "carrier.kicad_pcb"
+DRU_PATH = OUT / "carrier.kicad_dru"
+
+# --- the Pi and the outline ------------------------------------------------------------------
+PI_X0, PI_Y0 = 100.0, 100.0
+PI_HOLES = [(103.5, 103.5), (161.5, 103.5), (103.5, 152.5), (161.5, 152.5)]
+EXTRA_HOLES = [(161.5, 75.5), (80.0, 162.5)]       # the extension's own standoffs
+OUTLINE = (76.0, 70.0, 165.0, 166.5)
+COOLER_ZONE = (100.0, 106.0, 164.0, 149.0)
+HOLE_FP = "MountingHole:MountingHole_2.7mm_M2.5"
+J1_AT = (108.37, 104.77, 270)                     # pin 1; flipped to B.Cu
+
+# PCBWay four-layer 1.6 mm, 1 oz outer, 0.5 oz inner, FR-4. ASSUMED: PCBWay's standard
+# build; confirm against the quote (floorplan.md s7). Nothing on this board is impedance-
+# controlled (USB is full speed), so the figures only set the board thickness.
+STACKUP = four_layer_stackup(
+    outer_cu=0.035, inner_cu=0.0175, prepreg=0.2104, core=1.065,
+    prepreg_material="FR4 prepreg (PCBWay standard, ASSUMED)",
+    core_material="FR4 core (PCBWay standard, ASSUMED)",
+    epsilon_r=4.4, loss_tangent=0.02, mask=0.01524, finish="ENIG")
+
+# Camera-side nets (ruling R26): isolated from everything else but the spark gaps (R50).
+CAMERA_NETS = ("CAM_IN_P", "CAM_IN_N", "CAM_LED_A")
+CAMERA_BARRIER_MM = 2.5
+POWER_NETS = {"GND", "+3V3", "+5V", "+12V"}
+
+# --- explicit placements: ref -> (x, y, rot) -------------------------------------------------
+# rot 270 on an MC header turns its mating face (local +y) to -x: the left edge.
+FIXED: dict[str, tuple[float, float, float]] = {
+    "U1": (90.5, 85.0, 90),        # PGA2350: column 1-2 (code bus) down, rows G-I SPI up-right
+    # top edge: the four BNCs, the mass input nearest its ADC
+    "J12": (113.0, 77.0, 0), "J6": (126.0, 77.0, 0), "J7": (139.0, 77.0, 0),
+    "J8": (152.0, 77.0, 0),
+    # left edge: load cell, 12 V in, light
+    "J13": (84.5, 102.0, 270), "J4": (84.5, 124.0, 270), "J5": (84.5, 134.5, 270),
+    # bottom edge: USB-C, front module, camera, photodiode
+    "J2": (89.0, 163.4, 0), "J10": (99.0, 158.0, 0), "J11": (135.0, 156.0, 0),
+    "J9": (150.0, 158.0, 0),
+    "J3": (105.8, 85.5, 0),        # SWD (bench), between the MCU and the ADC
+    # ICs
+    "U13": (116.0, 91.5, 0),       # ADS131M02, under J12, beside the MCU's SPI corner
+    "U14": (96.0, 112.0, 0),       # ADS1220, beside J13
+    "U3": (95.0, 132.0, 0),        # AP2112K
+    "U4": (128.0, 89.0, 0), "U5": (128.0, 96.0, 0),   # dose buffer, dose copy
+    "U6": (141.0, 89.0, 0), "U7": (154.0, 89.0, 0),   # witness, barcode
+    "U8": (152.0, 143.0, 0), "U9": (145.0, 136.0, 0),  # PD TIA, comparator
+    "U10": (114.0, 150.0, 0),      # lick buffer
+    "U11": (137.5, 140.0, 90),     # TLP291: LED pins 1-2 down (toward J11), 3-4 up
+    "U12": (137.5, 131.0, 0),      # CAM_FRAME buffer, carrier side
+    "SW1": (110.0, 120.0, 0), "SW2": (110.0, 129.0, 0),
+    "NT1": (88.6, 102.0, 0), "NT2": (88.6, 105.81, 0),   # on J13 pins 1 (EXC+), 2 (EXC-)
+}
+# The spark gaps (R50): pad 1 down onto the J11 pin, pad 2 (GND) up and away.
+SPARK_GAPS = {"SG1": ("CAM_IN_P", 135.0, 151.2), "SG2": ("CAM_IN_N", 140.08, 151.2)}
+
+# Parts placed beside a given pad (ref -> (owner, owner pad)), in this order, before the rest.
+NEAR: dict[str, tuple[str, str]] = {
+    # clamps at their connector pins (R46: "within a few mm")
+    "D13": ("J12", "1"), "D2": ("J6", "1"), "D3": ("J7", "1"), "D5": ("J8", "1"),
+    "R33": ("J7", "1"), "D4": ("J7", "1"),
+    "D6": ("J9", "2"), "D7": ("J9", "3"), "D8": ("J10", "5"), "D9": ("J10", "3"),
+    "R46": ("J10", "5"), "D10": ("J10", "5"), "D11": ("J11", "1"),
+    "U2": ("J2", "A6"),
+    "X1": ("U13", "17"),
+    # camera, LED side, between U11's pins 1-2 and J11
+    "R47": ("U11", "1"), "R48": ("U11", "2"), "D12": ("U11", "2"),
+    # the PD_INN node, tight at U8's -IN (R49)
+    "R40": ("U8", "4"), "R39": ("U8", "4"), "C10": ("U8", "4"),
+    # power entry
+    "F1": ("J4", "1"), "D1": ("J4", "1"), "C1": ("J5", "1"), "F2": ("J10", "3"),
+    # decoupling (by sheet order, as the schematic's BYPASS tables give them)
+    "C2": ("U3", "1"), "C3": ("U3", "5"), "C4": ("U4", "5"), "C5": ("U5", "5"),
+    "C6": ("U6", "5"), "C7": ("U7", "5"), "C9": ("U8", "5"), "C11": ("U9", "5"),
+    "C13": ("U10", "5"), "C14": ("U12", "5"), "C15": ("U13", "1"), "C16": ("U13", "20"),
+    "C18": ("X1", "4"), "C20": ("U14", "12"), "C21": ("U14", "13"),
+}
+COURTYARD_GAP = 0.15
+FIELDS = ("MPN", "Manufacturer", "BOM Comments")   # carried onto each footprint (parity)
+
+
+# =============================================================================================
+# The netlist
+# =============================================================================================
+def _sexpr_blocks(text: str, tag: str) -> list[str]:
+    out, i = [], 0
+    pat = re.compile(r"\(" + tag + r"\b")
+    while True:
+        m = pat.search(text, i)
+        if not m:
+            return out
+        b = _find_balanced(text, m.start())
+        out.append(b)
+        i = m.start() + len(b)
+
+
+def load_netlist(path: Path = NET_PATH) -> tuple[dict[str, dict], dict[str, dict[str, str]]]:
+    """(components, pin nets) from KiCad's exported netlist."""
+    text = path.read_text()
+    comps: dict[str, dict] = {}
+    comp_sec = _find_balanced(text, text.index("(components"))
+    for blk in _sexpr_blocks(comp_sec[1:], "comp"):
+        ref = re.search(r'\(ref "([^"]+)"\)', blk).group(1)
+        names = re.search(r'\(sheetpath\s*\(names "([^"]+)"\)\s*\(tstamps "([^"]+)"\)', blk)
+        stamp = re.search(r'\n\t\t\t\(tstamps "([0-9a-f-]{36})"\)', blk).group(1)
+        comps[ref] = {
+            "value": re.search(r'\(value "([^"]*)"\)', blk).group(1),
+            "lib_id": re.search(r'\(footprint "([^"]*)"\)', blk).group(1),
+            "sheetname": names.group(1),
+            "sheetfile": re.search(r'\(name "Sheetfile"\)\s*\(value "([^"]+)"\)', blk).group(1),
+            "path": names.group(2) + stamp,
+            "dnp": '(name "dnp")' in blk,
+            "fields": {k: re.search(r'\(name "' + k + r'"\)\s*\(value "([^"]*)"\)', blk).group(1)
+                       for k in FIELDS},
+        }
+    pin_nets: dict[str, dict[str, str]] = {r: {} for r in comps}
+    nets_sec = _find_balanced(text, text.index("(nets"))
+    for blk in _sexpr_blocks(nets_sec[1:], "net"):
+        name = re.search(r'\(name "([^"]*)"\)', blk).group(1)
+        for nd in _sexpr_blocks(blk, "node"):
+            ref = re.search(r'\(ref "([^"]+)"\)', nd).group(1)
+            pin = re.search(r'\(pin "([^"]+)"\)', nd).group(1)
+            assert pin not in pin_nets[ref], f"{ref}.{pin} on two nets"
+            pin_nets[ref][pin] = name
+    return comps, pin_nets
+
+
+# =============================================================================================
+# Footprint geometry
+# =============================================================================================
+_GEOM: dict[str, dict] = {}
+
+
+def geom(lib_id: str) -> dict:
+    """Courtyard box and pads (number, x, y, half-w, half-h) of a library footprint. A
+    footprint with no courtyard (the net tie) gets its pads' extent."""
+    if lib_id not in _GEOM:
+        lib, mod = lib_id.split(":", 1)
+        pads = []
+        for child in _split_children(extract_footprint(lib, mod)):
+            if _child_tag(child) != "pad":
+                continue
+            num = re.match(r'\(pad "([^"]*)"', child).group(1)
+            x, y, ang = _child_at(child)
+            w, h = (float(v) for v in re.search(r"\(size (-?[\d.]+) (-?[\d.]+)\)", child).groups())
+            if ang % 180 == 90:
+                w, h = h, w
+            pads.append((num, x, y, w / 2, h / 2))
+        box = footprint_courtyard_bbox(lib, mod)
+        if box is None:
+            box = (min(p[1] - p[3] for p in pads) - 0.1, min(p[2] - p[4] for p in pads) - 0.1,
+                   max(p[1] + p[3] for p in pads) + 0.1, max(p[2] + p[4] for p in pads) + 0.1)
+        _GEOM[lib_id] = {"pads": pads, "box": box,
+                         "th": bool(re.search(r'\(pad "[^"]*" (np_)?thru_hole',
+                                              extract_footprint(lib, mod)))}
+    return _GEOM[lib_id]
+
+
+def placed_box(lib_id: str, x: float, y: float, rot: float, flip: bool = False):
+    b = geom(lib_id)["box"]
+    ys = (b[1], b[3]) if not flip else (-b[3], -b[1])
+    pts = [place_point(x, y, rot, cx, cy) for cx in (b[0], b[2]) for cy in ys]
+    return (min(p[0] for p in pts), min(p[1] for p in pts),
+            max(p[0] for p in pts), max(p[1] for p in pts))
+
+
+def placed_pads(lib_id: str, x: float, y: float, rot: float, flip: bool = False):
+    out = {}
+    for num, lx, ly, hw, hh in geom(lib_id)["pads"]:
+        px, py = place_point(x, y, rot, lx, -ly if flip else ly)
+        if rot % 180 == 90:
+            hw, hh = hh, hw
+        out.setdefault(num, []).append((px, py, hw, hh))
+    return out
+
+
+def _overlap(a, b, gap: float) -> bool:
+    return not (a[2] + gap <= b[0] or b[2] + gap <= a[0] or a[3] + gap <= b[1] or b[3] + gap <= a[1])
+
+
+# =============================================================================================
+# The placer
+# =============================================================================================
+class Placer:
+    def __init__(self, comps, pin_nets):
+        self.comps, self.pin_nets = comps, pin_nets
+        self.at: dict[str, tuple[float, float, float]] = {}
+        self.boxes: dict[str, tuple] = {}            # top-side keep-clear boxes
+        self.bottom: dict[str, tuple] = {}
+        self.pads: dict[str, dict] = {}
+        self.camera: set[str] = set()
+
+    def is_camera(self, ref: str) -> bool:
+        nets = {n for n in self.pin_nets.get(ref, {}).values()
+                if not n.startswith("unconnected-")}
+        return bool(nets) and nets <= set(CAMERA_NETS)
+
+    def put(self, ref: str, x: float, y: float, rot: float, lib_id: str | None = None,
+            flip: bool = False) -> None:
+        lib_id = lib_id or self.comps[ref]["lib_id"]
+        box = placed_box(lib_id, x, y, rot, flip)
+        pads = placed_pads(lib_id, x, y, rot, flip)
+        if flip:
+            # Only its pads are on the top side; the socket body is underneath.
+            allp = [p for v in pads.values() for p in v]
+            top = (min(p[0] - p[2] for p in allp) - 0.25, min(p[1] - p[3] for p in allp) - 0.25,
+                   max(p[0] + p[2] for p in allp) + 0.25, max(p[1] + p[3] for p in allp) + 0.25)
+            self.bottom[ref] = box
+            box = top
+        hit = [r for r, b in self.boxes.items() if _overlap(box, b, 0.0)]
+        assert not hit, f"{ref} at ({x}, {y}, {rot}) overlaps {hit}"
+        if geom(lib_id)["th"] and not flip:
+            for v in pads.values():
+                for px, py, _, _ in v:
+                    cx0, cy0, cx1, cy1 = COOLER_ZONE
+                    assert not (cx0 < px < cx1 and cy0 < py < cy1), (
+                        f"{ref}: a through-hole pad over the Active Cooler")
+        self.at[ref] = (x, y, rot)
+        self.boxes[ref] = box
+        self.pads[ref] = pads
+        if ref in self.comps and self.is_camera(ref):
+            self.camera.add(ref)
+
+    def pad(self, ref: str, num: str) -> tuple[float, float]:
+        (p,) = self.pads[ref][num]
+        return p[0], p[1]
+
+    def fits(self, ref: str, lib_id: str, x: float, y: float, rot: float) -> tuple | None:
+        box = placed_box(lib_id, x, y, rot)
+        x0, y0, x1, y1 = OUTLINE
+        if box[0] < x0 + 0.5 or box[1] < y0 + 0.5 or box[2] > x1 - 0.5 or box[3] > y1 - 0.5:
+            return None
+        cam = self.is_camera(ref)
+        for r, b in self.boxes.items():
+            gap = COURTYARD_GAP
+            if r not in ("U11",) and not r.startswith("SG") and (r in self.camera) != cam:
+                gap = CAMERA_BARRIER_MM
+            if _overlap(box, b, gap):
+                return None
+        return box
+
+    def near(self, ref: str, tx: float, ty: float, step: float = 0.25, rmax: float = 40.0):
+        lib_id = self.comps[ref]["lib_id"]
+        k = 0
+        while k * step <= rmax:
+            ring = self._ring(k)
+            best = None
+            for dx, dy in ring:
+                x, y = round(tx + dx * step, 3), round(ty + dy * step, 3)
+                for rot in (0, 90):
+                    if self.fits(ref, lib_id, x, y, rot):
+                        d = math.hypot(dx, dy)
+                        if best is None or d < best[0]:
+                            best = (d, x, y, rot)
+            if best:
+                self.put(ref, best[1], best[2], best[3])
+                return
+            k += 1
+        raise AssertionError(f"no room for {ref} within {rmax} mm of ({tx}, {ty})")
+
+    @staticmethod
+    def _ring(k: int) -> list[tuple[int, int]]:
+        if k == 0:
+            return [(0, 0)]
+        pts = []
+        for i in range(-k, k + 1):
+            pts += [(i, -k), (i, k)]
+        for j in range(-k + 1, k):
+            pts += [(-k, j), (k, j)]
+        return pts
+
+    def owner_target(self, ref: str) -> tuple[float, float]:
+        """The pad this part serves: the nearest placed pad sharing a signal net, the MCU's
+        pad for the code-bus resistors (33 Ohm at the MCU end, review.md s3)."""
+        mine = self.pin_nets[ref]
+        best = None
+        for pin, net in mine.items():
+            if net in POWER_NETS or net.startswith("unconnected-"):
+                continue
+            for other, nets in self.pin_nets.items():
+                if other == ref or other not in self.at:
+                    continue
+                for opin, onet in nets.items():
+                    if onet != net:
+                        continue
+                    score = 0 if other == "U1" else 1
+                    p = self.pad(other, opin) if len(self.pads[other][opin]) == 1 else \
+                        self.pads[other][opin][0][:2]
+                    if best is None or score < best[0]:
+                        best = (score, p)
+        assert best, f"{ref}: no placed part shares a signal net"
+        return best[1]
+
+
+def place_all(comps, pin_nets) -> Placer:
+    pl = Placer(comps, pin_nets)
+    for (x, y) in PI_HOLES + EXTRA_HOLES:
+        ref = f"H{len([r for r in pl.at if r.startswith('H')]) + 1}"
+        pl.put(ref, x, y, 0, lib_id=HOLE_FP)
+    pl.put("J1", *J1_AT, flip=True)
+    for ref, (x, y, rot) in FIXED.items():
+        pl.put(ref, x, y, rot)
+    for ref, (_net, x, y) in SPARK_GAPS.items():
+        pl.put(ref, x, y, 90, lib_id="wl-touchtrain:SparkGap_0.2mm")
+        pl.camera.discard(ref)
+    for ref, (owner, pin) in NEAR.items():
+        pl.near(ref, *pl.pad(owner, pin))
+
+    def key(r):
+        m = re.match(r"([A-Z]+)(\d+)", r)
+        return (m.group(1), int(m.group(2)))
+    todo = sorted((r for r in comps if r not in pl.at), key=key)
+    while todo:
+        later = []
+        for ref in todo:
+            try:
+                tgt = pl.owner_target(ref)
+            except AssertionError:
+                later.append(ref)
+                continue
+            pl.near(ref, *tgt)
+        assert len(later) < len(todo), f"nothing to place beside: {later}"
+        todo = later
+    return pl
+
+
+# =============================================================================================
+# The board
+# =============================================================================================
+_FLIP_LAYER = {"F": "B", "B": "F"}
+
+
+def flip_footprint(block: str, fx: float, fy: float) -> str:
+    """Turn a footprint Board.place() wrote on F.Cu into the same part on B.Cu, the way
+    pcbnew stores a flipped footprint (checked against KiCad's RaspberryPi-HAT template):
+    every child's local y negated, F.* layers to B.*, and mirrored text. The pads' angles
+    are unchanged here because every pad of the socket is at 0 degrees in the library
+    (asserted). `kicad-cli pcb drc`'s lib_footprint_mismatch check compares the result with
+    the library part and finds no difference (tests/test_placement.py)."""
+    assert not re.search(r'\(pad "[^"]*" \w+ \w+\s*\(at -?[\d.]+ -?[\d.]+ (?!270\))', block), (
+        "flip_footprint handles only pads at 0 degrees in the library")
+    head, rest = block.split("\n", 1)
+    # negate local y everywhere below the footprint's own (at ...)
+    at_end = rest.index("\n", rest.index("\t\t(at "))
+    top, body = rest[:at_end], rest[at_end:]
+
+    def neg(m):
+        y = -float(m.group(3))
+        ys = f"{y:.6f}".rstrip("0").rstrip(".")
+        ys = "0" if ys in ("-0", "") else ys
+        return f"({m.group(1)} {m.group(2)} {ys}{m.group(4)}"
+    body = re.sub(r"\((at|start|end|center|mid|xy) (-?[\d.]+) (-?[\d.]+)([ )])", neg, body)
+    body = re.sub(r'"([FB])\.(SilkS|Fab|CrtYd|Mask|Paste|Cu|Adhes)"',
+                  lambda m: f'"{_FLIP_LAYER[m.group(1)]}.{m.group(2)}"', body)
+    body = _mirror_effects(body)
+    assert "(pad " in body
+    return head + "\n" + top + body
+
+
+def _mirror_effects(text: str) -> str:
+    """Add (justify mirror) to every (effects ...) block, as pcbnew writes back-side text."""
+    out, i = [], 0
+    while True:
+        k = text.find("(effects", i)
+        if k < 0:
+            return "".join(out) + text[i:]
+        blk = _find_balanced(text, k)
+        if "mirror" not in blk:
+            blk = blk[:-1] + " (justify mirror))"
+        out += [text[i:k], blk]
+        i = k + len(_find_balanced(text, k))
+
+
+def add_fields(block: str, fields: dict[str, str], bom: bool) -> str:
+    """The symbol's MPN, Manufacturer and BOM Comments as hidden footprint properties (KiCad's
+    parity check asks for them), and a net tie's exclude_from_bom, as its symbol has."""
+    props = "".join(
+        f'\n\t\t(property "{k}" "{_q(v)}"\n\t\t\t(at 0 0 0)\n\t\t\t(layer "F.Fab")\n'
+        f'\t\t\t(hide yes)\n\t\t\t(effects (font (size 1 1) (thickness 0.15)))\n\t\t)'
+        for k, v in fields.items())
+    k = block.index('\t\t(property "Description"')
+    end = k + len(_find_balanced(block, k + 2)) + 2
+    block = block[:end] + props + block[end:]
+    if not bom:
+        block = re.sub(r"\(attr ([^)]*)\)", lambda m: f"(attr {m.group(1)} exclude_from_bom)"
+                       if "exclude_from_bom" not in m.group(1) else m.group(0), block, count=1)
+    return block
+
+
+def _q(v: str) -> str:
+    return v.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def ref_to_fab(block: str) -> str:
+    """Put the Reference text on F.Fab (B.Fab for a flipped part): a 0603-dense board's
+    references printed in silk land on the neighbours' pads. Connectors get a silk label
+    from the generator instead (LABELS)."""
+    return re.sub(r'(\(property "Reference" "[^"]+"\n\t\t\t\(at [^)]*\)\n\t\t\t\(layer ")([FB])\.SilkS"',
+                  r'\1\2.Fab"', block)
+
+
+LABELS = [   # silkscreen: what each off-board conductor is (review K6: 12 V and camera labelled)
+    ("12V IN", 89.0, 119.5), ("CAMERA", 137.5, 152.0 - 3.6), ("LIGHT", 89.0, 151.2),
+    ("LOAD CELL", 92.0, 99.5), ("PHOTODIODE", 153.0, 153.2), ("FRONT MODULE", 112.0, 154.3),
+    ("USB", 89.0, 157.0), ("MASS", 113.0, 84.0), ("DOSE", 126.0, 84.0),
+    ("WITNESS", 139.0, 84.0), ("BARCODE", 152.0, 84.0), ("SWD", 105.8, 94.2),
+]
+
+
+def build(net_path: Path = NET_PATH):
+    seed_uuids("carrier")
+    comps, pin_nets = load_netlist(net_path)
+    pl = place_all(comps, pin_nets)
+
+    x0, y0, x1, y1 = OUTLINE
+    b = Board(project="carrier", width=x1 - x0, height=y1 - y0,
+              sch_filename="carrier.kicad_sch", copper_layers=4, stackup=STACKUP,
+              silk_stroke_min=0.15)
+    b.edge_rect(x0, y0, x1, y1)
+
+    def key(r):
+        m = re.match(r"([A-Z]+)(\d+)", r)
+        return (m.group(1), int(m.group(2)))
+    for ref in sorted(pl.at, key=key):
+        x, y, rot = pl.at[ref]
+        if ref.startswith("H") and ref not in comps:
+            b.place(*HOLE_FP.split(":", 1), ref, "M2.5", x, y, rot=rot, board_only=True,
+                    ref_angle=0)
+            b.footprints_text[-1] = ref_to_fab(b.footprints_text[-1])
+            continue
+        if ref in SPARK_GAPS:
+            net = SPARK_GAPS[ref][0]
+            b.place("wl-touchtrain", "SparkGap_0.2mm", ref, "SparkGap_0.2mm", x, y, rot=rot,
+                    pad_nets={"1": net, "2": "GND"}, board_only=True, ref_angle=0)
+            b.footprints_text[-1] = ref_to_fab(b.footprints_text[-1])
+            continue
+        c = comps[ref]
+        lib, mod = c["lib_id"].split(":", 1)
+        flip = ref == "J1"
+        b.place(lib, mod, ref, c["value"], x, y, rot=rot, pad_nets=pin_nets[ref],
+                layer="B.Cu" if flip else "F.Cu", ref_angle=0, sch_path=c["path"],
+                sheetname=c["sheetname"], sheetfile=c["sheetfile"], dnp=c["dnp"])
+        fp = add_fields(b.footprints_text[-1], c["fields"], bom=c["value"] != "NetTie_2")
+        if flip:
+            fp = flip_footprint(fp, x, y)
+        b.footprints_text[-1] = ref_to_fab(fp)
+
+    for text, tx, ty in LABELS:
+        b.silk_text(text, tx, ty, size=1.0)
+    # the Pi and its cooler, on a drawing layer, for the person routing
+    b.drawing_rect(PI_X0, PI_Y0, PI_X0 + 85, PI_Y0 + 56, layer="Cmts.User")
+    b.drawing_rect(*COOLER_ZONE, layer="Cmts.User")
+    b.silk_text("Pi 5 below (85 x 56); Active Cooler zone: no THT tails (floorplan.md s2)",
+                132.5, 110.0, size=1.0, layer="Cmts.User")
+    return b, pl
+
+
+def rules_text() -> str:
+    """carrier.kicad_dru. In a KiCad rules file a later rule outranks an earlier one."""
+    cam = " || ".join(f"A.NetName == '{n}'" for n in CAMERA_NETS)
+    not_cam = " && ".join(f"B.NetName != '{n}'" for n in CAMERA_NETS)
+    not_cam += " && B.NetName != '' && B.NetName != 'unconnected-*'"
+    return f"""(version 1)
+
+# Generated by hardware/gen/gen_carrier_pcb.py; hardware/carrier/floorplan.md explains each rule.
+
+# PCBWay: copper >= 0.3 mm from the board edge.
+(rule "pcbway_edge"
+	(constraint edge_clearance (min 0.3mm)))
+
+# The camera input is isolated (ruling R26): its copper keeps {CAMERA_BARRIER_MM} mm from every
+# other net, about ten times the spark gaps, so a common-mode strike fires at a gap.
+(rule "camera_barrier"
+	(constraint clearance (min {CAMERA_BARRIER_MM}mm))
+	(condition "({cam}) && {not_cam}"))
+
+# ...except inside the two spark gaps (R50), which are 0.2 mm to GND by design.
+(rule "camera_spark_gap"
+	(constraint clearance (min 0.15mm))
+	(condition "A.memberOfFootprint('SG*') || B.memberOfFootprint('SG*')"))
+
+# Stock footprints whose own geometry is finer than the board default, and inside PCBWay's
+# four-layer minimums (0.09 mm spacing): the SOT-553 at 0.5 mm pitch, and the USB4105's
+# shell pads beside its locating holes (GCT's land pattern).
+(rule "sot553_pitch"
+	(constraint clearance (min 0.125mm))
+	(condition "A.memberOfFootprint('U2') && B.memberOfFootprint('U2')"))
+(rule "usb4105_shell"
+	(constraint hole_clearance (min 0.19mm))
+	(condition "A.memberOfFootprint('J2') && B.memberOfFootprint('J2')"))
+
+# K11, ruling R31: MISO flight time <= 10 ns. 150 mm is under 1.1 ns at 7 ps/mm.
+(rule "adc_miso_length"
+	(constraint length (max 150mm))
+	(condition "A.NetName == 'ADC_MISO'"))
+
+# The 8.192 MHz clock from the CDC6C's unterminated 50 Ohm output: keep it short.
+(rule "adc_clk_length"
+	(constraint length (max 15mm))
+	(condition "A.NetName == 'ADC_CLK'"))
+
+# The 12 V input and the light's sinks carry up to 0.5 A.
+(rule "power_width"
+	(constraint track_width (min 0.5mm))
+	(condition "A.NetName == '+12V' || A.NetName == 'VIN_12V_RAW' || A.NetName == 'VIN_12V_FUSED' || A.NetName == '+5V' || A.NetName == 'LIGHT_R_SINK' || A.NetName == 'LIGHT_G_SINK' || A.NetName == 'LIGHT_A_SINK'"))
+"""
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if PCB_PATH.exists() and "--force" not in argv:
+        routed = len(re.findall(r"^\t\((segment|via|arc)\b", PCB_PATH.read_text(), re.M))
+        if routed:
+            print(f"error: {PCB_PATH} has {routed} routed items; regenerating discards them. "
+                  f"Pass --force to do it anyway.")
+            return 1
+    b, pl = build()
+    PCB_PATH.write_text(b.render())
+    DRU_PATH.write_text(rules_text())
+    print(f"wrote {PCB_PATH} ({len(b.footprints_text)} footprints, {len(b.net_codes) - 1} nets)")
+    print(f"wrote {DRU_PATH}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

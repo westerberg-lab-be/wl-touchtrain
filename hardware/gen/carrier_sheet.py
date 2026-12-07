@@ -87,6 +87,8 @@ class Sheet:
         # carries its buying decision, or the generator stops here.
         pins = self.sch.place(lib, sym, ref, value, GRID(x), GRID(y), footprint=footprint,
                               extra_props=part_props(lib, sym, value))
+        if sym == "NetTie_2":   # copper, not a part: out of the BOM, as the library symbol is
+            self.sch.body[-1] = self.sch.body[-1].replace("(in_bom yes)", "(in_bom no)", 1)
         self.unwired |= {(ref, n) for n in pins}
         return ref, pins
 

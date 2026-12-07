@@ -5,7 +5,7 @@
 	(layer "F.Cu")
 	(descr "PCB spark gap, 0.20 mm tip to tip, mask open, no paste (ruling R50: CAM_IN_P/N to GND at J11). Pad 1 the protected line, pad 2 GND. Board-only: no symbol, no BOM line")
 	(tags "spark gap ESD")
-	(attr smd exclude_from_pos_files exclude_from_bom)
+	(attr smd exclude_from_pos_files exclude_from_bom allow_soldermask_bridges)
 	(duplicate_pad_numbers_are_jumpers no)
 	(fp_text reference "REF**"
 		(at 0 -1.3 0)

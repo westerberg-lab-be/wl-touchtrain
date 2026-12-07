@@ -45,7 +45,7 @@ FOOTPRINT_LIBS = [
     "Resistor_SMD", "Capacitor_SMD", "Diode_SMD", "Fuse", "Package_TO_SOT_SMD",
     "Connector_USB", "Connector_PinSocket_2.54mm", "Connector_PinHeader_2.54mm",
     "Connector_Phoenix_MC", "Button_Switch_SMD", "Connector_Coaxial",
-    "Package_SO", "Potentiometer_SMD", "Connector_Phoenix_MSTB", "NetTie",
+    "Package_SO", "Potentiometer_SMD", "Connector_Phoenix_MSTB", "NetTie", "MountingHole",
 ]
 
 
