@@ -136,7 +136,7 @@ That second requirement is what drives the spout design (§9).
   group's reservoir drop is no single animal's.
 - **Settled 2026-12-07: one kiosk session, several animals.** wl-works' design of that name
   (`wl-works/docs/superpowers/specs/2026-12-07-one-kiosk-session-several-animals-design.md`,
-  on wl-works' branch `brainstorm-kiosk` at `0b4e6060`, not pushed when read; approved by the
+  on wl-works' `origin/main` at `211e86a9`, first read at `0b4e6060`; approved by the
   PI as written) answers the brainstorm this section used to call open. It is designed, not
   built: "Nothing on any side touching wl.works is built" (its header).
   - **The record.** One ELN session per (kiosk session, animal, lab day), siblings found by the
@@ -164,6 +164,12 @@ That second requirement is what drives the spout design (§9).
     wl-xcon's): the per-animal-day and per-session-day listing fields; that a session is listed
     again when any figure changes; which mark a person-assigned unattributed dose carries;
     whether a reported running total can fall; and the lab-host protocol's Appendix C text.
+    **wl-xcon answered on 2026-12-07** (recorded at `211e86a9`): an unattributed dose carries a
+    third mark, `unattributed`, in no animal's figures, and **attributions are final**: no dose
+    is assigned afterwards, and a person who knows who drank one types kiosk water for that
+    animal. A received total never falls by design. The PI's idea of sending a disputed
+    reward's camera frame to wl.works for a person to assign is queued there as a brainstorm,
+    not designed; if built, the frame would come from this kiosk's camera.
   - **Our reading, not theirs:** the measurement this kiosk is built to make, how often a
     delivered dose is not drunk (§9), now bounds how often a `credited_to_earner` dose is
     water the animal never received.
