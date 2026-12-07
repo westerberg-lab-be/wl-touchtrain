@@ -58,8 +58,10 @@ OFF_BOARD_CODES = {
     "GENERIC M2.5 x 16 mm standoff",
     # ruling R57: the PGA2350's 64 header pins, fitted to the consigned module by the lab
     "HTSW-110-07-G-D", "HTSW-106-07-G-D",
-    # ruling R55: the recorder's NVMe SSD on a base under the Pi (wl-sync's practice)
-    "PIM699", "OM8SGP4256K2-A00",
+    # ruling R65: the recorder is a CM5 on the CM5 IO Board, as wl-sync's rig box: the module
+    # (wl-sync's part), the IO Board, its NVMe SSD in the IO Board's M.2, the RTC battery, and
+    # the module's cooler. R65 removed R55's PIM699 NVMe base.
+    "CM5004000", "CM5 IO Board", "OM8SGP4256K2-A00", "CR2032", "CM5 Cooler",
 }
 
 
@@ -270,6 +272,11 @@ def test_the_off_board_items_are_in_the_order():
     qty = {r["Order Code"]: int(r["Qty"]) for r in off}
     assert qty["HTSW-110-07-G-D"] * 20 + qty["HTSW-106-07-G-D"] * 12 == 64  # R57
     assert "PIM722" in note["HTSW-110-07-G-D"]
+    # R65: five 16 mm standoffs, the four HAT holes and H5's in the IO Board's H7
+    assert qty["GENERIC M2.5 x 16 mm standoff"] == 5
+    assert "H7" in note["GENERIC M2.5 x 16 mm standoff"]
+    assert "2280" in note["OM8SGP4256K2-A00"] and "M.2" in note["OM8SGP4256K2-A00"]
+    assert not any("PIM699" in n for n in note.values())
 
 
 def test_the_swd_header_is_lead_free_solderable_on_its_unchanged_footprint(bom_parts):

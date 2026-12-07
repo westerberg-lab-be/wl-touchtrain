@@ -24,6 +24,8 @@ Built and tested in simulation only. The frame codec, the policy oracle and the 
 held to each other under `pytest`; the firmware builds for the RP2350, and its platform C and
 code strobe are tested on the host and in a simulator; the bench client is tested against a
 fake bridge. The carrier board is designed and placed in KiCad; it is not routed or ordered.
+The recorder it sits on is a Raspberry Pi CM5 on the official CM5 IO Board (ruling R65); the
+carrier is a HAT+ on the IO Board's 40-pin header.
 **Nothing has been measured**: no board exists, and the firmware has not run on an RP2350.
 
 ## What's here

@@ -25,14 +25,16 @@ How to fill a row:
 | 0 | B4: board-to-board gap, every J1 contact mates | | | | |
 | 0 | B5: nothing under the PGA2350 touches the insulators or the carrier | | | | |
 | 0 | B6: PCBWay's build sheet against the board file's stackup | | | | |
-| 0 | Storage (R60): what was fitted; the Pi boots from it | | | | |
-| 0 | The Pi 5's PCB thickness | | | | |
+| 0 | Storage (R60, closed by R65): the CM5 boots from the NVMe in the IO Board's M.2 (`findmnt`) | | | | |
+| 0 | R65: J6 open; CR2032 fitted | | | | |
 | 1 | Visual inspection | | | | |
 | 2.1 | The six PGA2350 GND pads (A1, B2, A10, B9, J1, J10) to GND | | | | |
 | 2.2 | The rails are not shorted | | | | |
 | 2.3 | `VBUS_HOST` is not `+5V` | | | | |
-| 2.4 | J1 pin 1 meets the Pi's pin 1 | | | | |
-| 2.5 | The stack gap (B4) | | | | |
+| 2.4 | J1 pin 1 meets the IO Board J8's pin 1 | | | | |
+| 2.5 | J8's plastic height, and the stack gap (B4) | | | | |
+| 2.6 | R65: no carrier tail touches an IO Board part; BNC tail length below the carrier | | | | |
+| 2.7 | R65: BNC mate/unmate on J8 and J7, the carrier's top-right corner against a straight edge | | | | |
 | 3 | First power from a bench supply: the current | | | | |
 | 3 | The dose BNC, `DOSE_OE` and `DOSE_MCU` LOW with no firmware | | | | |
 | 3 | 12 V on J4: `+12V` at C1, the light dark | | | | |

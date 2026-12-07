@@ -213,7 +213,7 @@ the root schematic. They assert:
     Raspberry Pi", RP1 voltage specifications). wl-sync sets no pad bias (its
     `wl_sync/rp1/backend.py:1343`, libgpiod AS_IS), so config.txt sets it; bring-up checks
     `pinctrl get 16`.
-  - The settings, with their sources, are `firmware/README.md` "Recorder Pi configuration".
+  - The settings, with their sources, are `firmware/README.md` "Recorder configuration (CM5 on the CM5 IO Board)", formerly "Recorder Pi configuration".
     Bench row 15 checks them: a logic analyser on header pins 27 and 28 across a warm
     `reboot`, with the MCU holding word 0x0003. Pass: no I²C activity.
   - No circuit change.

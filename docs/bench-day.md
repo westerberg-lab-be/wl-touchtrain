@@ -35,7 +35,8 @@ source is right, and this file is the one to fix. The sources are:
   - **The host:** the PC with the carrier's USB-C cable (J2). `bench` runs here, from a
     checkout of this repository: `.venv/bin/python -m wl_touchtrain.bench ...`, written
     `bench ...` below.
-  - **The recorder Pi:** the Pi 5 under the carrier. wl-sync runs here.
+  - **The recorder:** the CM5 on the CM5 IO Board under the carrier (ruling R65; a Pi 5 until
+    R65). wl-sync runs here.
   - **The scope:** a 4-channel oscilloscope, a logic analyser and a DMM, on the carrier.
 
 **The recorder's name.** The command today is **`wl-sync record --board kiosk`**. wl-sync's
@@ -77,7 +78,7 @@ the date and the measured values. Do not edit the pass lines here to match a res
 | B. The board alone: power, USB, codes, scales, light, reset | 4-11 | no | no |
 | C. With wl-juicer: witness, dose, heartbeat loss, boot safety | 12-15 | **armed** | no |
 | D. The front module and the camera | 16-17 | no | no |
-| E. The recorder Pi's boot | 18 | no | no |
+| E. The recorder's boot | 18 | no | no |
 | F. The negative controls that rework the board | 19-21 | **disconnected** | resistors R30 and R34 lifted, then refitted |
 | G. Afterwards | 22 | — | — |
 
@@ -110,7 +111,7 @@ boot safety meanwhile.
 
   A halted core stops the tick, and then `bench` sees silence, which is a fault. So read the
   counters after a run, with `bench` stopped **[composed]**.
-- **The recorder Pi,** with wl-sync installed at origin/main `72da929` or later as
+- **The recorder,** with wl-sync installed at origin/main `72da929` or later as
   `deploy/README.md` "Installing wl-sync and its hardware backend" says (wl-sync
   `deploy/README.md:618`), and configured as in step 2.
 - **The instruments:** a 4-channel scope, a logic analyser (step 18), a DMM, a bench supply
@@ -120,32 +121,42 @@ boot safety meanwhile.
   photodiode on its shielded cable, and the face camera on J11.
 - **wl-juicer, built, calibrated and able to arm,** for Part C (above).
 
-### 2. The recorder Pi's configuration
+### 2. The recorder's configuration
 
-**Cite.** README "Recorder Pi configuration" (`firmware/README.md:200-211`), rulings R47 and
-R54.
+**Cite.** README "Recorder configuration (CM5 on the CM5 IO Board)"
+(`firmware/README.md:215-236`), rulings R47, R54 and R65.
 
-On the recorder Pi:
+Before the carrier goes on, look at the IO Board: J6 (between J8 and the BNC row) shows four
+bare pins, and BT1 holds a CR2032 (`:233`, `:235`). Then, on the recorder:
 
-    grep -E "^(force_eeprom_read|dtparam=i2c_arm|dtparam=i2c_vc|gpio=16)" /boot/firmware/config.txt
+    grep -E "^(force_eeprom_read|dtparam=i2c_arm|dtparam=i2c_vc|gpio=16|camera_auto_detect|display_auto_detect)" /boot/firmware/config.txt
     sudo rpi-eeprom-update
+    rpi-eeprom-config | grep BOOT_ORDER
+    findmnt -n -o SOURCE /
     pinctrl get 16
+
+The `findmnt` line is wl-sync's own check (wl-sync `deploy/README.md:572`); the
+`rpi-eeprom-config` line is **[composed]**.
 
 **Pass:**
 - `force_eeprom_read=0`, and no `i2c_arm` or `i2c_vc` line turning a bus on
-  (`firmware/README.md:208`, `:210`).
-- The bootloader is dated "**2025-08-20 or later**" (`:209`).
-- "`pinctrl get 16` must report `ip`, `pd` and `lo` with the MCU idle" (`:211`, R54).
+  (`firmware/README.md:229`, `:231`).
+- `camera_auto_detect=0` and `display_auto_detect=0`, and no `=1` line for either (`:234`).
+- J6 open, BT1 fitted (`:233`, `:235`).
+- The bootloader is dated "**2025-08-20 or later**" (`:230`).
+- `BOOT_ORDER=0xf2461`, and `/` is `/dev/nvme0n1p2` (`:236`).
+- "`pinctrl get 16` must report `ip`, `pd` and `lo` with the MCU idle" (`:232`, R54).
 
 **A fail** is a configuration change, not a board fault. Fix `config.txt` and reboot before
-anything else: with I²C on, a kernel driver owns two code lines (`:210`).
+anything else: with I²C on, a kernel driver owns two code lines (`:231`). A fitted J6 jumper
+is taken off with the carrier lifted.
 
 ### 3. Start the recorder, and check its map
 
 **Cite.** wl-sync `docs/boards.md:52-56` (the kiosk check) and `:82-84` (the command); wl-sync
 `deploy/README.md:679-680` (the GPIO chip).
 
-On the recorder Pi, in its own terminal, kept running for the day:
+On the recorder, in its own terminal, kept running for the day:
 
     gpiodetect
     wl-sync record --out /tmp/wl-bench/kiosk --board kiosk 2>&1 | tee /tmp/wl-bench/kiosk.err
@@ -155,7 +166,7 @@ On the recorder Pi, in its own terminal, kept running for the day:
 
 **The segment summary.** Steps 6 to 17 read the segment with wl-sync's own reader
 (`wl_sync/log.py:729`, `read_log`, used the same way at wl-sync `docs/bench-day.md:265`).
-Save this once on the recorder Pi as `/tmp/wl-bench/segsum.py` **[composed]**. It names every
+Save this once on the recorder as `/tmp/wl-bench/segsum.py` **[composed]**. It names every
 edge from the segment's own `gpio_map`:
 
     import collections, pathlib, sys
@@ -296,7 +307,7 @@ codes inside it, and checks the session's scale stream as `scale-dump` does:
 That is 240 000 codes. At one Ack per code it takes several minutes. Make it at least 10 min
 by raising `--repeat` once you know the rate **[composed]**. Meanwhile, on the host, run the
 display and face-ID load the spec names (spec:711) (below). Afterwards, run the segment
-summary, and on the recorder Pi:
+summary, and on the recorder:
 
     grep -c "full when drained" /tmp/wl-bench/kiosk.err
 
@@ -596,6 +607,12 @@ Moved from `firmware/README.md`, unchanged:
 >     Raspberry Pi document found states a minimum for the Pi 5's +5V
 >     (`design.dose_vcc_min_v`; `hardware/part-selection.md` §5).
 
+**R65.** The recorder is now a CM5 on the CM5 IO Board. Its header's +5V (J8 pins 2 and 4) is
+the IO Board's USB-C input, unswitched (RP-008099-DD-1's netlist: `hardware/carrier/floorplan.md`
+§2). The CM5 datasheet, §3.1, does state a floor for the module: "The 5 V rail should rise
+monotonically to at least 4.75 V and remain above this level during operation." The row's
+pass, ≥ 4.5 V at the buffer, is unchanged; read the IO Board's 5 V as well, at the same time.
+
 Scope `DOSE_MCU` (U4 pin 2), `DOSE_OE` (U4 pin 1), the dose BNC (J6), and `+5V` at the
 buffer's VCC (U4 pin 5). With the Pi under its usual load and wl-juicer armed:
 
@@ -799,7 +816,7 @@ backlight at its operating PWM duty").
 
 ---
 
-## E. The recorder Pi's boot
+## E. The recorder's boot
 
 ### 18. No I²C on the code bus at boot
 
@@ -817,6 +834,13 @@ backlight at its operating PWM duty").
 
 **Pass:** README row 15's, above: "no I²C activity on either pin from the reboot until the OS
 is up; both stay HIGH throughout."
+
+**R65: also on the CM5 IO Board.** The CM5's camera/display I²C on the IO Board is the same
+pair, GPIO0/GPIO1, "routed through J6" (Raspberry Pi documentation, Compute Module hardware),
+so a firmware camera or display probe would show here as well. Before this step, confirm
+README rows `:233` (J6 open) and `:234` (`camera_auto_detect=0`, `display_auto_detect=0`) as
+step 2 does. **A fail** with them both right is the R47 fault itself; with either wrong, fix
+it and repeat.
 
 ---
 

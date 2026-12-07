@@ -432,7 +432,8 @@ loop (100 + 100 + 3600):
 
 **Assumptions in the bounded case.** (1) **VCC ≥ 4.5 V at the buffer**, which the 3.8 V VOH
 row needs. The buffer runs from the Pi 5's +5V, and no Raspberry Pi document found states a
-minimum for it, so this is assumed (`design.dose_vcc_min_v`) and measured on the bench
+minimum for it (R65: now the CM5 IO Board's +5V, its USB-C input; the CM5 datasheet §3.1 wants
+the module's 5 V "at least 4.75 V", `docs/bench-day.md` step 13), so this is assumed (`design.dose_vcc_min_v`) and measured on the bench
 (`firmware/README.md`, bench row 10: +5V at the buffer, under load). (2) wl-juicer's R14 and
 R15 are **1 %** parts: its generator names values and footprints, not a tolerance.
 
