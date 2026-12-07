@@ -16,7 +16,7 @@ source is right, and this file is the one to fix. The sources are:
   rationale and all, so that one file holds the procedure. The README now points here and
   maps its old row numbers to the steps below;
 - **the design rulings** each step names (R19, R24, R31, R32, R34, R37, R39, R40, R41, R44,
-  R47, R49, R54). They are recorded in `.superpowers/sdd/2026-12-06-carrier-and-bridge/progress.md`;
+  R47, R49, R54). They are recorded in [`docs/rulings.md`](rulings.md);
 - the requests for bench checks in `hardware/part-selection.md` and `hardware/carrier/review.md`,
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
