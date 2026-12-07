@@ -34,7 +34,7 @@ How to fill a row:
 | 2.4 | J1 pin 1 meets the IO Board J8's pin 1 | | | | |
 | 2.5 | J8's plastic height, and the stack gap (B4) | | | | |
 | 2.6 | R65: no carrier tail touches an IO Board part; BNC tail length below the carrier | | | | |
-| 2.7 | R66: the carrier's top-right corner deflection under a hand BNC mating push on J8 and J7 (pass ≤ 0.2 mm) | | | | |
+| 2.7 | R69: support shims fitted (count), any gap left; R66: the carrier's top-right corner deflection under a hand BNC mating push on J8 and J7 (pass ≤ 0.2 mm) | | | | |
 | 3 | First power from a bench supply: the current | | | | |
 | 3 | The dose BNC, `DOSE_OE` and `DOSE_MCU` LOW with no firmware | | | | |
 | 3 | 12 V on J4: `+12V` at C1, the light dark | | | | |

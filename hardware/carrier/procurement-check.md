@@ -5,7 +5,7 @@ This is the third of wl-sync's three BOM files. The other two:
 - `carrier-bom.csv` is the export. It is `python hardware/gen/export_fab.py bom`, unedited,
   and `test_the_raw_bom_is_todays_kicad_export` proves it.
 - `carrier-bom-order.csv` is the buying file. It has every board line with its order code,
-  plus the twenty-three off-board items.
+  plus the twenty-five off-board items.
 
 `carrier-bom-pcbway.csv` is the export again, in PCBWay's turnkey columns.
 `tests/test_bom_matches_netlist.py` pins all three to `carrier.net`.
@@ -104,8 +104,10 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | NC3MXX | XLR 3-pole male cable plug | Active, 643. **Its shell must not be linked to pin 1** (review K7). Neutrik's datasheet (17.06.2025) gives a zinc die-cast shell and no shell contact, so nothing in the plug links them. The cable builder must not add one. |
 | 8761 06010000 | Belden 8761, cut to length | the photodiode cable (R44). It runs **≤ 25 m**, pigtail included (part-selection §16.4). 8 ft per kiosk at the assumed 2.3 m. The bare number 8761 is not a DigiKey MPN; this cut-to-length listing is (Active, 1 891 ft). |
 | GENERIC M2.5 × 16 mm standoff | 4 male-female standoffs with screws | IO Board to carrier (HAT+ ch.7) at the CM5 IO Board's four HAT holes, male end down through the IO Board, a nut below. H6 lands on the back box's own post. |
-| 970160155 × 2 | Würth M2.5 × 16 mm female-female hex standoff, polyamide, 5 mm across flats | **R67:** H5, on the IO Board's H7. **R66:** the BNC row's compression support at the carrier's H7, bearing on bare IO Board PCB (floorplan.md §3). DigiKey "HEX STANDOFF M2.5 POLYAMIDE 16MM", Active, 689 in stock (2026-12-07). |
-| GENERIC M2.5 x 6 mm nylon screw × 3 | nylon pan-head screws | H5 from above and below, the support from above. |
+| 970160155 × 2 | Würth M2.5 × 16 mm female-female hex standoff, polyamide, 5 mm across flats | **R67:** H5, on the IO Board's H7. **R66:** the BNC row's compression support at the carrier's H7, bearing on the IO Board's solder mask over live HDMI0 traces: never substitute a conductive part (floorplan.md §3). DigiKey "HEX STANDOFF M2.5 POLYAMIDE 16MM", Active, 689 in stock (2026-12-07). |
+| 971100155 | Würth M2.5 male-female hex standoff, polyamide, 5 mm hex, 10 mm body, 8 mm stud | **R68:** the back box's floor standoff under the IO Board's H7; its stud goes up through H7 into H5's 970160155, clamping the IO Board. 10 mm is provisional: the back box sets it (8 and 15 mm are Active in the same family). DigiKey Active, 1 030 in stock (2026-12-07). |
+| GENERIC M2.5 x 6 mm nylon screw × 2 | nylon pan-head screws | H5 and the R66 support, each from above. None under H5 (R68). |
+| MFW020A × 4 | Essentra nylon M2.5 washer, 0.51 mm, OD 5.99 mm | **R69:** shims for the R66 support (bring-up 2.7). OD within ISO 7089's 6.0. DigiKey Active, 8 290 in stock (2026-12-07). No ~0.25 mm nylon M2.5 washer was found. |
 | GENERIC M2.5 nut × 4 | ISO 4032 nuts | on the HAT standoffs' male ends, so the stack assembles on the bench (fix round 1). |
 | HTSW-110-07-G-D × 2, HTSW-106-07-G-D × 2 | the PGA2350's 64 header pins (R57) | Active: 1 161 and 3 823 in stock. The lab fits them to the PIM722 before consigning it (B5). |
 | CM5004000 | Raspberry Pi Compute Module 5, 4 GB, Lite, no wireless | **R65.** wl-sync's part (breakout spec §4.2: "The part wanted here is **`CM5004000`**"; `deploy/README.md:562-564`). `CM5104000` is the wireless one. |

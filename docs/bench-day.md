@@ -595,7 +595,7 @@ commissioning (`docs/wl-juicer-counterpart-note.md:155`).
 (`firmware/README.md:250-251` at `1349bd3`), ruling R24; README row 10 (`:280-285`), ruling
 R37.
 
-Moved from `firmware/README.md`, unchanged:
+Moved from `firmware/README.md`, unchanged but for one bracketed R65 note:
 
 > 6. **Dose.** Scope a `Dose(3)`: three 10 ms pulses ≥ 50 ms apart on `DOSE_MCU`, `DOSE_OE` up
 >    around them, and `DOSE_OE` falling with the pulse after a close mid-pulse (R24).
@@ -604,7 +604,8 @@ Moved from `firmware/README.md`, unchanged:
 >     pin while a `Dose(3)` drives wl-juicer's input, with the Pi 5 under its usual load. Pass:
 >     ≥ 4.5 V throughout, including the pulse edges. The bounded dose current (0.613 mA against
 >     wl-juicer's 0.5 mA) uses the buffer's VOH 3.8 V row, which holds only at VCC ≥ 4.5 V, and no
->     Raspberry Pi document found states a minimum for the Pi 5's +5V
+>     Raspberry Pi document found states a minimum for the Pi 5's +5V [R65: for the CM5 one does,
+>     "at least 4.75 V and remain above this level during operation", CM5 datasheet §3.1; below]
 >     (`design.dose_vcc_min_v`; `hardware/part-selection.md` §5).
 
 **R65.** The recorder is now a CM5 on the CM5 IO Board. Its header's +5V (J8 pins 2 and 4) is

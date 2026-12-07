@@ -80,8 +80,9 @@ With a DMM, everything unpowered and the recorder not fitted:
    **unpowered** CM5 IO Board (no supply on its USB-C): look at J6, which must show four bare
    pins, and fit the CR2032 in BT1 (`firmware/README.md` "Recorder configuration"; both are
    under the carrier once it is on). Fit the 16 mm standoffs: metal at the four HAT holes (nuts below),
-   H5's nylon one on the IO Board's H7 (a nylon screw from below); then the carrier, with the R66
-   support screwed to it. J8's pin 1 is its square pad, at the end nearer the IO Board's left edge
+   H5's nylon one on the IO Board's H7, held from below by the stud of the nylon male-female
+   floor standoff (971100155) up through H7 (ruling R68; no screw head under the IO Board);
+   then the carrier, with the R66 support screwed to it. J8's pin 1 is its square pad, at the end nearer the IO Board's left edge
    and the battery (RP-008099-DD-1; `floorplan.md` §2), and J1's pin 1 "must meet pin 1"
    (`floorplan.md` §2). Measure from a GND point on the IO Board to U3 pin 1, and to J1 pin
    6's pad. Pass **[composed]**: IO Board GND to J1 pin 6 is a short, and IO Board GND to U3
@@ -96,15 +97,21 @@ With a DMM, everything unpowered and the recorder not fitted:
    the CAM/DISP0 connector J5 (`floorplan.md` §2, the table). Record the BNC tail length below
    the carrier, and the BNC's height above it (Amphenol's 112404 drawing was not obtained:
    `floorplan.md` §2, the stack's total).
-7. **R66: the BNC row's support.** With the carrier on its four HAT standoffs, H5's nylon
-   standoff and the R66 compression support, all screwed down, set a dial indicator (or a
-   feeler gauge under a straight edge) on the carrier's top-right corner, x 161–165,
-   y 70–76, which carries only SMD parts. Mate a BNC plug on J8 (barcode) with a firm hand
-   push, as in use, then unmate it; then on J7. Pass (ruling R66): the corner deflects
-   **≤ 0.2 mm** under each push and returns. Record the largest reading for each. Before
-   this, check that the support's lower face touches the IO Board (a 0.05 mm feeler does
-   not pass under it): if it does not, the support carries nothing until the corner has
-   moved that far.
+7. **R66, R69: the BNC row's support.** With the carrier on its four HAT standoffs and H5's
+   nylon standoff, all screwed down:
+   - **Shim the support first (R69).** Slide a 0.05 mm feeler under the R66 support's lower
+     face. If it passes, take the carrier off, add one nylon washer (MFW020A, 0.51 mm, OD
+     5.99 mm) between the support's standoff and the carrier's underside, refit and retry, until
+     the feeler just fails to pass. **No preload:** a 0.05 mm feeler must still fail to pass
+     under the carrier at each HAT standoff, so the shim has not lifted the carrier off them.
+     If one 0.51 mm washer lifts it and none leaves a gap, fit none and record the gap with
+     feelers: no thinner nylon washer was found (`floorplan.md` §3), and the gap adds to the
+     deflection below. Record the shim count and any gap.
+   - **Then the deflection (R66).** Set a dial indicator (or a feeler gauge under a straight
+     edge) on the carrier's top-right corner, x 161–165, y 70–76, which carries only SMD
+     parts. Mate a BNC plug on J8 (barcode) with a firm hand push, as in use, then unmate it;
+     then on J7. Pass (ruling R66): the corner deflects **≤ 0.2 mm** under each push and
+     returns. Record the largest reading for each.
 
 Take the carrier off the IO Board again for step 3.
 

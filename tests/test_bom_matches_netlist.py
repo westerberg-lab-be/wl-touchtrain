@@ -66,6 +66,9 @@ OFF_BOARD_CODES = {
     # their nylon screws, nuts for the bench stack, and the IO Board's 5 V 5 A supply
     "970160155", "GENERIC M2.5 x 6 mm nylon screw", "GENERIC M2.5 nut",
     "27W USB-C Power Supply",
+    # R68: the floor standoff under the IO Board's H7, male up into H5; R69: shims for the
+    # R66 support
+    "971100155", "MFW020A",
 }
 
 
@@ -281,7 +284,9 @@ def test_the_off_board_items_are_in_the_order():
     assert qty["GENERIC M2.5 x 16 mm standoff"] == 4
     assert qty["970160155"] == 2
     assert "H5" in note["970160155"] and "R66" in note["970160155"]
-    assert qty["GENERIC M2.5 x 6 mm nylon screw"] == 3
+    assert qty["GENERIC M2.5 x 6 mm nylon screw"] == 2      # R68: none under H5
+    assert "H7" in note["971100155"] and "box" in note["971100155"]    # R68
+    assert "5.99" in note["MFW020A"] and "R69" in note["MFW020A"]      # OD <= ISO 7089's 6.0
     assert qty["GENERIC M2.5 nut"] == 4
     assert "5.0A" in note["27W USB-C Power Supply"] and "5000" in note["27W USB-C Power Supply"]
     assert "passive" in note["CM5 Cooler"]

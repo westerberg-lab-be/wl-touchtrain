@@ -431,9 +431,10 @@ loop (100 + 100 + 3600):
 - the most it can be, VOH = VCC max 5.5 V: 1.15 mA, against the TLP291's 50 mA IF.
 
 **Assumptions in the bounded case.** (1) **VCC ≥ 4.5 V at the buffer**, which the 3.8 V VOH
-row needs. The buffer runs from the Pi 5's +5V, and no Raspberry Pi document found states a
-minimum for it (R65: now the CM5 IO Board's +5V, its USB-C input; the CM5 datasheet §3.1 wants
-the module's 5 V "at least 4.75 V", `docs/bench-day.md` step 13), so this is assumed (`design.dose_vcc_min_v`) and measured on the bench
+row needs. The buffer runs from the recorder header's +5V. Under R65 that is the CM5 IO
+Board's 5 V net, the CM5's own input, which the CM5 datasheet §3.1 holds "at least 4.75 V and
+remain above this level during operation". Only the drop across J8/J1 and the carrier's trace
+(≤ 0.25 V) is assumed (`design.dose_vcc_min_v`), and it is measured on the bench
 (`firmware/README.md`, bench row 10: +5V at the buffer, under load). (2) wl-juicer's R14 and
 R15 are **1 %** parts: its generator names values and footprints, not a tolerance.
 
