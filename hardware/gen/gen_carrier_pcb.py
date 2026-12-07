@@ -31,8 +31,9 @@ y 66..156.
 THE OUTLINE (floorplan.md s3): x 76..165, y 70..168.5, the HAT+'s 65 x 56.5 extended 24 mm
 left, 30 mm up and 12 mm down, never right. The top extension lies over the IO Board, so its
 through-hole tails keep 1 mm in plan from every IO Board part (cm5io.PARTS), and the post
-that carries the BNC row (H5) stands in the IO Board's own hole H7. Through-hole parts stay
-off COOLER_ZONE.
+that carries the BNC row's left end (H5) stands in the IO Board's own hole H7; its right end
+bears on the IO Board through a compression-only support at the carrier's H7 (ruling R66).
+Through-hole parts stay off COOLER_ZONE.
 
 The placement is explicit for the connectors, the MCU, the ICs and every part a test names;
 every other part is put at the free spot nearest the pad it serves (`Placer.near`).
@@ -74,6 +75,14 @@ def io_point(p: tuple[float, float]) -> tuple[float, float]:
 # IO Board's own corner hole H7, the only IO Board hole under the top extension (R65). H6, the
 # bottom-left corner, is off the IO Board and stands on the back box.
 EXTRA_HOLES = [io_point(cm5io.HOLES["H7"]), (80.0, 164.5)]
+# Ruling R66: the BNC row's right end, which no post can reach, gets a compression-only
+# support: a 16 mm nylon female-female standoff screwed to the carrier from above through this
+# NPTH (H7 on the carrier), its lower face bearing on bare IO Board PCB. It pushes and never
+# pulls, so it does not over-constrain the HAT stack. Within SUPPORT_CLEAR_MM: no part and no
+# copper on the carrier (a keepout on F.Cu and B.Cu), and the IO Board below is clear of parts
+# (floorplan.md s3; tests/test_placement.py).
+SUPPORT_AT = (161.5, 91.0)
+SUPPORT_CLEAR_MM = 3.5
 OUTLINE = (76.0, 70.0, 165.0, 168.5)
 # No through-hole tail over this zone. It was the Pi 5's Active Cooler; over the IO Board it
 # keeps tails off BT1 (the CR2032 holder) and the HDMI receptacles' backs (floorplan.md s2).
@@ -101,10 +110,11 @@ FIXED: dict[str, tuple[float, float, float]] = {
     # PGA2350: column 1-2 (code bus) down, rows G-I SPI up-right. x 89.5 keeps its right
     # column's tails 1.47 mm from the IO Board's J5 (R65)
     "U1": (89.5, 85.0, 90),
-    # top edge: the four BNCs, the mass input nearest its ADC. R65: J12 clears H5's post on
-    # the IO Board's H7, and the row (y 81.5) keeps its tails off the IO Board's FPC
-    # connectors, power button and R8 (floorplan.md s3)
-    "J12": (119.8, 81.5, 0), "J6": (132.8, 81.5, 0), "J7": (145.8, 81.5, 0),
+    # top edge: the four BNCs, the mass input nearest its ADC. R65: the row (y 81.5) keeps
+    # its tails off the IO Board's FPC connectors, power button and R8. R67: J12 at x 121
+    # keeps its GND pad 1.5 mm from a 5.5 mm hex or an M2.5 washer on H5; the pitch is 12.6,
+    # so J8 stays at x 158.8 (floorplan.md s3)
+    "J12": (121.0, 81.5, 0), "J6": (133.6, 81.5, 0), "J7": (146.2, 81.5, 0),
     "J8": (158.8, 81.5, 0),
     # left edge: load cell, 12 V in, light
     "J13": (84.5, 102.0, 270), "J4": (84.5, 124.0, 270), "J5": (84.5, 134.5, 270),
@@ -379,6 +389,11 @@ def place_all(comps, pin_nets) -> Placer:
     for (x, y) in PI_HOLES + EXTRA_HOLES:
         ref = f"H{len([r for r in pl.at if r.startswith('H')]) + 1}"
         pl.put(ref, x, y, 0, lib_id=HOLE_FP)
+    # R66: the compression support's hole, its clear circle reserved as a box
+    sx, sy = SUPPORT_AT
+    pl.put("H7", sx, sy, 0, lib_id=HOLE_FP)
+    pl.boxes["H7"] = (sx - SUPPORT_CLEAR_MM, sy - SUPPORT_CLEAR_MM,
+                      sx + SUPPORT_CLEAR_MM, sy + SUPPORT_CLEAR_MM)
     pl.put("J1", *J1_AT, flip=True)
     for ref, (x, y, rot) in FIXED.items():
         pl.put(ref, x, y, rot)
@@ -484,8 +499,8 @@ def ref_to_fab(block: str) -> str:
 LABELS = [   # silkscreen: what each off-board conductor is (review K6: 12 V and camera labelled)
     ("12V IN", 89.0, 119.5), ("CAMERA", 137.5, 154.0 - 3.6), ("LIGHT", 89.0, 151.2),
     ("LOAD CELL", 92.0, 99.5), ("PHOTODIODE", 153.0, 155.2), ("FRONT MODULE", 112.0, 156.3),
-    ("USB", 89.0, 159.0), ("MASS", 119.8, 73.5), ("DOSE", 132.8, 73.5),
-    ("WITNESS", 145.8, 73.5), ("BARCODE", 158.8, 73.5), ("SWD", 105.8, 94.2),
+    ("USB", 89.0, 159.0), ("MASS", 121.0, 73.5), ("DOSE", 133.6, 73.5),
+    ("WITNESS", 146.2, 73.5), ("BARCODE", 158.8, 73.5), ("SWD", 105.8, 94.2),
 ]
 
 
@@ -527,6 +542,13 @@ def build(net_path: Path = NET_PATH):
             fp = flip_footprint(fp, x, y)
         b.footprints_text[-1] = ref_to_fab(fp)
 
+    # R66: no track, via or pour under the support, on either outer layer: a 16-gon whose
+    # inscribed circle is SUPPORT_CLEAR_MM
+    n, (sx, sy) = 16, SUPPORT_AT
+    rr = SUPPORT_CLEAR_MM / math.cos(math.pi / n) + 0.01
+    b.keepout_poly([(round(sx + rr * math.cos(2 * math.pi * k / n), 4),
+                     round(sy + rr * math.sin(2 * math.pi * k / n), 4)) for k in range(n)],
+                   name="BNC row support (R66): bare both sides", layers=("F.Cu", "B.Cu"))
     for text, tx, ty in LABELS:
         b.silk_text(text, tx, ty, size=1.0)
     # the HAT frame and the tail keep-out zone, on a drawing layer, for the person routing

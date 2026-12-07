@@ -62,6 +62,10 @@ OFF_BOARD_CODES = {
     # (wl-sync's part), the IO Board, its NVMe SSD in the IO Board's M.2, the RTC battery, and
     # the module's cooler. R65 removed R55's PIM699 NVMe base.
     "CM5004000", "CM5 IO Board", "OM8SGP4256K2-A00", "CR2032", "CM5 Cooler",
+    # R66, R67 (fix round 1): nylon standoffs at H5 and the BNC row's compression support,
+    # their nylon screws, nuts for the bench stack, and the IO Board's 5 V 5 A supply
+    "970160155", "GENERIC M2.5 x 6 mm nylon screw", "GENERIC M2.5 nut",
+    "27W USB-C Power Supply",
 }
 
 
@@ -272,9 +276,15 @@ def test_the_off_board_items_are_in_the_order():
     qty = {r["Order Code"]: int(r["Qty"]) for r in off}
     assert qty["HTSW-110-07-G-D"] * 20 + qty["HTSW-106-07-G-D"] * 12 == 64  # R57
     assert "PIM722" in note["HTSW-110-07-G-D"]
-    # R65: five 16 mm standoffs, the four HAT holes and H5's in the IO Board's H7
-    assert qty["GENERIC M2.5 x 16 mm standoff"] == 5
-    assert "H7" in note["GENERIC M2.5 x 16 mm standoff"]
+    # R65/R67: four metal 16 mm standoffs at the HAT holes; H5 (on the IO Board's H7) and
+    # the R66 support are nylon, Wurth 970160155, female-female, 16 mm, 5 mm hex
+    assert qty["GENERIC M2.5 x 16 mm standoff"] == 4
+    assert qty["970160155"] == 2
+    assert "H5" in note["970160155"] and "R66" in note["970160155"]
+    assert qty["GENERIC M2.5 x 6 mm nylon screw"] == 3
+    assert qty["GENERIC M2.5 nut"] == 4
+    assert "5.0A" in note["27W USB-C Power Supply"] and "5000" in note["27W USB-C Power Supply"]
+    assert "passive" in note["CM5 Cooler"]
     assert "2280" in note["OM8SGP4256K2-A00"] and "M.2" in note["OM8SGP4256K2-A00"]
     assert not any("PIM699" in n for n in note.values())
 

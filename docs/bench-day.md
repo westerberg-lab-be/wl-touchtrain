@@ -78,7 +78,7 @@ the date and the measured values. Do not edit the pass lines here to match a res
 | B. The board alone: power, USB, codes, scales, light, reset | 4-11 | no | no |
 | C. With wl-juicer: witness, dose, heartbeat loss, boot safety | 12-15 | **armed** | no |
 | D. The front module and the camera | 16-17 | no | no |
-| E. The recorder's boot | 18 | no | no |
+| E. The recorder's boot, and its heat | 18, 18a | no | no |
 | F. The negative controls that rework the board | 19-21 | **disconnected** | resistors R30 and R34 lifted, then refitted |
 | G. Afterwards | 22 | — | — |
 
@@ -841,6 +841,30 @@ so a firmware camera or display probe would show here as well. Before this step,
 README rows `:233` (J6 open) and `:234` (`camera_auto_detect=0`, `display_auto_detect=0`) as
 step 2 does. **A fail** with them both right is the R47 fault itself; with either wrong, fix
 it and repeat.
+
+### 18a. The CM5's temperature in the closed box (R65)
+
+**Cite.** The cooler is Raspberry Pi's passive CM5 Cooler, by the user's decision on
+2026-12-07 (`hardware/carrier/carrier-bom-order.csv`). Raspberry Pi documentation, "Frequency
+management and thermal control": "When the core temperature is between 80°C and 85°C, the
+Arm cores will be progressively throttled back"; `vcgencmd measure_temp` gives "an accurate
+and instantaneous reading of the current SoC temperature". The `get_throttled` bits
+(Raspberry Pi documentation, `vcgencmd`): bit 2 "Currently throttled", bit 3 "Soft
+temperature limit active", bit 18 "Throttling has occurred", bit 19 "Soft temperature limit
+has occurred". wl-sync's own boxes read `0x0` (wl-sync `deploy/README.md:573`).
+
+With the back box closed and its lid on, the recorder running `wl-sync record` as in step 3
+and the bench's flood (step 7's codes) or a training session driving it, for **one hour**
+**[composed]**, on the recorder every 5 minutes:
+
+    vcgencmd measure_temp; vcgencmd get_throttled
+
+**Pass:** every `get_throttled` reads `0x0`, so neither throttling nor the soft limit ever
+occurred, and every temperature is below 80 °C, the documented start of throttling. Record
+the peak and the ambient. **Flag [composed]:** a peak above 65 °C at the lab's 25 °C leaves
+less than the 15 °C the box may still gain at a 40 °C ambient (`design.carrier_ambient_max_c`),
+so report it as a concern even on a pass. **A fail** is
+a thermal change (a fan on the IO Board's fan header, vents), not a board fault.
 
 ---
 

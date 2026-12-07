@@ -730,7 +730,7 @@ failing.
 |---|---|
 | Beetronics 19TS7M | 569 |
 | Minisforum UM890 Pro | ~995 |
-| Raspberry Pi 5 8 GB, NVMe, cooler, PSU (R65: CM5 4 GB Lite, CM5 IO Board, NVMe, CR2032, cooler, PSU; not re-priced) | ~180 |
+| Recorder (R65): CM5 4 GB Lite, CM5 IO Board, NVMe, CR2032, CM5 Cooler, PSU | **unpriced** (the ~180 here was R55's Pi 5 figure, kept in the total until it is re-priced) |
 | Carrier board: fab and assembly (5 pcs), parts | ~250 |
 | Machine-vision camera, lens, I/O cable | ~600 |
 | IR lick pair, drip-catch load cell, photodiode | ~70 |

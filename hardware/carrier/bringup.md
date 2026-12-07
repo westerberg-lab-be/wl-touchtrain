@@ -27,7 +27,7 @@ open, check it here, and write what you found in `docs/next-session.md`.
 | **Storage (B7)** | **Closed: decided by the user, R65.** The recorder is a CM5 (CM5004000) on the CM5 IO Board, with the NVMe SSD in the IO Board's own M.2 socket, as wl-sync's rig box (wl-sync breakout spec, `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md:35`, `:222-225` at `72da929`: the M.2 slot removes the flex R60 was about). No SD card in the boot or log path | ruling R65; `procurement-check.md` B7; `floorplan.md` §2 | That it boots from the NVMe: `firmware/README.md` "Recorder configuration", the last row (`findmnt` reads `/dev/nvme0n1p2`) |
 | **B8** | R34, the witness pull-up, 10 kΩ ±1 % (minimum 9.9 kΩ). wl-juicer's local `step9h` (60f468e, ruling R-L65) makes its floor "10 kΩ or more — a requirement"; on 2026-12-07 that was not on `wl-juicer-build` or origin. Not yet confirmed with wl-juicer that a nominal 10 kΩ 1 % part meets it (ruling R63) | `procurement-check.md` B8 | Record wl-juicer's answer, and R34's fitted value from the BOM line. If a larger value was fitted, `tests/test_spice_reward.py`'s released-HIGH cases must have been re-run for it. Bench-day step 12 checks the witness levels on the board |
 | **Pi PCB** | **Closed by R65:** there is no Pi 5 in the stack. The IO Board's PCB is 1.6 mm, from its own KiCad file (`floorplan.md` §2) | — | — |
-| **R65: BNC row support** | The BNC row's right end lost its post: H5 now stands in the IO Board's H7, at the row's left end. Each BNC is within 20.8 mm of a support (25.2 mm before); no BNC mating force was opened | `floorplan.md` §3, "H5" | Step 2, item 7 |
+| **R66: BNC row support** | The BNC row's right end has no post: H5 stands in the IO Board's H7, at the row's left end. Ruling R66 adds a compression-only nylon support at the carrier's H7 (161.5, 91), bearing on bare IO Board PCB; J8 is 9.9 mm from it. No BNC mating force was opened | `floorplan.md` §3, "H5" and "The compression support" | Step 2, item 7: corner deflection ≤ 0.2 mm |
 | **R65: tails over IO Board parts** | Every carrier tail keeps 1 mm in plan from the IO Board's parts (tightest 1.21 mm, J11 to HDMI1). Vertically, nothing is known: the BNC tail length (Amphenol 112404) and the IO Board's part heights were not opened | `floorplan.md` §2, "No tail on an IO Board part" | Step 2, item 6 |
 | **R65: HDMI plugs** | Full-size HDMI plugs under the bottom extension: no receptacle or plug drawing opened. HDMI is unused in service | `floorplan.md` §2, "Tails over the IO Board's plugs" | Only if a bench HDMI cable is used: plug it in with the carrier on, and look |
 
@@ -79,8 +79,9 @@ With a DMM, everything unpowered and the recorder not fitted:
    header's 3V3) are connected to nothing on the carrier (the netlist). Then, on the
    **unpowered** CM5 IO Board (no supply on its USB-C): look at J6, which must show four bare
    pins, and fit the CR2032 in BT1 (`firmware/README.md` "Recorder configuration"; both are
-   under the carrier once it is on). Fit the five 16 mm standoffs (the four HAT holes and H7)
-   and the carrier. J8's pin 1 is its square pad, at the end nearer the IO Board's left edge
+   under the carrier once it is on). Fit the 16 mm standoffs: metal at the four HAT holes (nuts below),
+   H5's nylon one on the IO Board's H7 (a nylon screw from below); then the carrier, with the R66
+   support screwed to it. J8's pin 1 is its square pad, at the end nearer the IO Board's left edge
    and the battery (RP-008099-DD-1; `floorplan.md` §2), and J1's pin 1 "must meet pin 1"
    (`floorplan.md` §2). Measure from a GND point on the IO Board to U3 pin 1, and to J1 pin
    6's pad. Pass **[composed]**: IO Board GND to J1 pin 6 is a short, and IO Board GND to U3
@@ -93,12 +94,17 @@ With a DMM, everything unpowered and the recorder not fitted:
    from each side, with a light. Pass **[composed]**: no carrier tail touches an IO Board
    part; the tightest are J11 over HDMI1, J8's shell pins over R8, and U1's right column over
    the CAM/DISP0 connector J5 (`floorplan.md` §2, the table). Record the BNC tail length below
-   the carrier.
-7. **R65: the BNC row's support.** With the carrier on its five standoffs and screwed down,
-   mate and unmate a BNC plug on J8 (barcode) and then on J7, pressing as in use, with a
-   straight edge across the carrier's top-right corner. Pass **[composed]**: no movement
-   visible against the edge. If it moves, the back box adds a support at that corner
-   (`floorplan.md` §3, "H5"). Record what you saw.
+   the carrier, and the BNC's height above it (Amphenol's 112404 drawing was not obtained:
+   `floorplan.md` §2, the stack's total).
+7. **R66: the BNC row's support.** With the carrier on its four HAT standoffs, H5's nylon
+   standoff and the R66 compression support, all screwed down, set a dial indicator (or a
+   feeler gauge under a straight edge) on the carrier's top-right corner, x 161–165,
+   y 70–76, which carries only SMD parts. Mate a BNC plug on J8 (barcode) with a firm hand
+   push, as in use, then unmate it; then on J7. Pass (ruling R66): the corner deflects
+   **≤ 0.2 mm** under each push and returns. Record the largest reading for each. Before
+   this, check that the support's lower face touches the IO Board (a 0.05 mm feeler does
+   not pass under it): if it does not, the support carries nothing until the corner has
+   moved that far.
 
 Take the carrier off the IO Board again for step 3.
 

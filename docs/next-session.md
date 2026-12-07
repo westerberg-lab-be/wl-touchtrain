@@ -34,7 +34,7 @@ How to fill a row:
 | 2.4 | J1 pin 1 meets the IO Board J8's pin 1 | | | | |
 | 2.5 | J8's plastic height, and the stack gap (B4) | | | | |
 | 2.6 | R65: no carrier tail touches an IO Board part; BNC tail length below the carrier | | | | |
-| 2.7 | R65: BNC mate/unmate on J8 and J7, the carrier's top-right corner against a straight edge | | | | |
+| 2.7 | R66: the carrier's top-right corner deflection under a hand BNC mating push on J8 and J7 (pass ≤ 0.2 mm) | | | | |
 | 3 | First power from a bench supply: the current | | | | |
 | 3 | The dose BNC, `DOSE_OE` and `DOSE_MCU` LOW with no firmware | | | | |
 | 3 | 12 V on J4: `+12V` at C1, the light dark | | | | |
@@ -47,7 +47,7 @@ How to fill a row:
 | Step | Check | Result | Measured | Date, who | Notes |
 |---|---|---|---|---|---|
 | 1 | Preconditions, instruments, builds | | | | |
-| 2 | The recorder Pi's configuration (`force_eeprom_read`, I²C off, bootloader date, `pinctrl get 16`) | | | | |
+| 2 | The recorder's configuration (`force_eeprom_read`, I²C off, `camera_auto_detect=0` and `display_auto_detect=0`, bootloader date, `BOOT_ORDER`, `/` on the NVMe, J6 open, the CR2032, `pinctrl get 16`) | | | | |
 | 3 | The recorder: `gpiochip0`, the kiosk `gpio_map`, no edges on 21 and 26 | | | | |
 | 4 | Power-on: rails in range, amber idle, dose BNC LOW | | | | |
 | 4 | The two 3.3 V rails' power-up ramps (review.md O2) | | | | |
@@ -99,6 +99,7 @@ How to fill a row:
 | 17 | Latency, both edges | | | | |
 | 17 | Backlight ripple on `PD_TIA` | | | | |
 | 18 | No I²C on header pins 27 and 28 across a warm reboot | | | | |
+| 18a | The CM5 in the closed box, 1 h under recording load: peak `measure_temp`, ambient, every `get_throttled` | | | | |
 | 19 | Negative control: R30 lifted, a glitch path shows | | | | |
 | 20 | Negative control: R34 lifted, the unplugged line floats | | | | |
 | 21 | Negative control: a dropped `ADC_DRDY` edge, the run unalignable | | | | |

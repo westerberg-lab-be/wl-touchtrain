@@ -517,9 +517,20 @@ TAIL_CLEARANCE_MM = 1.0
 # the hole it stands in.
 POST_RADIUS_MM = 5.0 / math.sqrt(3)
 POST_CLEARANCE_MM = 1.0
-# J12 to the IO Board's H7, whose fastener (the screw head, or the carrier's own post: H5
-# stands there) is the one tall thing under the BNC row (floorplan.md s3).
+# J12 to H5's post on the IO Board's H7 (ruling R67): measured from J12's pads (copper, not
+# drill), to a 5.5 mm hex (the nylon standoff ordered is 5 mm across the flats: 0.5 mm of
+# margin) or an M2.5 washer, ISO 7089, whose outside diameter is 6.0 mm at most (ISO 7089,
+# M2.5 row: d2 5.7-6), whichever reaches further.
+H5_KEEP_RADIUS_MM = max(5.5 / math.sqrt(3), 6.0 / 2)
 J12_H7_CLEARANCE_MM = 1.5
+# Ruling R66: the BNC row's right end gets a compression-only nylon support, a 16 mm
+# female-female standoff screwed to the carrier from above, its lower face bearing on the IO
+# Board's PCB. SUPPORT_REF is its hole. On the carrier, a circle SUPPORT_CLEAR_MM in radius
+# holds no part's courtyard and no copper on either outer layer (the standoff's 5 mm hex face
+# below, 2.89 mm to its corners; an M2.5 pan head, 5 mm, above). On the IO Board, no top-side
+# part within POST_CLEARANCE_MM of the hex face's corners.
+SUPPORT_REF = "H7"
+SUPPORT_CLEAR_MM = 3.5
 # Each BNC within this distance of a support: a post, or a J1 pin (J1 is soldered to the
 # carrier and mated on the IO Board's J8 between the two upper HAT standoffs). The R55 layout
 # on the Pi 5 had 25.2 mm (J12, J6 and J7 to J1's pins); floorplan.md s3.
@@ -631,6 +642,8 @@ def test_every_post_needs_no_io_board_hole_it_does_not_have(fps, outline):
             continue
         c = f["at"][:2]
         on = [h for h, p in io_holes.items() if dist(p, c) < 1e-6]
+        if ref == SUPPORT_REF:      # bears on the IO Board's PCB: its own test, below
+            continue
         if not on:
             gap = _circle_to_box(c, POST_RADIUS_MM, (x0, y0, x1, y1))
             assert gap >= POST_CLEARANCE_MM, f"{ref} at {c} needs an IO Board hole ({gap:.2f})"
@@ -649,15 +662,90 @@ def test_the_bnc_row_post_stands_in_the_io_boards_h7(fps):
     assert fps["H5"]["at"][:2] == pytest.approx(_io(cm5io.HOLES["H7"]))
 
 
+def _pad_circles(f) -> list[tuple[str, tuple[float, float], float]]:
+    """(pad, centre, radius) for each copper pad of a placed footprint: a round or oval pad
+    as the circle of its long axis, a rectangle as the circle through its corners."""
+    out = []
+    fx, fy, rot = f["at"]
+    for child in kicad_pcb._split_children(f["block"]):
+        if kicad_pcb._child_tag(child) != "pad":
+            continue
+        m = re.match(r'\(pad "([^"]*)" (\w+) (\w+)', child)
+        if m.group(2) == "np_thru_hole":
+            continue
+        lx, ly = map(float, re.search(r"\(at (-?[\d.]+) (-?[\d.]+)", child).groups())
+        w, h = map(float, re.search(r"\(size ([\d.]+) ([\d.]+)\)", child).groups())
+        r = max(w, h) / 2 if m.group(3) in ("circle", "oval") else math.hypot(w, h) / 2
+        out.append((m.group(1), kicad_pcb.place_point(fx, fy, rot, lx, ly), r))
+    return out
+
+
 def test_j12_clears_the_io_boards_h7(fps):
-    """J12's nearest hole edge keeps J12_H7_CLEARANCE_MM from H7's keep-out, taken as the
-    larger of its DIN965 courtyard in RP-008099-DD-1 and the post's standoff."""
-    h7 = _io(cm5io.HOLES["H7"])
-    box = _io_box(cm5io.PARTS["H7"][2])
-    keep = max((box[2] - box[0]) / 2, (box[3] - box[1]) / 2, POST_RADIUS_MM)
-    gaps = [dist(c, h7) - r - keep for ref, _p, c, r in _tails(fps) if ref == "J12"]
-    assert len(gaps) == 5
-    assert min(gaps) >= J12_H7_CLEARANCE_MM, min(gaps)
+    """Ruling R67: J12's nearest copper, its GND shell pad (3.81 mm), keeps
+    J12_H7_CLEARANCE_MM from H5's post: a 5.5 mm hex or an M2.5 washer."""
+    h5 = fps["H5"]["at"][:2]
+    assert h5 == pytest.approx(_io(cm5io.HOLES["H7"]))
+    pads = _pad_circles(fps["J12"])
+    assert len(pads) == 5 and max(r for _p, _c, r in pads) == pytest.approx(1.905)
+    gap = min(dist(c, h5) - r - H5_KEEP_RADIUS_MM for _p, c, r in pads)
+    assert gap >= J12_H7_CLEARANCE_MM, f"J12's pad is {gap:.2f} mm from H5's hex or washer"
+
+
+def _courtyard_box(f):
+    lib, mod = f["lib_id"].split(":")
+    bx = kicad_pcb.footprint_courtyard_bbox(lib, mod)
+    if bx is None:
+        return None
+    fx, fy, rot = f["at"]
+    if f["layer"] == "B.Cu":                  # flipped: local y negated
+        bx = (bx[0], -bx[3], bx[2], -bx[1])
+    pts = [kicad_pcb.place_point(fx, fy, rot, x, y) for x in bx[0::2] for y in bx[1::2]]
+    return (min(p[0] for p in pts), min(p[1] for p in pts),
+            max(p[0] for p in pts), max(p[1] for p in pts))
+
+
+def test_the_bnc_rows_compression_support_is_clear_on_both_boards(fps, text):
+    """Ruling R66. The support's hole is an NPTH at the BNC row's right end, beside J8. On the
+    carrier: no other part's courtyard or copper within SUPPORT_CLEAR_MM, and a keepout on
+    F.Cu and B.Cu over it, so routing keeps off it too. On the IO Board below: no top-side
+    part within POST_CLEARANCE_MM of the standoff's hex face, so it bears on bare PCB."""
+    f = fps[SUPPORT_REF]
+    c = f["at"][:2]
+    assert f["lib_id"] == "MountingHole:MountingHole_2.7mm_M2.5"
+    assert _pad_kinds(f["block"]) == {"": "np_thru_hole"}
+    j8 = fps["J8"]["at"][:2]
+    assert c[0] >= j8[0] and dist(c, j8) <= 10.0, (c, j8)
+    near = []
+    for ref, g in fps.items():
+        if ref == SUPPORT_REF:
+            continue
+        for pad, pc, r in _pad_circles(g):
+            if dist(pc, c) - r < SUPPORT_CLEAR_MM:
+                near.append((ref, pad, round(dist(pc, c) - r, 2)))
+        bx = _courtyard_box(g)
+        if bx is not None and _circle_to_box(c, SUPPORT_CLEAR_MM, bx) < 0:
+            near.append((ref, "courtyard", round(_circle_to_box(c, SUPPORT_CLEAR_MM, bx), 2)))
+    assert near == [], near
+    zones = [kicad_pcb._find_balanced(text, m.start() + 1)
+             for m in re.finditer(r"\n\t\(zone\b", text)]
+    mine = [z for z in zones if "BNC row support" in z]
+    assert len(mine) == 1 and '"F.Cu"' in mine[0] and '"B.Cu"' in mine[0]
+    assert "(tracks not_allowed)" in mine[0] and "(copperpour not_allowed)" in mine[0]
+    xy = [tuple(map(float, m.groups()))
+          for m in re.finditer(r"\(xy (-?[\d.]+) (-?[\d.]+)\)", mine[0])]
+    # the keepout polygon contains the clear circle: every vertex outside it, and their
+    # inscribed circle no smaller (a regular polygon about c)
+    n = len(xy)
+    assert n >= 8
+    assert min(dist(p, c) for p in xy) * math.cos(math.pi / n) >= SUPPORT_CLEAR_MM - 1e-6
+    # the IO Board under it
+    io = [(round(_circle_to_box(c, POST_RADIUS_MM, b), 2), r)
+          for r, (_v, side, box) in cm5io.PARTS.items() if side == "F"
+          for b in [_io_box(box)] if _circle_to_box(c, POST_RADIUS_MM, b) < POST_CLEARANCE_MM]
+    assert io == [], io
+    x0, y0, x1, y1 = _io_box(cm5io.OUTLINE)
+    assert x0 + POST_RADIUS_MM <= c[0] <= x1 - POST_RADIUS_MM
+    assert y0 + POST_RADIUS_MM <= c[1] <= y1 - POST_RADIUS_MM
 
 
 def test_every_bnc_is_near_a_support(fps, pads):
@@ -711,3 +799,16 @@ def test_the_generator_refuses_to_overwrite_a_routed_board(tmp_path, monkeypatch
     assert g.main([]) == 1
     assert board.read_text() == routed
     assert not (tmp_path / "carrier.kicad_dru").exists()
+
+
+def test_the_io_board_outline_takes_an_arcs_full_extent():
+    """extract_cm5io.py bounds an Edge_Cuts arc by its true extent, not its two ends: a half
+    circle from (0, 0) to (2, 0) bulging to y -1 reaches y -1, whichever way it is drawn. The
+    IO Board's four arcs are quarter-circle corners, whose extent is their ends."""
+    import extract_cm5io as x
+    for a, b in (((0, 0), (2, 0)), ((2, 0), (0, 0))):
+        ys = [p[1] for p in x._arc_extremes((1, 0), 1, a, (1, -1), b)]
+        assert min(ys) == pytest.approx(-1)
+    # RP-008099-DD-1's top-left corner: (79, 73.5) to (82.5, 70) about (82.5, 73.5)
+    pts = x._arc_extremes((82.5, 73.5), 3.5, (79, 73.5), (80.025, 71.025), (82.5, 70))
+    assert all(79 - 1e-9 <= p[0] and 70 - 1e-9 <= p[1] for p in pts)

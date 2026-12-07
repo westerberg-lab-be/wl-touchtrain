@@ -830,7 +830,7 @@ witness_low_guard_v = 0.15         # Task 10 [call]: the guard band wl-juicer us
 witness_k_age = 0.25               # ruling R38(b): the design case for the floor and the LOW; no primary source (part-selection s15.2)
 witness_k_age_reported = 0.5       # R38(b): reported beside the design case, not designed to
 dose_r_tol_pct = 1.0               # R37: resistor tolerance in the bounded dose case (ours and wl-juicer's R14, R15: assumed 1 %)
-dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. ASSUMED for the Pi 5 +5V (no Raspberry Pi minimum found); bench row in firmware/README.md
+dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. R65: the header +5V is the CM5's 5 V input, "at least 4.75 V" in operation (CM5 datasheet s3.1); 0.25 V left for J8/J1 and the trace; bench-day step 13
 carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambient 25 +- 15 C (wl-juicer spec s6.4's lab figure)
 # Task 11, sensors sheet (part-selection s16). [call] unless a source is named.
 front_module_pins = { LICK_5V = 3, LICK_OUT = 5, LICK_GND = 7, GUARD_GND = 8 }  # R44 [call]: the M12 carries the lick module only; 1, 2, 4, 6 spare (1, 2 were PD_K, PD_BIAS until R44)

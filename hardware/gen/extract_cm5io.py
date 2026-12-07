@@ -20,6 +20,7 @@ Pi frame; floorplan.md s2 gives the offset between the two.
 from __future__ import annotations
 
 import hashlib
+import math
 import sys
 import tempfile
 import zipfile
@@ -32,6 +33,24 @@ def _r(v: float) -> float:
     return round(v + 0.0, 4)
 
 
+def _arc_extremes(c, r, start, mid, end) -> list:
+    """The points of an arc that can bound it beyond its two ends: its centre +- r on each
+    axis, wherever that point lies on the arc (the sweep from start through mid to end). The
+    outline is then the arc's true extent, not its endpoints'."""
+    def ang(p):
+        return math.atan2(p[1] - c[1], p[0] - c[0]) % (2 * math.pi)
+    a0, am, a1 = ang(start), ang(mid), ang(end)
+    sweep = (a1 - a0) % (2 * math.pi)
+    if (am - a0) % (2 * math.pi) > sweep:      # it runs the other way round
+        a0, sweep = a1, (a0 - a1) % (2 * math.pi)
+    out = []
+    for k in range(4):
+        t = k * math.pi / 2
+        if (t - a0) % (2 * math.pi) <= sweep + 1e-12:
+            out.append((c[0] + r * math.cos(t), c[1] + r * math.sin(t)))
+    return out
+
+
 def extract(pcb_path: str) -> dict:
     import pcbnew  # KiCad's own module: run this under KiCad's Python
 
@@ -40,10 +59,21 @@ def extract(pcb_path: str) -> dict:
     xs, ys = [], []
     for d in board.GetDrawings():
         if d.GetLayer() != pcbnew.Edge_Cuts or not hasattr(d, "GetStart"):
-            continue
-        for p in (d.GetStart(), d.GetEnd()):
-            xs.append(mm(p.x))
-            ys.append(mm(p.y))
+            continue           # PCB_TARGET, the fab's alignment mark, has no outline
+        shape = d.GetShape()
+        assert shape in (pcbnew.SHAPE_T_SEGMENT, pcbnew.SHAPE_T_ARC), (
+            f"Edge_Cuts shape {d.ShowShape()}: only segments and arcs are handled")
+        pts = [d.GetStart(), d.GetEnd()]
+        if shape == pcbnew.SHAPE_T_ARC:
+            pts = [(mm(p.x), mm(p.y)) for p in pts]
+            c, mid = d.GetCenter(), d.GetArcMid()
+            pts += _arc_extremes((mm(c.x), mm(c.y)), mm(d.GetRadius()), pts[0],
+                                 (mm(mid.x), mm(mid.y)), pts[1])
+        else:
+            pts = [(mm(p.x), mm(p.y)) for p in pts]
+        for x, y in pts:
+            xs.append(x)
+            ys.append(y)
     parts, holes, j8 = {}, {}, {}
     for fp in board.GetFootprints():
         ref = fp.GetReference()

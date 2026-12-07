@@ -5,7 +5,7 @@ This is the third of wl-sync's three BOM files. The other two:
 - `carrier-bom.csv` is the export. It is `python hardware/gen/export_fab.py bom`, unedited,
   and `test_the_raw_bom_is_todays_kicad_export` proves it.
 - `carrier-bom-order.csv` is the buying file. It has every board line with its order code,
-  plus the nineteen off-board items.
+  plus the twenty-three off-board items.
 
 `carrier-bom-pcbway.csv` is the export again, in PCBWay's turnkey columns.
 `tests/test_bom_matches_netlist.py` pins all three to `carrier.net`.
@@ -103,13 +103,17 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | NC3FD-LX-BAG | XLR 3-pole female panel receptacle | Active, 271. Do not fit its optional pin-1-to-shell link. |
 | NC3MXX | XLR 3-pole male cable plug | Active, 643. **Its shell must not be linked to pin 1** (review K7). Neutrik's datasheet (17.06.2025) gives a zinc die-cast shell and no shell contact, so nothing in the plug links them. The cable builder must not add one. |
 | 8761 06010000 | Belden 8761, cut to length | the photodiode cable (R44). It runs **≤ 25 m**, pigtail included (part-selection §16.4). 8 ft per kiosk at the assumed 2.3 m. The bare number 8761 is not a DigiKey MPN; this cut-to-length listing is (Active, 1 891 ft). |
-| GENERIC M2.5 × 16 mm standoff | 5 male-female standoffs with screws | IO Board to carrier (HAT+ ch.7): four in the CM5 IO Board's HAT holes, and H5's in its corner hole H7 (R65, floorplan.md §3). The male end goes down through the IO Board into the back box's floor standoff. H6 lands on the back box's own post. |
+| GENERIC M2.5 × 16 mm standoff | 4 male-female standoffs with screws | IO Board to carrier (HAT+ ch.7) at the CM5 IO Board's four HAT holes, male end down through the IO Board, a nut below. H6 lands on the back box's own post. |
+| 970160155 × 2 | Würth M2.5 × 16 mm female-female hex standoff, polyamide, 5 mm across flats | **R67:** H5, on the IO Board's H7. **R66:** the BNC row's compression support at the carrier's H7, bearing on bare IO Board PCB (floorplan.md §3). DigiKey "HEX STANDOFF M2.5 POLYAMIDE 16MM", Active, 689 in stock (2026-12-07). |
+| GENERIC M2.5 x 6 mm nylon screw × 3 | nylon pan-head screws | H5 from above and below, the support from above. |
+| GENERIC M2.5 nut × 4 | ISO 4032 nuts | on the HAT standoffs' male ends, so the stack assembles on the bench (fix round 1). |
 | HTSW-110-07-G-D × 2, HTSW-106-07-G-D × 2 | the PGA2350's 64 header pins (R57) | Active: 1 161 and 3 823 in stock. The lab fits them to the PIM722 before consigning it (B5). |
 | CM5004000 | Raspberry Pi Compute Module 5, 4 GB, Lite, no wireless | **R65.** wl-sync's part (breakout spec §4.2: "The part wanted here is **`CM5004000`**"; `deploy/README.md:562-564`). `CM5104000` is the wireless one. |
 | CM5 IO Board | Raspberry Pi CM5 IO Board | **R65.** No part number in its product brief: order by name. Production until at least January 2036 (product brief). Fit no J6 jumpers. |
 | OM8SGP4256K2-A00 | Kingston NVMe SSD, M.2 2280, 256 GB | **R65:** in the IO Board's M.2 socket, "compatible with the 2230, 2242, 2260, and 2280 form factors" (Raspberry Pi documentation, Compute Module hardware), PCIe Gen 2 ×1 by default (IO-DS §4.1). Active, 31 in stock. About 1 GB per 8 h session (wl-sync breakout spec §4.1). Not checked against a compatibility list: bring-up boots from it. |
 | CR2032 | the IO Board's RTC cell | **R65.** IO-DS §2.4; wl-sync `deploy/README.md:758`: "Nothing on the board can detect its absence." |
-| CM5 Cooler | Raspberry Pi CM5 Cooler | **R65.** wl-sync: "Active cooler fitted." (breakout spec §4.1, line 249), with no part named. Raspberry Pi's CM5 Cooler is "a passive heat sink", about 41 × 56 × 12.7 mm. It is beside the carrier, not under it. **[call]** whether wl-sync means a fan as well; the IO Board has a fan header. |
+| CM5 Cooler | Raspberry Pi CM5 Cooler | **R65; passive, by the user's decision (2026-12-07).** wl-sync's "Active cooler fitted." (breakout spec §4.1, line 249) names no part. Raspberry Pi's CM5 Cooler is "a passive heat sink", about 41 × 56 × 12.7 mm, beside the carrier. No fan. Bench-day step 18a soaks it in the closed box. |
+| 27W USB-C Power Supply | Raspberry Pi 27W USB-C Power Supply | **Fix round 1.** "Output voltage: 5.1V", "Output current: 5.0A" (Raspberry Pi's product page; no part number printed). IO-DS §2.1: a standard Raspberry Pi 5 power supply powers the CM5IO. The boot check reads `max_current` 5000. |
 
 ## 5. Tools
 

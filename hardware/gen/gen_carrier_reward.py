@@ -38,8 +38,11 @@ default, and nothing the MCU's pads do while not running firmware can turn it on
     the LED at TLP291 VF max 1.4 V plus the 10 C cold corner (tlp291.vf_max_v_10ma,
     tlp291.vf_dvdt_mv_c_06ma), 1 % resistors (design.dose_r_tol_pct) and the 47k's draw.
     Nominal VF (wl-juicer s4.1 arithmetic, VF 1.2 V): 0.682 mA (R25's 0.68 mA). About
-    1.02 mA at 5 V. VCC >= 4.5 V at the buffer is ASSUMED (design.dose_vcc_min_v; no
-    Raspberry Pi document states the Pi 5's +5V minimum; firmware/README.md bench row 10).
+    1.02 mA at 5 V. VCC >= 4.5 V at the buffer (design.dose_vcc_min_v, the VOH row's
+    VCC). R65: the header's +5V is the CM5 IO Board's 5 V net, the CM5's own input, and the
+    CM5 datasheet s3.1 requires it: "The 5 V rail should rise monotonically to at least
+    4.75 V and remain above this level during operation." That leaves 0.25 V for the J8/J1
+    contacts and the carrier's trace; measured on the bench (docs/bench-day.md step 13).
     With DOSE_OE released: under 1 nA.
   - Firmware (firmware/target/dose.c) drives both pins LOW, latch first, before the clocks
     run, and again after the SDK's early resets; it never enters a core power-down, whose

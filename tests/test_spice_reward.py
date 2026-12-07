@@ -136,9 +136,10 @@ def test_dose_on_current_bounded_worst_case():
     our 100 Ohm and wl-juicer's R14 100 Ohm and R15 3.6 kOhm at +1 %; our 47 kOhm at -1 %
     (the most it takes from the line).
 
-    ASSUMPTIONS, stated because no source gives them: (1) the buffer's VCC, the Pi 5's +5V at
-    the carrier, is >= 4.5 V under load (no Raspberry Pi document found that states a
-    minimum; firmware/README.md bench row 10 measures it); (2) wl-juicer's R14 and R15 are
+    ASSUMPTIONS, stated because no source gives them: (1) the buffer's VCC, the recorder header's +5V
+    at the carrier, is >= 4.5 V under load. R65: that is the CM5's own 5 V input, which the
+    CM5 datasheet s3.1 holds "at least 4.75 V" in operation, so only the J8/J1 and trace drop
+    (<= 0.25 V) is assumed; bench-day step 13 measures it; (2) wl-juicer's R14 and R15 are
     1 % parts (its generator names values and footprints, not a tolerance)."""
     r = dose(**BOUNDED, ileak_tvs=ILEAK_TVS_HOT)
     i = r["iled_on"]

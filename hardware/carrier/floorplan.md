@@ -109,9 +109,9 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
   | J11 pin 2 (camera, 140.08, 158) | J10, HDMI1 receptacle | 1.21 mm |
   | J8 shell pin (barcode BNC, 155.63, 78.33) | R8, a 2.2 kΩ 0402 | 1.39 mm |
   | U1 pad J10 (PGA2350, 100.93, 73.57) | J5, CAM/DISP0 FPC connector | 1.46 mm |
-  | J12 shell pin (mass BNC, 116.63, 78.33) | H7, the IO Board's corner hole (its DIN965 courtyard) | 2.22 mm |
+  | J12 shell pin (mass BNC, 117.83, 78.33) | H7, the IO Board's corner hole (its DIN965 courtyard) | 3.42 mm |
   | J7 shell pin | J16, CAM/DISP1 FPC connector | 3.52 mm |
-  | J6 shell pin | SW1, the power button | 4.17 mm |
+  | J6 shell pin | J16 | 4.02 mm |
   | J10 pin 8, J9 pin 2 | J22 HDMI0, J10 HDMI1 | 3.31 mm |
 
   Before R65 moved them, the BNC row's shell pins stood on J5, J16, SW1 and H7, and J11's
@@ -124,10 +124,10 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
   | back-box floor standoffs, under the IO Board's four corner holes (H1, H6, H7, H8) and its HAT holes | not set: the back box is not drawn yet | they must clear the IO Board's through-hole tails underneath (J8, J9, J6, J2, BT1, SW1, the USB, RJ45, HDMI and M.2 pins): length UNCONFIRMED |
   | CM5 IO Board PCB | 1.6 mm | RP-008099-DD-1, `CM5IO.kicad_pcb` `(general (thickness 1.6))` |
   | J8 + J1: IO Board top to the carrier's underside | about 16.1 mm (J8's plastic about 2.5 mm, **ASSUMED**; ESQ body 13.59 mm) | Samtec ESQ; **bring-up measurement: B4** |
-  | standoffs, IO Board to carrier | 16 mm, M2.5 male-female, in the IO Board's HAT holes and H7 (§3) | HAT+ ch.7 |
+  | standoffs, IO Board to carrier | 16 mm: M2.5 male-female, metal, in the IO Board's four HAT holes; H5's, nylon female-female (Würth 970160155), on its H7; the R66 support, the same nylon part, bearing on its PCB (§3) | HAT+ ch.7; the order |
   | the carrier | 1.6 mm (ASSUMED, PCBWay standard) | §7 |
   | PGA2350 on its HTSW headers, on the carrier's top | module underside 2.54 mm above the carrier; post tips 8.38 mm above it | Samtec F-226 |
-  | **Total**, IO Board underside to the carrier's top | 1.6 + 16 + 1.6 = **19.2 mm** (19.3 at the socket's 16.1); **27.6 mm** to the PGA2350's post tips | the rows above. Floor standoffs, BNCs and MC headers not tallied (their heights were not opened) |
+  | **Total**, IO Board underside to the carrier's top | 1.6 + 16 + 1.6 = **19.2 mm** (19.3 at the socket's 16.1); **27.6 mm** to the PGA2350's post tips | the rows above. **The BNCs are not in it**: the Amphenol 112404 drawing on disk (`amphenol-112404.pdf`) is a 419-byte HTML page, not a drawing, and amphenolrf.com refused a fetch (HTTP 403) on 2026-12-07, so neither the BNC's height above the carrier nor its tail length below it is known. **Bring-up measurement:** both, at step 2.6. Floor standoffs and MC headers are not tallied either (their heights were not opened) |
 
   Beside the carrier, not under it: the CM5, its footprint at Pi frame x 179.9–220.1,
   y 65.9–121.1 (RP-008099-DD-1, `Module1`),
@@ -209,15 +209,19 @@ The extension exists because the board's through-hole parts have to go somewhere
 None of them may sit over `COOLER_ZONE`, and none within 1 mm, in plan, of an IO Board part
 (§2).
 
-There are six holes:
+There are seven holes, all NPTH:
 
 - the four HAT holes, on the IO Board's own HAT holes (`test_the_pi_mounting_holes_are_on_the_pi_5_grid`);
-- **H5 at (111, 79), which carries the BNC row**, on the IO Board's corner hole H7 (below);
+- **H5 at (111, 79), which carries the BNC row's left end**, on the IO Board's corner hole H7
+  (below);
 - H6 at (80, 164.5), which carries the bottom-left corner. It is off the IO Board (x < 100,
-  y > 156) and stands on a post from the back box's floor.
+  y > 156) and stands on a post from the back box's floor;
+- **H7 at (161.5, 91), the BNC row's compression support** (ruling R66, below). It bears on
+  bare IO Board PCB, not in a hole.
 
-`test_every_post_needs_no_io_board_hole_it_does_not_have` checks that each post either stands
-in an IO Board hole or keeps 1 mm (as a 5 mm across-flats standoff, ASSUMED) off the IO Board.
+`test_every_post_needs_no_io_board_hole_it_does_not_have` checks that each post but H7 either
+stands in an IO Board hole or keeps 1 mm (as a 5 mm across-flats standoff) off the IO Board;
+`test_the_bnc_rows_compression_support_is_clear_on_both_boards` checks H7.
 
 ### H5: the BNC row's support (ruling R65)
 
@@ -238,45 +242,76 @@ H7 (111, 79), H6 (232.5, 79) and H8 (232.5, 148), in the Pi frame. The whole top
    Neither exists yet (the back box is not drawn), and a second support set by the box, not by
    the IO Board, over-constrains the carrier: its height is already set by the HAT standoffs.
 
-**Why H7.** The post is the same part, fastened the same way, as the four HAT standoffs: a
-16 mm M2.5 male-female standoff, male end down through the IO Board's hole into the back-box
-floor standoff that already holds the IO Board at that corner, the carrier screwed on from
-above. The load path is plug → BNC → carrier → H5's standoff → the IO Board's corner mount →
-the back-box floor. Nothing in the back box is added for it. J12 moved right (x 113 → 119.8)
-to clear the post, and the row moved down (y 77 → 81.5) to clear the IO Board's FPC
-connectors, power button and R8; the row is now x 119.8–158.8 at a 13 mm pitch, as before.
+**Why H7.** The post is a 16 mm M2.5 standoff, the HAT standoffs' height. Ruling R67 makes it
+nylon (so its hex cannot short J12's GND pad or anything else it touches): Würth 970160155,
+polyamide, female-female, 5 mm across the flats (DigiKey: "HEX STANDOFF M2.5 POLYAMIDE 16MM",
+Active, 2026-12-07; no nylon male-female part of 16 mm was confirmed: Würth's 971160155, the
+WA-SPAIE stud, is listed at L 20 in its own table). A nylon screw from above holds the
+carrier to it, and one from below, through the IO Board's H7, holds it to the IO Board. The
+load path is plug → BNC → carrier → H5's standoff → the IO Board's corner → whatever holds the
+IO Board in the back box. J12 is at x 121 (R67, below), and the row moved down (y 77 → 81.5) to
+clear the IO Board's FPC connectors, power button and R8; the row is x 121–158.8 at a
+12.6 mm pitch (13 mm before R67; the courtyards, 11.1 mm across, stay 1.5 mm apart).
 
 **Is the row still supported against plug insertion force?** A vertical BNC is pushed down
-and turned to mate. R55's figure of merit, measured on both layouts: each BNC's distance to its
-nearest support, a post or a J1 pin (J1 is soldered to the carrier and mated over 48 mm on J8,
-between the two upper HAT standoffs):
+and turned to mate, and the kiosk moves between cages with "quick-disconnect cabling" (spec D19), so its BNCs
+are mated often. R55's figure of
+merit, each BNC's distance to its nearest support, a post or a J1 pin (J1 is soldered to the
+carrier and mated over 48 mm on J8, between the two upper HAT standoffs):
 
-| BNC | R55 (Pi 5) | R65 (IO Board) |
-|---|---|---|
-| J12, mass | 25.2 mm (J1) | **9.2 mm** (H5's post) |
-| J6, dose | 25.2 mm (J1) | 20.7 mm (J1) |
-| J7, witness | 25.2 mm (J1) | 20.7 mm (J1) |
-| J8, barcode | 9.6 mm (old H5) | 20.8 mm (J1) |
+| BNC | R55 (Pi 5) | R65 (IO Board) | R66/R67 (now) |
+|---|---|---|---|
+| J12, mass | 25.2 mm (J1) | 9.2 mm (H5's post) | 10.3 mm (H5's post) |
+| J6, dose | 25.2 mm (J1) | 20.7 mm (J1) | 20.7 mm (J1) |
+| J7, witness | 25.2 mm (J1) | 20.7 mm (J1) | 18.0 mm (the R66 support) |
+| J8, barcode | 9.6 mm (old H5) | 20.8 mm (J1) | **9.9 mm** (the R66 support) |
 
-The worst case improves from 25.2 to 20.8 mm, because the row moved 4.5 mm toward J1. What is
-lost is the post at the right end: J8's corner now hangs about 21 mm from J1 and 22 mm from the
-HAT hole at (161.5, 103.5). `test_every_bnc_is_near_a_support` holds every BNC within 22 mm.
-No BNC mating force was opened (the 112404 drawing never downloaded), so this is a geometric
-comparison, not a stress figure. **Bring-up measurement:** with the carrier on its standoffs,
-mate and unmate a BNC plug on J8 and on J7 and watch the carrier's top-right corner against a
-straight edge; if it visibly moves, the back box adds option 3 at that corner (the carrier's
-top-right corner, x 161–165, y 70–76, carries only SMD parts).
+Distance alone hid the problem (the review, fix round 1): under R65 alone the row's right end
+was a true cantilever, J8 18.6 mm and J7 12.9 mm outside the line from H5 to the upper-right
+HAT standoff (161.5, 103.5). With the R66 support they are 8.6 mm and 5.7 mm outside the line
+from H5 to it. `test_every_bnc_is_near_a_support` holds every BNC within 22 mm.
 
-**J12 and H7.** H7's fastener is the one tall thing under the BNC row. J12's nearest hole edge
-is **2.22 mm** from H7's DIN965 courtyard (Ø 5.3 in RP-008099-DD-1) and **2.02 mm** from the
-corners of H5's 5 mm standoff (ASSUMED size). `test_j12_clears_the_io_boards_h7` holds it at
-≥ 1.5 mm.
+### The compression support (ruling R66)
+
+R65's fallback, "the back box adds a support at that corner", cannot be built: a floor post
+there meets the IO Board (its J2 header is at Pi 158–177 × 66–72), and a lid bumper on the
+carrier's corner would press on parts (R36, D5, J8). R66 puts the support between the boards.
+
+- **Where:** H7, an NPTH at **(161.5, 91)**, the carrier's right edge below J8. Nothing above
+  J8 or to its right can take it: J8's courtyard reaches x 164.35 of the edge's 165, and
+  above the row the IO Board has J2 and J16 (y ≤ 74) and R8.
+- **The part:** the same nylon standoff as H5, Würth 970160155, 16 mm, female-female, a nylon
+  M2.5 screw from above through the carrier. Its lower face rests on the IO Board's PCB and is
+  fastened to nothing: it pushes and never pulls, so the carrier's height stays the HAT
+  standoffs'.
+- **On the carrier:** no part's courtyard and no copper within **3.5 mm** of the hole (Ø 7:
+  the hex face's corners, 2.89 mm, below, and an M2.5 pan head, 5 mm, above), and a keepout
+  rule area on F.Cu and B.Cu, "BNC row support (R66)", so no track, via or pour goes there
+  either. The nearest courtyard is J8's, 4.0 mm from the hole; the nearest pad J8's shell pin,
+  4.4 mm.
+- **On the IO Board below:** no top-side part within 1 mm of the hex face's corners
+  (RP-008099-DD-1): the nearest are its H5 and J8 header, 7.0 mm off. The IO Board there is
+  bare PCB under solder mask (its tracks are not checked; a nylon face on mask harms neither).
+- **Bring-up (step 2.7), ruling R66:** a dial indicator or feeler gauge at the carrier's
+  top-right corner; a hand mating push on J8 and J7 deflects it **≤ 0.2 mm**. No BNC mating
+  force was opened (the 112404 drawing is not on disk), so this measurement is the check.
+
+`test_the_bnc_rows_compression_support_is_clear_on_both_boards` holds all of it.
+
+### J12 and H5's post (ruling R67)
+
+Measured from J12's copper, not its drill. J12's GND shell pad (Ø 3.81) at (117.825, 78.325)
+keeps **1.78 mm** from a 5.5 mm hex (3.18 mm to its corners: the part bought is 5 mm, 2.89 mm)
+or an M2.5 washer (ISO 7089: d2 5.7–6.0 mm, so 3.0 mm), whichever reaches further, on H5 at
+(111, 79); 2.07 mm from the 5 mm hex itself. Before R67 (J12 at x 119.8) it was 0.58 mm.
+`test_j12_clears_the_io_boards_h7` holds it at ≥ 1.5 mm. J12's nearest tail is 3.42 mm in plan
+from H7's DIN965 courtyard in RP-008099-DD-1.
 
 ## 4. Where things are
 
 | Edge or area | Parts |
 |---|---|
-| Top edge (y 81.5) | the four BNCs, left to right: J12 mass, J6 dose, J7 witness, J8 barcode, at x 119.8, 132.8, 145.8, 158.8 (`test_the_bncs_are_on_one_edge`); their clamps above them, and H5's post at (111, 79) left of J12 |
+| Top edge (y 81.5) | the four BNCs, left to right: J12 mass, J6 dose, J7 witness, J8 barcode, at x 121, 133.6, 146.2, 158.8 (`test_the_bncs_are_on_one_edge`); their clamps above them, and H5's post at (111, 79) left of J12 |
 | Bottom edge (pins at y 158–165) | J2 USB-C, J10 front module (M12), J11 camera, J9 photodiode (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`) |
 | Left edge (mating faces to −x) | J13 load cell, J4 12 V in, J5 light |
 | Top left | U1 PGA2350 (rot 90: columns 1–2, the code bus, face down toward J1; rows G–I, columns 9–10, the SPI pads, face up and right) |
