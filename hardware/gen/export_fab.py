@@ -1,0 +1,161 @@
+"""The carrier's BOM files, and after routing its fabrication outputs for PCBWay (plan Task 13).
+
+    python hardware/gen/export_fab.py bom          # any time: the two schematic BOMs
+    python hardware/gen/export_fab.py fab          # after routing: Gerbers, drill, CPL, BOM
+
+`bom` writes:
+
+- `hardware/carrier/carrier-bom.csv`. This is `kicad-cli sch export bom` exactly, with the MPN,
+  Manufacturer and BOM Comments properties that `carrier_parts.PARTS` puts on every symbol.
+  Unlike wl-sync's breakout BOM, nothing is added by hand. Re-running this command is how the
+  file is meant to change.
+- `hardware/carrier/carrier-bom-pcbway.csv`. The same lines in the columns PCBWay's turnkey
+  assembly asks for (kicad-happy `pcbway` skill): Line#, Qty, Designator, MPN, Manufacturer,
+  Description, Package, Type. Type (SMD or THT) comes from the footprint's attribute on the
+  placed board.
+
+`fab` needs a routed board. It runs DRC and refuses to write anything while DRC reports an
+error or an unconnected item, or while any BOM line has no MPN. `--force` overrides both, for
+a look at the outputs, never for an order. It writes into `hardware/carrier/fab/`:
+
+- Gerbers for the four copper layers, both masks, both silks, both pastes and the outline;
+- Excellon drill files (PTH and NPTH separate) with a map;
+- the position file (CPL), both sides, in mm;
+- the PCBWay BOM again, and the DRC report.
+
+PCBWay's order (lab standard, ruling R53): 5 boards, 1 of them assembled. Partial turnkey,
+because the PGA2350 module (PIM722) is supplied by the lab. See procurement-check.md.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CARRIER = HERE.parent / "carrier"
+SCH = CARRIER / "carrier.kicad_sch"
+PCB = CARRIER / "carrier.kicad_pcb"
+BOM = CARRIER / "carrier-bom.csv"
+PCBWAY_BOM = CARRIER / "carrier-bom-pcbway.csv"
+FAB = CARRIER / "fab"
+
+KICAD_CLI = shutil.which("kicad-cli") or "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
+BOM_FIELDS = "Reference,Value,Footprint,MPN,Manufacturer,${QUANTITY},BOM Comments"
+BOM_LABELS = "Reference,Value,Footprint,MPN,Manufacturer,Qty,BOM Comments"
+PCBWAY_COLUMNS = ["Line#", "Qty", "Designator", "MPN", "Manufacturer", "Description", "Package",
+                  "Type"]
+GERBER_LAYERS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Mask,B.Mask,F.Silkscreen,B.Silkscreen,"
+                 "F.Paste,B.Paste,Edge.Cuts")
+CONSIGNED = {"PIM722": "SUPPLIED BY THE LAB (consigned): Pimoroni PGA2350 module"}
+
+
+def run(*args: str) -> None:
+    subprocess.run([KICAD_CLI, *args], check=True, capture_output=True, text=True)
+
+
+def export_bom(out: Path = BOM) -> Path:
+    run("sch", "export", "bom", "--fields", BOM_FIELDS, "--labels", BOM_LABELS,
+        "--group-by", "Value,Footprint,MPN", "-o", str(out), str(SCH))
+    return out
+
+
+def _expand(refs: str) -> list[str]:
+    """kicad-cli's "C4-C7,C9" -> [C4, C5, C6, C7, C9]."""
+    out: list[str] = []
+    for part in (p.strip() for p in refs.split(",") if p.strip()):
+        m = re.fullmatch(r"([A-Za-z]+)(\d+)-\1(\d+)", part)
+        if m:
+            out += [f"{m.group(1)}{n}" for n in range(int(m.group(2)), int(m.group(3)) + 1)]
+        else:
+            out.append(part)
+    return out
+
+
+def footprint_types(pcb_text: str) -> dict[str, str]:
+    """Reference -> "SMD" or "THT", from each footprint's (attr ...) on the board."""
+    types: dict[str, str] = {}
+    for block in re.split(r"\n\t\(footprint ", pcb_text)[1:]:
+        ref = re.search(r'\(property "Reference" "([^"]+)"', block)
+        attr = re.search(r"\(attr ([a-z_]+)", block)
+        if ref and attr:
+            types[ref.group(1)] = {"smd": "SMD", "through_hole": "THT"}.get(attr.group(1), "")
+    return types
+
+
+def pcbway_rows(bom_rows: list[dict[str, str]], types: dict[str, str]) -> list[dict[str, str]]:
+    rows = []
+    for n, r in enumerate(bom_rows, 1):
+        refs = _expand(r["Reference"])
+        kinds = sorted({types[x] for x in refs})
+        assert len(kinds) == 1 and kinds[0], f"{r['Reference']}: mount type {kinds}"
+        note = CONSIGNED.get(r["MPN"], r["BOM Comments"])
+        desc = r["Value"] + (f"; {note}" if note else "")
+        rows.append({"Line#": str(n), "Qty": r["Qty"], "Designator": ",".join(refs),
+                     "MPN": r["MPN"] or "NONE (BLOCKED)", "Manufacturer": r["Manufacturer"],
+                     "Description": desc, "Package": r["Footprint"].split(":", 1)[1],
+                     "Type": kinds[0]})
+    return rows
+
+
+def write_pcbway_bom(out: Path = PCBWAY_BOM) -> Path:
+    with BOM.open(newline="") as fh:
+        bom_rows = list(csv.DictReader(fh))
+    rows = pcbway_rows(bom_rows, footprint_types(PCB.read_text()))
+    with out.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, PCBWAY_COLUMNS, quoting=csv.QUOTE_ALL, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    return out
+
+
+def fab(force: bool) -> None:
+    FAB.mkdir(exist_ok=True)
+    report = FAB / "drc.json"
+    subprocess.run([KICAD_CLI, "pcb", "drc", "--format", "json", "--severity-all",
+                    "--schematic-parity", "-o", str(report), str(PCB)], capture_output=True)
+    drc = json.loads(report.read_text())
+    errors = [v for v in drc["violations"] if v["severity"] == "error"]
+    unconnected = drc.get("unconnected_items", [])
+    with BOM.open(newline="") as fh:
+        blank = [r["Reference"] for r in csv.DictReader(fh) if not r["MPN"].strip()]
+    problems = []
+    if errors:
+        problems.append(f"{len(errors)} DRC error(s)")
+    if unconnected:
+        problems.append(f"{len(unconnected)} unconnected item(s): the board is not routed")
+    if blank:
+        problems.append(f"BOM line(s) with no MPN: {blank} (procurement-check.md)")
+    if problems and not force:
+        sys.exit("not writing fab outputs: " + "; ".join(problems))
+    run("pcb", "export", "gerbers", "--layers", GERBER_LAYERS, "--subtract-soldermask",
+        "--check-zones", "-o", str(FAB) + "/", str(PCB))
+    run("pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
+        "--generate-map", "--map-format", "pdf", "-o", str(FAB) + "/", str(PCB))
+    run("pcb", "export", "pos", "--format", "csv", "--units", "mm", "--side", "both",
+        "-o", str(FAB / "carrier-cpl.csv"), str(PCB))
+    write_pcbway_bom(FAB / "carrier-bom-pcbway.csv")
+    for p in problems:
+        print("WARNING (forced):", p)
+    print("wrote", FAB)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("what", choices=["bom", "fab"])
+    ap.add_argument("--force", action="store_true")
+    a = ap.parse_args()
+    if a.what == "bom":
+        print("wrote", export_bom())
+        print("wrote", write_pcbway_bom())
+    else:
+        fab(a.force)
+
+
+if __name__ == "__main__":
+    main()

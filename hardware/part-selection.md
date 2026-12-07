@@ -1142,7 +1142,7 @@ the signal, and more phase margin in the loop):
 | Its supplies | AVDD, DVDD 100 nF each | SBAS501D §9.3.3 (`ads1220.bypass_uf`) |
 | Load-cell connector | 5-pole MC 1,5/5-G-3,81: EXC+, EXC−, SIG+, SIG−, shield [call] | `design.loadcell_pins`; `tedea_1004.wiring` |
 | Reference | REFP0 = EXC+ = +3V3, REFN0 = EXC− = GND; 100 nF across [call] | §4.2; SBAS501D Figure 9-11 (CDIF2, no value) |
-| Load-cell filter | 1 kΩ + 1 kΩ, 1 µF C0G (1206) across, 100 nF C0G (0805) to GND each [call] | SBAS501D Figure 9-11, §9.1.2: 76 Hz, inside 20–200 Hz |
+| Load-cell filter | 1 kΩ + 1 kΩ, 1 µF C0G (1206) across, 100 nF C0G (1206; Task 13: no 0805 C0G was orderable) to GND each [call] | SBAS501D Figure 9-11, §9.1.2: 76 Hz, inside 20–200 Hz |
 | CS pull-ups | 4.7 kΩ to +3V3 on `ADC_CS_N` and `LC_CS_N` [call] | below |
 | `ADC_SYNC_RST_N` | 10 kΩ to GND | ruling R33 |
 

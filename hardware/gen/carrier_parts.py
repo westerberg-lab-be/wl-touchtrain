@@ -30,10 +30,9 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("Device:C", "1uF C0G"): ("", "",
                               "BLOCKED: no orderable 1 uF C0G in 1206 found (DigiKey, Newark, "
                               "2026-12-07). procurement-check.md B2"),
-    ("Device:C", "100nF C0G"): ("", "",
-                                "BLOCKED: no orderable 100 nF C0G in 0805 found (DigiKey, Newark, "
-                                "2026-12-07); TDK C3216C0G1H104J160AA is the 1206 one. "
-                                "procurement-check.md B3"),
+    ("Device:C", "100nF C0G"): ("C3216C0G1H104J160AA", "TDK",
+                                "1206: no 100 nF C0G in 0805 was orderable (DigiKey, Newark, "
+                                "2026-12-07)"),
     # -- resistors ------------------------------------------------------------------------
     **{("Device:R", v): (YAGEO_RC.format(code), "YAGEO", "0603, 1 %")
        for v, code in [("33", "33R"), ("100", "100R"), ("1k", "1K"), ("3.3k", "3K3"),

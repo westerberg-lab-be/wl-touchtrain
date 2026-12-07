@@ -124,7 +124,6 @@ LCJ = {k: str(v) for k, v in D["loadcell_pins"].items()}
 
 FP_R = "Resistor_SMD:R_0603_1608Metric"
 FP_C = "Capacitor_SMD:C_0603_1608Metric"
-FP_C0805 = "Capacitor_SMD:C_0805_2012Metric"
 FP_C1206 = "Capacitor_SMD:C_1206_3216Metric"
 FP_M02 = "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm"
 FP_LC = "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
@@ -233,9 +232,9 @@ def build() -> tuple[Sheet, dict]:
     refs["LC_CDIF"] = c(s, D["lc_cdif_uf"] * 1e-6, "C0G", 83.82, Y_LC, "LC_AINP", "LC_AINN",
                         FP_C1206)
     refs["LC_CCM_P"] = c(s, D["lc_ccm_nf"] * 1e-9, "C0G", 96.52, Y_LC - 25.4, "LC_AINP", "GND",
-                         FP_C0805)
+                         FP_C1206)
     refs["LC_CCM_N"] = c(s, D["lc_ccm_nf"] * 1e-9, "C0G", 96.52, Y_LC + 25.4, "LC_AINN", "GND",
-                         FP_C0805)
+                         FP_C1206)
 
     s.check_all_wired()
     note_block(s.sch, [

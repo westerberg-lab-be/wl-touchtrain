@@ -417,3 +417,14 @@ def test_no_label_anywhere_is_isolated():
 def test_root_erc_has_no_warnings_at_all():
     warnings = erc_violations("warning")
     assert warnings == [], [(v["type"], v["description"]) for v in warnings]
+
+
+def test_loadcell_common_mode_caps_are_an_orderable_c0g_1206(refs):
+    """Task 13: no 100 nF C0G in 0805 was orderable at DigiKey or Newark (2026-12-07). The
+    [call] package moves to 1206, where TDK C3216C0G1H104J160AA (C0G, 50 V, 5 %) is
+    Active; the value and dielectric, which are the design, are unchanged."""
+    import carrier_parts
+    s, refs = g.build()
+    for key in ("LC_CCM_P", "LC_CCM_N"):
+        assert s.sch.footprints[refs[key]] == "Capacitor_SMD:C_1206_3216Metric"
+    assert carrier_parts.PARTS[("Device:C", "100nF C0G")][:2] == ("C3216C0G1H104J160AA", "TDK")

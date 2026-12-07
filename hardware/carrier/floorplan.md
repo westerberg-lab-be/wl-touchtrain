@@ -48,7 +48,7 @@ takes the Pi's header.
 - **Height.** ESQ-120-23-G-D is a 13.59 mm body. With the Pi header's plastic (about 2.5 mm,
   ASSUMED: not read from a drawing), the boards are about 16.1 mm apart. HAT+ ch.7 asks for
   16 mm spacers over the Active Cooler. **[call]** Confirm the lead style against the
-  standoffs bought; `procurement-check.md` B5.
+  standoffs bought; `procurement-check.md` B4.
 - **The Active Cooler** is 13.7 mm tall, which leaves about 2.3 mm under the carrier. No
   through-hole tail may enter its footprint. `COOLER_ZONE` is x 100–164, y 106–149. It was
   estimated from the cooler's holes on the Pi drawing, so it is approximate; the margin
