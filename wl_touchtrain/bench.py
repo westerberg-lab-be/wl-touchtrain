@@ -1,0 +1,665 @@
+"""Bench client for the carrier's bridge MCU. For the bench only: never while wl-xcon runs.
+
+    python -m wl_touchtrain.bench [--port PATH] [--answer-timeout-ms MS] COMMAND ...
+
+    hello [--hold S]              Hello; print HelloAck; heartbeat for S seconds
+    open [--hold S]               close, open, arm; hold until Ctrl-C (or S s); close
+    close                         Session(open=False)
+    code WORD [WORD ...]          strobe each word (0x0000-0xFFFF), in order
+         [--repeat R] [--window W]
+    dose K [--hold S]             open, arm, Dose(K), wait for the K pulses, close
+    heartbeat-off [--dose K]      open, arm, stop heartbeats: time the disarm, probe
+                                  that Dose is Nacked, re-arm by close and open, close
+    scale-dump [--seconds S]      open, collect Scale frames, check the index run, close
+               [--out CSV]
+
+It is a host of docs/wl-xcon-interface-note.md, and keeps the contract that note
+sets for one:
+
+- Hello is the first frame after the port opens (§1). A HelloAck whose proto is
+  not 1, a `bad_version` answer, or no HelloAck at all refuses the device, and
+  nothing more is sent (§1).
+- Heartbeats go every 250 ms from the Hello on, session or not (§5), and stop
+  only in `heartbeat-off`, on purpose.
+- A session is armed by close, open, then a heartbeat (§4): every command that
+  opens one does exactly that, and closes it before it exits.
+- Answers are matched by seq, never by order (§3). Several frames may be
+  outstanding; an answer to a seq with nothing outstanding is a fault.
+- Every Nack is a fault, and so is silence past the answer threshold (§3). The
+  one exception is `heartbeat-off`'s probe: it sends Dose(1) to a bridge it has
+  just disarmed, declared beforehand to expect Nack(NOT_ARMED), and an Ack to
+  it is a fault. Nothing is retried.
+- The port is read continuously, so State and Scale frames interleave freely.
+
+The port: it refuses to start if another process holds the advisory lock on the
+device. The lock is flock(LOCK_EX | LOCK_NB) on the opened tty, taken before the
+line settings are touched; pyserial's `exclusive=True` takes the same lock
+(serialposix.py, pyserial 3.5), so a wl-xcon that opens the port that way and
+bench exclude each other. A process that opens the port without taking the lock
+is not detected (hardware/carrier/bringup.md, "The device lock").
+
+Exit status: 0 pass, 1 fault, 2 usage, 3 port not opened or held, 4 device
+refused, 130 interrupted.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import math
+import os
+import select
+import signal
+import statistics
+import sys
+import termios
+import threading
+import time
+import tty
+from dataclasses import dataclass
+from typing import Callable, TextIO
+
+from .bridge.policy import DOSE_HIGH_US, DOSE_LOW_MIN_US, HEARTBEAT_TIMEOUT_US
+from .bridge.protocol import (
+    PROTOCOL_VERSION, Ack, Code, DecodeError, Dose, Heartbeat, Hello, HelloAck,
+    LightPattern, Nack, NackReason, Scale, Session, State, decode_frame, encode,
+)
+
+DEFAULT_PORT = "/dev/wl-touchtrain-bridge"   # the udev rule's symlink (note §1)
+HEARTBEAT_PERIOD_S = 0.250                    # note §5
+ANSWER_GUARANTEE_S = 0.020                    # note §3: the bridge's, from write()
+# The host's threshold is a host setting, larger than 20 ms and unmeasured (note §3).
+# 100 ms is this tool's choice, not a measured figure.
+DEFAULT_ANSWER_TIMEOUT_MS = 100
+# After the open, wait this long and flush again, so bytes the MCU sent before it
+# saw DTR rise (firmware/README.md, "USB") are not read as a frame. A choice.
+SETTLE_S = 0.1
+STATE_WAIT_S = 1.5        # State is sent on change and at 1 Hz (note §5)
+
+EXIT_OK, EXIT_FAULT, EXIT_USAGE, EXIT_BUSY, EXIT_REFUSED, EXIT_INTERRUPTED = 0, 1, 2, 3, 4, 130
+
+
+class Fault(Exception):
+    """The note's fault: a Nack, silence, or a frame that makes no sense."""
+
+
+class Refused(Exception):
+    """The device is refused (note §1). Nothing more is sent."""
+
+
+class Busy(Exception):
+    """The port could not be opened, or another process holds its lock."""
+
+
+class Interrupted(Exception):
+    """SIGINT or SIGTERM, noticed at a safe point."""
+
+
+_interrupted = threading.Event()
+
+
+def _on_signal(signum, frame) -> None:
+    _interrupted.set()
+
+
+def open_port(path: str) -> int:
+    """Open the tty, take the advisory lock, then make it raw and flush it.
+
+    The lock comes first: until it is held, the line settings may be another
+    process's, so nothing is changed and nothing is read or written."""
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    except OSError as e:
+        raise Busy(f"cannot open {path}: {e.strerror}") from None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        raise Busy(f"{path} is held by another process (its advisory lock is taken). "
+                   "Is wl-xcon running? bench and wl-xcon never share the port "
+                   "(interface note §1)") from None
+    tty.setraw(fd)
+    termios.tcflush(fd, termios.TCIOFLUSH)
+    time.sleep(SETTLE_S)
+    termios.tcflush(fd, termios.TCIFLUSH)
+    return fd
+
+
+def _state_line(s: State) -> str:
+    return (f"State armed={int(s.armed)} session={int(s.session)} hb_ok={int(s.hb_ok)} "
+            f"recorder_ok={int(s.recorder_ok)} witness_fault={int(s.witness_fault)} "
+            f"light={s.light.name}")
+
+
+@dataclass
+class _Pending:
+    msg: object
+    t_sent: float
+    expect: NackReason | None = None
+
+
+class Link:
+    """The host side of one open port. Single-threaded: every wait reads the
+    port and sends the heartbeats that fall due while it waits."""
+
+    def __init__(self, fd: int, out: TextIO,
+                 answer_timeout_s: float = DEFAULT_ANSWER_TIMEOUT_MS / 1000,
+                 clock: Callable[[], float] = time.monotonic):
+        self.fd = fd
+        self.out = out
+        self.timeout = answer_timeout_s
+        self.clock = clock
+        self.t0 = clock()
+        self._seq = 0
+        self._pending: dict[int, _Pending] = {}
+        self._hello: _Pending | None = None
+        self._abandoned: set[int] = set()
+        self._done: dict[int, Ack | Nack] = {}
+        self._buf = bytearray()
+        self.heartbeats = False
+        self._next_hb = math.inf
+        self.last_hb_sent: float | None = None
+        self.hello_ack: HelloAck | None = None
+        self.state: State | None = None
+        self.state_t: float | None = None
+        self.on_scale: Callable[[float, Scale], None] | None = None
+        self.rtts: list[float] = []
+        self.session_open = False
+
+    @classmethod
+    def open(cls, path: str, out: TextIO,
+             answer_timeout_s: float = DEFAULT_ANSWER_TIMEOUT_MS / 1000) -> Link:
+        return cls(open_port(path), out, answer_timeout_s)
+
+    def __enter__(self) -> Link:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        os.close(self.fd)           # releases the lock
+
+    def log(self, text: str) -> None:
+        print(f"{self.clock() - self.t0:8.3f}  {text}", file=self.out, flush=True)
+
+    # -- sending ----------------------------------------------------------
+    def _write(self, data: bytes) -> None:
+        view = memoryview(data)
+        while view:
+            select.select([], [self.fd], [], self.timeout)
+            try:
+                n = os.write(self.fd, view)
+            except BlockingIOError:
+                continue
+            except OSError as e:
+                raise Fault(f"the port failed on write: {e.strerror}") from None
+            view = view[n:]
+
+    def send(self, msg, expect: NackReason | None = None) -> int:
+        """Send one frame; return its seq. The send instant is taken just
+        before write(), the same side for every frame (note §6)."""
+        if isinstance(msg, Hello) and self._hello is not None:
+            raise Fault("a second Hello while one is outstanding (note §1)")
+        seq = self._seq
+        self._seq = (seq + 1) & 0xFFFF
+        if seq in self._pending:
+            raise Fault(f"seq {seq} wrapped onto a frame still outstanding")
+        frame = encode(msg, seq)
+        t = self.clock()
+        self._write(frame)
+        pending = _Pending(msg, t, expect)
+        if isinstance(msg, Hello):
+            self._hello = pending
+        else:
+            self._pending[seq] = pending
+        if isinstance(msg, Heartbeat):
+            self.last_hb_sent = t
+            self._next_hb = t + HEARTBEAT_PERIOD_S
+        return seq
+
+    def start_heartbeats(self) -> None:
+        self.heartbeats = True
+        self._next_hb = self.clock()
+
+    def stop_heartbeats(self) -> None:
+        self.heartbeats = False
+        self._next_hb = math.inf
+
+    # -- receiving --------------------------------------------------------
+    def _step(self, deadline: float) -> None:
+        if _interrupted.is_set():
+            raise Interrupted()
+        now = self.clock()
+        if self.heartbeats and now >= self._next_hb:
+            self.send(Heartbeat())
+        self._check_timeouts(self.clock())
+        until = min([deadline, self._next_hb if self.heartbeats else math.inf,
+                     now + 0.1] + [p.t_sent + self.timeout for p in self._outstanding()])
+        ready, _, _ = select.select([self.fd], [], [], max(0.0, until - self.clock()))
+        if ready:
+            self._read()
+
+    def _outstanding(self) -> list[_Pending]:
+        return list(self._pending.values()) + ([self._hello] if self._hello else [])
+
+    def _check_timeouts(self, now: float) -> None:
+        for seq, p in list(self._pending.items()):
+            if now - p.t_sent > self.timeout:
+                raise Fault(f"no answer to {p.msg!r} seq={seq} within "
+                            f"{self.timeout * 1000:.0f} ms (note §3: silence is a fault)")
+        if self._hello and now - self._hello.t_sent > self.timeout:
+            raise Refused(f"no HelloAck within {self.timeout * 1000:.0f} ms (note §1)")
+
+    def _read(self) -> None:
+        try:
+            data = os.read(self.fd, 4096)
+        except BlockingIOError:
+            return
+        except OSError as e:
+            raise Fault(f"the port failed on read ({e.strerror}): the MCU reset or "
+                        "USB went (note §3)") from None
+        if not data:
+            raise Fault("the port closed: the MCU reset or USB went (note §3)")
+        t = self.clock()
+        for b in data:
+            self._buf.append(b)
+            if b == 0:
+                frame = bytes(self._buf)
+                self._buf.clear()
+                self._dispatch(decode_frame(frame), t)
+
+    def _dispatch(self, result, t: float) -> None:
+        if isinstance(result, DecodeError):
+            if result.kind == "bad_version":
+                raise Refused(f"a frame from the bridge has another version: {result.detail}")
+            raise Fault(f"a frame from the bridge did not decode ({result.kind} "
+                        f"{result.detail})".rstrip(" )") + ")")
+        _, msg = result                     # the MCU's header seq: ignored (note §2)
+        if isinstance(msg, HelloAck):
+            if self._hello is None:
+                raise Fault("a HelloAck with no Hello outstanding")
+            self.rtts.append(t - self._hello.t_sent)
+            self._hello = None
+            self.hello_ack = msg
+            self.log(f"HelloAck proto={msg.proto} fw={msg.fw} board_rev={msg.board_rev}")
+        elif isinstance(msg, (Ack, Nack)):
+            self._answer(msg, t)
+        elif isinstance(msg, State):
+            if msg != self.state:
+                self.log(_state_line(msg))
+            self.state, self.state_t = msg, t
+        elif isinstance(msg, Scale):
+            if self.on_scale is not None:
+                self.on_scale(t, msg)
+        else:
+            raise Fault(f"the bridge sent a host's frame type: {msg!r}")
+
+    def _answer(self, msg: Ack | Nack, t: float) -> None:
+        name = type(msg).__name__
+        if msg.seq in self._abandoned:
+            self._abandoned.discard(msg.seq)
+            self.log(f"late {name} for seq={msg.seq}, after its fault")
+            return
+        p = self._pending.pop(msg.seq, None)
+        if p is None:
+            raise Fault(f"{name} for seq={msg.seq}, which has no frame outstanding")
+        self.rtts.append(t - p.t_sent)
+        if isinstance(msg, Nack):
+            if p.expect is not None and msg.reason == p.expect:
+                self.log(f"{p.msg!r} seq={msg.seq}: Nack({msg.reason.name}), as probed")
+            else:
+                raise Fault(f"Nack({msg.reason.name}) for {p.msg!r} seq={msg.seq}: "
+                            "every Nack is a fault (note §3)")
+        elif p.expect is not None:
+            raise Fault(f"{p.msg!r} seq={msg.seq} was Acked; the bridge should have "
+                        f"refused it with Nack({p.expect.name})")
+        elif not isinstance(p.msg, Heartbeat):
+            self.log(f"{p.msg!r} seq={msg.seq}: Ack t_mcu_us={msg.t_mcu_us}")
+        self._done[msg.seq] = msg
+
+    # -- waiting ----------------------------------------------------------
+    def wait_for(self, pred: Callable[[], bool], seconds: float) -> bool:
+        deadline = self.clock() + seconds
+        while not pred():
+            if self.clock() >= deadline:
+                return False
+            self._step(deadline)
+        return True
+
+    def pump(self, seconds: float) -> None:
+        self.wait_for(lambda: False, seconds)
+
+    def wait_answer(self, seq: int) -> Ack | Nack:
+        if not self.wait_for(lambda: seq in self._done, self.timeout * 2 + 0.1):
+            raise Fault(f"no answer for seq={seq}")
+        return self._done.pop(seq)
+
+    def request(self, msg, expect: NackReason | None = None) -> Ack | Nack:
+        return self.wait_answer(self.send(msg, expect))
+
+    def hello(self) -> HelloAck:
+        self.send(Hello())
+        self.wait_for(lambda: self.hello_ack is not None, self.timeout * 2 + 0.1)
+        if self.hello_ack is None:
+            raise Refused("no HelloAck (note §1)")
+        if self.hello_ack.proto != PROTOCOL_VERSION:
+            raise Refused(f"HelloAck proto={self.hello_ack.proto}; this host speaks "
+                          f"protocol {PROTOCOL_VERSION} only (note §1)")
+        return self.hello_ack
+
+    def abandon_outstanding(self) -> None:
+        """After a fault: answers still owed are logged when they come, not faulted."""
+        self._abandoned |= set(self._pending)
+        self._pending.clear()
+        self._done.clear()
+
+    def report(self) -> None:
+        if not self.rtts:
+            self.log("answers: 0")
+            return
+        ms = sorted(r * 1000 for r in self.rtts)
+        over = sum(1 for r in self.rtts if r > ANSWER_GUARANTEE_S)
+        self.log(f"answers: {len(ms)}, round trip median {statistics.median(ms):.2f} ms, "
+                 f"max {ms[-1]:.2f} ms, over 20 ms: {over}")
+
+
+# -- sessions -------------------------------------------------------------
+
+def _begin(link: Link) -> None:
+    link.hello()
+    link.start_heartbeats()
+
+
+# After the close that precedes every open, wait this long before the open, so a
+# previous run's last Scale frames (sent after its close, firmware/README.md
+# "Scale ADCs") cannot be taken for the new run's. A choice.
+STRAGGLER_DRAIN_S = 0.05
+
+
+def _open_session(link: Link, before_open: Callable[[], None] | None = None) -> None:
+    """Close, open, heartbeat: the note's re-arm order (§4), used for every open.
+    The close is always Acked, and makes the open legal even if a session was
+    left open (an open while open is Nack(BAD_ARG), §3). `before_open` runs after
+    the close's stragglers have drained and before the open is sent, so that
+    whatever it installs sees the new run from its index 0."""
+    link.request(Session(False))
+    link.session_open = False
+    link.pump(STRAGGLER_DRAIN_S)
+    if before_open is not None:
+        before_open()
+    link.request(Session(True))
+    link.session_open = True
+    link.request(Heartbeat())       # the first heartbeat after the open arms (§4)
+    if not link.wait_for(lambda: bool(link.state and link.state.session
+                                      and link.state.armed), STATE_WAIT_S):
+        raise Fault("the session did not report armed after the open and a heartbeat")
+
+
+def _close_session(link: Link) -> None:
+    link.request(Session(False))
+    link.session_open = False
+
+
+def _hold(link: Link, seconds: float | None) -> None:
+    """Pump for `seconds`, or until interrupted if None."""
+    if seconds is None:
+        try:
+            link.pump(math.inf)
+        except Interrupted:
+            _interrupted.clear()
+            link.log("interrupted: ending the hold")
+    else:
+        link.pump(seconds)
+
+
+# -- commands -------------------------------------------------------------
+
+def cmd_hello(link: Link, a) -> None:
+    ack = link.hello()
+    link.start_heartbeats()
+    link.pump(a.hold)
+    link.log(f"PASS hello: proto={ack.proto} fw={ack.fw} board_rev={ack.board_rev}")
+
+
+def cmd_open(link: Link, a) -> None:
+    _begin(link)
+    _open_session(link)
+    link.log("session open and armed; holding "
+             + (f"{a.hold} s" if a.hold is not None else "until Ctrl-C"))
+    _hold(link, a.hold)
+    _close_session(link)
+    link.log("PASS open: opened, armed, held and closed")
+
+
+def cmd_close(link: Link, a) -> None:
+    _begin(link)
+    _close_session(link)
+    link.log("PASS close: Acked")
+
+
+def cmd_code(link: Link, a) -> None:
+    _begin(link)
+    words = a.words * a.repeat
+    outstanding: list[int] = []
+    for w in words:
+        if len(outstanding) >= a.window:
+            link.wait_answer(outstanding.pop(0))
+        outstanding.append(link.send(Code(w)))
+    for seq in outstanding:
+        link.wait_answer(seq)
+    link.log(f"PASS code: {len(words)} code(s) strobed and Acked")
+
+
+def _drain_s(k: int) -> float:
+    """Long enough for k queued pulses to have left the bridge: the first waits
+    the minimum LOW, each takes HIGH + LOW (note §4). The 0.1 s is margin."""
+    return (DOSE_LOW_MIN_US + k * (DOSE_HIGH_US + DOSE_LOW_MIN_US)) / 1e6 + 0.1
+
+
+def cmd_dose(link: Link, a) -> None:
+    _begin(link)
+    _open_session(link)
+    link.request(Dose(a.k))
+    link.pump(_drain_s(a.k) + a.hold)
+    if not (link.state and link.state.armed):
+        raise Fault("the bridge disarmed while the doses were queued")
+    _close_session(link)
+    link.log(f"PASS dose {a.k}: Acked, so queued; delivery is the witness's to show (note §4)")
+
+
+def cmd_heartbeat_off(link: Link, a) -> None:
+    _begin(link)
+    _open_session(link)
+    if a.dose:
+        link.request(Dose(a.dose))
+    link.stop_heartbeats()
+    t_last = link.last_hb_sent
+    link.log("heartbeats stopped")
+    timeout_s = HEARTBEAT_TIMEOUT_US / 1e6
+    if not link.wait_for(lambda: bool(link.state and not link.state.armed),
+                         timeout_s + link.timeout + 0.5):
+        raise Fault("still armed well past 1 s after the last heartbeat")
+    dt = link.state_t - t_last
+    link.log(f"disarmed: State armed=0 arrived {dt * 1000:.0f} ms after the last "
+             "heartbeat's write (MCU timeout 1 s)")
+    if link.state.light != LightPattern.RED_FAST:
+        raise Fault(f"disarmed but the light is {link.state.light.name}, not RED_FAST (note §5)")
+    if dt > timeout_s + link.timeout:
+        raise Fault(f"disarm took {dt * 1000:.0f} ms, past 1 s plus the answer threshold")
+    link.request(Dose(1), expect=NackReason.NOT_ARMED)
+    link.start_heartbeats()
+    link.request(Heartbeat())
+    link.request(Dose(1), expect=NackReason.NOT_ARMED)
+    link.log("heartbeats resumed; a late heartbeat did not re-arm")
+    _open_session(link)
+    link.log("re-armed by close, open and a heartbeat")
+    _close_session(link)
+    link.log("PASS heartbeat-off: disarmed on silence, Dose refused until close and open")
+
+
+def cmd_scale_dump(link: Link, a) -> None:
+    rows = open(a.out, "w") if a.out else None
+    seen: list[int] = []
+    overruns = 0
+    if rows:
+        rows.write("t_host_s,index,ch0,ch1,status\n")
+
+    def on_scale(t: float, s: Scale) -> None:
+        nonlocal overruns
+        seen.append(s.index)
+        overruns += s.status & 1
+        if rows:
+            rows.write(f"{t - link.t0:.6f},{s.index},{s.ch0},{s.ch1},{s.status}\n")
+
+    try:
+        _begin(link)
+        _open_session(link, before_open=lambda: setattr(link, "on_scale", on_scale))
+        t_open = link.clock()
+        _hold(link, a.seconds)
+        elapsed = link.clock() - t_open
+        _close_session(link)
+        link.pump(0.05)             # a run's last Scales may follow the close's Ack
+        link.on_scale = None
+    finally:
+        if rows:
+            rows.close()
+    n = len(seen)
+    gaps = [(x, y) for x, y in zip(seen, seen[1:]) if y != x + 1]
+    rate = n / elapsed if elapsed > 0 else 0.0
+    link.log(f"{n} samples, index {seen[0] if seen else '-'}..{seen[-1] if seen else '-'}, "
+             f"{rate:.1f} SPS, overrun flags {overruns}")
+    if not seen:
+        raise Fault("no Scale frames arrived (firmware/README.md bench row 7: check "
+                    "the GPIO interrupt on ADC_DRDY first)")
+    if seen[0] != 0 or gaps or overruns:
+        where = (f"first index {seen[0]}" if seen[0] != 0
+                 else f"index skipped at {gaps[0]}" if gaps else "overrun flagged")
+        raise Fault(f"UNALIGNABLE: {where} (note §7: an index gap marks the run unalignable)")
+    link.log(f"PASS scale-dump: {n} samples, index 0..{n - 1} with no gap")
+
+
+COMMANDS = {
+    "hello": cmd_hello, "open": cmd_open, "close": cmd_close, "code": cmd_code,
+    "dose": cmd_dose, "heartbeat-off": cmd_heartbeat_off, "scale-dump": cmd_scale_dump,
+}
+
+
+# -- arguments ------------------------------------------------------------
+
+def _word(text: str) -> int:
+    try:
+        value = int(text, 0)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an integer: {text!r}") from None
+    if not 0 <= value <= 0xFFFF:
+        raise argparse.ArgumentTypeError(f"{text} is outside 0x0000-0xFFFF")
+    return value
+
+
+def _k(text: str) -> int:
+    value = _word(text)
+    if not 1 <= value <= 15:
+        raise argparse.ArgumentTypeError(f"k={text} is outside 1-15 (note §4)")
+    return value
+
+
+def _seconds(text: str) -> float:
+    value = float(text)
+    if not value >= 0:
+        raise argparse.ArgumentTypeError(f"{text} is not a duration")
+    return value
+
+
+def _positive(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"{text} is not at least 1")
+    return value
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="python -m wl_touchtrain.bench",
+        description="Bench client for the bridge MCU. Never while wl-xcon runs.")
+    p.add_argument("--port", default=DEFAULT_PORT,
+                   help=f"the bridge's tty (default {DEFAULT_PORT}, the udev rule's link)")
+    p.add_argument("--answer-timeout-ms", type=float, default=DEFAULT_ANSWER_TIMEOUT_MS,
+                   help="silence past this is a fault (default %(default)s; the bridge "
+                        "guarantees 20 ms, and the host threshold is unmeasured)")
+    sub = p.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("hello", help="Hello, print HelloAck, then heartbeat for --hold s")
+    s.add_argument("--hold", type=_seconds, default=0.0)
+    s = sub.add_parser("open", help="open and arm, hold, then close")
+    s.add_argument("--hold", type=_seconds, default=None,
+                   help="seconds to hold (default: until Ctrl-C)")
+    sub.add_parser("close", help="close the session")
+    s = sub.add_parser("code", help="strobe code words")
+    s.add_argument("words", type=_word, nargs="+", metavar="WORD")
+    s.add_argument("--repeat", type=_positive, default=1, help="send the list this many times")
+    s.add_argument("--window", type=_positive, default=1,
+                   help="codes outstanding at once (default 1: each waits for its Ack)")
+    s = sub.add_parser("dose", help="open, arm, Dose(K), wait for the pulses, close")
+    s.add_argument("k", type=_k, metavar="K")
+    s.add_argument("--hold", type=_seconds, default=0.0,
+                   help="seconds to stay open after the pulses")
+    s = sub.add_parser("heartbeat-off", help="stop heartbeats and check the disarm")
+    s.add_argument("--dose", type=_k, default=None, metavar="K",
+                   help="queue Dose(K) just before the heartbeats stop")
+    s = sub.add_parser("scale-dump", help="collect Scale frames and check the index run")
+    s.add_argument("--seconds", type=_seconds, default=None,
+                   help="how long (default: until Ctrl-C)")
+    s.add_argument("--out", default=None, help="write the samples here as CSV")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    out = sys.stdout
+    previous = {}
+    if threading.current_thread() is threading.main_thread():
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            previous[sig] = signal.signal(sig, _on_signal)
+    _interrupted.clear()
+    try:
+        try:
+            link = Link.open(args.port, out, args.answer_timeout_ms / 1000)
+        except Busy as e:
+            print(f"REFUSED to start: {e}", file=out, flush=True)
+            return EXIT_BUSY
+        with link:
+            rc = EXIT_OK
+            try:
+                COMMANDS[args.command](link, args)
+            except Refused as e:
+                link.log(f"REFUSED the device, and sent nothing more: {e}")
+                rc = EXIT_REFUSED
+            except (Fault, Interrupted) as e:
+                if isinstance(e, Interrupted):
+                    link.log("interrupted")
+                    rc = EXIT_INTERRUPTED
+                else:
+                    link.log(f"FAULT {e}")
+                    rc = EXIT_FAULT
+                _clean_up(link)
+            link.report()
+            return rc
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+        _interrupted.clear()
+
+
+def _clean_up(link: Link) -> None:
+    """After a fault: close the session if this run opened one. A close is never
+    Nacked, and it disarms (note §3)."""
+    link.abandon_outstanding()
+    _interrupted.clear()
+    if not link.session_open:
+        return
+    try:
+        _close_session(link)
+        link.log("session closed after the fault")
+    except (Fault, Refused, Interrupted) as e:
+        link.log(f"the close after the fault failed too: {e}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

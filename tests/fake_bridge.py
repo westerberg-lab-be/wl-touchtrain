@@ -1,0 +1,158 @@
+"""A fake bridge MCU on a pty, for testing wl_touchtrain.bench without a board.
+
+The behaviour is the policy oracle's (wl_touchtrain/bridge/policy.py) and the
+bytes are the codec's (protocol.py): the fake splits the host's byte stream on
+0x00, decodes each frame with decode_frame, and hands it to policy.tick, one
+frame per tick, as the firmware's platform layer does (firmware/README.md,
+"Host frames"). It calls tick every couple of milliseconds rather than every
+100 µs, so pulse widths are coarse; the counts and the answers are exact.
+
+Test hooks, each off by default, that bend the oracle where a test needs it:
+  delay_code_ack_s   hold every Code's Ack this long, so a later Heartbeat's
+                     Ack overtakes it (note §3: answers may arrive out of order)
+  force_nack         {frame type: NackReason}: answer that type with a Nack
+  drop_types         frame types swallowed with no answer
+  hello_proto        the proto HelloAck reports
+  spurious_ack_seq   one extra Ack, for a seq the host never sent, after Hello
+  scale_hz           ADC_DRDY edges per second while a session is open
+  skip_scale_index   a Scale index that is never sent (a lost sample)
+"""
+
+from __future__ import annotations
+
+import os
+import pty
+import select
+import threading
+import time
+import tty
+
+from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
+from wl_touchtrain.bridge.protocol import (
+    T_CODE, T_DOSE, T_HEARTBEAT, T_HELLO, T_SESSION, Ack, Code, HelloAck, Nack,
+    Scale, decode_frame, encode,
+)
+
+_TYPE_OF = {"Hello": T_HELLO, "Session": T_SESSION, "Heartbeat": T_HEARTBEAT,
+            "Code": T_CODE, "Dose": T_DOSE}
+
+
+class FakeBridge:
+    def __init__(self, *, delay_code_ack_s: float = 0.0, force_nack=None,
+                 drop_types=(), hello_proto: int | None = None,
+                 spurious_ack_seq: int | None = None, scale_hz: float = 0.0,
+                 skip_scale_index: int | None = None):
+        self.master, self._slave = pty.openpty()
+        tty.setraw(self._slave)
+        self.path = os.ttyname(self._slave)
+        self.delay_code_ack_s = delay_code_ack_s
+        self.force_nack = dict(force_nack or {})
+        self.drop_types = set(drop_types)
+        self.hello_proto = hello_proto
+        self.spurious_ack_seq = spurious_ack_seq
+        self.scale_hz = scale_hz
+        self.skip_scale_index = skip_scale_index
+
+        self.received: list[tuple[float, int, object]] = []   # (t, seq, msg)
+        self.answers: list[object] = []                      # every frame sent, in order
+        self.strobed: list[int] = []                         # code words handed to the PIO
+        self.dose_rises = 0
+        self.state = BridgeState.reset()
+
+        self._t0 = time.monotonic()
+        self._buf = bytearray()
+        self._out_seq = 0
+        self._held: list[tuple[float, object]] = []          # (release time, msg)
+        self._dose_high = False
+        self._next_drdy = 0.0
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    # -- lifecycle --------------------------------------------------------
+    def __enter__(self) -> FakeBridge:
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._stop.set()
+        self._thread.join(2)
+        os.close(self.master)
+        os.close(self._slave)
+
+    def received_names(self) -> list[str]:
+        return [type(m).__name__ for _, _, m in self.received]
+
+    # -- the loop ---------------------------------------------------------
+    def _now_us(self) -> int:
+        return int((time.monotonic() - self._t0) * 1e6)
+
+    def _send(self, msg) -> None:
+        self.answers.append(msg)
+        os.write(self.master, encode(msg, self._out_seq))
+        self._out_seq = (self._out_seq + 1) & 0xFFFF
+
+    def _run(self) -> None:
+        frames: list[bytes] = []
+        while not self._stop.is_set():
+            ready, _, _ = select.select([self.master], [], [], 0.002)
+            if ready:
+                try:
+                    data = os.read(self.master, 4096)
+                except OSError:
+                    data = b""
+                for b in data:
+                    self._buf.append(b)
+                    if b == 0:
+                        frames.append(bytes(self._buf))
+                        self._buf.clear()
+            # One frame per tick, as the platform layer hands them.
+            if frames:
+                self._tick(frames.pop(0))
+            else:
+                self._tick(None)
+            now = time.monotonic()
+            for item in [h for h in self._held if h[0] <= now]:
+                self._held.remove(item)
+                self._send(item[1])
+
+    def _tick(self, frame: bytes | None) -> None:
+        rx = None
+        if frame is not None:
+            rx = decode_frame(frame)
+            if not hasattr(rx, "kind"):
+                seq, msg = rx
+                self.received.append((time.monotonic(), seq, msg))
+                typ = _TYPE_OF.get(type(msg).__name__)
+                if typ in self.drop_types:
+                    return
+                if typ in self.force_nack:
+                    self._send(Nack(seq, self.force_nack[typ]))
+                    return
+        drdy = False
+        if self.scale_hz and self.state.session:
+            now = time.monotonic()
+            if now >= self._next_drdy:
+                drdy = True
+                self._next_drdy = now + 1.0 / self.scale_hz
+        self.state, out = tick(self.state, Inputs(now_us=self._now_us(), rx=rx,
+                                                  barcode_edge=True, adc_drdy=drdy))
+        if out.code_word is not None:
+            self.strobed.append(out.code_word)
+        if out.dose_mcu and not self._dose_high:
+            self.dose_rises += 1
+        self._dose_high = out.dose_mcu
+        for msg in out.tx:
+            if isinstance(msg, HelloAck) and self.hello_proto is not None:
+                msg = HelloAck(self.hello_proto, msg.fw, msg.board_rev)
+            if (isinstance(msg, Ack) and self.delay_code_ack_s
+                    and self._is_code_seq(msg.seq)):
+                self._held.append((time.monotonic() + self.delay_code_ack_s, msg))
+                continue
+            self._send(msg)
+            if isinstance(msg, HelloAck) and self.spurious_ack_seq is not None:
+                self._send(Ack(self.spurious_ack_seq, self._now_us()))
+        if out.scale_index is not None and out.scale_index != self.skip_scale_index:
+            self._send(Scale(out.scale_index, 1000 + out.scale_index, -out.scale_index, 0))
+
+    def _is_code_seq(self, seq: int) -> bool:
+        return any(s == seq and isinstance(m, Code) for _, s, m in self.received)
