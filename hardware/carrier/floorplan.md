@@ -24,7 +24,10 @@ frame (the Pi frame), which the IO Board's header and HAT holes reproduce.
 | Raspberry Pi GPIO pinout figure (`rpi-gpio-pinout-diagram-2.png`) | — | pin 1 at the end away from the USB and Ethernet jacks; odd pins on the row away from the board edge |
 | Raspberry Pi Active Cooler product brief (`rpi-active-cooler-brief.pdf`) | `8cfa494a…2eed3` | 63.5 × 42.5 × 13.7 mm |
 | KiCad 10's `template/RaspberryPi-HAT/RaspberryPi-HAT.kicad_pcb` | (installed with KiCad 10.0.5) | the socket as KiCad draws it on a HAT: `PinSocket_2x20_P2.54mm_Vertical` on **B.Cu** at (108.37, 48.77, −90) for a board whose corner is (100, 44) |
-| Samtec ESQ catalog (`samtec-esq.pdf`) | `a2145f4f…55b8` | ESQ-120-23-G-D, lead style −23: body 13.59 mm |
+| Samtec ESQ catalog (`samtec-esq.pdf`) | `a2145f4f…55b8` | ESQ-120-23-G-D, lead style −23: body 13.59 mm; insertion depth 3.68–6.35 mm |
+| Samtec ESQ print, revision CN (`samtec-esq-print.pdf`, from samtec.com/products/esq, read 2026-12-07) | `6e6d233d…e475` | sheet 2 Table 1: −23 "C" (insulator) 13.59 ± 0.25 mm, "B" 4.83; the other bodies 11.05, 16.13, 18.67 |
+| Toby / Valcon THD-xx-R data sheet (`toby-thd-xx-r.pdf`, Toby's 1673.pdf, read 2026-12-07) | `2ffcec53…cdf2` | the IO Board's J8 (THD-20-R in RP-008099-DD-1): insulator 2.50 mm (±0.20), post 6.1, tail 3.0, overall 11.6 |
+| PCBWay stackup page (<https://www.pcbway.com/multi-layer-laminated-structure.html>, read 2026-12-07) | — | §7: the 1.6 mm four-layer build |
 | Samtec TSW/HTSW catalog, page F-226 (`samtec-tsw-htsw.pdf`) | `3a5770b1…e71bc` | the PGA2350's headers (ruling R57): 0.64 mm square posts, 2.54 mm insulator, lead style −07 (5.84 mm post, 2.54 mm tail), recommended hole 1.02 ± 0.03 mm |
 | Pimoroni PGA2350 mechanical diagram (`PGA2350-mechanical-diagram.pdf`) | `deb185ce…2e04` | 25.4 mm square, 2.54 mm grid; its second view shows the underside carrying an IC and passives, with no heights |
 | Pimoroni NVMe Base drawing (`pimoroni-nvme-base-drawing.pdf`, PIM699) | `03ddf302…7309` | (R55 only) 87.6 × 56, holes on 58 × 49 (the Pi's grid), Z heights "PCB: 1.6mm, M.2 Connector: 3.2mm, Standoffs: 7mm" |
@@ -82,11 +85,15 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
   pads against the Pi frame. It also checks that a top-side copy at the same position would
   put pin 3 elsewhere. DRC's `lib_footprint_mismatch` check finds the flipped part identical
   to the library's.
-- **Height.** ESQ-120-23-G-D is a 13.59 mm body. With J8's plastic (about 2.5 mm, ASSUMED:
-  RP-008099-DD-1 names J8 only as `THD-20-R`, a generic `PinHeader_2x20_P2.54mm_Vertical`,
-  and its datasheet link, `toby.co.uk/uploads/publications/1673.pdf`, served HTML), the boards
-  are about 16.1 mm apart. **[call]** Measure J8 and confirm the lead style against the
-  standoffs bought: `procurement-check.md` B4.
+- **Height (B4, closed 2026-12-07).** RP-008099-DD-1 gives J8 the value `THD-20-R`, maker
+  fields "Toby", and the datasheet `toby.co.uk/uploads/publications/1673.pdf`. That URL is now
+  a 404; Toby's THD-20-R product page serves the same 1673.pdf. That Valcon THD-xx-R data
+  sheet gives a **2.50 mm insulator** (±0.20) and a 6.1 mm post. ESQ-120-23-G-D's body ("C",
+  Samtec's ESQ print, Table 1) is **13.59 mm** (±0.25). J8's post is inside the ESQ's
+  3.68–6.35 mm insertion depth, so the socket seats on J8's insulator, and the boards are
+  **16.09 mm** apart (15.64–16.54). Samtec states no mated height; the sum is read from its
+  Fig 1. −23 is the closest body to the 16 mm standoffs: the next are 11.05 and 16.13 mm.
+  Bring-up step 2 still measures J8, since a built board could carry another maker's header.
 - **No through-hole tail over `COOLER_ZONE`** (x 100–164, y 106–149). It was the Pi 5's
   Active Cooler, 13.7 mm tall under a 16 mm stack. There is no cooler under the carrier now:
   the CM5 and its cooler are at the IO Board's far end (below). The zone is kept: over the IO
@@ -123,9 +130,9 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
   |---|---|---|
   | back-box floor standoffs, under the IO Board's four corner holes (H1, H6, H7, H8) and its HAT holes; at H7 a nylon male-female standoff whose stud goes up into H5's (R68, §3) | not set: the back box is not drawn yet (971100155's 10 mm is provisional) | they must clear the IO Board's through-hole tails underneath (J8, J9, J6, J2, BT1, SW1, the USB, RJ45, HDMI and M.2 pins): length UNCONFIRMED |
   | CM5 IO Board PCB | 1.6 mm | RP-008099-DD-1, `CM5IO.kicad_pcb` `(general (thickness 1.6))` |
-  | J8 + J1: IO Board top to the carrier's underside | about 16.1 mm (J8's plastic about 2.5 mm, **ASSUMED**; ESQ body 13.59 mm) | Samtec ESQ; **bring-up measurement: B4** |
+  | J8 + J1: IO Board top to the carrier's underside | 16.09 mm (J8's insulator 2.50 ± 0.20; ESQ body 13.59 ± 0.25) | Toby/Valcon THD-xx-R; Samtec ESQ print Table 1; bring-up check: B4 |
   | standoffs, IO Board to carrier | 16 mm: M2.5 male-female, metal, in the IO Board's four HAT holes; H5's, nylon female-female (Würth 970160155), on its H7; the R66 support, the same nylon part, bearing on its PCB (§3) | HAT+ ch.7; the order |
-  | the carrier | 1.6 mm (ASSUMED, PCBWay standard) | §7 |
+  | the carrier | 1.6 mm (PCBWay's build: 1.61 finished, ±10 %) | §7 |
   | PGA2350 on its HTSW headers, on the carrier's top | module underside 2.54 mm above the carrier; post tips 8.38 mm above it | Samtec F-226 |
   | **Total**, IO Board underside to the carrier's top | 1.6 + 16 + 1.6 = **19.2 mm** (19.3 at the socket's 16.1); **27.6 mm** to the PGA2350's post tips | the rows above. **The BNCs are not in it**: the Amphenol 112404 drawing on disk (`amphenol-112404.pdf`) is a 419-byte HTML page, not a drawing, and amphenolrf.com refused a fetch (HTTP 403) on 2026-12-07, so neither the BNC's height above the carrier nor its tail length below it is known. **Bring-up measurement:** both, at step 2.6. Floor standoffs and MC headers are not tallied either (their heights were not opened) |
 
@@ -292,7 +299,7 @@ carrier's corner would press on parts (R36, D5, J8). R66 puts the support betwee
   M2.5 screw from above through the carrier. Its lower face rests on the IO Board's PCB and is
   fastened to nothing: it pushes and never pulls, so the carrier's height stays the HAT
   standoffs'.
-- **Shims (rulings R69, R70).** The standoff is 16.0 mm and the socket stack about 16.1 mm
+- **Shims (rulings R69, R70).** The standoff is 16.0 mm and the socket stack 16.09 mm nominal (15.64–16.54)
   (§2), so at rest it may not touch. Shims go between it and the carrier's underside, inside
   the 7 mm copper-free circle, until a 0.05 mm feeler just fails to pass under its lower face,
   with no preload that lifts the carrier off its HAT standoffs (one 0.51 mm washer against a
@@ -505,9 +512,24 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
    VBUS_HOST's path from J2 to the 47 kΩ and its distance to other nets, and either record
    the answer in `review.md` (UC-002) or add a clamp before the order.
 
-## 7. Stackup (ASSUMED)
+## 7. Stackup (B6: PCBWay's published build, read 2026-12-07)
 
-The board uses PCBWay's standard 1.6 mm four-layer build: 1 oz outer, ½ oz inner, FR-4,
-ENIG. Its layer figures in the generator are the usual ones for that build, not figures read
-from PCBWay's page. Nothing here is impedance-controlled, so the only effect is the board's
-nominal thickness. Confirm the build on the quote.
+The board uses PCBWay's standard 1.6 mm four-layer build, from PCBWay's stackup page
+(<https://www.pcbway.com/multi-layer-laminated-structure.html>, "4 Layers", entry 1: 1.6 mm,
+finished outer 1 oz, inner 1 oz, inner residual copper 70 %):
+
+| Layer | PCBWay | Board file now |
+|---|---|---|
+| F.Cu, B.Cu | 0.5 oz base (0.0175), "Plating to 1OZ": 0.035 | 0.035 |
+| prepreg ×2 | 7628 RC46 %, DK 4.74: 0.1960, **0.1855 after lamination** | 0.2104, εr 4.4 |
+| In1.Cu, In2.Cu | **1 oz, 0.0350** | 0.0175 (½ oz) |
+| core | DK 4.6, **1.0300** (1.1 with its copper) | 1.065, εr 4.4 |
+| total | "after lamination 1.51mm"; "Finished PCB Thickness: 1.61mm", ±10 % | 1.591 copper + dielectric |
+
+PCBWay publishes 112 four-layer builds and **none at 1.6 mm has ½ oz inner copper**, so the
+earlier "½ oz inner" was wrong. Entries 2 and 3 (50 % and 30 % inner copper) differ only in
+prepreg after lamination (0.1785, 0.1715). Entry 1 fits: In1 is a solid GND plane, and
+PCBWay's rule for the 70 % structure is "> 60 %". **The board file still has the old figures:**
+`gen_carrier_pcb.py` `STACKUP` should become `outer_cu=0.035, inner_cu=0.035,
+prepreg=0.1855, core=1.03` (`procurement-check.md` B6). Nothing here is impedance-controlled,
+so the only effect is the board's nominal thickness. Confirm the build on the quote.
