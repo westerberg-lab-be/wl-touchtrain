@@ -172,7 +172,8 @@ That second requirement is what drives the spout design (§9).
 
 D6 changes wl-xcon's welfare model, wl-xsync's session identity, wl-preproc's one-animal
 assumption and wl-works' record. That project is led from wl-xcon with the PI; the `xcon`
-session holds the brief, sent 2026-12-06. **Since 2026-12-07 wl-works' side is designed**
+session holds the brief, sent 2026-12-06, and wl-xcon's design of it is on its branch
+`kiosk-design` at `4de1b603`, not merged when read (§3.3). **Since 2026-12-07 wl-works' side is designed**
 (§3.3); the session's shape (one kiosk session, several animals, its R1) and the meaning of a
 kiosk dose (its R2) were ruled by the PI on 2026-12-06 in wl-xcon's session.
 
@@ -566,8 +567,8 @@ Gravimetric calibration happens in the installed tubing, per fluid.
 - A drinking bout is a run of breaks. "Received" evidence for a dose is lick activity after
   its witness rise by the identified animal. **The rule is set:** the PI ruled on 2026-12-06
   that a dose counts as received by the animal the camera sees drink it, else it is credited
-  to its earner (§3.3). **This kiosk owes wl-xcon one "who drank it" answer per dose**, built
-  from these signals (wl-xcon's design §5.5, §3.3); how is open (§15).
+  to its earner (our §3.3). **This kiosk owes wl-xcon one "who drank it" answer per dose**
+  (wl-xcon's design §5.5; our §3.3), from these signals, the camera, or both; how is open (§15).
 
 ### 9.3 Drip catch and scales
 
@@ -702,7 +703,7 @@ its DIO "Hardware" form (which owns the USB port and logs send times), and Appen
 | wl-juicer | **Counterpart note**: this carrier meets §2.3's asks (inbound front end and 10 kΩ pull-up on the witness) and §2.1's drive (5 V, 100 Ω, LOW through boot) | owed by this repo |
 | wl-juicer | Mass module build (D14 depends on it); status connector choice (its Task 10) | dependency |
 | wl-juicer | ~~Hot-water flush?~~ Answered 2026-12-06: ≤ 45 °C until a head and line with ratings are chosen (§9.4) | answered |
-| wl-works | Readings (`state`, reservoir drop, drip catch, light state) and the evidence of §9; the brainstorm is settled (2026-12-07, §3.3) and its §9 asks reach us through wl-xcon's listing; Appendix C content via wl-xcon | owed / ask |
+| wl-works | Readings (`state`, reservoir drop, drip catch, light state) and the evidence of §9; the brainstorm is settled (2026-12-07, §3.3); its §9 asks are addressed to wl-xcon and to us, and their fields are wl-xcon's; Appendix C content via wl-xcon | owed / ask |
 | wl-stack | `hosts.yaml` entries `wl-kiosk-host0` (Fedora 44) and `wl-kiosk-sync0` (Pi OS); roles `host`, `sync` confirmed | ask |
 | this repo | `wl.yaml`: `runs_on: [kiosk/host, kiosk/sync]`, `builds_on: [dws]`, `third_party` (KiCad ≥10, ngspice, arm-none-eabi-gcc, CadQuery, onnxruntime…), `requires: [wl-sync/wl-xsync]`, `lifecycle` past `scaffolded`; then `wl-check` | owed |
 
