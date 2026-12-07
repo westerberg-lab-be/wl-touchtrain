@@ -447,24 +447,39 @@ def test_released_high_budget_is_taken_at_the_pullups_tolerance_end():
     assert "**43 µA is a hard ceiling**" in s154
 
 
-def test_lvc1g34_is_the_bom_only_fallback_receiver():
-    """Ruling R71 item 4 (part-selection s6, s15.4). If a board's measured leakage does not
-    fit, the BOM-only fallback is TI's SN74LVC1G34 (no hysteresis): the same DBV pinout as the
-    LVC1G17 (SCES519O s4 against SCES351Y s4), so it drops onto U-witness's footprint with no
-    board change, and VIH 2.0 V at VCC 3-3.6 V (SCES519O s5.3) is a guaranteed row at our
-    rail, unlike the 1G17's 2.74 V, taken from its 4.5 V row. Its II is 1 uA (-40 to 85 C).
-    Budget at 10.01 kOhm: ~124.9 uA in all, ~121.9 uA for wl-juicer. The cost: its Delta t /
-    Delta v limit at 3.3 V is 10 ns/V, and U9's release edge is microseconds, so the 1G34
-    would run outside its recommended conditions and could double-count edges."""
-    g34, g17 = P["sn74lvc1g34"], LVC
-    assert g34["pins_dbv"] == g17["pins_dbv"]
-    assert g34["vih_min_v_3v_3v6"] == 2.0
-    ours = g34["ii_max_ua_85c"] + P["bat54s"]["ir_max_ua_25v"]
-    in_all = (RAIL_3V3_MIN - g34["vih_min_v_3v_3v6"]) / R_PU_MAX * 1e6
-    assert in_all == pytest.approx(124.9, abs=0.1)
-    assert in_all - ours == pytest.approx(121.9, abs=0.1)
-    assert in_all - ours > released_budget_ua()[1]
+def test_no_fallback_receiver_is_verified_yet():
+    """Rulings R71, R72 (part-selection s6, s15.4; counterpart note r2 s3). A receiver with a
+    lower guaranteed threshold is the fallback if a board's measured leakage does not fit,
+    but none is verified yet. The SN74LVC1G34 (SCES519O) is unusable on this line: no
+    hysteresis, and s5.3 limits the input edge to 10 ns/V at 3.3 V, while U9's release
+    through 10 kOhm takes ~150 us (TLP291 p.7, our reading): tens of us per volt. The
+    SN74LVC1G14 (SCES218AA s5.5) has the 1G17's 2.74 V bound at our rail and inverts. The
+    SN74AUP1G17 (SCES579J) is the candidate: same DBV pinout, non-inverting Schmitt, but its
+    highest threshold row is VCC 3 V and VCC max is 3.6 V, so VT+ at 3.3 V is unbounded."""
+    g34, g14, aup = P["sn74lvc1g34"], P["sn74lvc1g14"], P["sn74aup1g17"]
+    # LVC1G34: ~150 us over a ~3 V swing is ~50 000 ns/V, against a 10 ns/V limit.
+    release_ns_per_v = 150e3 / 3.0
     assert g34["dt_dv_max_ns_per_v_3v3"] == 10.0
+    assert release_ns_per_v > 1000 * g34["dt_dv_max_ns_per_v_3v3"]
+    # LVC1G14: the only bound covering our rail is the 4.5 V row, the same as the 1G17's.
+    assert g14["vt_pos_max_v_4v5"] == VT_POS_MAX and g14["inverting"]
+    # AUP1G17: same pinout; its rows stop at 3 V and VCC max is 3.6 V, so nothing brackets
+    # our rail from above. What it does say: II <= 0.5 uA, +-4 mA at 3 V.
+    assert aup["pins_dbv"] == LVC["pins_dbv"]
+    assert (aup["vt_pos_min_v_3v"], aup["vt_pos_max_v_3v"]) == (1.88, 2.29)
+    assert aup["vcc_max_v"] == 3.6 and RAIL_3V3_MAX < aup["vi_max_v"]
+    assert not any(k.startswith("vt_pos_max_v_") and k != "vt_pos_max_v_3v" for k in aup)
+    assert aup["ii_max_ua_85c"] == 0.5 and aup["ioh_max_ma_3v"] == 4.0
+
+    # The documents say so, and no longer quote a budget for the LVC1G34.
+    ps = (REPO / "hardware" / "part-selection.md").read_text()
+    note = (REPO / "docs" / "wl-juicer-counterpart-note.md").read_text()
+    s154 = " ".join(ps[ps.index("### 15.4"):ps.index("\n---", ps.index("### 15.4"))].split())
+    for doc in (s154, " ".join(note.split())):
+        assert "No verified fallback receiver exists yet" in doc
+        assert "SN74AUP1G17" in doc
+        assert "121.9" not in doc and "124.9" not in doc
+    assert "none verified yet" in " ".join(ps[ps.index("## 6."):ps.index("## 7.")].split())
 
 
 def low(rpu_k: float, hot: bool, k_age: float = K_AGE) -> dict[str, float]:

@@ -1,10 +1,10 @@
-# Design rulings, R1–R71
+# Design rulings, R1–R72
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
 `docs/superpowers/plans/2026-12-06-carrier-and-bridge.md`, 2026-12-06 to 2026-12-07), and were
 first written in that work's progress ledger, which is not committed. This file is their
-committed record. *(Written 2026-12-07, at counterpart note r2; R71 added the same day.)*
+committed record. *(Written 2026-12-07, at counterpart note r2; R71 and R72 added the same day.)*
 
 Each entry gives what was decided, why, what it costs if it is wrong, and what superseded it.
 The wording follows the ledger. Where the ledger gives no reason or no cost, the entry says
@@ -19,7 +19,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 (R28–R33) · [Tasks 9–12](#tasks-912-the-schematic) (R34–R52) ·
 [Tasks 13–14](#tasks-1314-placement-order-bench) (R53–R61) ·
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
-[Counterpart note r2](#counterpart-note-r2-review) (R71) ·
+[Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions).
 
 ---
@@ -381,8 +381,9 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   is a receiver with a lower guaranteed VIH (e.g. a non-Schmitt LVC, VIH 2.0 V) at Task 13.
 - **Since:** counterpart note r2 takes the budget at R34's +1 % end (43.5 µA, not 44 µA), and
   wl-juicer promises ≤ 43 µA at 66 °C, measured on every board (its R-L71). **R71** makes R34
-  0.1 % (budget 44.00 µA), names the fallback (SN74LVC1G34, BOM-only) and moves the decision to
-  wl-juicer's per-board figures, before or at bring-up.
+  0.1 % (budget 44.00 µA) and moves the decision to wl-juicer's per-board figures, before or at
+  bring-up. **R72**: no verified fallback receiver exists yet (the SN74LVC1G34 R71 named is
+  unusable on this line; the SN74AUP1G17 is the candidate to evaluate).
 
 ### R40 — The photodiode must be immune to the lick edge (carrier-side means)
 - **Decided:** prove immunity in SPICE with the core-to-core capacitance of a cited M12 cable at
@@ -688,6 +689,22 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   VT+ by 5 mV, a margin stated without its context. A 0.1 % part doubles the headroom (the
   ledger: "to ~0.94 µA (~9 mV)"; 0.95 µA and 9.5 mV as computed in §15.4).
 - **Cost if wrong:** a 0.1 % resistor.
+- **Superseded by:** **R72**, in its fallback item only (the SN74LVC1G34 is withdrawn). The
+  0.1 % R34, the stated margin, the raw-readings ask and the decision point stand.
+
+### R72 — No verified fallback receiver yet; the SN74AUP1G17 is the candidate
+- **Decided** (by the controller, on the fix-round-1 re-review): the docs say **no verified
+  fallback receiver exists yet**. The SN74LVC1G34 is unusable on this line: SCES519O's 10 ns/V
+  input edge limit against U9's release of about 150 µs (our reading of TLP291 p.7); its budget
+  figures are dropped. The SN74LVC1G14 (SCES218AA) gives no guaranteed gain at 3.3 V (VT+ max
+  1.87 V at 3 V, 2.74 V at 4.5 V, the 1G17's shape) and inverts. The candidate to evaluate is
+  the SN74AUP1G17 (SCES579J): non-inverting Schmitt, the same DBV pinout, VT+ 1.88–2.29 V at
+  VCC 3 V, VCC max 3.6 V. What SCES579J says is filled in (II ≤ 0.5 µA; ±4 mA at 3 V); its VT+
+  at 3.3 V (no row), its input-edge requirement and its drive into `WITNESS`'s loads are open.
+  The decision point stays: on wl-juicer's per-board figures, before or at bring-up.
+- **Why:** the re-review found that fix round 1's own finding (the 10 ns/V limit) disqualifies
+  the LVC1G34, yet the documents still presented it as the named fallback with a budget.
+- **Cost if wrong:** none now (no part is fitted or ordered on this ruling).
 - **Superseded by:** —
 
 ---

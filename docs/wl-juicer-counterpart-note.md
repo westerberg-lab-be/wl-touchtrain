@@ -64,7 +64,7 @@ Designators are yours at a7c1132, from your designator map; §6 maps them to r1'
 | 13 | **R34 is now 0.1 % (our ruling R71): YAGEO RT0603BRB0710KL, 9.99–10.01 kΩ.** The budget at its +0.1 % end is **51.00 µA in all, 44.00 µA yours**. Your §2.3 describes R34 as "10 kΩ ±1 % (at most 10.1 kΩ)"; at most 10.01 kΩ now, and the 10.2 kΩ ceiling is still met | §3 |
 | 14 | **Your 43 µA is a hard ceiling**, with about 0.95 µA (about 9.5 mV) left; why it is that tight, and that the hot case rests on your measurement alone | §3 |
 | 15 | **An ask: send each board's raw readings**, not only pass or fail | §3 |
-| 16 | Our fallback receiver is named: TI SN74LVC1G34, same footprint, BOM-only, with its cost | §3 |
+| 16 | Our fallback receiver: **none is verified yet** (our ruling R72). The SN74LVC1G34 is unusable on this line (a 10 ns/V input edge limit against U9's ~150 µs release), the SN74LVC1G14 gains nothing, and the SN74AUP1G17 is the candidate, with open items | §3 |
 
 One part changes on our carrier: R34 goes from 1 % to 0.1 % (row 13). Nothing changes on
 yours.
@@ -301,14 +301,24 @@ Acks with no witnesses. Each carrier is measured at commissioning with your box 
 ≤ 0.89 V and released HIGH ≥ 2.74 V at our pin. **If boards leak more than expected, our
 fallback is a receiver with a lower guaranteed V_IH**, decided on your per-board figures,
 before or at bring-up. Your §14 (lines 3406–3408) names it as our action: "`wl-touchtrain`'s
-is its own stated fallback, a receiver with a lower guaranteed V_IH". Since our ruling R71 it
-is named: **TI SN74LVC1G34**, the same SOT-23-5 pinout as the LVC1G17 (SCES519O §4), so it is
-a BOM change with no board change. Its V_IH is 2.0 V, guaranteed at VCC 3–3.6 V (SCES519O
-§5.3), which would give you about 121.9 µA at 10.01 kΩ instead of 44.00 µA. Its cost is
-hysteresis: it has none, its datasheet limits the input edge to 10 ns/V at 3.3 V, and U9's
-release edge through 10 kΩ is thousands of times slower, so it could count one release as
-several edges at the MCU and the recorder (`hardware/part-selection.md` §15.4). We would fit it
-only if your figures need it. Nothing changes on your side.
+is its own stated fallback, a receiver with a lower guaranteed V_IH". **No verified fallback
+receiver exists yet** (our ruling R72). Three parts with the same SOT-23-5 pinout were read:
+- **TI SN74LVC1G34 is unusable on this line.** Its V_IH is 2.0 V, guaranteed at VCC 3–3.6 V,
+  but it has no hysteresis, and SCES519O §5.3 limits the input edge to 10 ns/V at 3.3 V. Your
+  U9's release through 10 kΩ takes about 150 µs (TLP291 p.7, our reading of the figure).
+  Outside that limit the input can oscillate, and one release could reach the MCU and the
+  recorder as several edges.
+- **TI SN74LVC1G14 gives nothing.** SCES218AA §5.5 bounds VT+ at 1.87 V (VCC 3 V) and 2.74 V
+  (4.5 V): the same shape as our LVC1G17, so 2.74 V is still the only bound at our rail. It
+  also inverts.
+- **TI SN74AUP1G17 is the candidate to evaluate.** It is a non-inverting Schmitt buffer with
+  the same pinout. SCES579J gives VT+ 1.88–2.29 V at VCC 3 V, VCC ≤ 3.6 V and II ≤ 0.5 µA.
+  Three things are open: it has **no 3.3 V row**, so its VT+ at our rail is not bounded; its
+  input-edge requirement, if any, is unresolved; and its ±4 mA drive into what our `WITNESS`
+  feeds has not been analysed (`hardware/part-selection.md` §15.4).
+
+The decision point is unchanged: on your per-board figures, before or at bring-up. Nothing
+changes on your side.
 
 ## 4. Your TVSs
 
@@ -345,7 +355,7 @@ is in every released-HIGH case. Our witness input also has its BAT54S, and our d
 | The LOW at 25 °C and 66 °C, 10 kΩ and 9.99 kΩ at × 0.25, 10 kΩ and 4.7 kΩ at × 0.5 | `::test_witness_reads_low_when_sunk`, `::test_witness_4k7_leaves_saturation_at_the_design_ageing`, `::test_witness_low_numbers_for_the_record` |
 | Unplugged reads Fault; released reads HIGH at 25 °C and 66 °C, at 10 kΩ and 10.01 kΩ | `::test_witness_reads_fault_when_unplugged`, `::test_witness_reads_high_when_the_juicer_releases_it`, `::test_witness_reads_high_when_released_at_66c`, `::test_witness_released_66c_headroom_for_the_record` |
 | The released-HIGH budget at R34's +0.1 % end (51.00 / 44.00 µA), your 43 µA inside it with about 0.95 µA left, 43 µA at 10.01 kΩ reading HIGH in SPICE and 44 µA not | `::test_released_high_budget_is_taken_at_the_pullups_tolerance_end` |
-| The fallback receiver: the LVC1G34's pinout, V_IH and budget | `::test_lvc1g34_is_the_bom_only_fallback_receiver` |
+| No fallback receiver is verified yet: the LVC1G34's edge limit, the LVC1G14's bound, the AUP1G17's pinout and its missing 3.3 V row | `::test_no_fallback_receiver_is_verified_yet` |
 
 ## 6. Your designators, efd5a27 → a7c1132
 

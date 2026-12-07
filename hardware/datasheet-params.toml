@@ -279,7 +279,7 @@ bypass_uf = 0.1                  # s8.3: "For devices with a single supply, a 0.
 feeds = ["Task 10 reward, witness_in.cir", "Task 11 sensors (lick)"]
 
 [sn74lvc1g34]
-part = "SN74LVC1G34DBVR, single buffer, no hysteresis: the witness receiver's BOM-only fallback (R71, s6, s15.4); not fitted"
+part = "SN74LVC1G34DBVR, single buffer, no hysteresis: evaluated for the witness (R71) and ruled out (R72: its 10 ns/V edge limit); not fitted"
 document = "TI SCES519O"
 revised = "2025-10"
 retrieved = "2026-12-07"
@@ -292,6 +292,39 @@ vil_max_v_3v_3v6 = 0.8           # s5.3
 ii_max_ua_85c = 1.0              # s5.5, VI = 5.5 V or GND, -40 to 85 C
 ii_max_ua_125c = 2.0             # s5.5, -40 to 125 C
 dt_dv_max_ns_per_v_3v3 = 10.0    # s5.3, input transition rise or fall rate, VCC = 3.3 V +- 0.3 V
+
+[sn74aup1g17]
+part = "SN74AUP1G17DBVR, Schmitt buffer: the witness fallback CANDIDATE (R72), not verified, not fitted"
+document = "TI SCES579J"
+revised = "2017-09"
+retrieved = "2026-12-07"
+url = "https://www.ti.com/lit/ds/symlink/sn74aup1g17.pdf"
+sha256 = "b59bfa5c4d9d6b4cd91efd46edec046b94670ebe894f3a46ce8089801ac3f36a"
+lifecycle = "Active (DigiKey, Texas Instruments, 93 795 in stock, 2026-12-07)"
+pins_dbv = { NC = 1, A = 2, GND = 3, Y = 4, VCC = 5 }   # s5 Pin Functions: the same as [sn74lvc1g17]
+vcc_max_v = 3.6                  # s6.3 (absolute maximum 4.6 V, s6.1)
+vi_max_v = 3.6                   # s6.3 recommended; s6.1 absolute maximum 4.6 V
+vt_pos_min_v_3v = 1.88           # s6.5, VCC 3 V, -40 to 85 C; NO row above 3 V
+vt_pos_max_v_3v = 2.29
+vt_neg_min_v_3v = 0.88           # s6.5, VCC 3 V
+vt_neg_max_v_3v = 1.24
+hyst_min_v_3v = 0.79             # s6.5, VCC 3 V
+ii_max_ua_85c = 0.5              # s6.5, VI = GND to 3.6 V, -40 to 85 C (0.1 uA at 25 C)
+ioh_max_ma_3v = 4.0              # s6.3, VCC 3 V
+voh_min_v_3v_4ma = 2.55          # s6.5, VCC 3 V, IOH -4 mA, -40 to 85 C
+vol_max_v_3v_4ma = 0.45          # s6.5, VCC 3 V, IOL 4 mA, -40 to 85 C
+ta_max_c = 85                    # s6.3
+
+[sn74lvc1g14]
+part = "SN74LVC1G14, Schmitt INVERTER: considered for the witness (R72) and ruled out"
+document = "TI SCES218AA"
+revised = "2025-10"
+retrieved = "2026-12-07"
+url = "https://www.ti.com/lit/ds/symlink/sn74lvc1g14.pdf"
+sha256 = "744dfc4231654ba6c29f3e9a1d581f967067208c818f7987049d4601232e4a22"
+vt_pos_max_v_3v = 1.87           # s5.5, VCC 3 V, -40 to 85 C and to 125 C
+vt_pos_max_v_4v5 = 2.74          # s5.5, VCC 4.5 V: the same bound as the 1G17 at our rail
+inverting = true                 # s1: "performs the Boolean function Y = A" (A-bar)
 
 # ---------------------------------------------------------------------------
 # Discretes

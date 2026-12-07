@@ -496,11 +496,12 @@ maximum). A 3.3 V pull-up clears 2.74 V. A low from a saturated opto transistor 
 The output goes to an MCU or Pi pin at 3.3 V, so no 5 V reaches either (§2's rule). The input
 takes the 5 V dose line directly.
 
-**Witness fallback (ruling R71).** For the witness only, TI's SN74LVC1G34DBVR (SCES519O) is the
-named BOM-only fallback: the same DBV pinout, so no board change, and VIH 2.0 V guaranteed at
-VCC 3–3.6 V instead of the 4.5 V row's 2.74 V. It has no hysteresis and a 10 ns/V input edge
-limit, which U9's slow release breaks. The comparison, its budget and when it would be fitted
-are in §15.4.
+**Witness fallback (rulings R71, R72): none verified yet.** The SN74LVC1G34 (SCES519O) has a
+guaranteed VIH of 2.0 V at VCC 3–3.6 V, but it is unusable here: it has no hysteresis, and its
+10 ns/V input edge limit is far faster than U9's release. The SN74LVC1G14 has the same 2.74 V
+bound as this part at our rail, and it inverts. The candidate to evaluate is the SN74AUP1G17
+(SCES579J), a non-inverting Schmitt part with the same DBV pinout. Its VT+ is 1.88–2.29 V at
+VCC 3 V, but its datasheet has no row at 3.3 V. §15.4 has the details and the open items.
 
 ---
 
@@ -1115,34 +1116,50 @@ that ruling R12 lets wl-xcon hold (`docs/wl-xcon-interface-note.md` §4; the sam
 `DOSE_QUEUE` in `wl_touchtrain/bridge/policy.py`), dosing stops, and the recorder log shows
 `Ack`s without witnesses. Each board is checked at commissioning (`firmware/README.md`, bench
 row 11: LOW ≤ 0.89 V and released HIGH ≥ 2.74 V at our pin). If one fails, the fallback is a
-receiver with a lower guaranteed VIH, decided on wl-juicer's per-board figures, before or at
-bring-up; wl-juicer's spec §14 names it as our action, fed by its per-board hot-soak leakage
+receiver with a lower guaranteed VIH (none verified yet; below), decided on wl-juicer's
+per-board figures, before or at bring-up; wl-juicer's spec §14 names it as our action, fed by its per-board hot-soak leakage
 figures (§12).
 
-**The fallback receiver (ruling R71): TI SN74LVC1G34DBVR, BOM-only.** TI SCES519O (revised
-October 2025; `[sn74lvc1g34]`), read against SCES351Y:
+**No verified fallback receiver exists yet (ruling R72, replacing R71's choice).** Three TI
+single gates in the LVC1G17's SOT-23-5 (DBV) pinout were read:
 
-| Check | SN74LVC1G34 | SN74LVC1G17 (fitted) | Source |
+| Part | Input | Threshold at our 3.25–3.35 V rail | Verdict |
 |---|---|---|---|
-| DBV (SOT-23-5) pins | 1 NC, 2 A, 3 GND, 4 Y, 5 VCC | the same | SCES519O §4 Table 4-1; SCES351Y §4 |
-| Input threshold at our rail | **VIH ≥ 2.0 V guaranteed at VCC 3–3.6 V** | VT+ ≤ 2.74 V, from the 4.5 V row | SCES519O §5.3; SCES351Y §5.5 |
-| II | ±1 µA (−40 to 85 °C), ±2 µA (to 125 °C) | ±5 µA | §5.5 of each |
-| Δt/Δv at VCC 3.3 V ± 0.3 V | **≤ 10 ns/V** | none (Schmitt input) | SCES519O §5.3 |
-| DigiKey (2026-12-07) | Active, 55 003 (Texas Instruments) | Active | |
+| SN74LVC1G34 (SCES519O, `[sn74lvc1g34]`) | buffer, **no hysteresis** | VIH ≥ 2.0 V, guaranteed at VCC 3–3.6 V (§5.3) | **Unusable on this line.** §5.3 limits the input transition rate to **10 ns/V** at VCC 3.3 V ± 0.3 V. U9's release through 10 kΩ is far slower: TLP291 p.7's Switching time–RL reference curve puts toff near 150 µs at RL 10 kΩ (IF 16 mA, VCC 5 V, 25 °C; our reading of the figure), tens of µs per volt. Outside that condition an input can oscillate as it crosses the threshold, and every extra edge reaches the MCU and the recorder. No budget is claimed for it |
+| SN74LVC1G14 (SCES218AA, `[sn74lvc1g14]`) | Schmitt, **inverting** | VT+ ≤ 1.87 V at VCC 3 V, ≤ 2.74 V at 4.5 V (§5.5): no 3.3 V row | **No gain.** The same shape as the 1G17: the only bound that covers our rail is still 2.74 V. It would also invert `WITNESS` |
+| **SN74AUP1G17** (SCES579J, September 2017, `[sn74aup1g17]`) | Schmitt, non-inverting | VT+ 1.88–2.29 V at VCC 3 V (§6.5); **no row above 3 V** | **The candidate to evaluate.** Not verified; see below |
 
-The pinouts match, so the 1G34 drops onto the witness buffer's footprint with no board
-change: a BOM line and a symbol swap. Its budget at 10.01 kΩ is (3.2505 − 2.0) V / 10.01 kΩ
-= **124.9 µA in all, 121.9 µA for wl-juicer** once our own 3 µA (II 1 µA, BAT54S 2 µA) is out,
-almost three times the 1G17's 44.00 µA
-(`tests/test_spice_reward.py::test_lvc1g34_is_the_bom_only_fallback_receiver`). **The
-trade-off is hysteresis.** The 1G34 has none, and SCES519O's recommended input transition
-rate is 10 ns/V at most. U9's release edge through 10 kΩ is far slower: TLP291 p.7's
-Switching time–RL reference curve puts toff near 150 µs at RL 10 kΩ (IF 16 mA, VCC 5 V,
-25 °C; our reading of the figure), tens of µs per volt, thousands of times over the limit. Out of that condition an input can
-oscillate while it crosses the threshold, and every extra edge reaches both the MCU and the
-recorder, which would count one witness as several. Fit it only if a board's measured
-leakage does not fit the 1G17's budget, and then re-measure bench row 11 with a scope on
-`WITNESS` for clean single edges.
+What SCES579J says about the SN74AUP1G17:
+- **Pins:** DBV 1 NC, 2 A, 3 GND, 4 Y, 5 VCC (§5 Pin Functions): the same as the LVC1G17, so it
+  would fit U6's footprint.
+- **Thresholds, −40 to 85 °C, VCC 3 V (§6.5):** VT+ 1.88–2.29 V, VT− 0.88–1.24 V, hysteresis
+  0.79–1.31 V. VT− min is 0.88 V, so the LOW requirement with the 0.15 V guard becomes 0.73 V.
+  Our LOW, 0.425 V at 66 °C (§7), meets it.
+- **Supply and input (§6.3, §6.1):** VCC 0.8–3.6 V, and VI ≤ 3.6 V recommended (4.6 V absolute).
+  The node is pulled to +3V3, which is at most 3.3495 V. The input does not take 5 V, unlike the
+  LVC1G17, which matters only for the witness, not for `RWD_CMD`. The operating range is
+  −40 to 85 °C.
+- **II (§6.5):** ≤ 0.5 µA (−40 to 85 °C; 0.1 µA at 25 °C), against the LVC1G17's 5 µA. Our own
+  leakage would fall from 7 µA to 2.5 µA.
+- **Drive (§6.3, §6.5):** IOH/IOL ±4 mA at VCC 3 V; VOH ≥ 2.55 V at −4 mA, VOL ≤ 0.45 V at
+  4 mA. Lower than the LVC1G17's.
+- **DigiKey (2026-12-07):** Texas Instruments, Active, 93 795 in stock.
+
+**Open, with SCES579J giving no answer:**
+1. **VT+ at 3.3 V is unbounded by the datasheet.** The 3 V row is the highest, and VCC max is
+   3.6 V, so no row brackets our rail from above. Whether its VT+ at 3.35 V sits below the
+   LVC1G17's 2.74 V is not guaranteed. No budget is claimed for it.
+2. **Its input-edge requirement, if any.** §6.3 has no Δt/Δv row, and §8.1 says the
+   Schmitt-trigger inputs allow "slow input transition". But §8.3.2's generic text says inputs
+   "need to have fast edge rates, as defined by Δt/Δv in Recommended Operating Conditions", a
+   row that table does not contain. That is unresolved until TI or a bench answers it.
+3. **Its drive into what `WITNESS` feeds.** In our netlist `WITNESS` runs from U6 pin 4
+   directly to J1 pin 16 (the recorder's GPIO23) and U1 GP19, with no series resistor; the
+   33 Ω parts are on the code bus (ruling R30). The DC load is two CMOS inputs. The edge into
+   that trace with a ±4 mA part has not been analysed.
+
+The decision point is unchanged: on wl-juicer's per-board figures, before or at bring-up
+(`tests/test_spice_reward.py::test_no_fallback_receiver_is_verified_yet`).
 
 
 ---
