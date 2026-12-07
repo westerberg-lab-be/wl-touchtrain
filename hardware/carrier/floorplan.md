@@ -64,6 +64,20 @@ takes the Pi's header.
   an adapter fed by the PCIe flex, never a header HAT (its breakout spec §4.1). An M.2 HAT+
   cannot go on top here anyway, because the carrier is there.
 
+  **The storage is provisional: user decision before order (ruling R60).** wl-sync's rules
+  for its recorder are: no SD card in the boot or log path, boot from NVMe, and no
+  header-mounted storage HAT (wl-sync
+  `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md` §4.1, lines 211–247 at
+  `72da929`). The same section calls a flex ribbon carrying the boot device "a mechanical
+  failure mode worth designing out", and wl-sync designs it out with the CM5 IO Board's own
+  M.2 socket. It does not consider a Pi 5 that rides a moving cart, as this one does (design
+  spec §5.2, D19). The two options are:
+  - the PIM699 base below, its flex retained, and the base fixed rigidly to the Pi; or
+  - a USB-attached SSD, secured. This keeps SD out of the boot and log path, but it is not the
+    PCIe adapter that wl-sync's §4.1 names.
+
+  The table and the total assume the PIM699.
+
   | Layer | Height | Source |
   |---|---|---|
   | Pimoroni NVMe Base PIM699, SSD on its top face | PCB 1.6 mm, M.2 connector 3.2 mm | PIM699 drawing |

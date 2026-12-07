@@ -20,17 +20,17 @@ cleared, assume each one is still open, check it here, and write what you found 
 |---|---|---|---|
 | **B1** | U11, TLP291 (part number `TLP291(GB-TP,SE`). Toshiba's current datasheet "could not be obtained", so its p.4 was not read. That page would confirm that rank GB still exists, that its saturated CTR is ≥ 30 % at IF 1 mA, and that VCE(sat) ≤ 0.3 V. The 2019 Farnell copy agrees with the design | `procurement-check.md:32` | Read the marking on U11, and the reel label if there is one. The camera input test (bench-day step 16) is the functional check |
 | **B4** | J1, ESQ-120-23-G-D: "The Pi header's plastic height (about 2.5 mm) is ASSUMED, not read from a drawing". It sets the 16.1 mm stack | `procurement-check.md:35`; `floorplan.md:52` | Step 2: measure the board-to-board gap with the carrier fully seated on the Pi and the 16 mm standoffs in, and check that every J1 contact mates |
-| **B5** | U1, the PGA2350 on its four HTSW headers: "the drawing gives **no heights** for the underside parts, which must clear the 2.54 mm insulator" (ASSUMED ≤ 1 mm) | `procurement-check.md:36`; `floorplan.md:92` | Step 1: look under the module, between it and the carrier, for any part touching the insulators or the carrier |
-| **B6** | The stackup: "The layer thicknesses in the board file are ASSUMED (PCBWay's usual 1.6 mm four-layer build)" | `procurement-check.md:37`; `floorplan.md:298` | Compare PCBWay's build sheet with the board file. Nothing is impedance-controlled, so a difference is a record, not a fault |
-| **Storage** | The recorder's storage (ruling R60, **provisional: a user decision**): a PIM699 NVMe base fixed rigidly under the Pi with its flex retained, booting from NVMe with no SD card in the boot or log path; or a USB-attached SSD, secured | ruling R60; R55; `procurement-check.md:106-107` | Record which was fitted. The SSD's "compatibility with the Pi 5 was not checked against a list: confirm at bring-up" (`procurement-check.md:107`): check that the Pi boots from it |
-| **Pi PCB** | The Pi 5's PCB thickness, 1.4 mm, was "measured" off the drawing; the drawing "prints no PCB thickness" | `floorplan.md:71` | Measure it with calipers. It enters the stack total in `floorplan.md` §2 |
+| **B5** | U1, the PGA2350 on its four HTSW headers: "the drawing gives **no heights** for the underside parts, which must clear the 2.54 mm insulator" (ASSUMED ≤ 1 mm) | `procurement-check.md:36`; `floorplan.md:106` | Step 1: look under the module, between it and the carrier, for any part touching the insulators or the carrier |
+| **B6** | The stackup: "The layer thicknesses in the board file are ASSUMED (PCBWay's usual 1.6 mm four-layer build)" | `procurement-check.md:37`; `floorplan.md:312` | Compare PCBWay's build sheet with the board file. Nothing is impedance-controlled, so a difference is a record, not a fault |
+| **Storage (B7)** | The recorder's storage (ruling R60, **provisional: user decision before order**): a PIM699 NVMe base fixed rigidly under the Pi with its flex retained, or a USB-attached SSD, secured. Either way, no SD card in the boot or log path and the Pi boots from the SSD (wl-sync breakout spec §4.1, `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md:211-247` at `72da929`). That section calls a flex carrying the boot device "a mechanical failure mode worth designing out", and does not consider a Pi 5 on a moving cart | ruling R60; R55; `procurement-check.md` B7, `:107-108`; `floorplan.md` §2 | Record which was fitted. The SSD's "compatibility with the Pi 5 was not checked against a list: confirm at bring-up" (`procurement-check.md:108`): check that the Pi boots from it |
+| **Pi PCB** | The Pi 5's PCB thickness, 1.4 mm, was "measured" off the drawing; the drawing "prints no PCB thickness" | `floorplan.md:85` | Measure it with calipers. It enters the stack total in `floorplan.md` §2 |
 
 Two more checks belong here because the order relied on them:
 
 - **J1 is fitted on the bottom side**, as a through-hole part opposite every other part, and
-  may have been hand-soldered after reflow (`procurement-check.md:50`).
+  may have been hand-soldered after reflow (`procurement-check.md:51`).
 - **U1 was consigned pre-pinned**, and PCBWay was told to insert its pins from the top and
-  hand- or selective-solder them on the bottom, with no reflow (`procurement-check.md:48`).
+  hand- or selective-solder them on the bottom, with no reflow (`procurement-check.md:49`).
 
 ## 1. Visual inspection, unpowered
 
