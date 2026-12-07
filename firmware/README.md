@@ -56,7 +56,7 @@ Output: `firmware/target/build/touchtrain_bridge.uf2`. The Release build (the de
 ```
 
 A Debug build (`-DCMAKE_BUILD_TYPE=Debug`, into `firmware/target/build-debug`) also keeps the
-longest tick in `tt_tick_max_us` (bench day, below).
+longest tick in `tt_tick_max_us` (`docs/bench-day.md` step 7).
 
 Flash: hold BOOTSEL on the PGA2350 while it powers up and copy the UF2 to the drive that
 appears, or `picotool load -x firmware/target/build/touchtrain_bridge.uf2`.
@@ -226,109 +226,30 @@ Sources, opened on 2026-12-06:
 
 ## Bench day (plan Task 14)
 
-These paths run only on hardware and are not tested here. Each needs a row in
-`docs/bench-day.md`.
+These paths run only on hardware and are not tested here. **The procedure is
+[`docs/bench-day.md`](../docs/bench-day.md).** The fifteen bench rows this section held until
+`1349bd3` were moved there, each with its rationale and its pass line word for word, and
+merged in order with the plan's Task 14 rows. Other documents still cite them as "bench row
+N", so this is where each one went:
 
-1. **Tick duration.** Debug build; run 10 min with a session open, the scale streaming and the
-   code flood test; read `tt_tick_max_us`. Pass: well under 100 µs. It is not measured yet.
-2. **Reset safety.** Scope `DOSE_MCU`, `DOSE_OE` and the dose BNC through power-on, the RUN
-   button and a watchdog reset (a Debug build that stops feeding it): no edge on the BNC. Part of
-   the plan's boot-safety row (100 cycles each).
-3. **Watchdog.** A hung main loop and a stopped tick each reset the MCU within 50 ms (needs a
-   fault-injection build; none is committed).
-4. **USB.** `lsusb` shows `1209:0001` and the product string; the serial is the chip ID; the
-   udev rule makes `/dev/wl-touchtrain-bridge`. Then the host round-trip script for the note's
-   20 ms answer deadline.
-   - **D+ with the host off (R34).** Power the carrier with the host PC off, or its USB cable
-     unplugged at the host end. Pass: D+ measures at or near 0 V, not pulled up to 3.3 V, and
-     `VBUS_SENSE` reads LOW.
-   - Then power the host. Pass: `VBUS_SENSE` is 2.6–3.1 V, D+ rises at least 10 ms later, and
-     the device enumerates.
-   - Then power the host off. Pass: D+ is released within ~10 ms, and
-     `tt_usb_vbus_changes` has counted both changes.
-5. **Codes.** The plan's code row (wl-xsync capture, flood test); `tt_code_refusals` stays 0.
-6. **Dose.** Scope a `Dose(3)`: three 10 ms pulses ≥ 50 ms apart on `DOSE_MCU`, `DOSE_OE` up
-   around them, and `DOSE_OE` falling with the pulse after a close mid-pulse (R24).
-7. **Scale ADCs.**
-   - `tt_adc_clock_readback` reads `0x031E` after an open.
-   - `tt_adc_crc_errors` stays 0 over 10 min at the ADS131M02's 9.375 MHz SCLK (ruling R31:
-     ≥ 30 % margin on every term of §6.6/6.7, assuming a MISO path ≤ 10 ns; the arithmetic is
-     at `M02_SPI_HZ` in `target/adc.c`). If it counts, the path assumption is wrong: measure it.
-   - The GPIO interrupt fires on `ADC_DRDY` while the pin's function is PWM (the edge counter).
-     If no `Scale` arrives, this is the first thing to check.
-   - `ADC_DRDY` edge count = `Scale` count over 10 min (the plan's row); `tt_adc_double_reads`
-     and `tt_drdy_multi` stay 0.
-   - Scope `ADC_DRDY` and `ADC_SYNC_RST_N` through MCU reset, boot, open and close, and
-     close-then-open on consecutive ticks (R32).
-     - Pass: no falling edge between an open and the run's first conversion.
-     - Pass: at most two falling edges after a close, all within 1 ms of `ADC_SYNC_RST_N`
-       falling.
-     - Pass: `tt_adc_drdy_low_at_start` stays 0. This checks that DRDY is high, and stays
-       high, from the release through standby until the wake-up. The datasheet does not say.
-     - Pass: `tt_adc_uncounted` ≤ 2 per close.
-   - ch1 starts about 50 ms after the open (the ADS1220's first conversion, Table 8-4).
-   - The load cell is wired to the ADS1220's AIN1 (+) and AIN2 (−), as `LC_REG0` assumes (the
-     scales sheet, plan Task 11, draws it so: `tests/test_sheet_scales.py`). Check the sign
-     with a weight on the cell.
-   - **The ch1 divider ratio, per board.** Apply a known voltage (about 4 V) at the mass BNC and
-     read ch1. The ratio is about 4.98 (`design.ch1_divider_ratio_nominal`; it depends on the
-     ADS131M02's input impedance, which is not guaranteed). Record the measured ratio for the
-     board; the host divides by it.
-8. **Inputs.** `WITNESS` reads HIGH when wl-juicer's witness line is HIGH (polarity through the
-   buffer); `BARCODE` edges keep `recorder_ok` true.
-9. **Light.** Each pattern's timing by eye or scope; dark when the MCU is held in reset.
-10. **+5V at the dose buffer, under load (ruling R37).** Scope `+5V` at the SN74AHCT1G126's VCC
-    pin while a `Dose(3)` drives wl-juicer's input, with the Pi 5 under its usual load. Pass:
-    ≥ 4.5 V throughout, including the pulse edges. The bounded dose current (0.613 mA against
-    wl-juicer's 0.5 mA) uses the buffer's VOH 3.8 V row, which holds only at VCC ≥ 4.5 V, and no
-    Raspberry Pi document found states a minimum for the Pi 5's +5V
-    (`design.dose_vcc_min_v`; `hardware/part-selection.md` §5).
-11. **Witness levels at our pin, per board, at commissioning (ruling R39).** With wl-juicer
-    connected and powered, measure `WITNESS_IN` (the SN74LVC1G17's input, after our 100 Ω) in
-    both states: wl-juicer sinking (armed, idle) and released (during a dose). Pass: the LOW is
-    ≤ VT− min **0.89 V** (`sn74lvc1g17.vt_neg_min_v_3v`) and the released HIGH is ≥ VT+ max
-    **2.74 V** (`sn74lvc1g17.vt_pos_max_v_4v5`). The design predicts 0.365–0.425 V and 2.99 V at
-    66 °C (`hardware/part-selection.md` §7, §15.4). If the HIGH fails, the fallback is a receiver
-    with a lower guaranteed VIH, decided at plan Task 13. No circuit change before then.
-12. **Photodiode threshold, per rig, at commissioning (plan Task 11).** With the front module
-    on the screen's patch, measure `PD_TIA` (the OPA376 output) with the patch dark and full
-    white. Set the trimmer so `PD_VTH` = ((V_dark + V_white)/2 + 0.075 V) / (1 + 10/220): the
-    150 mV hysteresis band is then centred between the two levels. Pass: `PD_COMP` gives one
-    edge each way on a full-screen dark/white toggle (scope, 100 toggles), and V_white −
-    V_dark ≥ 0.35 V. The full-white photocurrent is ASSUMED to be 2–50 µA
-    (`design.pd_iph_white_min_ua`, `pd_iph_white_max_ua`; `hardware/part-selection.md` §16):
-    record the measured `PD_TIA` levels so the assumption can be replaced. If `PD_TIA` sits at
-    the rail when white, the TIA is saturated: the design accepts that (`tests/test_spice_pd.py`).
-    - **Lick immunity (rulings R40, R44).** With both front-module cables connected (the M12
-      for the lick module, the shielded XLR for the photodiode), break and restore the lick
-      beam 100 times with the patch dark and 100 times with it white. Pass: 0 `PD_COMP` edges
-      in either set, recorded on the recorder (`pd1_comp`). The design assumes 1 pF of
-      residual coupling and predicts a move of at most 0.15 V at `PD_TIA` per lick edge
-      (`hardware/part-selection.md` §16.4); scope `PD_TIA` during a few toggles and record
-      the peak.
-    - **Latency (ruling R44).** Scope `PD_COMP` against a full-screen toggle: the delay is
-      about 4.3–5.7 µs on both edges at the 2.3 m run (Rf·Cf = 4.4 µs plus the 1 kΩ × `PD_K`
-      pole of ruling R49, 0.42 µs; about 11.6 µs on the 25 m limit), and the
-      two should match within 0.5 µs. Record both per rig. If the white saturates the TIA
-      (`PD_TIA` at the rail), the fall comes about 12 µs after the rise's delay: expected, and
-      constant for that rig. If the fall is much later still, the threshold is set for a
-      dimmer screen than the one fitted: recommission.
-    - **Cable.** The photodiode run (Belden 8761, panel pigtail included) is at most 25 m
-      (`design.pd_cable_len_max_m`); the shield's drain is bonded at the carrier only.
-13. **Front-module +5V current (ruling R41).** With the lick module connected through the M12,
-    measure the current in `FM_5V` (across the MF-MSMF014, or in series at the header) with the
-    beam made and with it broken. Pass: ≤ 60 mA in both states. The design takes 40 mA
-    (`design.fm_5v_load_ma`: the emitter's 20 mA, `adafruit_breakbeam.emitter_ma_5v`, plus the
-    receiver ASSUMED at 20 mA, `receiver_ma_5v_assumed`), and the fuse holds 0.12 A at 40 °C,
-    so 60 mA keeps the 2× hold margin. Record the receiver's share so the assumption can be
-    replaced.
-14. **Lick and camera polarity.** Break the lick beam: record whether `LICK` goes LOW or HIGH
-    (Adafruit gives no polarity; `hardware/part-selection.md` §9.1). Drive the camera input
-    from the camera's output: `CAM_FRAME` goes LOW while the output is active (§9.2).
-15. **No I²C on the code bus at boot (ruling R47).** With the recorder Pi configured as in
-    "Recorder Pi configuration", send `Code(0x0003)`: the PIO keeps the last word on the
-    pins, so CODE0 and CODE1 are driven HIGH. Put a logic analyser on header pins 27 (GPIO0,
-    ID_SD) and 28 (GPIO1, ID_SC) and run `sudo reboot` on the Pi (a warm reboot: the
-    carrier and the MCU stay powered and keep the word). Pass: no I²C activity on either pin
-    from the reboot until the OS is up; both stay HIGH throughout. Record the bootloader
-    date (`rpi-eeprom-update`).
+| Row | What | Step in `docs/bench-day.md` |
+|---|---|---|
+| 1 | Tick duration (Debug build, `tt_tick_max_us`) | 7 |
+| 2 | Reset safety (scope through power-on, RUN, watchdog reset) | 10, and 15 with wl-juicer |
+| 3 | Watchdog (needs a fault-injection build) | 11 |
+| 4 | USB, the 20 ms answer round trip, and D+ with VBUS (R34) | 5 |
+| 5 | Codes, `tt_code_refusals` | 6, 7 |
+| 6 | Dose: the pulses, and a close mid-pulse (R24) | 13 |
+| 7 | Scale ADCs (R31, R32), and the ch1 divider ratio per board | 8 |
+| 8 | Inputs: `WITNESS` polarity, `BARCODE` and `recorder_ok` | 12, 9 |
+| 9 | Light | 9 |
+| 10 | +5V at the dose buffer, under load (R37) | 13 |
+| 11 | Witness levels at our pin, per board (R39) | 12 |
+| 12 | Photodiode threshold, lick immunity, latency (R40, R44, R49) | 17 |
+| 13 | Front-module +5V current (R41) | 16 |
+| 14 | Lick and camera polarity | 16 |
+| 15 | No I²C on the code bus at boot (R47) | 18 |
+
+The bench client is `python -m wl_touchtrain.bench` (`wl_touchtrain/bench.py`). It must
+never run while wl-xcon does (interface note §1); it refuses to start if another process holds
+the port's lock (`hardware/carrier/bringup.md`, "The device lock").

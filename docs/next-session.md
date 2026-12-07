@@ -1,0 +1,102 @@
+# Next session: the carrier's bring-up and bench-day results
+
+Plan Task 14 Step 3 is run by a person at the bench. Its results go here, one row per check,
+in the order of [`hardware/carrier/bringup.md`](../hardware/carrier/bringup.md) and
+[`docs/bench-day.md`](bench-day.md). The pass lines are in those files. Do not copy them here,
+and do not change them there to fit a result.
+
+**Nothing below has been run.** Every result cell is empty. *(Skeleton written 2026-12-07, plan
+Task 14.)*
+
+How to fill a row:
+- **Result:** `PASS`, `FAIL`, or `not run: <why>`.
+- **Measured:** the numbers the step asks you to record, with units.
+- **Date, who:** the date, and who ran it.
+- **Notes:** anything else, including "recorder" or "scope" where the step asks which, and the
+  commit of the firmware that ran.
+
+**The board:** serial (USB `iSerial`): ______ · firmware commit: ______ · PCBWay order: ______
+
+## Bring-up (`hardware/carrier/bringup.md`)
+
+| Step | Check | Result | Measured | Date, who | Notes |
+|---|---|---|---|---|---|
+| 0 | B1: U11 marking, TLP291 rank GB | | | | |
+| 0 | B4: board-to-board gap, every J1 contact mates | | | | |
+| 0 | B5: nothing under the PGA2350 touches the insulators or the carrier | | | | |
+| 0 | B6: PCBWay's build sheet against the board file's stackup | | | | |
+| 0 | Storage (R60): what was fitted; the Pi boots from it | | | | |
+| 0 | The Pi 5's PCB thickness | | | | |
+| 1 | Visual inspection | | | | |
+| 2.1 | The six PGA2350 GND pads (A1, B2, A10, B9, J1, J10) to GND | | | | |
+| 2.2 | The rails are not shorted | | | | |
+| 2.3 | `VBUS_HOST` is not `+5V` | | | | |
+| 2.4 | J1 pin 1 meets the Pi's pin 1 | | | | |
+| 2.5 | The stack gap (B4) | | | | |
+| 3 | First power from a bench supply: the current | | | | |
+| 3 | The dose BNC, `DOSE_OE` and `DOSE_MCU` LOW with no firmware | | | | |
+| 3 | 12 V on J4: `+12V` at C1, the light dark | | | | |
+| 4 | The rails: `+5V`, `+3V3`, the module's 3.3 V, `+12V` | | | | |
+| 6 | Flashed (BOOTSEL or SWD), and the light red with no host | | | | |
+| 7 | USB: `1209:0001`, product string, serial; `/dev/wl-touchtrain-bridge`; `bench hello` | | | | |
+
+## Bench day (`docs/bench-day.md`)
+
+| Step | Check | Result | Measured | Date, who | Notes |
+|---|---|---|---|---|---|
+| 1 | Preconditions, instruments, builds | | | | |
+| 2 | The recorder Pi's configuration (`force_eeprom_read`, I²C off, bootloader date, `pinctrl get 16`) | | | | |
+| 3 | The recorder: `gpiochip0`, the kiosk `gpio_map`, no edges on 21 and 26 | | | | |
+| 4 | Power-on: rails in range, amber idle, dose BNC LOW | | | | |
+| 4 | The two 3.3 V rails' power-up ramps (review.md O2) | | | | |
+| 5 | USB identity and the udev link | | | | |
+| 5 | Answer round trip: median, max, over 20 ms | | | | |
+| 5 | D+ with the host off (R34) | | | | |
+| 5 | `VBUS_SENSE` and D+ at host power-up | | | | |
+| 5 | D+ released at host power-down; `tt_usb_vbus_changes` | | | | |
+| 6 | Codes 0x0000, 0xFFFF, 0xA5A5, 0x8001 captured; `tt_code_refusals` | | | | |
+| 7 | The flood under display and face-ID load: every code captured, no FIFO-full line | | | | |
+| 7 | `tt_tick_max_us` (Debug build) | | | | |
+| 7 | Negative control: a starved drain logs the FIFO-full line | | | | |
+| 8 | `ADC_DRDY` falling edges against `Scale` count, 10 min | | | | |
+| 8 | One 50 µL drop resolved on the drip cell | | | | |
+| 8 | Mass input at +0.1 V reads 0 g | | | | |
+| 8 | SWD counters: `tt_adc_clock_readback`, `crc_errors`, `double_reads`, `drdy_multi`, `drdy_low_at_start`, `uncounted` | | | | |
+| 8 | R32: `ADC_DRDY` and `ADC_SYNC_RST_N` through reset, boot, open, close, close-then-open | | | | |
+| 8 | ch1 starts about 50 ms after the open | | | | |
+| 8 | The load cell's sign | | | | |
+| 8 | The ch1 divider ratio, this board | | | | |
+| 8 | ch0 and ch1 noise, 600 s | | | | |
+| 9 | Recorder silent → red within 2.5 s; `recorder_ok` | | | | |
+| 9 | Witness fault → red within 1.45 s | | | | |
+| 9 | `bench` killed while green → red within 1 s | | | | |
+| 9 | Power off → dark; MCU held in reset → dark | | | | |
+| 9 | Pattern timings | | | | |
+| 9 | The light at its supply voltage (11.2 V?) fully lit | | | | |
+| 10 | Reset safety, scope, no wl-juicer: Pi ×100, RUN ×100, USB ×100 | | | | |
+| 11 | Watchdog (needs a fault-injection build) | | | | |
+| 12 | `WITNESS_IN` LOW, wl-juicer armed and idle | | | | |
+| 12 | `WITNESS_IN` released HIGH, during a dose | | | | |
+| 12 | `WITNESS` polarity through the buffer | | | | |
+| 13 | `bench dose 3`: three decoded Doses and three `rwd_cmd` edges | | | | |
+| 13 | Scope: three 10 ms pulses ≥ 50 ms apart, `DOSE_OE` around them | | | | |
+| 13 | `+5V` at U4 VCC ≥ 4.5 V under load (R37) | | | | |
+| 13 | A close mid-pulse: the pulse completes, `DOSE_OE` falls with it (R24) | | | | |
+| 13 | Witness BNC unplugged → Fault | | | | |
+| 14 | Heartbeat loss: disarm time, `Dose` Nacked until open, re-arm | | | | |
+| 15 | Boot safety, wl-juicer armed: Pi ×100, MCU ×100, USB ×100, zero witnessed doses | | | | |
+| 16 | Finger in the beam → `lick` edges (recorder or scope) | | | | |
+| 16 | Camera at 30 fps → 30 `cam_frame_beh` edges/s; interval spread | | | | |
+| 16 | `LICK` polarity; `CAM_FRAME` LOW while the output is active | | | | |
+| 16 | Camera output off: `CAM_FRAME` stays HIGH | | | | |
+| 16 | `FM_5V` current, beam made and broken (R41) | | | | |
+| 16 | Negative control: a dose with no animal, no lick edges, drip mass up ≈ one dose | | | | |
+| 17 | `PD_TIA` dark and white; `PD_VTH` set | | | | |
+| 17 | 100 dark/white toggles: one `PD_COMP` edge each way | | | | |
+| 17 | Lick immunity: 100 + 100 toggles, 0 `pd1_comp` edges; `PD_TIA` peak | | | | |
+| 17 | Latency, both edges | | | | |
+| 17 | Backlight ripple on `PD_TIA` | | | | |
+| 18 | No I²C on header pins 27 and 28 across a warm reboot | | | | |
+| 19 | Negative control: R30 lifted, a glitch path shows | | | | |
+| 20 | Negative control: R34 lifted, the unplugged line floats | | | | |
+| 21 | Negative control: a dropped `ADC_DRDY` edge, the run unalignable | | | | |
