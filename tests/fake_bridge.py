@@ -16,6 +16,8 @@ Test hooks, each off by default, that bend the oracle where a test needs it:
   spurious_ack_seq   one extra Ack, for a seq the host never sent, after Hello
   scale_hz           ADC_DRDY edges per second while a session is open
   skip_scale_index   a Scale index that is never sent (a lost sample)
+  mute_open_ack      act on Session(open=True) but never send its Ack, as if
+                     the answer were lost on the way back
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ import tty
 from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
 from wl_touchtrain.bridge.protocol import (
     T_CODE, T_DOSE, T_HEARTBEAT, T_HELLO, T_SESSION, Ack, Code, HelloAck, Nack,
-    Scale, decode_frame, encode,
+    Scale, Session, decode_frame, encode,
 )
 
 _TYPE_OF = {"Hello": T_HELLO, "Session": T_SESSION, "Heartbeat": T_HEARTBEAT,
@@ -41,7 +43,7 @@ class FakeBridge:
     def __init__(self, *, delay_code_ack_s: float = 0.0, force_nack=None,
                  drop_types=(), hello_proto: int | None = None,
                  spurious_ack_seq: int | None = None, scale_hz: float = 0.0,
-                 skip_scale_index: int | None = None):
+                 skip_scale_index: int | None = None, mute_open_ack: bool = False):
         self.master, self._slave = pty.openpty()
         tty.setraw(self._slave)
         self.path = os.ttyname(self._slave)
@@ -52,11 +54,13 @@ class FakeBridge:
         self.spurious_ack_seq = spurious_ack_seq
         self.scale_hz = scale_hz
         self.skip_scale_index = skip_scale_index
+        self.mute_open_ack = mute_open_ack
 
         self.received: list[tuple[float, int, object]] = []   # (t, seq, msg)
         self.answers: list[object] = []                      # every frame sent, in order
         self.strobed: list[int] = []                         # code words handed to the PIO
         self.dose_rises = 0
+        self.dose_rise_times: list[float] = []               # monotonic, per rise
         self.state = BridgeState.reset()
 
         self._t0 = time.monotonic()
@@ -140,8 +144,15 @@ class FakeBridge:
             self.strobed.append(out.code_word)
         if out.dose_mcu and not self._dose_high:
             self.dose_rises += 1
+            self.dose_rise_times.append(time.monotonic())
         self._dose_high = out.dose_mcu
+        muted = None
+        if (self.mute_open_ack and rx is not None and not hasattr(rx, "kind")
+                and isinstance(rx[1], Session) and rx[1].open):
+            muted = rx[0]
         for msg in out.tx:
+            if isinstance(msg, Ack) and msg.seq == muted:
+                continue
             if isinstance(msg, HelloAck) and self.hello_proto is not None:
                 msg = HelloAck(self.hello_proto, msg.fw, msg.board_rev)
             if (isinstance(msg, Ack) and self.delay_code_ack_s
@@ -155,4 +166,9 @@ class FakeBridge:
             self._send(Scale(out.scale_index, 1000 + out.scale_index, -out.scale_index, 0))
 
     def _is_code_seq(self, seq: int) -> bool:
-        return any(s == seq and isinstance(m, Code) for _, s, m in self.received)
+        """Whether the latest frame received with this seq is a Code: after
+        the host's seq wraps, an earlier frame may have had the same one."""
+        for _, s, m in reversed(self.received):
+            if s == seq:
+                return isinstance(m, Code)
+        return False

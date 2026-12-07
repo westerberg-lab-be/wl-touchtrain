@@ -10,6 +10,11 @@ from __future__ import annotations
 
 import fcntl
 import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
 
 import pytest
 
@@ -142,7 +147,7 @@ def test_dose_outside_1_to_15_is_a_usage_error(k):
 def test_heartbeat_off_disarms_within_a_second_and_dose_is_nacked_until_open(capsys):
     with FakeBridge() as fake:
         assert run(fake, "heartbeat-off", "--dose", "3") == 0
-    assert fake.dose_rises == 3          # the queued doses had started before the loss
+    assert fake.dose_rises == 3          # sent 0.5 s into the silence: 3 pulses fit before 1 s
     out = capsys.readouterr().out
     assert "disarmed" in out
     # Two probes, each Nacked NOT_ARMED: one while silent, one after heartbeats
@@ -153,6 +158,22 @@ def test_heartbeat_off_disarms_within_a_second_and_dose_is_nacked_until_open(cap
     assert sessions(fake)[-3:] == [False, True, False]
     assert "re-armed" in out
     assert "PASS" in out
+
+
+def test_heartbeat_off_dose_15_is_cut_short_by_the_loss(capsys):
+    # The row can fail only if the loss lands while pulses are still queued:
+    # Dose(15) goes 0.5 s into the silence, and 15 pulses need 0.95 s, so the
+    # loss at 1 s must discard the rest (note §4; policy._disarm).
+    with FakeBridge() as fake:
+        assert run(fake, "heartbeat-off", "--dose", "15") == 0
+    i_dose = next(i for i, (_, _, m) in enumerate(fake.received) if m == Dose(15))
+    t_hb = max(t for t, _, m in fake.received[:i_dose] if isinstance(m, Heartbeat))
+    t_dose = fake.received[i_dose][0]
+    assert t_dose - t_hb >= 0.45
+    assert 1 <= fake.dose_rises < 15
+    # Every rise is within 1 s of the last heartbeat, plus the fake's tick.
+    assert max(fake.dose_rise_times) - t_hb <= 1.0 + 0.01
+    assert "PASS heartbeat-off" in capsys.readouterr().out
 
 
 def test_scale_dump_counts_a_contiguous_run_and_writes_csv(tmp_path, capsys):
@@ -255,6 +276,97 @@ def test_round_trips_are_reported_against_the_20_ms_guarantee(capsys):
     assert "answers:" in out and "over 20 ms:" in out
 
 
+# -- the seq wraps -------------------------------------------------------
+
+def test_after_the_seq_wraps_no_answer_is_matched_early():
+    # Heartbeats take seqs 1.., and are Acked with nobody waiting. Then the seq
+    # is set to 0xFFFE, as 65 534 frames later: the Codes wrap through 0 onto
+    # the heartbeats' old seqs. Each Code's Ack is held 50 ms, so an answer
+    # that comes sooner is a stale one, matched before the Code was strobed.
+    with FakeBridge(delay_code_ack_s=0.05) as fake:
+        with bench.Link.open(fake.path, out=open(os.devnull, "w")) as link:
+            link.hello()
+            link.start_heartbeats()
+            link.pump(0.8)
+            old = {s for _, s, m in fake.received if isinstance(m, Heartbeat)}
+            assert len(old) >= 3
+            link._seq = 0xFFFE
+            sent = []
+            for w in range(8):
+                t = time.monotonic()
+                seq = link.send(Code(w))
+                sent.append(seq)
+                ack = link.wait_answer(seq)
+                assert time.monotonic() - t >= 0.04, f"seq {seq} answered early"
+                assert ack.seq == seq
+                assert fake.strobed[-1] == w
+    assert set(sent) & old               # the Codes really did reuse old seqs
+    assert 0 in sent or 1 in sent        # and really did wrap
+
+
+# -- the session is never left armed ------------------------------------
+
+def test_a_crash_after_the_open_still_closes_the_session(monkeypatch, capsys):
+    def crash(link, seconds):
+        raise RuntimeError("injected")
+    monkeypatch.setattr(bench, "_hold", crash)
+    with FakeBridge() as fake:
+        with pytest.raises(RuntimeError, match="injected"):
+            run(fake, "open", "--hold", "5")
+        time.sleep(0.05)
+        assert sessions(fake) == [False, True, False]
+        assert not fake.state.session and not fake.state.armed
+    assert "closed" in capsys.readouterr().out
+
+
+def test_a_csv_write_error_still_closes_the_session(monkeypatch):
+    def broken(self, t, s):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(bench._ScaleRun, "__call__", broken)
+    with FakeBridge(scale_hz=200) as fake:
+        with pytest.raises(OSError):
+            run(fake, "scale-dump", "--seconds", "1")
+        time.sleep(0.05)
+        assert sessions(fake)[-1] is False
+        assert not fake.state.session
+
+
+def test_an_open_whose_ack_is_lost_is_still_closed(capsys):
+    # The bridge opened (and the heartbeat after would arm it), but its Ack
+    # never came. The fault's clean-up must close it anyway.
+    with FakeBridge(mute_open_ack=True) as fake:
+        assert run(fake, "--answer-timeout-ms", "80", "open", "--hold", "5") == bench.EXIT_FAULT
+        time.sleep(0.05)
+        assert sessions(fake) == [False, True, False]
+        assert not fake.state.session
+    assert "no answer" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_a_signal_closes_the_session_before_exit(sig):
+    root = Path(__file__).resolve().parents[1]
+    with FakeBridge() as fake:
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "wl_touchtrain.bench", "--port", fake.path,
+             "open", "--hold", "30"],
+            cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            deadline = time.monotonic() + 10
+            while not fake.state.armed:
+                assert time.monotonic() < deadline, "never armed"
+                time.sleep(0.02)
+            proc.send_signal(sig)
+            out, _ = proc.communicate(timeout=10)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+        time.sleep(0.05)
+        assert proc.returncode == bench.EXIT_INTERRUPTED, out
+        assert sessions(fake)[-1] is False
+        assert not fake.state.session and not fake.state.armed
+    assert "session closed" in out
+
+
 # -- the lock -------------------------------------------------------------
 
 def test_refuses_to_start_when_another_process_holds_the_lock(capsys):
@@ -284,3 +396,16 @@ def test_the_lock_is_held_while_bench_runs():
 def test_a_missing_port_is_reported_not_raised(capsys, tmp_path):
     assert bench.main(["--port", str(tmp_path / "nope"), "hello"]) == bench.EXIT_BUSY
     assert "cannot open" in capsys.readouterr().out
+
+
+def test_a_port_that_is_not_a_tty_is_refused_and_closed(capsys, tmp_path):
+    plain = tmp_path / "not-a-tty"
+    plain.write_bytes(b"")
+    assert bench.main(["--port", str(plain), "hello"]) == bench.EXIT_BUSY
+    assert "not a serial port" in capsys.readouterr().out
+    # The fd was closed, so its lock is free again.
+    fd = os.open(plain, os.O_RDWR)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        os.close(fd)

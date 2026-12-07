@@ -231,9 +231,11 @@ as long as it has the port open:
 - open the port, and before anything else call `flock(fd, LOCK_EX | LOCK_NB)`;
 - if that fails, refuse to start, and say that another process (perhaps `bench`) holds the
   bridge;
-- with pyserial, `serial.Serial(port, exclusive=True)` does exactly this. pyserial 3.5's
+- with pyserial, `serial.Serial(port, exclusive=True)` should do exactly this. pyserial 3.5's
   `serialposix.py:381-389` takes `fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)` "before
-  we modify anything else", and raises `SerialException` if the port is locked.
+  we modify anything else", and raises `SerialException` if the port is locked
+  **[unverified here]**: pyserial is not installed in this repository's environment, so that
+  passage was not re-read for this file. Check it in wl-xcon's own environment.
 
 `/dev/wl-touchtrain-bridge` is a symlink, so both processes lock the same `ttyACM` node.
 

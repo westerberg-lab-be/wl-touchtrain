@@ -390,12 +390,17 @@ Then run the segment summary for the `scale_drdy` count.
   `Link` **[composed]**:
 
       .venv/bin/python -c "import sys; from wl_touchtrain.bench import *
-      l = Link.open(DEFAULT_PORT, sys.stdout); l.hello(); l.start_heartbeats()
-      l.request(Session(False)); l.request(Session(True)); l.pump(1.0)
-      a = l.send(Session(False)); b = l.send(Session(True))
-      l.wait_answer(a); l.wait_answer(b); l.pump(1.0); l.request(Session(False))"
+      with Link.open(DEFAULT_PORT, sys.stdout) as l:
+          try:
+              l.hello(); l.start_heartbeats()
+              l.request(Session(False)); l.request(Session(True)); l.pump(1.0)
+              a = l.send(Session(False)); b = l.send(Session(True))
+              l.wait_answer(a); l.wait_answer(b); l.pump(1.0)
+          finally:
+              l.abandon_outstanding(); l.request(Session(False)); l.report()"
 
-  The MCU takes one frame per tick (`firmware/README.md:119-120`), so the two land on
+  The `finally` closes the session whatever ends the snippet, Ctrl-C included, as `bench`
+  itself does. The MCU takes one frame per tick (`firmware/README.md:119-120`), so the two land on
   consecutive ticks. Scope `ADC_DRDY` and `ADC_SYNC_RST_N` through it, and through an MCU reset
   (SW2) and a boot, for README row 7's four R32 passes.
 - **The noise.** part-selection §4 says of its noise figures: "Low-frequency (1/f) noise
@@ -440,7 +445,9 @@ and `bench`'s `State` lines:
 - "powering off gives dark" (plan:997). Power the Pi off.
 - "killing `bench` while green → red within 1 s" (plan:998). Use `kill -KILL`: Ctrl-C and
   `kill -TERM` make `bench` close the session first, which is a clean exit, not a crash
-  **[composed]**.
+  **[composed]**. The killed `bench` sent no close: the session stays open, disarmed by the
+  heartbeat timeout. **Start `bench open` again** before the next fault in the table, or
+  before step 10. Its close-then-open re-arms (note §4).
 - README row 9: "Each pattern's timing by eye or scope; dark when the MCU is held in reset."
   Hold SW2 (RUN) for the second part. The timings are the firmware's:
   "`GREEN_SLOW`: green 1 s on, 1 s off. `AMBER_IDLE`: amber, dark for 100 ms every 2 s.
@@ -491,6 +498,17 @@ cannot.
 ---
 
 ## C. With wl-juicer: witness, dose, heartbeat loss, boot safety
+
+**Keep wl-juicer's queue unsaturated across runs (the R12 cap).** The bridge cannot see
+wl-juicer's queue, and neither can `bench`. Each `bench` run checks only its own doses, and a
+new run does not know what the last one left in the juicer. The note puts this on the host:
+"**The bridge cannot see wl-juicer's queue.** Keeping wl-juicer from saturating is wl-xcon's
+pacing. Keep the doses `Ack`ed but not yet witnessed at 15 or fewer" (note §4, `:319-322`).
+wl-juicer delivers at 250 ms per dose at one revolution and 850 ms at four (`:318-319`), so
+15 doses can take almost 13 s. So **before every dose command in Parts C and D** (`bench dose`,
+`bench heartbeat-off --dose`), wait until the witness has shown every earlier dose and is LOW
+again, on the recorder or the scope. `bench` does not refuse to run otherwise: it cannot see
+the witness **[composed]**.
 
 **Arming wl-juicer, from its own documents.** It "powers up in FAULT and stays there until it
 is explicitly armed — witness HIGH, `ARM` de-asserted, no dose possible. Arming requires the
@@ -583,7 +601,9 @@ buffer's VCC (U4 pin 5). With the Pi under its usual load and wl-juicer armed:
 
     bench dose 3
 
-Then decode the witness (above), and run the segment summary.
+Then decode the witness (above), and run the segment summary. Before each later dose command
+in this step, wait until the witness has shown all three doses and is LOW (the R12 cap,
+above).
 
 **Pass:**
 - "`bench dose 3` → three decoded Doses (`wl_juicer/witness.py`) and three `RWD_CMD` edges"
@@ -593,7 +613,8 @@ Then decode the witness (above), and run the segment summary.
 - README row 10's pass (R37), quoted above: "≥ 4.5 V throughout, including the pulse edges."
 
 **A close mid-pulse (R24).** README row 6 asks for "`DOSE_OE` falling with the pulse after a
-close mid-pulse". Run `bench dose 15` and press Ctrl-C while the pulses run: `bench` closes the
+close mid-pulse". When the witness is LOW again after the last dose (the R12 cap), run
+`bench dose 15` and press Ctrl-C while the pulses run: `bench` closes the
 session at once **[composed]**. **Pass:** the pulse that was HIGH at the close runs its full
 10 ms, `DOSE_OE` falls on the same tick it does, and no pulse starts after it. "A started
 pulse always completes (ruling R24)" (note §4, `:359`).
@@ -610,27 +631,45 @@ The negative control (no pull-up) is step 20.
 
 **Cite.** Plan row 5 (`plan:987-988`); the note §4 (`:351-386`).
 
+First wait until the witness has shown every earlier dose and is LOW (the R12 cap, above).
+
     bench heartbeat-off --dose 15
 
-It opens and arms a session, queues `Dose(15)`, and stops the heartbeats. It then waits for
-`State.armed=0` and times it from the last heartbeat's `write()`. It sends `Dose(1)`, declared
-beforehand to expect `Nack(NOT_ARMED)`, while silent and again after heartbeats resume. Then it
-re-arms by close and open, and closes.
+It opens and arms a session, then stops the heartbeats. **0.5 s into the silence**, while the
+bridge is still armed, it sends `Dose(15)`, which is Acked. Fifteen pulses need 0.95 s (50 ms,
+then 15 × 60 ms, note §4), so the loss at 1 s comes while some are still queued, and the
+bridge must discard them: at 1 s without a heartbeat, "the queue is cleared at once: pulses
+that have not started are discarded and never start" (note §4, `:355`). `bench` prints
+`at most 8 of its pulses fit before the 1 s timeout`
+(`--dose-after` changes the 0.5 s; it must be under 1 s). It then waits for `State.armed=0`
+and times it from the last heartbeat's `write()`. It sends `Dose(1)`, declared beforehand to
+expect `Nack(NOT_ARMED)`, while silent and again after heartbeats resume. Then it re-arms by
+close and open, and closes.
+
+**Why not `Dose(15)` before the silence.** Sent just after a heartbeat, the 15 pulses can all
+leave in 0.95 s, before the 1 s loss, and the row passes whether or not the loss clears the
+queue. Sent 0.5 s in, at most 8 can **[composed]**.
 
 **Pass:**
 - "`bench dose 15` then `heartbeat-off` → doses stop within 1 s, and `dose` is NACKed until
-  `open`" (plan:987-988). `bench` prints `disarmed: State armed=0 arrived <t> ms after the last
-  heartbeat's write`, then two `Dose(k=1) ...: Nack(NOT_ARMED), as probed` lines,
-  `re-armed by close, open and a heartbeat`, and `PASS heartbeat-off`.
-- In the segment, the last `rwd_cmd` rising edge is before the disarm **[composed]**. With
-  `Dose(15)`, the bridge's 15 pulses take 0.95 s (50 ms, then 15 × 60 ms, note §4), so they
-  may all leave before the 1 s timeout. The juicer's own queue still delivers what it holds:
-  "Doses already in wl-juicer's own queue may still complete. They are witnessed"
-  (note §4, `:371-372`). So count `rwd_cmd` edges, not witnessed doses, for this step.
+  `open`" (plan:987-988), in the form above **[composed]**. `bench` prints `disarmed: State
+  armed=0 arrived <t> ms after the last heartbeat's write`, then two `Dose(k=1) ...:
+  Nack(NOT_ARMED), as probed` lines, `re-armed by close, open and a heartbeat`, and
+  `PASS heartbeat-off`.
+- In the segment: **fewer than 15 `rwd_cmd` rising edges** from this run (at most 8), and
+  **all of them within 1 s of the last heartbeat**. The recorder does not see the heartbeat,
+  but the first rise comes 0.55 s after it, so the check is that the last rise is at most
+  0.45 s after the first **[composed]**. Fifteen rises, or a rise later than that, fails the
+  row: the loss did not clear the queue.
+- Count `rwd_cmd` edges, not witnessed doses: "Doses already in wl-juicer's own queue may
+  still complete. They are witnessed" (note §4, `:371-372`).
 - A pulse HIGH at the loss runs its full 10 ms (R24, note §4, `:356-357`).
 
 If the probe's `Dose(1)` is ever Acked, `bench` stops with a FAULT. That would be a dose the
 bridge should have refused, and the juicer delivers it.
+
+Before the next dose command, wait until the witness has shown this run's doses and is LOW
+(the R12 cap).
 
 ### 15. Boot safety
 
@@ -702,6 +741,7 @@ camera at 30 fps for 60 s, with the recorder running.
 ≈ one dose" (spec:711). With wl-juicer armed, the spout over the drip cell, and nothing in
 the beam, run these one after another, since one process holds the port **[composed]**:
 
+    # first: the witness has shown every earlier dose and is LOW (the R12 cap, Part C)
     bench scale-dump --seconds 20 --out /tmp/drip-before.csv
     bench dose 1 --hold 5
     bench scale-dump --seconds 20 --out /tmp/drip-after.csv
