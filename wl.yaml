@@ -42,7 +42,7 @@ status:
     wl-juicer's local wl-juicer-build, not yet pushed; once it is, re-check
     the counterpart note's citations against the pushed commit
     (hardware/carrier/procurement-check.md B8).
-  describes: "0ff3caf"
+  describes: "475dd5a"
 
 # runs_on and requires are declared from the design
 # (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md); builds_on
