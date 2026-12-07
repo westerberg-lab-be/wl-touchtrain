@@ -193,6 +193,25 @@ def test_words_put_at_arbitrary_instants(sys_hz, seed):
 CAPTURE = (0x0041, 0x4010, 0x0043, 0x8000, 0x0045, 0xA0C1, 0x0047, 0x8000, 0x0049,
            0x00C8, 0x004B, 0x00C0, 0x004B)
 CAPTURE_HZ = 2_000_000
+SYNC = ROOT.parent / "wl-sync"
+
+
+@pytest.mark.parametrize("rev", ["2a2df15", "origin/main"])
+def test_capture_literal_is_wl_syncs_program(rev):
+    """Drift guard for the literal above: wl-sync's STROBE_CAPTURE, ENTRY and WRAP, at the
+    commit it was copied from and on wl-sync's origin/main. Needs a sibling ../wl-sync
+    checkout; without one it skips rather than passes. program.py is constants built by
+    pure encoders (its only import is __future__), so it is run in an empty namespace."""
+    if not (SYNC / ".git").exists():
+        pytest.skip("no ../wl-sync checkout")
+    src = subprocess.run(["git", "-C", str(SYNC), "show", f"{rev}:wl_sync/rp1/program.py"],
+                         capture_output=True, text=True)
+    if src.returncode != 0:
+        pytest.skip(f"wl-sync has no {rev} here")
+    ns: dict = {}
+    exec(compile(src.stdout, f"wl-sync {rev}:wl_sync/rp1/program.py", "exec"), ns)
+    assert tuple(ns["STROBE_CAPTURE"]) == CAPTURE, rev
+    assert (ns["ENTRY"], ns["WRAP_TARGET"], ns["WRAP"]) == (11, 11, 12), rev
 
 
 def capture(t, *, phase, hz=CAPTURE_HZ, data_lag=Fraction(0), strobe_lag=Fraction(0)):

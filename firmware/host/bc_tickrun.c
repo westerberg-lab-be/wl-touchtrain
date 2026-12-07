@@ -75,16 +75,23 @@ static void outputs_json(char *buf, size_t cap, const bc_outputs_t *o)
     }
 }
 
+/* A frame's hex: up to 2047 bytes of frame. A longer one is refused (exit 2),
+ * never cut: a cut frame's tail would be read as the next record. */
+#define HEX_MAX 4096
+
 typedef struct {
     long i;
     int reset, witness, barcode, drdy;
-    char hex[256];
+    char hex[HEX_MAX];
 } rec_t;
 
 static int read_rec(rec_t *r)
 {
-    return scanf(" I %ld %d %d %d %d %255s", &r->i, &r->reset, &r->witness, &r->barcode,
-                 &r->drdy, r->hex) == 6;
+    if (scanf(" I %ld %d %d %d %d %4095s", &r->i, &r->reset, &r->witness, &r->barcode,
+              &r->drdy, r->hex) != 6) {
+        return 0;
+    }
+    return strlen(r->hex) < HEX_MAX - 1 ? 1 : -1;
 }
 
 int main(void)
@@ -99,8 +106,11 @@ int main(void)
     bc_outputs_t out;
     bc_reset(&s);
     memset(&in, 0, sizeof in);
-    rec_t r;
+    static rec_t r;
     int have = read_rec(&r);
+    if (have < 0) {
+        return 2;
+    }
     long base = 0;
     bool level = false;
     static char cur[2048], prev[2048];
@@ -134,6 +144,9 @@ int main(void)
                 }
             }
             have = read_rec(&r);
+            if (have < 0) {
+                return 2;
+            }
         }
         in.now_us = (uint64_t)(i - base) * tick_us;
         in.rx_frame = frame;

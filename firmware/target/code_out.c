@@ -34,12 +34,13 @@ void code_out_init(PIO pio, uint sm, uint base_pin) {
 
     /* Low before they become outputs, so enabling the pins cannot raise a strobe. */
     pio_sm_set_pins_with_mask(pio, sm, 0u, mask);
-    pio_sm_set_consecutive_pindirs(pio, sm, base_pin, CODE_OUT_PIN_COUNT, true);
+    int rc = pio_sm_set_consecutive_pindirs(pio, sm, base_pin, CODE_OUT_PIN_COUNT, true);
+    hard_assert(rc == PICO_OK);
     for (uint i = 0; i < CODE_OUT_PIN_COUNT; i++) {
         pio_gpio_init(pio, base_pin + i);
     }
 
-    int rc = pio_sm_init(pio, sm, (uint)offset, &c);
+    rc = pio_sm_init(pio, sm, (uint)offset, &c);
     hard_assert(rc == PICO_OK);
     code_out_pio = pio;
     code_out_sm = sm;

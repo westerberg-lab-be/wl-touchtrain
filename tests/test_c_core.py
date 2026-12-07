@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import os
 import random
 import re
 import shutil
@@ -430,6 +431,31 @@ def test_encode_respects_its_buffer():
     assert buf.raw == want
 
 
+def test_decode_zeroes_its_output_on_every_error():
+    """A message that fails is all zero, not a half-built one: a frame whose
+    header passed but whose payload is out of range (BAD_ARG) used to leave
+    the type and the fields read so far in *out."""
+    def frame(inner: bytes, crc: bool = True) -> bytes:
+        return _cobs_encode(_with_crc(inner) if crc else inner) + b"\0"
+    cases = [
+        ("bad_arg", frame(bytes([1, TYPES["Dose"], 9, 0, 0]))),              # k = 0
+        ("bad_arg", frame(bytes([1, TYPES["State"], 1, 0, 0x01, 4]))),       # light 4
+        ("bad_length", frame(bytes([1, TYPES["Dose"], 9, 0]))),
+        ("crc", frame(bytes([1, TYPES["Dose"], 9, 0, 1, 0, 0]), crc=False)),
+    ]
+    for kind, f in cases:
+        msg = CMsg()
+        ctypes.memset(byref(msg), 0xA5, ctypes.sizeof(msg))
+        assert ERRORS[lib().bc_decode(f, len(f), byref(msg))] == kind
+        assert bytes(msg) == bytes(ctypes.sizeof(msg)), kind
+        _, fr = c_decode_frame(f)
+        assert bytes(fr.msg) == bytes(ctypes.sizeof(fr.msg)), kind
+    good = encode(Dose(3), seq=9)
+    msg = CMsg()
+    assert lib().bc_decode(good, len(good), byref(msg)) == 0
+    assert msg.type == TYPES["Dose"] and msg.u.dose.k == 3
+
+
 # --- the core is plain C: no allocator, no floats, no recursion ----------------------
 
 ALLOWED_EXTERNS = {"memset", "memcpy"}
@@ -688,7 +714,7 @@ def test_fuzzed_decode_matches_the_oracle():
 
 
 def _sanitizers_available() -> bool:
-    cc = shutil.which("cc")
+    cc = shutil.which(os.environ.get("CC") or "cc")   # the compiler make will use
     if cc is None:
         return False
     probe = BUILD / "probe"
@@ -730,15 +756,37 @@ def test_policy_vectors_under_sanitizers():
         pytest.skip("this compiler cannot build with -fsanitize=address,undefined")
     _make("sanitize")
     for sc in vectors("policy")["scenarios"]:
-        lines = [f"N {sc['ticks']} {sc['tick_us']}"]
-        for r in sc["inputs"]:
-            lines.append("I {} {} {} {} {} {}".format(
-                r["i"], int(r.get("reset", False)),
-                {None: -1, False: 0, True: 1}[r.get("witness_high")],
-                int(r.get("barcode_edge", False)), int(r.get("adc_drdy", False)),
-                r.get("frame_hex", "-")))
-        r = subprocess.run([str(BUILD / "bc_tick_san")], input="\n".join(lines) + "\n",
-                           capture_output=True, text=True)
-        assert r.returncode == 0 and r.stderr == "", (sc["name"], r.stderr)
-        got = [json.loads(x) for x in r.stdout.splitlines()]
-        assert got == sc["outputs"], sc["name"]
+        assert tickrun(sc) == sc["outputs"], sc["name"]
+
+
+def tickrun(sc: dict) -> list[dict]:
+    """A policy scenario through bc_tickrun, the sanitized driver."""
+    lines = [f"N {sc['ticks']} {sc['tick_us']}"]
+    for r in sc["inputs"]:
+        lines.append("I {} {} {} {} {} {}".format(
+            r["i"], int(r.get("reset", False)),
+            {None: -1, False: 0, True: 1}[r.get("witness_high")],
+            int(r.get("barcode_edge", False)), int(r.get("adc_drdy", False)),
+            r.get("frame_hex", "-")))
+    r = subprocess.run([str(BUILD / "bc_tick_san")], input="\n".join(lines) + "\n",
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and r.stderr == "", (sc["name"], r.returncode, r.stderr)
+    return [json.loads(x) for x in r.stdout.splitlines()]
+
+
+def test_tickrun_takes_a_frame_longer_than_127_bytes():
+    """bc_tickrun read a frame's hex with %255s, so a frame over 127 bytes was
+    cut, and its tail misread as the next record. A Session header with a
+    good CRC and a 300-byte payload is BAD_LENGTH, so it is Nacked with its
+    seq; cut, it would fail its CRC and be silent."""
+    if not _sanitizers_available():
+        pytest.skip("this compiler cannot build with -fsanitize=address,undefined")
+    _make("sanitize")
+    long = _cobs_encode(_with_crc(bytes([1, TYPES["Session"], 0x34, 0x12]) + bytes(range(1, 256)) * 2)) + b"\0"
+    assert len(long) > 500
+    sc = {"name": "long frame", "ticks": 4, "tick_us": 100,
+          "inputs": [{"i": 1, "frame_hex": long.hex()}]}
+    got = tickrun(sc)
+    assert got == c_run(sc)
+    assert any(m.get("type") == "Nack" and m.get("seq") == 0x1234
+               for rec in got for m in rec.get("tx", [])), got

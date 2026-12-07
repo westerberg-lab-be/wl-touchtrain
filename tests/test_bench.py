@@ -179,6 +179,8 @@ def test_heartbeat_off_dose_15_is_cut_short_by_the_loss(capsys):
 @pytest.mark.parametrize("k, after, n", [
     (15, 0.5, 9),     # the default: rises at 0.50, 0.56, ... 0.98 s
     (15, 0.53, 8),    # 0.53 + 7 x 0.06 = 0.95; the 9th would be 1.01
+    (15, 0.52, 8),    # exact multiple: the 9th would rise at 1.00 s, where the loss wins
+    (15, 1.0, 0),     # nothing is left before the loss
     (15, 0.0, 15),    # all fit: 15 x 60 ms = 0.9 s
     (3, 0.5, 3),
     (15, 0.99, 1),    # the first pulse rises on the Dose's own tick

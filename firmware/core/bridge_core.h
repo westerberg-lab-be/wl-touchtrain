@@ -128,21 +128,24 @@ typedef struct {
                            False on BC_E_COBS, BC_E_SHORT and BC_E_CRC. */
     uint16_t seq;
     uint8_t type;
-    bc_msg_t msg;       /* valid only when the decode returned BC_OK */
+    bc_msg_t msg;       /* valid only when the decode returned BC_OK;
+                           all zero on any error */
 } bc_frame_t;
 
 /* Decode one frame: COBS bytes ending in its 0x00 terminator. Returns BC_OK
  * or a BC_E_*; never reads past frame[n-1], whatever the bytes. */
 int bc_decode_frame(const uint8_t *frame, size_t n, bc_frame_t *out);
 
-/* bc_decode_frame without the header: the C form of decode(). */
+/* bc_decode_frame without the header: the C form of decode(). On any
+ * error *out is all zero. */
 int bc_decode(const uint8_t *frame, size_t n, bc_msg_t *out);
 
 /* Frame `m` with header seq `seq` into out[0..cap). Returns the frame's
  * length, terminator included, or 0 if `m` has a field outside its wire
  * range (an unknown type, Dose k outside 1..15, an unknown NackReason or
  * LightPattern) or the frame does not fit in `cap`. BC_FRAME_MAX always
- * fits. */
+ * fits. On 0, out[0..cap) may hold a partial frame; nothing past cap is
+ * written. */
 size_t bc_encode(const bc_msg_t *m, uint16_t seq, uint8_t *out, size_t cap);
 
 /* ---- Policy (interface note §3-§5, §7) -------------------------------------- */

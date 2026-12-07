@@ -231,7 +231,11 @@ int bc_decode_frame(const uint8_t *frame, size_t n, bc_frame_t *out)
     if (a.len - 6 != (size_t)size) {
         return BC_E_BAD_LENGTH;
     }
-    return build(out->type, a.head + 4, &out->msg);
+    int rc = build(out->type, a.head + 4, &out->msg);
+    if (rc != BC_OK) {
+        memset(&out->msg, 0, sizeof out->msg);  /* msg is all zero on any error */
+    }
+    return rc;
 }
 
 int bc_decode(const uint8_t *frame, size_t n, bc_msg_t *out)

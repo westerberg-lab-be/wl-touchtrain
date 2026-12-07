@@ -10,6 +10,7 @@ It runs plain and under AddressSanitizer and UBSan where the compiler has them.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -31,7 +32,8 @@ def _make(target: str) -> subprocess.CompletedProcess:
 def _sanitizers_work() -> bool:
     probe = BUILD / "probe"
     BUILD.mkdir(exist_ok=True)
-    r = subprocess.run(["cc", "-fsanitize=address,undefined", "-x", "c", "-o", str(probe), "-"],
+    cc = os.environ.get("CC") or "cc"   # the compiler make will use
+    r = subprocess.run([cc, "-fsanitize=address,undefined", "-x", "c", "-o", str(probe), "-"],
                        input="int main(void){return 0;}", capture_output=True, text=True)
     return r.returncode == 0 and subprocess.run([str(probe)]).returncode == 0
 
