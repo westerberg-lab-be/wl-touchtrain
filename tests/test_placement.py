@@ -146,7 +146,9 @@ def test_the_outline_is_the_hat_plus_footprint_extended_left_up_and_down(outline
     hx0, hy0, hx1, hy1 = HAT_PLUS
     assert x0 <= hx0 and y0 <= hy0 and y1 >= hy1
     assert x1 == pytest.approx(hx1)
-    assert (x1 - x0, y1 - y0) == pytest.approx((89.0, 96.5))
+    # R65: 98.5, not 96.5: the bottom-edge connectors moved 2 mm down, off the CM5 IO Board's
+    # LEDs and HDMI receptacles (floorplan.md s3)
+    assert (x1 - x0, y1 - y0) == pytest.approx((89.0, 98.5))
 
 
 def test_the_pi_mounting_holes_are_on_the_pi_5_grid(fps):
@@ -193,8 +195,13 @@ def _edge_of(p, outline, within=12.0) -> str:
 
 
 def test_the_bncs_are_on_one_edge(fps, outline):
-    edges = {r: _edge_of(fps[r]["at"], outline) for r in ("J6", "J7", "J8", "J12")}
-    assert set(edges.values()) == {"top"}, edges
+    """In one row along the top edge, each within 12 mm of it. R65 put J8 at the top-right
+    corner (J12 had to clear H5's post), nearer the right edge than the top, so the test asks
+    for the top edge rather than for the nearest one."""
+    bncs = ("J6", "J7", "J8", "J12")
+    for r in bncs:
+        assert fps[r]["at"][1] - outline[1] <= 12.0, r
+    assert len({fps[r]["at"][1] for r in bncs}) == 1
 
 
 def test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge(pads, outline):
@@ -487,3 +494,220 @@ def test_the_spark_gaps_route_as_floorplan_prescribes_without_a_barrier_violatio
            for v in report["violations"]
            if ours(v) and (v["severity"] == "error" or v["type"] == "track_dangling")]
     assert bad == [], bad
+
+
+# --- ruling R65: the recorder is a CM5 on the CM5 IO Board ---------------------------------
+#
+# The IO Board's geometry is Raspberry Pi's own KiCad files for it (RP-008099-DD-1, revision
+# 2), read by hardware/gen/extract_cm5io.py into hardware/gen/cm5io.py, in the IO Board's own
+# KiCad coordinates. The Pi frame is those coordinates plus IO_OFFSET: that puts the IO
+# Board's J8 pin 1 on the Pi 5's pin 1 (floorplan.md s2). The checks below are plan view.
+
+import cm5io  # noqa: E402
+
+IO_OFFSET = (21.0, -4.0)
+# A through-hole tail is no wider than its hole, so a tail's extent is its drill (an oval
+# drill as a circle of its long axis). It must keep TAIL_CLEARANCE_MM, in plan, from every
+# top-side part of the IO Board: the BNC tail length is UNCONFIRMED (Amphenol's 112404
+# drawing never downloaded) and so are the IO Board's part heights, so no vertical margin is
+# counted on.
+TAIL_CLEARANCE_MM = 1.0
+# A post is an M2.5 standoff, 5 mm across the flats (ASSUMED: the order line is generic), so
+# a circle of 2.89 mm, its corners. It keeps POST_CLEARANCE_MM from every IO Board part but
+# the hole it stands in.
+POST_RADIUS_MM = 5.0 / math.sqrt(3)
+POST_CLEARANCE_MM = 1.0
+# J12 to the IO Board's H7, whose fastener (the screw head, or the carrier's own post: H5
+# stands there) is the one tall thing under the BNC row (floorplan.md s3).
+J12_H7_CLEARANCE_MM = 1.5
+# Each BNC within this distance of a support: a post, or a J1 pin (J1 is soldered to the
+# carrier and mated on the IO Board's J8 between the two upper HAT standoffs). The R55 layout
+# on the Pi 5 had 25.2 mm (J12, J6 and J7 to J1's pins); floorplan.md s3.
+BNC_SUPPORT_MM = 22.0
+
+
+def _io(p):
+    return p[0] + IO_OFFSET[0], p[1] + IO_OFFSET[1]
+
+
+def _io_box(box):
+    return (box[0] + IO_OFFSET[0], box[1] + IO_OFFSET[1],
+            box[2] + IO_OFFSET[0], box[3] + IO_OFFSET[1])
+
+
+def _circle_to_box(c, r, box) -> float:
+    """Plan-view gap from a circle to a box; negative if they overlap."""
+    dx = max(box[0] - c[0], 0.0, c[0] - box[2])
+    dy = max(box[1] - c[1], 0.0, c[1] - box[3])
+    return math.hypot(dx, dy) - r
+
+
+def _tails(fps) -> list[tuple[str, str, tuple[float, float], float]]:
+    """(ref, pad, centre, radius) for every through-hole pad on the board, read from the board
+    file: J1 excluded (its pins go into the IO Board's J8), mounting holes too (posts, below)."""
+    out = []
+    for ref, f in fps.items():
+        if ref == "J1" or f["lib_id"].startswith("MountingHole:"):
+            continue
+        fx, fy, rot = f["at"]
+        for child in kicad_pcb._split_children(f["block"]):
+            if kicad_pcb._child_tag(child) != "pad":
+                continue
+            m = re.match(r'\(pad "([^"]*)" (thru_hole|np_thru_hole)', child)
+            if not m:
+                continue
+            lx, ly = map(float, re.search(r"\(at (-?[\d.]+) (-?[\d.]+)", child).groups())
+            d = re.search(r"\(drill (?:oval )?([\d.]+)(?: ([\d.]+))?\)", child)
+            r = max(float(d.group(1)), float(d.group(2) or 0)) / 2
+            out.append((ref, m.group(1), kicad_pcb.place_point(fx, fy, rot, lx, ly), r))
+    assert len(out) > 100, "the tail reader found too few through-hole pads"
+    return out
+
+
+def _io_parts_under(outline):
+    """IO Board parts (Pi frame) on its top side whose box meets the carrier's outline, but J8,
+    which J1 mates on purpose."""
+    out = {}
+    for ref, (_value, side, box) in cm5io.PARTS.items():
+        b = _io_box(box)
+        if side != "F" or ref == "J8":
+            continue
+        if b[2] < outline[0] or b[0] > outline[2] or b[3] < outline[1] or b[1] > outline[3]:
+            continue
+        out[ref] = b
+    return out
+
+
+def _clashes(tails, parts, clearance):
+    return sorted((round(_circle_to_box(c, r, b), 2), ref, pad, ioref)
+                  for ref, pad, c, r in tails for ioref, b in parts.items()
+                  if _circle_to_box(c, r, b) < clearance)
+
+
+def test_the_socket_and_hat_holes_land_on_the_io_boards_j8_and_hat_holes(fps, pads):
+    """J1 and the four HAT holes, checked against the Pi frame above, are also exactly on the
+    IO Board's J8 and its HAT holes (H2-H5 in RP-008099-DD-1) at IO_OFFSET, pin 1 on pin 1."""
+    assert len(cm5io.J8_PADS) == 40
+    for n in range(1, 41):
+        x, y, _shape = cm5io.J8_PADS[str(n)]
+        assert pads[("J1", str(n))] == pytest.approx(_io((x, y)), abs=1e-6), n
+    # pin 1 is the square pad on both boards, and the only one
+    assert [n for n, v in cm5io.J8_PADS.items() if v[2] == "rect"] == ["1"]
+    assert re.search(r'\(pad "1" thru_hole rect', fps["J1"]["block"])
+    hat = sorted(_io(cm5io.HOLES[h]) for h in ("H2", "H3", "H4", "H5"))
+    for got, want in zip(hat, sorted(PI_HOLES)):
+        assert got == pytest.approx(want, abs=1e-6)
+    for h in PI_HOLES:   # and the carrier has a hole on each
+        assert any(dist(h, f["at"][:2]) < 1e-6 for f in fps.values()
+                   if f["lib_id"].startswith("MountingHole:"))
+    # the IO Board's left and bottom edges are the Pi 5's (x 100, y 156)
+    assert _io_box(cm5io.OUTLINE) == pytest.approx((100.0, 66.0, 260.0, 156.0))
+
+
+def test_no_through_hole_tail_lands_on_an_io_board_part(fps, outline):
+    clashes = _clashes(_tails(fps), _io_parts_under(outline), TAIL_CLEARANCE_MM)
+    assert clashes == [], clashes
+
+
+def test_the_tail_check_finds_a_tail_on_an_io_board_part(outline):
+    """Negative control: a tail at the IO Board's H7 (where J12's pin stood before R65), and
+    one on its J5 connector, are both found."""
+    parts = _io_parts_under(outline)
+    tails = [("X", "1", _io(cm5io.HOLES["H7"]), 0.5),
+             ("X", "2", (109.83, 73.83), 0.762)]
+    assert {c[3] for c in _clashes(tails, parts, TAIL_CLEARANCE_MM)} == {"H7", "J5"}
+
+
+def test_every_post_needs_no_io_board_hole_it_does_not_have(fps, outline):
+    """Each carrier mounting hole is a post. Off the IO Board, it stands on the back box; on
+    it, it must stand in one of the IO Board's own holes. A post in an IO hole other than the
+    four HAT holes (Raspberry Pi's own HAT standoff positions) keeps POST_CLEARANCE_MM from
+    every other part."""
+    io_holes = {h: _io(p) for h, p in cm5io.HOLES.items()}
+    x0, y0, x1, y1 = _io_box(cm5io.OUTLINE)
+    parts = _io_parts_under(outline)
+    for ref, f in fps.items():
+        if not f["lib_id"].startswith("MountingHole:"):
+            continue
+        c = f["at"][:2]
+        on = [h for h, p in io_holes.items() if dist(p, c) < 1e-6]
+        if not on:
+            gap = _circle_to_box(c, POST_RADIUS_MM, (x0, y0, x1, y1))
+            assert gap >= POST_CLEARANCE_MM, f"{ref} at {c} needs an IO Board hole ({gap:.2f})"
+            continue
+        if on[0] in ("H2", "H3", "H4", "H5"):
+            continue
+        near = [(round(_circle_to_box(c, POST_RADIUS_MM, b), 2), io)
+                for io, b in parts.items() if io != on[0]
+                and _circle_to_box(c, POST_RADIUS_MM, b) < POST_CLEARANCE_MM]
+        assert near == [], (ref, near)
+
+
+def test_the_bnc_row_post_stands_in_the_io_boards_h7(fps):
+    """H5 carries the BNC row (floorplan.md s3). R65: on the IO Board's own corner hole H7,
+    the only IO Board hole under the top extension."""
+    assert fps["H5"]["at"][:2] == pytest.approx(_io(cm5io.HOLES["H7"]))
+
+
+def test_j12_clears_the_io_boards_h7(fps):
+    """J12's nearest hole edge keeps J12_H7_CLEARANCE_MM from H7's keep-out, taken as the
+    larger of its DIN965 courtyard in RP-008099-DD-1 and the post's standoff."""
+    h7 = _io(cm5io.HOLES["H7"])
+    box = _io_box(cm5io.PARTS["H7"][2])
+    keep = max((box[2] - box[0]) / 2, (box[3] - box[1]) / 2, POST_RADIUS_MM)
+    gaps = [dist(c, h7) - r - keep for ref, _p, c, r in _tails(fps) if ref == "J12"]
+    assert len(gaps) == 5
+    assert min(gaps) >= J12_H7_CLEARANCE_MM, min(gaps)
+
+
+def test_every_bnc_is_near_a_support(fps, pads):
+    supports = [f["at"][:2] for f in fps.values() if f["lib_id"].startswith("MountingHole:")]
+    supports += [pads[("J1", str(n))] for n in range(1, 41)]
+    for ref in ("J12", "J6", "J7", "J8"):
+        c = fps[ref]["at"][:2]
+        d = min(dist(c, s) for s in supports)
+        assert d <= BNC_SUPPORT_MM, f"{ref} is {d:.1f} mm from its nearest support"
+
+
+def test_the_io_board_table_is_raspberry_pis_kicad_file():
+    """hardware/gen/cm5io.py is what extract_cm5io.py reads from RP-008099-DD-1. Runs when
+    KiCad's Python (for pcbnew) and the zip are both present; skips otherwise."""
+    kpy = Path("/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/"
+               "Versions/3.9/bin/python3.9")
+    z = (REPO / ".superpowers" / "sdd" / "2026-12-06-carrier-and-bridge" / "datasheets" /
+         "cm5io-rev2-kicad-RP-008099-DD-1.zip")
+    if not kpy.exists() or not z.exists():
+        pytest.skip("KiCad's Python or the RP-008099-DD-1 zip is absent")
+    import hashlib
+    assert hashlib.sha256(z.read_bytes()).hexdigest() == cm5io.SOURCE_ZIP_SHA256
+    r = subprocess.run([str(kpy), "-I", str(REPO / "hardware" / "gen" / "extract_cm5io.py"),
+                        str(z), "--check", str(REPO / "hardware" / "gen" / "cm5io.py")],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_the_io_board_is_drawn_on_a_drawing_layer(text):
+    """The IO Board's outline and the parts under the carrier, on Dwgs.User for the person
+    routing (floorplan.md s2)."""
+    rects = [kicad_pcb._find_balanced(text, m.start()) for m in re.finditer(r"\(gr_rect", text)]
+    dwgs = [r for r in rects if '(layer "Dwgs.User")' in r]
+    got = {tuple(float(v) for v in re.search(r"\(start (-?[\d.]+) (-?[\d.]+)\)", r).groups() +
+                 re.search(r"\(end (-?[\d.]+) (-?[\d.]+)\)", r).groups()) for r in dwgs}
+    assert (100.0, 66.0, 260.0, 156.0) in got
+    assert tuple(round(v, 4) for v in _io_box(cm5io.PARTS["H7"][2])) in got
+    assert tuple(round(v, 4) for v in _io_box(cm5io.PARTS["J5"][2])) in got
+
+
+def test_the_generator_refuses_to_overwrite_a_routed_board(tmp_path, monkeypatch):
+    """A routed board is a person's work: main() leaves it alone unless --force is given."""
+    import gen_carrier_pcb as g
+    board = tmp_path / "carrier.kicad_pcb"
+    text = PCB.read_text()
+    i = text.rindex("\n)")
+    routed = text[:i] + "\n" + _segment((100.0, 100.0), (101.0, 100.0), 0.3, 0) + text[i + 1:]
+    board.write_text(routed)
+    monkeypatch.setattr(g, "PCB_PATH", board)
+    monkeypatch.setattr(g, "DRU_PATH", tmp_path / "carrier.kicad_dru")
+    assert g.main([]) == 1
+    assert board.read_text() == routed
+    assert not (tmp_path / "carrier.kicad_dru").exists()

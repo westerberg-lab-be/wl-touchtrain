@@ -9,23 +9,30 @@ every pad carries its schematic net and every footprint its schematic path. Its 
 seeded: the same sources give the same file, which tests/test_placement.py compares.
 
 THE STACK (floorplan.md s2). The carrier is a HAT+ (Raspberry Pi HAT+ Specification, build
-2024-12-05, ch.7) above the Pi 5: an elevated 2x20 socket (Samtec ESQ-120-23-G-D, part-
-selection s11) on the carrier's BOTTOM side takes the Pi's header, at about 16 mm board to
-board, the spacer height HAT+ ch.7 asks for over the Active Cooler (13.7 mm tall). A socket
-hung from the bottom side puts its pad n straight over the Pi's pin n, so J1 is KiCad's own
-PinSocket_2x20 flipped to B.Cu, exactly as KiCad's RaspberryPi-HAT template places it
-(template/RaspberryPi-HAT: B.Cu, at 108.37 48.77 -90 for a board origin 100, 44). Review K10's
-"mounts under the Pi" (from the Task 9 report, which itself left it to the mechanical choice)
-does not hold for a HAT: see floorplan.md s2.
+2024-12-05, ch.7) above the recorder. Ruling R65: the recorder is a Compute Module 5 on the
+official CM5 IO Board, whose 40-pin header J8 and four HAT holes are a Pi 5's, at the same
+place relative to its left and bottom edges (Raspberry Pi's KiCad files for the IO Board,
+RP-008099-DD-1 revision 2, read into cm5io.py). An elevated 2x20 socket (Samtec ESQ-120-23-G-D,
+part-selection s11) on the carrier's BOTTOM side takes that header, at about 16 mm board to
+board, the HAT+ spacer height. A socket hung from the bottom side puts its pad n straight over
+the header's pin n, so J1 is KiCad's own PinSocket_2x20 flipped to B.Cu, exactly as KiCad's
+RaspberryPi-HAT template places it (template/RaspberryPi-HAT: B.Cu, at 108.37 48.77 -90 for a
+board origin 100, 44). Review K10's "mounts under the Pi" (from the Task 9 report, which
+itself left it to the mechanical choice) does not hold for a HAT: see floorplan.md s2.
 
-THE FRAME. The Pi's top-left corner (header edge, microSD end) is (100, 100). Pi 5 drawing:
-85 x 56; four 2.7 mm holes 3.5 mm in from the edges on a 58 x 49 grid; the header centred
-29 mm right of the left hole line on the top hole line, so pin 1 is (108.37, 104.77) and pin 2
-(108.37, 102.23) (odd pins on the inner row: Raspberry Pi's GPIO pinout figure).
+THE FRAME. The Pi frame: a Pi 5's top-left corner (header edge, microSD end) is (100, 100).
+Pi 5 drawing: 85 x 56; four 2.7 mm holes 3.5 mm in from the edges on a 58 x 49 grid; the
+header centred 29 mm right of the left hole line on the top hole line, so pin 1 is
+(108.37, 104.77) and pin 2 (108.37, 102.23) (odd pins on the inner row: Raspberry Pi's GPIO
+pinout figure). The IO Board's KiCad coordinates plus IO_OFFSET (21, -4) are this frame: its
+J8 and HAT holes land exactly on these (tests/test_placement.py), and it spans x 100..260,
+y 66..156.
 
-THE OUTLINE (floorplan.md s3): x 76..165, y 70..166.5, the HAT+'s 65 x 56.5 extended 24 mm
-left, 30 mm up and 10 mm down, never right (the Pi's USB and Ethernet jacks). Through-hole
-parts stay off the Active Cooler's footprint (COOLER_ZONE): their tails would reach it.
+THE OUTLINE (floorplan.md s3): x 76..165, y 70..168.5, the HAT+'s 65 x 56.5 extended 24 mm
+left, 30 mm up and 12 mm down, never right. The top extension lies over the IO Board, so its
+through-hole tails keep 1 mm in plan from every IO Board part (cm5io.PARTS), and the post
+that carries the BNC row (H5) stands in the IO Board's own hole H7. Through-hole parts stay
+off COOLER_ZONE.
 
 The placement is explicit for the connectors, the MCU, the ICs and every part a test names;
 every other part is put at the free spot nearest the pad it serves (`Placer.near`).
@@ -38,6 +45,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cm5io  # noqa: E402
 from kicad_pcb import (  # noqa: E402
     Board, _child_at, _child_tag, _find_balanced, _split_children, extract_footprint,
     footprint_courtyard_bbox, four_layer_stackup, place_point, seed_uuids,
@@ -52,8 +60,23 @@ DRU_PATH = OUT / "carrier.kicad_dru"
 # --- the Pi and the outline ------------------------------------------------------------------
 PI_X0, PI_Y0 = 100.0, 100.0
 PI_HOLES = [(103.5, 103.5), (161.5, 103.5), (103.5, 152.5), (161.5, 152.5)]
-EXTRA_HOLES = [(161.5, 75.5), (80.0, 162.5)]       # the extension's own standoffs
-OUTLINE = (76.0, 70.0, 165.0, 166.5)
+# The CM5 IO Board (ruling R65), from Raspberry Pi's KiCad files for it (cm5io.py): the Pi
+# frame is its KiCad frame plus IO_OFFSET, which puts its J8 pin 1 on the Pi 5's pin 1 and its
+# four HAT holes on PI_HOLES (floorplan.md s2).
+IO_OFFSET = (21.0, -4.0)
+
+
+def io_point(p: tuple[float, float]) -> tuple[float, float]:
+    return round(p[0] + IO_OFFSET[0], 4), round(p[1] + IO_OFFSET[1], 4)
+
+
+# The extension's own posts (floorplan.md s3). H5 carries the BNC row: a 16 mm standoff in the
+# IO Board's own corner hole H7, the only IO Board hole under the top extension (R65). H6, the
+# bottom-left corner, is off the IO Board and stands on the back box.
+EXTRA_HOLES = [io_point(cm5io.HOLES["H7"]), (80.0, 164.5)]
+OUTLINE = (76.0, 70.0, 165.0, 168.5)
+# No through-hole tail over this zone. It was the Pi 5's Active Cooler; over the IO Board it
+# keeps tails off BT1 (the CR2032 holder) and the HDMI receptacles' backs (floorplan.md s2).
 COOLER_ZONE = (100.0, 106.0, 164.0, 149.0)
 HOLE_FP = "MountingHole:MountingHole_2.7mm_M2.5"
 J1_AT = (108.37, 104.77, 270)                     # pin 1; flipped to B.Cu
@@ -75,15 +98,20 @@ POWER_NETS = {"GND", "+3V3", "+5V", "+12V"}
 # --- explicit placements: ref -> (x, y, rot) -------------------------------------------------
 # rot 270 on an MC header turns its mating face (local +y) to -x: the left edge.
 FIXED: dict[str, tuple[float, float, float]] = {
-    "U1": (90.5, 85.0, 90),        # PGA2350: column 1-2 (code bus) down, rows G-I SPI up-right
-    # top edge: the four BNCs, the mass input nearest its ADC
-    "J12": (113.0, 77.0, 0), "J6": (126.0, 77.0, 0), "J7": (139.0, 77.0, 0),
-    "J8": (152.0, 77.0, 0),
+    # PGA2350: column 1-2 (code bus) down, rows G-I SPI up-right. x 89.5 keeps its right
+    # column's tails 1.47 mm from the IO Board's J5 (R65)
+    "U1": (89.5, 85.0, 90),
+    # top edge: the four BNCs, the mass input nearest its ADC. R65: J12 clears H5's post on
+    # the IO Board's H7, and the row (y 81.5) keeps its tails off the IO Board's FPC
+    # connectors, power button and R8 (floorplan.md s3)
+    "J12": (119.8, 81.5, 0), "J6": (132.8, 81.5, 0), "J7": (145.8, 81.5, 0),
+    "J8": (158.8, 81.5, 0),
     # left edge: load cell, 12 V in, light
     "J13": (84.5, 102.0, 270), "J4": (84.5, 124.0, 270), "J5": (84.5, 134.5, 270),
-    # bottom edge: USB-C, front module, camera, photodiode
-    "J2": (89.0, 163.4, 0), "J10": (99.0, 158.0, 0), "J11": (135.0, 156.0, 0),
-    "J9": (150.0, 158.0, 0),
+    # bottom edge: USB-C, front module, camera, photodiode. R65: 2 mm lower than on the Pi 5,
+    # so J11's tails clear the IO Board's LEDs and HDMI1 by 1.2 mm
+    "J2": (89.0, 165.4, 0), "J10": (99.0, 160.0, 0), "J11": (135.0, 158.0, 0),
+    "J9": (150.0, 160.0, 0),
     "J3": (105.8, 85.5, 0),        # SWD (bench), between the MCU and the ADC
     # ICs
     "U13": (116.0, 91.5, 0),       # ADS131M02, under J12, beside the MCU's SPI corner
@@ -99,14 +127,14 @@ FIXED: dict[str, tuple[float, float, float]] = {
     "NT1": (88.6, 102.0, 0), "NT2": (88.6, 105.81, 0),   # on J13 pins 1 (EXC+), 2 (EXC-)
     # The camera's differential clamp between J11's two pins, so each spark gap's GND tip
     # keeps the 2.5 mm barrier from it (fix round 1: the old `||` rule hid a 1.72 mm gap).
-    "D11": (137.54, 152.4, 0),
+    "D11": (137.54, 154.4, 0),
 }
 # The spark gaps (R50), (net, x, y, rot): beside J11's pins, pad 1 (the line) toward the pin
 # and pad 2 (GND) pointing outward, away from J11 and D11, so the GND tip keeps the 2.5 mm
 # barrier (fix round 1).
 # Ruling R59: each line pad's neck ends 3.2 mm from the gap centre, directly above its J11
 # pin (x 135 and 140.08), so the stub to the pin runs straight down.
-SPARK_GAPS = {"SG1": ("CAM_IN_P", 131.8, 152.5, 180), "SG2": ("CAM_IN_N", 143.28, 152.5, 0)}
+SPARK_GAPS = {"SG1": ("CAM_IN_P", 131.8, 154.5, 180), "SG2": ("CAM_IN_N", 143.28, 154.5, 0)}
 
 # Parts placed beside a given pad (ref -> (owner, owner pad)), in this order, before the rest.
 NEAR: dict[str, tuple[str, str]] = {
@@ -454,10 +482,10 @@ def ref_to_fab(block: str) -> str:
 
 
 LABELS = [   # silkscreen: what each off-board conductor is (review K6: 12 V and camera labelled)
-    ("12V IN", 89.0, 119.5), ("CAMERA", 137.5, 152.0 - 3.6), ("LIGHT", 89.0, 151.2),
-    ("LOAD CELL", 92.0, 99.5), ("PHOTODIODE", 153.0, 153.2), ("FRONT MODULE", 112.0, 154.3),
-    ("USB", 89.0, 157.0), ("MASS", 113.0, 84.0), ("DOSE", 126.0, 84.0),
-    ("WITNESS", 139.0, 84.0), ("BARCODE", 152.0, 84.0), ("SWD", 105.8, 94.2),
+    ("12V IN", 89.0, 119.5), ("CAMERA", 137.5, 154.0 - 3.6), ("LIGHT", 89.0, 151.2),
+    ("LOAD CELL", 92.0, 99.5), ("PHOTODIODE", 153.0, 155.2), ("FRONT MODULE", 112.0, 156.3),
+    ("USB", 89.0, 159.0), ("MASS", 119.8, 73.5), ("DOSE", 132.8, 73.5),
+    ("WITNESS", 145.8, 73.5), ("BARCODE", 158.8, 73.5), ("SWD", 105.8, 94.2),
 ]
 
 
@@ -501,11 +529,22 @@ def build(net_path: Path = NET_PATH):
 
     for text, tx, ty in LABELS:
         b.silk_text(text, tx, ty, size=1.0)
-    # the Pi and its cooler, on a drawing layer, for the person routing
+    # the HAT frame and the tail keep-out zone, on a drawing layer, for the person routing
     b.drawing_rect(PI_X0, PI_Y0, PI_X0 + 85, PI_Y0 + 56, layer="Cmts.User")
     b.drawing_rect(*COOLER_ZONE, layer="Cmts.User")
-    b.silk_text("Pi 5 below (85 x 56); Active Cooler zone: no THT tails (floorplan.md s2)",
+    b.silk_text("HAT frame (a Pi 5's 85 x 56); zone: no THT tails (floorplan.md s2)",
                 132.5, 110.0, size=1.0, layer="Cmts.User")
+    # the CM5 IO Board below (R65): its outline, and every top-side part under the carrier,
+    # from RP-008099-DD-1 (cm5io.py). No through-hole tail within 1 mm of one (floorplan s3)
+    io = (*io_point(cm5io.OUTLINE[:2]), *io_point(cm5io.OUTLINE[2:]))
+    b.drawing_rect(*io, layer="Dwgs.User")
+    for ref, (_value, side, box) in sorted(cm5io.PARTS.items()):
+        bx = (*io_point(box[:2]), *io_point(box[2:]))
+        if side != "F" or bx[2] < x0 or bx[0] > x1 or bx[3] < y0 or bx[1] > y1:
+            continue
+        b.drawing_rect(*bx, layer="Dwgs.User", width=0.1)
+    b.silk_text("CM5 IO Board below (RP-008099-DD-1): its parts under the carrier "
+                "(floorplan.md s2, s3)", 132.5, 67.5, size=1.0, layer="Dwgs.User")
     return b, pl
 
 
