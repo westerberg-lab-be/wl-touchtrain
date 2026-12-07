@@ -433,7 +433,7 @@ Moved from `firmware/README.md`, unchanged:
 
 **A stand-in for the armed juicer.** With wl-juicer disconnected, the witness reads HIGH,
 because the carrier's side reads an unplugged line as a fault (3.18 V,
-`docs/wl-juicer-counterpart-note.md:136`). With a session open, that turns the light red after
+`docs/wl-juicer-counterpart-note.md:226`, r2). With a session open, that turns the light red after
 1.45 s. So for this step, short J7's centre to its shell through 100 Ω or less, which is what
 an armed, idle juicer does when it sinks the line **[composed]**. Then:
 
@@ -587,7 +587,7 @@ wl-juicer's witness line is HIGH (polarity through the buffer)". `WITNESS` is U6
 header pin 16.
 
 Send the two levels to wl-juicer: its counterpart note says each carrier is measured at
-commissioning (`docs/wl-juicer-counterpart-note.md:155`).
+commissioning (`docs/wl-juicer-counterpart-note.md:275`, r2).
 
 ### 13. Dose and witness
 
@@ -641,7 +641,7 @@ pulse always completes (ruling R24)" (note §4, `:362`).
 "Unplugging the witness BNC → Fault" (plan:985). The decoder reports a `Fault` from the
 unplugging on, and after 1.45 s `bench` shows `witness_fault=1` and `light=RED_FAST`. The
 carrier's side is designed to read HIGH, unplugged, at 3.18 V
-(`docs/wl-juicer-counterpart-note.md:136`).
+(`docs/wl-juicer-counterpart-note.md:226`, r2).
 
 The negative control (no pull-up) is step 20.
 
