@@ -159,7 +159,7 @@ That second requirement is what drives the spout design (§9).
     from the kiosk camera's view of the spout, a separate spout camera, or a lick sensor with
     face ID is `wl-touchtrain`'s to say. wl-xcon consumes one answer per dose." **So this
     kiosk owes one "who drank it" answer per dose, not only the signals** (§9.2 is updated to
-    match). How it is produced is open (§15).
+    match). **The user chose, 2026-12-07 (R73): the kiosk camera's view of the spout** (§8.2).
   - **What wl-works asks** (its §9, addressed to wl-xcon and wl-touchtrain, its fields
     wl-xcon's): the per-animal-day and per-session-day listing fields; that a session is listed
     again when any figure changes; which mark a person-assigned unattributed dose carries;
@@ -553,6 +553,16 @@ It also powers the wl-juicer status isolator's host side if that cable lands on 
 - **The service lives in this repo** (§12) and publishes identity samples (animal,
   confidence, frame recorder-time) to wl-xcon's identity input device. That device's design
   is wl-xcon's (§14).
+- **Who drank each dose (R73, the user's choice, 2026-12-07):** the same camera judges it,
+  from its view of the spout during and after the dose. The service publishes **one answer per
+  dose** to wl-xcon (its design §5.5): the confirmed animal seen drinking, or nobody, with the
+  frame's recorder time. So the frame of every dose's drinking exists on the kiosk, which is
+  what wl.works' queued disputed-reward brainstorm would need (§3.3).
+  - **The field of view must hold the face and the spout tip together**, at the funnel's
+    depth. The Phase 2 mock-up confirms it before lens and mount are fixed (§15).
+  - **The drinking judgement is a second vision task**, beside face ID: built, then validated
+    against staff observation and the lick signal (§9.2) before it credits any dose.
+    Until then, under D17, staff assertion credits doses.
 
 ---
 
@@ -574,7 +584,9 @@ Gravimetric calibration happens in the installed tubing, per fluid.
   its witness rise by the identified animal. **The rule is set:** the PI ruled on 2026-12-06
   that a dose counts as received by the animal the camera sees drink it, else it is credited
   to its earner (our §3.3). **This kiosk owes wl-xcon one "who drank it" answer per dose**
-  (wl-xcon's design §5.5; our §3.3), from these signals, the camera, or both; how is open (§15).
+  (wl-xcon's design §5.5; our §3.3). **It comes from the kiosk camera's view of the spout**
+  (the user's choice, 2026-12-07, R73; §8.2). The lick signal stays: it corroborates the
+  camera's answer and remains evidence of receipt alongside the drip catch (§9.3) (*our call*).
 
 ### 9.3 Drip catch and scales
 
@@ -704,7 +716,7 @@ its DIO "Hardware" form (which owns the USB port and logs send times), and Appen
 | wl-xsync | Confirm `wl-xsync record` + session endpoint on a Pi 5 (R65: a CM5 on the CM5 IO Board) with the kiosk map, and bench-day flood under kiosk load | ask |
 | wl-xcon | Touch input device (evdev, kernel stamps; `RESPONSE_TOUCH` code); identity input device + "identified" trial-start guard, accepting both *camera* and *staff-asserted* identity (D17); the bridge as a DIO Hardware form that owns the port and logs send times (§6.5); juicer status reader on the host; `runs_on` gains `kiosk/host`; Python 3.12 on Fedora 44 | ask |
 | wl-xcon | **Interface note**: bridge protocol, kiosk GPIO map, identity-sample format, scale stream, clock-map method | owed by this repo |
-| wl-xcon | **One "who drank it" answer per dose** (wl-xcon's design §5.5, `kiosk-design` at `4de1b603`; §3.3, §9.2); how it is produced is open (§15) | owed by this repo |
+| wl-xcon | **One "who drank it" answer per dose** (wl-xcon's design §5.5, `kiosk-design` at `4de1b603`; §3.3, §9.2), from the kiosk camera's view of the spout (R73, §8.2) | owed by this repo |
 | wl-xcon (lead) | The multi-animal session/welfare design (D6) | PI + `xcon` |
 | wl-juicer | **Counterpart note**: this carrier meets §2.3's asks (inbound front end and 10 kΩ pull-up on the witness) and §2.1's drive (5 V, 100 Ω, LOW through boot) | owed by this repo |
 | wl-juicer | Mass module build (D14 depends on it); status connector choice (its Task 10) | dependency |
@@ -736,9 +748,11 @@ declaring an edge before a design exists puts a guess into the graph.
 - **The mass module's schedule.** If it slips, the fallback is a kiosk reservoir load cell on
   the same ADC. That would reopen D14 with the PI, not be decided silently.
 - **The undrunk-dose rate**: unknown until Phase 4. That is the point of §9.
-- **How the per-dose "who drank it" answer is produced** (§3.3, §9.2): the kiosk camera's view
-  of the spout, a separate spout camera, or the lick sensor with face ID. wl-xcon's design
-  leaves the choice to this repository.
+- **Whether one camera can hold the face and the spout tip in focus and frame together**
+  (§8.2, R73). The Phase 2 mock-up answers it. If it cannot, R73 comes back to the user (a
+  separate spout camera adds hardware), not decided silently.
+- **How well the camera judges drinking**, and against what threshold before it credits a
+  dose (§8.2): unknown until Phase 4, like face ID.
 - **How the multi-animal session resolves** (§3.4; wl-works' side is designed, §3.3, wl-xcon's
   is not built), and with it the kiosk's recording model
   (S13 §5, open item 1). Under D18 no animal session runs before both are settled, so the

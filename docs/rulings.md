@@ -719,3 +719,14 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Why:** the review found the note contradicted itself (refuse versus run). (no further reason
   recorded)
 - **Cost if wrong:** (no cost recorded)
+
+### R73 — The kiosk camera's view of the spout says who drank each dose
+- **Decided** (by the user, 2026-12-07, in the question dialog): the per-dose "who drank it"
+  answer that wl-xcon's design §5.5 leaves to this repository comes from the kiosk camera's
+  view of the spout. Not chosen: the lick sensor with face ID (recommended: no new hardware); a
+  separate spout camera; deciding after bench data.
+- **Why:** (the user's choice; no reason given). It also keeps a frame of every dose's drinking,
+  which wl.works' queued disputed-reward brainstorm would need (`xcon`, 2026-12-07).
+- **Cost if wrong** (as stated in the option): it constrains camera placement and the face-ID
+  field of view, and the drinking judgement has to be built and validated. If one camera
+  cannot frame face and spout together (Phase 2 mock-up), this returns to the user.
