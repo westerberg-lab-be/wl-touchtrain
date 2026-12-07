@@ -1,0 +1,284 @@
+"""The carrier's BOM files must describe exactly the board the netlist describes (plan Task 13).
+
+This follows wl-sync's `tests/hardware/test_bom_matches_netlist.py`. Its own docstring explains
+why: a value corrected in the schematic but not in the BOM builds the wrong board, and no ERC,
+netlist check or DRC reads a BOM. The carrier has three files:
+
+- `carrier-bom.csv`, the raw `kicad-cli sch export bom` (export_fab.py `bom`). The MPN,
+  Manufacturer and BOM Comments come from the schematic, so a re-export keeps them. The
+  freshness test proves the committed file is the export.
+- `carrier-bom-pcbway.csv`, the same lines in PCBWay's turnkey columns (ruling R53).
+- `carrier-bom-order.csv`, the lab's buying file. It has one row per board line with an order
+  code, plus the off-board items the board needs to be used: mating plugs, the front-module
+  cables and panel connectors, and the standoffs.
+
+It reads the committed `carrier.net`, which `test_netlist_contract.py` keeps fresh.
+"""
+from __future__ import annotations
+
+import csv
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "hardware" / "gen"))
+
+import carrier_parts  # noqa: E402
+import export_fab  # noqa: E402
+
+HW = REPO / "hardware" / "carrier"
+NET = HW / "carrier.net"
+RAW_BOM = HW / "carrier-bom.csv"
+PCBWAY_BOM = HW / "carrier-bom-pcbway.csv"
+ORDER_BOM = HW / "carrier-bom-order.csv"
+PROCUREMENT = HW / "procurement-check.md"
+
+_REF_RE = re.compile(r"^([A-Za-z#]+)(\d+)$")
+
+# Copper, not parts: their symbols are out of the BOM. Pinned, so a new net tie is a decision.
+NOT_IN_BOM = {"NT1", "NT2"}
+# Lines with no orderable part. Each is a blocker in procurement-check.md. Pinned by
+# reference, so a line that loses its MPN fails here instead of reaching an order. Empty since
+# ruling R56 (CDIF1 is two orderable 0.47 uF C0G).
+BLOCKED: set[str] = set()
+# The off-board order codes the board cannot be used without (rulings R40, R44; part-selection
+# §16.4). Every one must have a row.
+OFF_BOARD_CODES = {
+    "1803578", "1803594", "1803581", "1803633", "1757019", "1803604",  # the six mating plugs
+    "1407285",          # the front-module M12 cable, 2 m
+    "1556854",          # the M12 panel feed-through
+    "NC3FD-LX-BAG",     # the photodiode's XLR panel receptacle
+    "NC3MXX",           # its XLR cable plug (K7: the shell must not link pin 1)
+    "8761 06010000",    # Belden 8761, cut to length (the photodiode cable, <= 25 m)
+    "GENERIC M2.5 x 16 mm standoff",
+    # ruling R57: the PGA2350's 64 header pins, fitted to the consigned module by the lab
+    "HTSW-110-07-G-D", "HTSW-106-07-G-D",
+    # ruling R55: the recorder's NVMe SSD on a base under the Pi (wl-sync's practice)
+    "PIM699", "OM8SGP4256K2-A00",
+}
+
+
+def _expand(refs: str) -> set[str]:
+    """"R1,R3-R5" -> {R1, R3, R4, R5}. A malformed range raises: a range that quietly
+    expanded to nothing would make the whole comparison vacuous (wl-sync's own reason)."""
+    out: set[str] = set()
+    for part in (p.strip() for p in refs.split(",")):
+        if not part:
+            continue
+        if "-" not in part:
+            out.add(part)
+            continue
+        lo, hi = part.split("-", 1)
+        m_lo, m_hi = _REF_RE.match(lo), _REF_RE.match(hi)
+        assert m_lo and m_hi, f"malformed reference range {part!r}"
+        assert m_lo.group(1) == m_hi.group(1), f"reference range {part!r} spans two prefixes"
+        out |= {f"{m_lo.group(1)}{n}" for n in range(int(m_lo.group(2)), int(m_hi.group(2)) + 1)}
+    return out
+
+
+def _rows(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+@pytest.fixture(scope="module")
+def netlist() -> dict[str, dict[str, str]]:
+    """ref -> value, lib:symbol, MPN, Manufacturer, from carrier.net."""
+    text = NET.read_text()
+    comps = text[text.index("\t(components"):text.index("\t(libparts")]
+    out = {}
+    for blk in re.split(r"\n\t\t\(comp\b", comps)[1:]:
+        ref = re.search(r'\(ref "([^"]+)"\)', blk).group(1)
+        lib = re.search(r'\(libsource\s+\(lib "([^"]*)"\)\s+\(part "([^"]*)"\)', blk)
+
+        def prop(k: str) -> str | None:
+            m = re.search(r'\(property\s+\(name "' + re.escape(k) + r'"\)\s+\(value "([^"]*)"\)',
+                          blk)
+            return m.group(1) if m else None
+
+        out[ref] = {"value": re.search(r'\(value "([^"]*)"\)', blk).group(1),
+                    "symbol": f"{lib.group(1)}:{lib.group(2)}",
+                    "MPN": prop("MPN") or "", "Manufacturer": prop("Manufacturer") or ""}
+    return out
+
+
+@pytest.fixture(scope="module")
+def bom_parts(netlist) -> dict[str, dict[str, str]]:
+    assert NOT_IN_BOM <= set(netlist), "the net ties have left the board: update NOT_IN_BOM"
+    assert {netlist[r]["value"] for r in NOT_IN_BOM} == {"NetTie_2"}
+    return {r: c for r, c in netlist.items() if r not in NOT_IN_BOM}
+
+
+def _by_ref(rows, ref_col, value_col) -> dict[str, dict[str, str]]:
+    out: dict[str, dict[str, str]] = {}
+    dup = []
+    for row in rows:
+        for ref in _expand(row[ref_col]):
+            if ref in out:
+                dup.append(ref)
+            out[ref] = row
+    assert not dup, f"reference(s) {sorted(set(dup))} on more than one line"
+    return out
+
+
+def _compare(name, bom: dict[str, str], board: dict[str, str]) -> None:
+    missing = sorted(set(board) - set(bom))
+    extra = sorted(set(bom) - set(board))
+    wrong = {r: (board[r], bom[r]) for r in sorted(set(board) & set(bom)) if board[r] != bom[r]}
+    assert not missing, f"{name}: on the board but not in the BOM, so not ordered: {missing}"
+    assert not extra, f"{name}: in the BOM but not on the board (stale lines): {extra}"
+    assert not wrong, f"{name}: board value != BOM value: {wrong}"
+
+
+# ---------------------------------------------------------------------------------------------
+# References and values, in all three files
+# ---------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("path,ref_col", [(RAW_BOM, "Reference"), (PCBWAY_BOM, "Designator"),
+                                          (ORDER_BOM, "Reference")],
+                         ids=["raw", "pcbway", "order"])
+def test_bom_matches_netlist(path, ref_col, bom_parts):
+    rows = [r for r in _rows(path) if r[ref_col] != "--"]
+    assert rows, f"{path.name} has no board lines"
+    by_ref = _by_ref(rows, ref_col, "Value")
+    value_of = (lambda row: row["Value"]) if "Value" in rows[0] else (
+        lambda row: row["Description"].split("; ")[0])
+    _compare(path.name, {r: value_of(row) for r, row in by_ref.items()},
+             {r: c["value"] for r, c in bom_parts.items()})
+
+
+def test_bom_check_fires_on_a_value_that_drifted(bom_parts):
+    """Negative control: a value changed on one side only."""
+    board = {r: c["value"] for r, c in bom_parts.items()}
+    bom = dict(board)
+    bom["R47"] = "1k"
+    with pytest.raises(AssertionError, match="R47"):
+        _compare("control", bom, board)
+
+
+def test_bom_check_fires_on_a_missing_part(bom_parts):
+    """Negative control: a part on the board with no BOM line."""
+    board = {r: c["value"] for r, c in bom_parts.items()}
+    bom = dict(board)
+    del bom["U13"]
+    with pytest.raises(AssertionError, match="U13"):
+        _compare("control", bom, board)
+
+
+def test_a_malformed_range_raises():
+    assert _expand("C4-C7,C9") == {"C4", "C5", "C6", "C7", "C9"}
+    with pytest.raises(AssertionError):
+        _expand("C4-R7")
+
+
+# ---------------------------------------------------------------------------------------------
+# Sourcing: every line carries the buying decision carrier_parts records
+# ---------------------------------------------------------------------------------------------
+def test_every_part_carries_the_mpn_from_carrier_parts(bom_parts):
+    raw = _by_ref(_rows(RAW_BOM), "Reference", "Value")
+    for ref, c in bom_parts.items():
+        mpn, mfr, _ = carrier_parts.PARTS[(c["symbol"], c["value"])]
+        assert (c["MPN"], c["Manufacturer"]) == (mpn, mfr), f"{ref}: schematic != carrier_parts"
+        assert (raw[ref]["MPN"], raw[ref]["Manufacturer"]) == (mpn, mfr), f"{ref}: BOM"
+
+
+def test_the_only_lines_without_an_mpn_are_the_pinned_blockers():
+    blank = set()
+    for row in _rows(RAW_BOM):
+        if not row["MPN"].strip():
+            blank |= _expand(row["Reference"])
+            assert "BLOCKED" in row["BOM Comments"], row
+    assert blank == BLOCKED
+    text = PROCUREMENT.read_text()
+    for ref in BLOCKED:
+        assert re.search(rf"\b{ref}\b", text), f"{ref} is not a blocker in {PROCUREMENT.name}"
+
+
+def test_the_raw_bom_is_todays_kicad_export(tmp_path):
+    """The committed file is the export, so a re-export cannot silently blank anything
+    (the wl-sync failure: hand-added sourcing a re-export erased)."""
+    if not Path(export_fab.KICAD_CLI).exists() and not shutil.which("kicad-cli"):
+        pytest.skip("kicad-cli not installed")
+    fresh = export_fab.export_bom(tmp_path / "bom.csv")
+    assert fresh.read_text() == RAW_BOM.read_text(), (
+        "carrier-bom.csv is stale: run `python hardware/gen/export_fab.py bom`")
+
+
+# ---------------------------------------------------------------------------------------------
+# PCBWay (ruling R53: PCBWay, 5 boards, 1 assembled; MPNs for turnkey)
+# ---------------------------------------------------------------------------------------------
+def test_the_pcbway_bom_has_pcbways_columns_and_is_todays(tmp_path):
+    rows = _rows(PCBWAY_BOM)
+    assert list(rows[0]) == export_fab.PCBWAY_COLUMNS
+    assert [r["Line#"] for r in rows] == [str(n) for n in range(1, len(rows) + 1)]
+    fresh = tmp_path / "pcbway.csv"
+    export_fab.write_pcbway_bom(fresh)
+    assert fresh.read_text() == PCBWAY_BOM.read_text(), (
+        "carrier-bom-pcbway.csv is stale: run `python hardware/gen/export_fab.py bom`")
+
+
+def test_the_pcbway_bom_marks_mount_type_and_the_consigned_module():
+    rows = {r["Designator"]: r for r in _rows(PCBWAY_BOM)}
+    assert rows["U1"]["Type"] == "THT" and "SUPPLIED BY THE LAB" in rows["U1"]["Description"]
+    assert "PRE-PINNED" in rows["U1"]["Description"] and "HTSW" in rows["U1"]["Description"]
+    assert rows["J1"]["Type"] == "THT" and "BOTTOM SIDE" in rows["J1"]["Description"]
+    assert rows["U13"]["Type"] == "SMD"
+    assert not [d for d, r in rows.items() if r["MPN"] == "NONE (BLOCKED)"]
+    for d, r in rows.items():
+        assert r["Type"] in ("SMD", "THT"), d
+        assert int(r["Qty"]) == len(d.split(",")), d
+
+
+def test_pcbway_rows_refuse_a_line_of_mixed_mount_types():
+    with pytest.raises(AssertionError):
+        export_fab.pcbway_rows([{"Reference": "J1,J2", "Value": "x", "Footprint": "a:b",
+                                 "MPN": "m", "Manufacturer": "n", "Qty": "2",
+                                 "BOM Comments": ""}], {"J1": "THT", "J2": "SMD"})
+
+
+# ---------------------------------------------------------------------------------------------
+# The lab's order file
+# ---------------------------------------------------------------------------------------------
+def test_every_order_line_has_an_order_code():
+    for row in _rows(ORDER_BOM):
+        assert row["Order Code"].strip(), row
+        assert row["Note"].strip() or row["Reference"] != "--", row
+
+
+def test_the_order_codes_are_the_schematic_mpns(bom_parts):
+    rows = _by_ref([r for r in _rows(ORDER_BOM) if r["Reference"] != "--"], "Reference", "Value")
+    for ref, c in bom_parts.items():
+        code = rows[ref]["Order Code"]
+        if ref in BLOCKED:
+            assert code.startswith("BLOCKED"), ref
+        else:
+            assert code == c["MPN"], f"{ref}: order code {code!r} != schematic MPN {c['MPN']!r}"
+
+
+def test_the_off_board_items_are_in_the_order():
+    off = [r for r in _rows(ORDER_BOM) if r["Reference"] == "--"]
+    codes = {r["Order Code"] for r in off}
+    assert OFF_BOARD_CODES <= codes, f"missing: {sorted(OFF_BOARD_CODES - codes)}"
+    assert len(off) == len(OFF_BOARD_CODES), f"unpinned off-board rows: {codes - OFF_BOARD_CODES}"
+    note = {r["Order Code"]: r["Note"] for r in off}
+    assert "25 m" in note["8761 06010000"]
+    assert "pin 1" in note["NC3MXX"] and "shell" in note["NC3MXX"]
+    qty = {r["Order Code"]: int(r["Qty"]) for r in off}
+    assert qty["HTSW-110-07-G-D"] * 20 + qty["HTSW-106-07-G-D"] * 12 == 64  # R57
+    assert "PIM722" in note["HTSW-110-07-G-D"]
+
+
+def test_the_swd_header_is_lead_free_solderable_on_its_unchanged_footprint(bom_parts):
+    """Ruling R58: Samtec's TSW/HTSW catalog (F-226) rates TSW (PBT) "Lead Wave Only" and
+    HTSW (LCP) lead-free solderable; PCBWay assembles lead-free. J3 is HTSW-103-07-G-S on the
+    same KiCad PinHeader_1x03 footprint, whose 1.0 mm drill is inside F-226's recommended
+    1.02 +- 0.03 mm hole for both series."""
+    raw = _by_ref(_rows(RAW_BOM), "Reference", "Value")
+    assert raw["J3"]["MPN"] == "HTSW-103-07-G-S"
+    assert raw["J3"]["Footprint"] == "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
+    for row in _rows(RAW_BOM) + _rows(ORDER_BOM):
+        assert not row.get("MPN", row.get("Order Code", "")).startswith("TSW-"), row

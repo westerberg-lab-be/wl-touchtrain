@@ -1,0 +1,93 @@
+"""Generator for hardware/carrier/carrier.kicad_sch: the root sheet of the kiosk
+carrier's schematic hierarchy (the board under a Raspberry Pi 5).
+
+Five hierarchical sheet symbols and nothing else, the division of labour wl-juicer's
+gen_juicer.py established: no components, no nets, no lib_symbols. Tasks 9-11 each write
+one generator per sheet (hardware/carrier/sheets/<name>.kicad_sch). Global labels join
+nets across sheets by name, so this root needs no hierarchical sheet pins.
+"""
+from pathlib import Path
+
+from kicad_sch import Sch, write_project_stub
+
+OUT = Path(__file__).resolve().parent.parent / "carrier"
+
+SHEET_NAMES = ["pi_mcu", "reward", "sensors", "scales", "power_light"]
+assert len(SHEET_NAMES) == 5
+
+# Stock KiCad libraries the carrier's sheets draw from (Tasks 9-11), plus its own. Without a
+# row here `kicad-cli sch erc` warns lib_symbol_issues for every placed symbol.
+STOCK_LIBS = [
+    "Device", "power", "74xGxx", "Amplifier_Operational", "Analog_ADC", "Comparator",
+    "Connector", "Connector_Generic", "Diode", "Interface_USB", "Isolator",
+    "Sensor_Optical", "Transistor_FET", "Regulator_Linear", "Switch", "Power_Protection",
+]
+
+
+def sym_lib_table() -> str:
+    rows = [
+        f'\t(lib (name "{n}") (type "KiCad") '
+        f'(uri "${{KICAD10_SYMBOL_DIR}}/{n}.kicad_sym") (options "") (descr ""))'
+        for n in STOCK_LIBS
+    ]
+    rows.append(
+        '\t(lib (name "wl-touchtrain") (type "KiCad") '
+        '(uri "${KIPRJMOD}/../lib/wl-touchtrain.kicad_sym") (options "") '
+        '(descr "wl-touchtrain custom symbols: PGA2350, ADS131M02, ADS1220, TLV3201, CDC6C, AO3400A"))'
+    )
+    return "(sym_lib_table\n\t(version 7)\n" + "\n".join(rows) + "\n)\n"
+
+
+# Stock footprint libraries the sheets name (Task 9 on). Without a row here ERC warns
+# footprint_link_issues for every placed part, and Task 13's PCB generator cannot resolve
+# them. A sheet that names a new library adds it here; tests/test_carrier_root.py checks.
+FOOTPRINT_LIBS = [
+    "Resistor_SMD", "Capacitor_SMD", "Diode_SMD", "Fuse", "Package_TO_SOT_SMD",
+    "Connector_USB", "Connector_PinSocket_2.54mm", "Connector_PinHeader_2.54mm",
+    "Connector_Phoenix_MC", "Button_Switch_SMD", "Connector_Coaxial",
+    "Package_SO", "Potentiometer_SMD", "Connector_Phoenix_MSTB", "NetTie", "MountingHole",
+]
+
+
+def fp_lib_table() -> str:
+    rows = [
+        f'\t(lib (name "{n}") (type "KiCad") '
+        f'(uri "${{KICAD10_FOOTPRINT_DIR}}/{n}.pretty") (options "") (descr ""))'
+        for n in FOOTPRINT_LIBS
+    ]
+    # Task 13: the carrier's own footprints (gen_touchtrain_footprints.py): the PGA2350, the
+    # CDC6C's DLE land (review K4) and the R50 spark gap.
+    rows.append(
+        '\t(lib (name "wl-touchtrain") (type "KiCad") '
+        '(uri "${KIPRJMOD}/../lib/wl-touchtrain.pretty") (options "") '
+        '(descr "wl-touchtrain custom footprints: PGA2350, TI DLE0004A, spark gap"))'
+    )
+    return "(fp_lib_table\n\t(version 7)\n" + "\n".join(rows) + "\n)\n"
+
+
+BOX_W, BOX_H = 76.2, 38.1
+X0, Y0 = 20.32, 20.32
+COL_PITCH = 88.9
+
+
+def build() -> Sch:
+    sch = Sch(project="carrier")
+    for i, name in enumerate(SHEET_NAMES):
+        sch.sheet(name, f"sheets/{name}.kicad_sch", X0 + i * COL_PITCH, Y0, BOX_W, BOX_H)
+    return sch
+
+
+def main() -> None:
+    sch = build()
+    OUT.mkdir(parents=True, exist_ok=True)
+    sch_path = OUT / "carrier.kicad_sch"
+    sch_path.write_text(sch.render(paper="A2"))
+    write_project_stub(OUT / "carrier.kicad_pro")
+    (OUT / "sym-lib-table").write_text(sym_lib_table())
+    (OUT / "fp-lib-table").write_text(fp_lib_table())
+    print(f"wrote {sch_path} ({sch_path.stat().st_size} bytes)")
+    print(f"{len(SHEET_NAMES)} sheet symbols placed: {SHEET_NAMES}")
+
+
+if __name__ == "__main__":
+    main()

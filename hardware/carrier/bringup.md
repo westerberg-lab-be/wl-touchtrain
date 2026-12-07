@@ -1,0 +1,256 @@
+# Carrier bring-up: the first time a board is powered
+
+This is the order to follow the first time an assembled carrier comes back from PCBWay. It ends
+where [`docs/bench-day.md`](../../docs/bench-day.md) begins: with a flashed board that
+enumerates on USB. *(Written 2026-12-07, plan Task 14, at `c22e087`.)*
+
+It uses wl-sync's bench-day conventions (wl-sync `docs/bench-day.md:15-20`). Each step cites
+its source. A pass in quotation marks is quoted from its source. **[composed]** marks a step or
+number that no source gives, written from the design files.
+
+## 0. What was not verified before the order
+
+These items were still open when Task 13 finished (`procurement-check.md` §1; the controller's
+Task 13 closing note: "pre-order blockers B1 (TLP291 SE p.4), B4/B5 measurements, R60 storage
+decision, Pi PCB thickness measured not printed"); B8 was added after the final review
+(ruling R63). If the board was ordered before they were cleared, assume each one is still
+open, check it here, and write what you found in `docs/next-session.md`.
+
+| # | What was not verified | Source | What to check at bring-up |
+|---|---|---|---|
+| **B1** | U11, TLP291 (part number `TLP291(GB-TP,SE`). Toshiba's current datasheet "could not be obtained", so its p.4 was not read. That page would confirm that rank GB still exists, that its saturated CTR is ≥ 30 % at IF 1 mA, and that VCE(sat) ≤ 0.3 V. The 2019 Farnell copy agrees with the design | `procurement-check.md:32` | Read the marking on U11, and the reel label if there is one. The camera input test (bench-day step 16) is the functional check |
+| **B4** | J1, ESQ-120-23-G-D: "The Pi header's plastic height (about 2.5 mm) is ASSUMED, not read from a drawing". It sets the 16.1 mm stack | `procurement-check.md:35`; `floorplan.md:52` | Step 2: measure the board-to-board gap with the carrier fully seated on the Pi and the 16 mm standoffs in, and check that every J1 contact mates |
+| **B5** | U1, the PGA2350 on its four HTSW headers: "the drawing gives **no heights** for the underside parts, which must clear the 2.54 mm insulator" (ASSUMED ≤ 1 mm) | `procurement-check.md:36`; `floorplan.md:106` | Step 1: look under the module, between it and the carrier, for any part touching the insulators or the carrier |
+| **B6** | The stackup: "The layer thicknesses in the board file are ASSUMED (PCBWay's usual 1.6 mm four-layer build)" | `procurement-check.md:37`; `floorplan.md:312` | Compare PCBWay's build sheet with the board file. Nothing is impedance-controlled, so a difference is a record, not a fault |
+| **Storage (B7)** | The recorder's storage (ruling R60, **provisional: user decision before order**): a PIM699 NVMe base fixed rigidly under the Pi with its flex retained, or a USB-attached SSD, secured. Either way, no SD card in the boot or log path and the Pi boots from the SSD (wl-sync breakout spec §4.1, `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md:211-247` at `72da929`). That section calls a flex carrying the boot device "a mechanical failure mode worth designing out", and does not consider a Pi 5 on a moving cart | ruling R60; R55; `procurement-check.md` B7, `:107-108`; `floorplan.md` §2 | Record which was fitted. The SSD's "compatibility with the Pi 5 was not checked against a list: confirm at bring-up" (`procurement-check.md:108`): check that the Pi boots from it |
+| **B8** | R34, the witness pull-up, 10 kΩ ±1 % (minimum 9.9 kΩ). wl-juicer's local `step9h` (60f468e, ruling R-L65) makes its floor "10 kΩ or more — a requirement"; on 2026-12-07 that was not on `wl-juicer-build` or origin. Not yet confirmed with wl-juicer that a nominal 10 kΩ 1 % part meets it (ruling R63) | `procurement-check.md` B8 | Record wl-juicer's answer, and R34's fitted value from the BOM line. If a larger value was fitted, `tests/test_spice_reward.py`'s released-HIGH cases must have been re-run for it. Bench-day step 12 checks the witness levels on the board |
+| **Pi PCB** | The Pi 5's PCB thickness, 1.4 mm, was "measured" off the drawing; the drawing "prints no PCB thickness" | `floorplan.md:85` | Measure it with calipers. It enters the stack total in `floorplan.md` §2 |
+
+Two more checks belong here because the order relied on them:
+
+- **J1 is fitted on the bottom side**, as a through-hole part opposite every other part, and
+  may have been hand-soldered after reflow (`procurement-check.md:51`).
+- **U1 was consigned pre-pinned**, and PCBWay was told to insert its pins from the top and
+  hand- or selective-solder them on the bottom, with no reflow (`procurement-check.md:49`).
+
+## 1. Visual inspection, unpowered
+
+**[composed]**, from the BOM and the floorplan.
+
+- **U1 (PGA2350):** seated square on its four headers, with the insulators on the carrier and
+  every one of its 64 pins soldered on the bottom. Nothing on the module's underside touches
+  an insulator or the carrier (B5).
+- **J1:** on the bottom side, square to the board, with all 40 pins soldered and no bridges
+  between neighbours. The pin-1 pad is the square one, "on the inner row at the microSD end"
+  (`floorplan.md:45-46`).
+- **Polarised and pin-1 parts** match the silkscreen: D1 (MBRS140, SMB, the band is the
+  cathode), the TVS and ESD clamps, U2-U14, and X1. The ESD321s (D3, D5-D7) have pad 1 on GND
+  (`review.md:257`).
+- **U11** is a TLP291 of rank GB (B1).
+- **No solder bridges** on U13 and U14 (TSSOP, 0.65 mm pitch), U4-U10 and U12 (SOT-23-5), or
+  the USB-C receptacle J2.
+- **The BNCs (J6, J7, J8, J12), J3, SW1 and SW2** are fitted and square.
+
+## 2. Continuity, unpowered
+
+**Cite.** part-selection §14.1 (`hardware/part-selection.md:877-888`); `floorplan.md:21`,
+`:41-46`; the carrier netlist (`hardware/carrier/carrier.net`).
+
+With a DMM, everything unpowered and the Pi not fitted:
+
+1. **The six PGA2350 GND pads.** U1's pads **A1, B2, A10, B9, J1 and J10** each to GND, for
+   example to J1 pin 6. Pass: "continuity from each of the six pads to the module's GND
+   before first power" (part-selection §14.1, `:887-888`). The six were read from Pimoroni's
+   pinout diagram, and the schematic draws them as one pin (`:879-886`), so this is the only
+   check that all six are connected.
+2. **The rails are not shorted.** `+5V` (U3 pin 1), `+3V3` (U3 pin 5) and `+12V` (C1's
+   positive end) each to GND, and `+5V` to `+3V3`. Pass **[composed]**: none reads below
+   100 Ω once the capacitors have charged from the meter.
+3. **`VBUS_HOST` is not `+5V`.** J2's VBUS (A4, B4, A9, B9) to U3 pin 1: open. "The module
+   runs from the Pi's +5V, never from VBUS_HOST" (part-selection §14.3,
+   `hardware/part-selection.md:910`).
+4. **J1's pin 1 against the Pi.** First on the carrier alone: J1 pins 2 and 4 read `+5V`
+   (U3 pin 1); pins 6, 9, 14, 20, 25, 30, 34 and 39 read GND; pins 1 and 17 (the Pi's 3V3)
+   are connected to nothing on the carrier (the netlist). Then fit the carrier onto an
+   **unpowered** Pi 5 with its standoffs. The Pi's pin 1 is "at the end away from the USB and
+   Ethernet jacks; odd pins on the row away from the board edge" (`floorplan.md:21`), and
+   J1's pin 1 "must meet the Pi's pin 1" (`floorplan.md:41-42`). Measure from a GND point on
+   the Pi to U3 pin 1, and to J1 pin 6's pad. Pass **[composed]**: Pi GND to J1 pin 6 is a
+   short, and Pi GND to U3 pin 1 is open. A carrier turned 180° puts the Pi's pin 39 (GND)
+   on J1 pin 2 (`+5V`), and then Pi GND to U3 pin 1 reads a short.
+5. **B4.** With the carrier seated, measure the gap between the two boards and compare it with
+   `floorplan.md` §2's 16.1 mm. Check that the carrier sits on its standoffs, not on J1.
+
+Take the carrier off the Pi again for step 3.
+
+## 3. First power, without the Pi
+
+**[composed]** from the netlist: `+5V` reaches the carrier only through J1 pins 2 and 4, and
+the module and the LDO run from it (part-selection §14.3, `:910`). The 12 V input J4
+(pin 1 `+12V` in, pin 2 GND) feeds only the light, through F1 and D1 (the netlist;
+part-selection §14.4).
+
+1. Set a bench supply to **5.0 V with a 150 mA current limit** **[composed]**. Wire it to J1
+   pin 2 (`+5V`) and pin 6 (GND) with jumper wires into the socket. No USB cable, no 12 V, no
+   cables on the BNCs.
+2. Turn it on and watch the current. **Pass [composed]:** it settles well under the limit and
+   does not sit in current limit. A board that limits has a short: turn it off and go back to
+   step 2.
+3. Measure the rails (step 4 below).
+4. Scope the dose BNC (J6), `DOSE_OE` (U4 pin 1) and `DOSE_MCU` (U4 pin 2) through a second
+   power-up. **Pass:** all three stay LOW. "Through any reset, `DOSE_OE`'s pull-down on the
+   carrier and the RP2350's own pad pull-downs (datasheet §9.3) hold the buffer disabled and
+   the line LOW" (`firmware/README.md:90-92`). With no firmware, nothing else drives them.
+5. Then add **12 V on J4**, current-limited to 0.5 A **[composed]**, with the light on J5.
+   **Pass:** `+12V` at C1 is the supply less the drops of F1 and D1, "11.2–11.6 V from
+   12.0 V" (part-selection §14.4, `hardware/part-selection.md:937-939`). The light stays dark:
+   its three gates have 10 kΩ pull-downs (part-selection §14.4, the gate network row), and with
+   no firmware nothing drives them.
+
+## 4. Rails
+
+**Cite.** review.md O2 (`hardware/carrier/review.md:220-230`); part-selection §14.4.
+
+| Rail | Where | Expect |
+|---|---|---|
+| `+5V` | U3 pin 1 | the supply, 5.0 V |
+| `+3V3`, the carrier's (AP2112K) | U3 pin 5 | 3.3 V, "about ±1.5 %" (review.md O2, `:222`) |
+| the module's 3.3 V (its own regulator) | U1 pad B4 | 3.3 V, within about 0.1 V of `+3V3`: "the two differ by at most about 0.1 V" (`:222-223`) |
+| `+12V` | C1, positive end | 11.2-11.6 V from 12.0 V (part-selection §14.4, `:937-939`) |
+
+O2 also asks for a capture of the rails' power-up: "Bench row worth adding (Task 14): scope
+both rails at power-up" (`:230`). It is bench-day step 4, on the Pi's own `+5V`.
+
+## 5. Build the firmware
+
+**Cite.** `firmware/README.md` "Build" (`:36-62`).
+
+    export PICO_SDK_PATH=~/pico-sdk PATH=$PWD/.venv/bin:$PATH
+    cmake -S firmware/target -B firmware/target/build -G Ninja -DPICO_BOARD=pimoroni_pga2350
+    cmake --build firmware/target/build
+
+The Debug build, which bench-day step 7 needs, goes into `firmware/target/build-debug` with
+`-DCMAKE_BUILD_TYPE=Debug` (`firmware/README.md:58-59`).
+
+Give a build that goes on a board its own version number with `-DBC_FW_VERSION=<n>` on the
+first `cmake` line; it defaults to 1, and `HelloAck` reports it (`firmware/README.md`, "The
+firmware version"). Write the number in `docs/next-session.md`.
+
+## 6. Flash: BOOTSEL or SWD
+
+**Cite.** `firmware/README.md:61-62`; the BOOTSEL and RUN buttons and the SWD header
+(`hardware/gen/gen_carrier_pi_mcu.py:53-56`, `:218-224`).
+
+The carrier stays on the bench supply. Connect J2 (USB-C) to the host.
+
+**By BOOTSEL.** "hold BOOTSEL on the PGA2350 while it powers up and copy the UF2 to the drive
+that appears, or `picotool load -x firmware/target/build/touchtrain_bridge.uf2`"
+(`firmware/README.md:61-62`). The module has no button of its own; the carrier's **SW1 is
+BOOTSEL** and **SW2 is RUN** (the BOM; `gen_carrier_pi_mcu.py:54`). Without cycling the
+supply: hold SW1, press and release SW2, then release SW1 **[composed]**.
+
+**By SWD.** J3 is pin 1 `SWCLK`, pin 2 GND, pin 3 `SWDIO` (`gen_carrier_pi_mcu.py:224`).
+With a CMSIS-DAP probe **[composed]**:
+
+    openocd -f interface/cmsis-dap.cfg -f target/rp2350.cfg -c "adapter speed 5000" \
+        -c "program firmware/target/build/touchtrain_bridge.elf verify reset exit"
+
+**Pass:** the copy or the `program ... verify` completes, and after the reset the light
+shows the firmware's pattern. With no host sending heartbeats it is red: "Before any
+heartbeat has arrived since the bridge's power-up or reset, the host has never been heard, and
+the light is `RED_FAST`" (`docs/wl-xcon-interface-note.md:404-405`). The firmware's
+`RED_FAST` is "red 125 ms on, 125 ms off" (`firmware/README.md:171-172`).
+
+## 7. USB enumeration, and the udev rule
+
+**Cite.** `firmware/target/usb.c:36-37` (VID, PID) and `:78-81` (the strings);
+`docs/wl-xcon-interface-note.md` §1 (`:67-90`); `firmware/README.md:100-103`.
+
+The device's identity comes from the firmware's own descriptor:
+
+- VID `0x1209`, PID `0x0001` (`usb.c:36-37`). This is pid.codes' test PID, "for the prototype
+  only, and other people's test devices may share it" (note §1, `:71-73`);
+- the product string, string index 2: `"wl-touchtrain bridge",     /* 2: product: the note's,
+  exactly */` (`usb.c:81`). The manufacturer string is `"Westerberg Lab"` (`usb.c:80`);
+- the serial number is "the RP2350's unique chip ID" (`firmware/README.md:100-101`), read by
+  `pico_get_unique_board_id_string` (`usb.c:125`).
+
+**The udev rule** (Linux). It matches the product string as well as VID:PID, "because the test
+PID is shared" (note §1, `:78-79`). This is the note's rule (`:81-85`), unchanged:
+
+    # /etc/udev/rules.d/70-wl-touchtrain-bridge.rules
+    SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", \
+      ATTRS{product}=="wl-touchtrain bridge", SYMLINK+="wl-touchtrain-bridge"
+
+Install it, then reload the rules and replug the cable:
+
+    sudo udevadm control --reload-rules && sudo udevadm trigger
+
+**ModemManager** **[composed]**. On a desktop Linux that runs ModemManager, it may probe a new
+CDC-ACM port by writing to it. That traffic would reach the bridge as a frame, and would not
+take the lock (below). For the bench, add `ENV{ID_MM_DEVICE_IGNORE}="1"` to the rule, or stop
+ModemManager. The note's rule does not have it, so on the kiosk host this is wl-stack's
+decision, as the rest of the device's deployment is (note §1, `:87`).
+
+Who may open the node is "a host deployment decision (wl-stack), not this note's" (note §1,
+`:84`). On the bench, put yourself in the group that owns `/dev/ttyACM*` (often `dialout`).
+
+**Check it:**
+
+    lsusb -v -d 1209:0001 | grep -E "idVendor|idProduct|iManufacturer|iProduct|iSerial"
+    ls -l /dev/wl-touchtrain-bridge
+    .venv/bin/python -m wl_touchtrain.bench hello --hold 3
+
+On macOS there is no udev: the port is `/dev/cu.usbmodem<serial>`, so pass it with `--port`
+**[composed]**:
+
+    .venv/bin/python -m wl_touchtrain.bench --port /dev/cu.usbmodem* hello --hold 3
+
+**Pass:**
+- `idVendor 0x1209`, `idProduct 0x0001`, `iProduct ... wl-touchtrain bridge`, and a serial
+  (`usb.c`; note §1).
+- `/dev/wl-touchtrain-bridge` exists and links to a `ttyACM` node.
+- `bench` prints `HelloAck proto=1 fw=... board_rev=1`, then `PASS hello`. Note §1: "`proto`
+  is the protocol version, **1**", and `board_rev` "is the carrier's revision" (`:92-94`);
+  the firmware reports `BOARD_REV = 1` (`wl_touchtrain/bridge/policy.py:48`).
+- With the recorder not running yet, the `State` lines show `recorder_ok=0` and the light
+  stays `RED_FAST` (note §5, `:429`). That is expected until bench-day step 3.
+
+## 8. The device lock
+
+**Cite.** plan Task 14 Step 1 (`docs/superpowers/plans/2026-12-06-carrier-and-bridge.md:968`):
+"It refuses to start if `/dev/wl-touchtrain-bridge` is held by another process." Note §1:
+"Only wl-xcon opens the port. This repository's bench client (`wl_touchtrain.bench`) must
+never run while wl-xcon does" (`:86-87`).
+
+**What `bench` does.** It opens the port, then takes an advisory lock on it,
+`flock(fd, LOCK_EX | LOCK_NB)`, **before** it changes the line settings or reads or writes a
+byte (`wl_touchtrain/bench.py`, `open_port`). If the lock is held, it prints `REFUSED to
+start: ... is held by another process` and exits with status 3, having sent nothing. It holds
+the lock until it exits. `tests/test_bench.py` checks both: the refusal, and the lock held
+while it runs.
+
+**What wl-xcon must do to honour it.** Take the same lock on the same device, and hold it for
+as long as it has the port open:
+
+- open the port, and before anything else call `flock(fd, LOCK_EX | LOCK_NB)`;
+- if that fails, refuse to start, and say that another process (perhaps `bench`) holds the
+  bridge;
+- with pyserial, `serial.Serial(port, exclusive=True)` should do exactly this. pyserial 3.5's
+  `serialposix.py:381-389` takes `fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)` "before
+  we modify anything else", and raises `SerialException` if the port is locked
+  **[unverified here]**: pyserial is not installed in this repository's environment, so that
+  passage was not re-read for this file. Check it in wl-xcon's own environment.
+
+`/dev/wl-touchtrain-bridge` is a symlink, so both processes lock the same `ttyACM` node.
+
+**What it does not do.** The lock is advisory. It keeps out only processes that take it. A
+process that opens the port without taking it is not detected: `screen`, `cat`,
+`minicom` without its lock, ModemManager, or a wl-xcon that does not take the lock. `bench`
+does not claim otherwise. It does not detect another opener in any other way.
+
+## 9. Hand-off
+
+The board is flashed and enumerates. Go on to [`docs/bench-day.md`](../../docs/bench-day.md),
+step 1, and write this bring-up's results (step 0's open items, the rails, and the USB
+identity, with the serial) at the top of `docs/next-session.md`.

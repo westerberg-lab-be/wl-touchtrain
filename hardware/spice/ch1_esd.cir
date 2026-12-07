@@ -1,0 +1,71 @@
+* ch1_esd.cir -- an IEC 61000-4-2 contact discharge on the mass-module BNC (ruling R42)
+*
+* The scales sheet's ch1 front end (hardware/gen/gen_carrier_scales.py): BNC centre -> TVS to
+* the shell (GND) -> 100 Ohm -> 82.5 kOhm -> MASS_DIV -> 22.1 kOhm -> GND; MASS_DIV -> 1 kOhm
+* -> AIN1P, GND -> 1 kOhm -> AIN1N, 10 nF across the pins. tests/test_spice_ch1_esd.py passes
+* every value from datasheet-params.toml as a .param; the defaults here are for running by hand.
+*
+* THE DISCHARGE: IEC 61000-4-2's network, 150 pF charged to `vesd` through 330 Ohm, into the
+* centre pin. The standard's first ~1 ns peak (the gun's own stray capacitance) is not
+* modelled: it carries far less charge than the 150 pF main discharge simulated here.
+*
+* THE TVS: Bourns CDSOD323-T08LC, bidirectional (REV. 04/25/23, note 1). Modelled as a
+* symmetric clamp of slope `rd` through VC max 13.4 V at 1 A (vc_max_v_1a); rd = (18.3 V
+* typical at 15 A - 13.4 V) / 14 A = 0.35 Ohm (vc_typ_v_15a). Below the clamp it conducts
+* nothing (ID <= 2 uA at 8 V is neglected). `tvs=0` removes it: the negative control.
+*
+* THE ADC PINS: SBAS853A Figure 8-1 -- each input has one diode to AVDD; it clamps positive
+* excursions forward, negative ones only at its reverse breakdown (s8.3.1), which is not
+* given, so no negative clamp is modelled. 330 kOhm to AGND (Eq. 4) for the input itself.
+* The test reads the pins against s6.1: AGND - 1.6 V .. AVDD + 0.3 V, and the diode's
+* current against 10 mA.
+*
+* Output: wrdata ch1_esd.txt -- time, v(bnc), v(ainp), v(ainn), i(vclamp), i(vclamn), v(massr)-v(massdiv).
+
+.param vesd=8000
+.param tvs=1
+.param vcl=13.4
+.param rd=0.35
+.param avdd=3.3
+.param rser=100
+.param rtop=82500
+.param rbot=22100
+.param raaf=1000
+.param caaf=1e-08
+.param zin=330000
+.param tstop=0.0002
+
+VAVDD AVDD 0 DC {avdd}
+
+* -- the ESD gun: 150 pF at vesd, 330 Ohm, closed at t = 0 ---------------------------------
+CGUN GUN 0 150p IC={vesd}
+RGUN GUN BNC 330
+
+* -- the TVS at the BNC, to the shell ------------------------------------------------------
+BTVS BNC 0 I = {tvs}*(max(V(BNC)-({vcl}-{rd}),0) + min(V(BNC)+({vcl}-{rd}),0))/{rd}
+CTVS BNC 0 1p
+
+* -- the divider and the antialiasing filter -----------------------------------------------
+RSER BNC MASSR {rser}
+RTOP MASSR MASSDIV {rtop}
+RBOT MASSDIV 0 {rbot}
+RAP MASSDIV AINP {raaf}
+RAN 0 AINN {raaf}
+CAAF AINP AINN {caaf}
+
+* -- the ADS131M02's inputs: 330 kOhm each to AGND, a diode from each to AVDD --------------
+RZP AINP 0 {zin}
+RZN AINN 0 {zin}
+DCP AINP CLP DPIN
+VCLAMP CLP AVDD DC 0
+DCN AINN CLN DPIN
+VCLAMN CLN AVDD DC 0
+.model DPIN D(IS=1e-14 N=1 RS=1)
+
+.tran 1e-10 {tstop} 0 5e-09 uic
+.control
+set wr_singlescale
+run
+wrdata ch1_esd.txt v(bnc) v(ainp) v(ainn) i(vclamp) i(vclamn) v(massr)-v(massdiv)
+.endc
+.end

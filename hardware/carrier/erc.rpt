@@ -1,0 +1,22 @@
+ERC report (2026-12-07T00:27:01, Encoding UTF8)
+Report includes: Errors, Warnings, Exclusions
+
+***** Sheet /
+
+***** Sheet /pi_mcu/
+
+***** Sheet /reward/
+
+***** Sheet /sensors/
+
+***** Sheet /scales/
+
+***** Sheet /power_light/
+
+ ** ERC messages: 0  Errors 0  Warnings 0
+
+ ** Ignored checks:
+    - Global label only appears once in the schematic
+    - Four connection points are joined together
+    - SPICE model issue
+    - Assigned footprint doesn't match footprint filters

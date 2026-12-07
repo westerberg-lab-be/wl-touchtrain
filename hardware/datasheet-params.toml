@@ -1,0 +1,912 @@
+# Datasheet parameters the carrier board's design computes with (plan Tasks 8-11).
+#
+# Every value here was read in an opened primary document: the manufacturer's
+# datasheet or drawing, or the vendor's own product page where no datasheet exists.
+# The reasoning behind each choice is in hardware/part-selection.md.
+#
+# The PDFs are NOT committed. They are vendor documents. The copies read for this
+# file are kept, git-ignored, under
+# .superpowers/sdd/2026-12-06-carrier-and-bridge/datasheets/ ; sha256 identifies
+# the exact copy read.
+#
+# HOW TO USE IT
+#
+#   import tomllib
+#   p = tomllib.load(open("hardware/datasheet-params.toml", "rb"))
+#   p["ads1220"]["noise_uvrms_20sps_g128"]          # -> 0.09
+#
+# CONVENTIONS
+#   *_min / *_typ / *_max   as the document states them
+#   feeds                   the plan task(s) that compute with the value
+#   note                    a condition that changes how the number must be used
+#   A value that could not be read in an opened document is not in this file. It is
+#   listed as UNVERIFIED in part-selection.md.
+
+# ---------------------------------------------------------------------------
+# MCU
+# ---------------------------------------------------------------------------
+
+[rp2350]
+part = "RP2350B (QFN-80), on the PGA2350"
+document = "Raspberry Pi RP2350 Datasheet, Release 9"
+revised = "2026-11-19 (build f6dffdf503a8)"
+retrieved = "2026-12-06"
+url = "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf"
+sha256 = "b048edd5bed92643912697e04c70f3e482c9b7db88375863d21faf1cae09c537"
+ft_gpio_first = 0                # Table 1674: GPIO0-39 are type FT (5 V tolerant)
+ft_gpio_last = 39                # GPIO40-47 are analogue-capable, not FT
+vpin_ft_max_v_iovdd_3v3 = 5.5    # Table 1680
+vpin_ft_max_v_iovdd_0v = 3.63    # Table 1680: unpowered, FT pins only to 3.63 V
+vih_min_v = 2.0                  # Table 1683
+vil_max_v = 0.8                  # Table 1683
+voh_min_v = 2.62                 # Table 1683
+vol_max_v = 0.5                  # Table 1683
+pulldown_min_kohm = 36.0         # Table 1683
+pulldown_max_kohm = 113.0
+iin_max_ua = 1.0                 # Table 1683: pin input leakage (Task 10: DOSE_OE floating)
+reset_pull = "down"              # Table 1674: every GPIO resets with pull-down
+feeds = ["Task 6 pins.h", "Task 9 pi_mcu", "Task 10 dose OE pull", "Task 9 light gate drive"]
+note = "5.5 V tolerance holds only while IOVDD = 3.3 V; never pull an MCU pin to 5 V"
+
+[pga2350]
+part = "Pimoroni PGA2350 (PIM722)"
+document = "Pimoroni pga2350.sch (schematic); product page; pinout diagram"
+revised = "schematic 2024-08-29, modified 2025-08-13"
+retrieved = "2026-12-06"
+url = "https://shop.pimoroni.com/products/pga2350"
+sha256_schematic = "5aa58a3dfa18fb003e5ba0ca518e5622d0fadaaa630478845cab6afb3977c698"
+sha256_pinout = "2351f7cf4d88596f387ac390d0447c6159fc85d11663a2864f6f5d9156c75e46"
+sha256_mechanical = "deb185cebe4770eaaa204954af159804c1de9267f1786d63eced89fe0cf02e04"
+vb_min_v = 3.0                   # product page
+vb_max_v = 5.5
+reg_3v3_max_ma = 300.0           # product page, on-board regulator
+pitch_mm = 2.54
+body_mm = 25.4
+# Schematic connector U$1: signal -> pad
+pads = { VBUS = "A3", "3V3" = "B4", "3V3_EN" = "A4", ADC_VREF = "B5", RUN = "A5", SWCLK = "B6", SWDIO = "B7", BOOTSEL = "A8", USB_DP = "A6", USB_DM = "A7" }
+gpio_pads = { 0 = "B3", 1 = "A2", 2 = "B1", 3 = "C2", 4 = "C1", 5 = "D2", 6 = "D1", 7 = "E2", 8 = "E1", 9 = "F2", 10 = "F1", 11 = "G2", 12 = "G1", 13 = "H2", 14 = "H1", 15 = "I2", 16 = "I1", 17 = "J2", 18 = "J3", 19 = "I3", 20 = "J4", 21 = "I4", 22 = "J5", 23 = "I5", 24 = "J6", 25 = "I6", 26 = "J7", 27 = "I7", 28 = "J8", 29 = "I8", 30 = "J9", 31 = "I9", 32 = "I10", 33 = "H9", 34 = "H10", 35 = "G9", 36 = "G10", 37 = "F9", 38 = "F10", 39 = "E9", 40 = "E10", 41 = "D9", 42 = "D10", 43 = "C9", 44 = "C10", 45 = "B10", 46 = "A9", 47 = "B8" }
+gnd_pads = ["A1", "A10", "B2", "B9", "J1", "J10"]
+# GND pads (Task 9, part-selection.md s14.1): the schematic draws GND as one pin "A1" x6.
+# The pinout diagram (sha256_pinout; the same artwork as pga2350_pinout_diagram.webp in
+# github.com/pimoroni/pga @ 98b58de, sha256 03d28296...) puts a GND callout through A1 and
+# B2 (top left), A10 and B9 (top right), and on J1 and J10 (bottom corners), with a
+# connection dot on each pad. That is all six, read from Pimoroni's own drawing, and it
+# agrees with elimination. Bench-day check kept: continuity, each pad to GND, before power.
+module_usb_series_ohm = 27.4     # schematic sheet 1: R1, R2 on USB_DP/USB_DM, on the module
+module_3v3_en_pullup_kohm = 100.0  # schematic sheet 2: R4 from VBUS to 3V3_EN (CTRL of U1 AP7366)
+module_vbus_cap_uf = 2.2         # schematic sheet 2: C3 on VBUS
+module_ldo = "AP7366EA-33SN-7"   # schematic sheet 2: U1, VIN = VBUS, VOUT = 3V3
+feeds = ["Task 8 PGA2350 symbol and footprint", "Task 9 pi_mcu"]
+note = "GND pads read from Pimoroni's pinout diagram (see gnd_pads). GPIO47 is PSRAM CS by a cuttable trace. The module carries its own 27.4 Ohm USB series resistors, VBUS and 3V3 capacitors and 3V3_EN pull-up."
+
+[samtec_htsw]
+part = "Samtec HTSW-110-07-G-D (x2) and HTSW-106-07-G-D (x2): the PGA2350's 64 header pins (ruling R57)"
+document = "Samtec TSW/HTSW Series catalog page F-226, .025\" SQ post header, 2.54 mm pitch"
+retrieved = "2026-12-07"
+url = "https://suddendocs.samtec.com/catalog_english/tsw_th.pdf (DigiKey's datasheet link for TSW-110-07-G-D)"
+sha256 = "3a5770b11668f4e5a11ba9ceeb4817a23f467b8507e3592f55fb6bd8f96e71bc"
+post_mm = 0.64                     # .025" square post
+insulator_mm = 2.54                # DigiKey "Insulation Height 0.100 in"; the module's underside sits this far above the carrier
+mating_post_mm = 5.84              # lead style -07, C; DigiKey "Contact Length - Mating 0.230 in"
+tail_mm = 2.54                     # lead style -07, B; DigiKey "Contact Length - Post 0.100 in"
+hole_mm = 1.02                     # "Recommended hole size (1.02 mm +- 0.03 mm)"
+hole_tol_mm = 0.03
+lead_free_solderable = "HTSW: Yes; TSW: No, Lead Wave Only"   # specifications block; why HTSW (LCP), not TSW (PBT)
+
+# ---------------------------------------------------------------------------
+# Scale ADCs
+# ---------------------------------------------------------------------------
+
+[ads131m02]
+part = "ADS131M02IPWR (TSSOP-20), ch1: mass module"
+document = "TI SBAS853A"
+revised = "2021-04"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/ads131m02.pdf"
+sha256 = "e07ab926af54085ed5b2f853979819602c429b214c4da4905077275016537251"
+lifecycle = "Active (DigiKey)"
+avdd_min_v = 2.7                 # s6.3
+avdd_max_v = 3.6
+vref_internal_v = 1.2            # s6.5
+vref_accuracy_pct = 0.1          # s6.5, 25 C
+vref_drift_ppm_per_c_typ = 7.5   # s6.5
+vref_drift_ppm_per_c_max = 20.0
+vin_abs_min_below_agnd_v = 1.3   # s6.3, gain 1-4: AGND - 1.3 V to AVDD
+vin_abs_max_rating_below_agnd_v = 1.6   # s6.1 absolute maximum: AGND - 1.6 V
+input_current_abs_max_ma = 10.0  # s6.1, continuous
+zin_kohm_eq4 = 330.0             # s8.3.3 Eq. 4: 330 kOhm x 4.096 MHz / fMOD, gain <= 4
+zin_kohm_typ_ec = 300.0          # s6.5, gain 1-4; no min or max given
+ib_ua_typ_gain1 = 0.6            # s6.5
+fclkin_hr_nom_mhz = 8.192        # s6.3
+fclkin_duty_min_pct = 40.0       # s6.3
+fclkin_duty_max_pct = 60.0
+gain = 1                         # chosen
+osr = 16384                      # chosen; Table 8-2
+data_rate_sps = 250              # Table 8-2: OSR 16384, HR, 8.192 MHz
+noise_uvrms_250sps_g1 = 1.90     # Table 7-1
+noise_uvrms_250sps_g4 = 1.56     # Table 7-1 (the ch0 check that failed)
+noise_uvrms_250sps_g128 = 0.42   # Table 7-1
+lsb_formula = "(2.4 / Gain) / 2^24"   # s8.5.1 Eq. 10
+code_bits = 24                   # two's complement; clip codes Table 8-10
+clip_pos = 0x7FFFFF
+clip_neg = 0x800000
+spi_mode = 1                     # s8.5.1: CPOL 0, CPHA 1
+pins_tssop = { AVDD = 1, AGND = 2, AIN0P = 3, AIN0N = 4, AIN1N = 5, AIN1P = 6, SYNC_RESET = 11, CS = 12, DRDY = 13, SCLK = 14, DOUT = 15, DIN = 16, CLKIN = 17, CAP = 18, DGND = 19, DVDD = 20 }
+nc_pins_tssop = [7, 8, 9, 10]
+avdd_cap_uf = 1.0               # Table 5-1 (AVDD: "Connect a 1-uF capacitor to AGND") and s10.3
+dvdd_cap_uf = 1.0               # Table 5-1 (DVDD) and s10.3: "AVDD and DVDD must each be decoupled with a 1-uF capacitor"
+cap_pin_nf = 220.0              # s10.1: "When operating from DVDD > 2.7 V, place a 220-nF capacitor on the CAP pin to DGND"
+aaf_r_ohm = 1000.0              # s9.1.2 Figure 9-1, recommended antialiasing: 1 kOhm in each input leg ("an analog low-pass filter is required")
+aaf_c_nf = 10.0                 # s9.1.2 Figure 9-1: 10 nF across the inputs; s11.1: "Use C0G capacitors on the analog inputs"
+vih_frac_dvdd = 0.8             # s6.5 Logic levels: VIH 0.8 DVDD min
+vil_frac_dvdd = 0.2             # s6.5: VIL 0.2 DVDD max
+dout_hiz_when_cs_high = true    # s8.5.1.1: "DOUT is high impedance when CS is held high" (symbol pin type tri_state)
+feeds = ["Task 6 adc.c", "Task 11 scales", "note s7 scale row"]
+note = "Inputs below AGND: no shunt diode to AGND may clamp them (s8.3.1). Unused ch0 inputs to AGND (s9.1.1)."
+
+[ads1220]
+part = "ADS1220IPWR (TSSOP-16), ch0: drip-catch load cell"
+document = "TI SBAS501D"
+revised = "2026-05"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/ads1220.pdf"
+sha256 = "218e25810febc1d740287cebe0678d844817a5db9191cba59cb471647ace3ac4"
+lifecycle = "Active (DigiKey)"
+avdd_min_v = 2.3                 # s6.3
+avdd_max_v = 5.5
+vref_min_v = 0.75                # s6.3: VREF = REFPx - REFNx, 0.75 V to AVDD - AVSS
+vrefp_abs_max_above_avdd_v = 0.1 # s6.3: REFPx up to AVDD + 0.1 V
+gain = 128                       # chosen
+data_rate_sps = 20               # chosen; normal mode
+noise_uvrms_20sps_g128 = 0.09    # Table 7-1 (internal 2.048 V ref; s7.1: marginal change with external ref)
+noise_uvpp_20sps_g128 = 0.41     # Table 7-1
+conversion_tclk_20sps = 204768   # Table 8-4, continuous mode
+fclk_internal_mhz = 4.096        # s8.3.7 (data rates timed at 4.096 MHz)
+osc_accuracy_pct = 2.0           # s6.5, internal oscillator, normal mode
+offset_drift_uv_per_c_typ = 0.08 # s6.5
+offset_drift_uv_per_c_max = 0.3
+pga_cm_margin_v = 0.2            # s8.3.2 Eq. 12/13: VCM >= AVSS + 0.2 + G*VINmax/2; <= AVDD - 0.2 - G*VINmax/2
+pga_cm_min_frac_avdd = 0.25      # s8.3.2 Eq. 14: VCM >= AVSS + (AVDD - AVSS)/4
+lsb_formula = "(2 * VREF / Gain) / 2^24"   # s8.5.2 Eq. 15
+code_bits = 24                   # clip codes Table 8-6
+clip_pos = 0x7FFFFF
+clip_neg = 0x800000
+sclk_period_min_ns = 150         # s6.6
+bypass_uf = 0.1                  # s9.3.3: AVDD and DVDD "must be decoupled with at least a 0.1uF capacitor"
+vih_frac_dvdd = 0.7              # s6.5 Digital input/output: VIH 0.7 DVDD min
+dout_hiz_when_cs_high = true     # s8.5.1.5: "DOUT/DRDY goes to a high-impedance state when CS is high" (symbol pin type tri_state)
+spi_mode = 1                     # s8.5.1
+pins_tssop = { SCLK = 1, CS = 2, CLK = 3, DGND = 4, AVSS = 5, AIN3_REFN1 = 6, AIN2 = 7, REFN0 = 8, REFP0 = 9, AIN1 = 10, AIN0_REFP1 = 11, AVDD = 12, DVDD = 13, DRDY = 14, DOUT_DRDY = 15, DIN = 16 }
+feeds = ["Task 6 adc.c", "Task 11 scales", "note s7 scale row"]
+note = "Ratiometric: REFP0/REFN0 from the bridge excitation (= AVDD). CLK pin to DGND selects the internal oscillator (Table 5-1)."
+
+[cdc6c_8m192]
+part = "CDC6CE008192ADLER, 8.192 MHz LVCMOS oscillator (ADS131M02 CLKIN)"
+document = "TI SNAS843D"
+revised = "2026-01"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/cdc6c.pdf"
+sha256 = "4f9805373ca3554b1531571fe002bd995c4240acb4b7496a67c4311ebf327042"
+lifecycle = "Active (DigiKey)"
+freq_mhz = 8.192                 # s1 supported frequencies; Figure 4-1 code 008192
+vdd_min_v = 1.62                 # s6.4
+vdd_max_v = 3.63
+duty_min_pct = 45.0              # s6.6 ODC
+duty_max_pct = 55.0
+stability_ppm = 25.0             # s6.6, all effects
+startup_max_ms = 3.0             # s1
+pins = { OE = 1, GND = 2, CLK = 3, VDD = 4 }   # Table 5-1; "E" option: OE active high or NC
+package = "DLE, 3.2 x 2.5 mm VSON-4"           # Figure 4-1
+bypass_uf = 1.0                  # s9.3: "TI recommends using a single 1uF power supply bypass capacitor"
+rout_ohm = 50.0                  # s6.6 Rout-high, output impedance (typ); s8.3.4 Figure 8-1 shows no series termination
+oe_vih_min_v = 1.3               # s6.6 Function Pin Characteristics, VIH
+oe_internal_kohm_min = 100.0     # s8.3.3: "The function pin is driven internally with resistance > 100kOhm"
+feeds = ["Task 11 scales"]
+
+# ---------------------------------------------------------------------------
+# Load cell
+# ---------------------------------------------------------------------------
+
+[tedea_1004]
+part = "VPG Tedea-Huntleigh 1004, 0.6 kg"
+document = "VPG Tedea-Huntleigh document 12002"
+revised = "2015-04-13"
+retrieved = "2026-12-06"
+url = "https://totalcomp.com/image/specification_pdf/ted_hunt_1004.pdf"
+sha256 = "f5edf4070f2ad9f43a3303525ec12ff72e18ad77fbd5550a7c59c508ea3c8070"
+capacity_kg = 0.6                # chosen from 0.3, 0.6, 1.2, 1.5, 3.0
+rated_output_mv_per_v = 0.9
+rated_output_tol_mv_per_v = 0.1
+zero_balance_mv_per_v = 0.04
+zero_tc_pct_ro_per_c = 0.004     # C3/JW
+excitation_max_v = 15.0
+r_in_ohm = 415.0
+r_in_tol_ohm = 20.0
+r_out_ohm = 350.0
+safe_overload_pct = 150.0
+wiring = { exc_pos = "green", exc_neg = "black", sig_pos = "red", sig_neg = "white" }
+feeds = ["Task 11 scales (excitation current, ADS1220 range)"]
+note = "Excited at 3.3 V (= ADS1220 AVDD, ratiometric): 8.0 mA. Grams per code are calibrated per cell, never taken from rated output."
+
+# ---------------------------------------------------------------------------
+# Logic
+# ---------------------------------------------------------------------------
+
+[sn74ahct1g126]
+part = "SN74AHCT1G126DBVR, dose buffer (OE active high)"
+document = "TI SCLS380L"
+revised = "2024-03"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/sn74ahct1g126.pdf"
+sha256 = "dd59e32da9012c147553f13b655de89d5a19218c2e11db8e4bf0934c363385e5"
+lifecycle = "Active (DigiKey)"
+vcc_min_v = 4.5                  # s5.3
+vcc_max_v = 5.5
+vih_min_v = 2.0                  # s5.3
+vil_max_v = 0.8
+vi_max_v = 5.5                   # s5.3
+voh_min_v_vcc4v5_ioh50ua = 4.4   # s5.5: no-load row only; NOT valid for the ~0.7-1 mA dose load
+voh_min_v_vcc4v5_ioh8ma = 3.8    # s5.5, -40 to 125 C: the guaranteed row covering the dose load (R25)
+ioz_max_ua = 2.5                 # s5.5
+ii_max_ua = 1.0                  # s5.5, VI = 5.5 V or GND, -40 to 125 C
+bypass_uf = 0.1                  # s8.3 Power Supply Recommendations: "a 0.1 uF capacitor"
+pins_dbv = { OE = 1, A = 2, GND = 3, Y = 4, VCC = 5 }
+oe_default = "pull-down to GND"  # s7.1: 'OE should be tied to GND through a pulldown resistor'
+feeds = ["Task 10 reward, dose_out.cir"]
+
+[sn74lvc1g17]
+part = "SN74LVC1G17DBVR, Schmitt input buffers at 3.3 V"
+document = "TI SCES351Y"
+revised = "2025-10"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/sn74lvc1g17.pdf"
+sha256 = "b1c2be84689e790f5063164b7ecae3dacf1e66584ec54912b05d3e791158c08f"
+lifecycle = "Active (DigiKey)"
+vcc_min_v = 1.65                 # s5.3
+vcc_max_v = 5.5
+vi_max_v = 5.5                   # s5.3, any VCC
+ci_typ_pf = 4.5                  # s5.5, CI, VI = VCC or GND, VCC 3.3 V (typical; no max given)
+vt_pos_min_v_3v = 1.48           # s5.5, VCC 3 V
+vt_pos_max_v_3v = 1.92
+vt_pos_max_v_4v5 = 2.74          # s5.5, VCC 4.5 V (upper bound used for a 3.3 V +-10 % rail)
+vt_neg_min_v_3v = 0.89           # s5.5, VCC 3 V (lower bound used for a 3.3 V rail)
+vt_neg_max_v_3v = 1.2
+voh_min_v_3v_16ma = 2.4          # s5.5
+ii_max_ua = 5.0                  # s5.5, A input, VI = 5.5 V or GND
+ioff_max_ua = 10.0               # s5.5, VCC = 0 V
+pins_dbv = { NC = 1, A = 2, GND = 3, Y = 4, VCC = 5 }   # s4 Pin Functions
+bypass_uf = 0.1                  # s8.3: "For devices with a single supply, a 0.1 uF capacitor"
+feeds = ["Task 10 reward, witness_in.cir", "Task 11 sensors (lick)"]
+
+# ---------------------------------------------------------------------------
+# Discretes
+# ---------------------------------------------------------------------------
+
+[bat54s]
+part = "BAT54S-7-F"
+document = "Diodes Inc. DS11005 Rev. 35-2"
+revised = "2026"
+retrieved = "2026-12-06"
+url = "https://www.diodes.com/assets/Datasheets/ds11005.pdf"
+sha256 = "60fc13d1c6e1086759bfbb91871c1a4648db7464461d3904a539d5c52a668bfa"
+lcsc = "C571351 (extended)"
+vrrm_v = 30.0
+io_ma = 200.0                    # Maximum Ratings (BAT54 family, incl. single BAT54)
+ifrm_ma = 300.0
+vf_max_mv_0ma1 = 240.0
+vf_max_mv_1ma = 320.0
+vf_max_mv_10ma = 400.0
+vf_max_mv_30ma = 500.0
+vf_max_mv_100ma = 800.0
+ir_max_ua_25v = 2.0
+ct_pf = 10.0                     # Electrical Characteristics, Total Capacitance, max, VR 1 V, 1 MHz (per diode)
+ir_typ_ua_25v_25c = 0.22         # Figure 2 Typical Reverse Characteristics, read at VR 25 V (typical)
+ir_typ_ua_25v_75c = 5.5          # Figure 2, TA 75 C, VR 25 V (typical)
+pins_sot23_bat54 = { A = 1, NC = 2, K = 3 }    # p.1 SOT23 (Standard) top-view drawings: BAT54 single, anode on pin 1, cathode on pin 3
+pins_sot23_bat54s = { A = 1, K = 2, COM = 3 }  # p.1: BAT54S series pair, lower anode on pin 1, upper cathode on pin 2, common on pin 3
+feeds = ["Task 10 witness_in.cir", "Task 11 sensors front ends"]
+
+[tlp291]
+part = "TLP291 (GB rank), camera exposure opto"
+document = "Toshiba TLP291 datasheet"
+revised = "2014-09-22"
+retrieved = "2026-12-06"
+url = "Toshiba document, fetched through DigiKey's datasheet link for TLP291(GB,SE; exact URL not recorded"
+sha256 = "8ae81223c7ef2759e3318445e6196435a8875c6171eb7149df506dabad686432"
+lcsc = "C55144 TLP291(GB-TP,SE (extended)"
+if_max_ma = 50.0
+vf_typ_v_10ma = 1.25
+vf_max_v_10ma = 1.4
+ctr_min_pct_gb_5ma = 100.0       # IF 5 mA, VCE 5 V
+ctr_max_pct_gb_5ma = 400.0
+ctr_min_pct_y_5ma = 50.0         # rank Y (wl-juicer's)
+ctr_sat_min_pct_gb_1ma = 30.0    # IF 1 mA, VCE 0.4 V
+vce_sat_max_v_gb = 0.3           # IC 0.2 mA, IF 1 mA
+vf_min_v_10ma = 1.1              # Electrical Characteristics
+vr_max_v = 5.0                   # Absolute Maximum Ratings, LED reverse voltage
+ic_off_max_ua = 10.0             # IC(off) at VF = 0.7 V, VCE = 48 V
+ic_off_vf_v = 0.7
+toff_typ_us = 60.0               # RL 1.9 kOhm, VCC 5 V, IF 16 mA
+vce_sat_max_v_8ma = 0.3          # p.4, IC 2.4 mA, IF 8 mA, every rank, Ta 25 C
+pins = { ANODE = 1, CATHODE = 2, EMITTER = 3, COLLECTOR = 4 }   # p.1 Pin Configuration
+package = "SO4 (Toshiba 11-3C1): 4.55 x 2.6 mm body, 1.27 mm pitch, 7.0 mm span"   # p.1 drawing
+ctr_sat_typ_pct_1ma = 60.0       # p.4, IF 1 mA, VCE 0.4 V, typical (no rank)
+vr_led_max_v = 5.0               # p.3 Absolute Maximum Ratings (= vr_max_v)
+veco_max_v = 7.0                 # p.3 Absolute Maximum Ratings
+iceo_max_ua_25c = 0.08           # p.3 Electrical Characteristics, dark current, VCE 48 V
+iceo_max_ua_85c = 50.0           # p.3, VCE 48 V, Ta 85 C (the guaranteed hot row)
+vf_dvdt_mv_c_06ma = -1.9         # p.5 dVF/dTa-IF reference curve, read about -1.85 near IF 0.6 mA (not guaranteed)
+iceo_dec_per_c = 0.0435          # p.6 ICEO-Ta reference curve slope (VCE 48 V line, 0 to 110 C; not guaranteed)
+bvs_min_vrms_1min = 3750.0       # p.3 Absolute Maximum Ratings, BVS, Note 3: AC, 1 minute, LED pins and detector pins each shorted (p.1: "3750 Vrms (min)"); 5.3 kV peak
+bvs_typ_v_1s_oil = 10000.0       # Isolation Characteristics, BVS, AC 1 s in OIL (and DC 1 min in oil): TYPICAL, not a rating
+vtr_vpk = 6000.0                 # EN 60747 Isolation Characteristics (p.10): highest permissible overvoltage, transient, tpr 60 s. Stated for the EN 60747-5-5 Option (V4) types; the fitted (GB-TP,SE is not V4
+note = "The 2014-09-22 copy is watermarked Not Recommended for New Design; the current orderable is the (SE series (DigiKey TLP291(GB,SE Active)"
+feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-juicer's U6/U9 are TLP291(GB,E), wl-juicer efd5a27)"]
+
+[cdsod323_t08l]
+part = "Bourns CDSOD323-T08L, unidirectional TVS, SOD-323 (wl-juicer's TVS1/TVS2, modelled by Task 10)"
+document = "Bourns CDSOD323-TxxLC TVS Diode Series data sheet"
+revised = "REV. 04/25/23"
+retrieved = "2026-12-06"
+url = "https://www.bourns.com/docs/Product-Datasheets/CDSOD323-TxxLC.pdf"
+sha256 = "6d0c7007c5fa91b1e226652b743f35fd69b49e412e5deb11a49203fcb408ee30"
+vwm_v = 8.0                      # p.1 Electrical Characteristics, column Uni- T08L
+vbr_min_v_1ma = 8.5
+vc_max_v_1a = 13.4
+id_max_ua_vwm = 2.0              # maximum leakage at VWM
+cp_typ_pf = 1.0                  # 0 V, 1 MHz
+esd_contact_min_kv = 8.0         # IEC 61000-4-2
+feeds = ["Task 10 dose_out.cir, witness_in.cir (leakage on wl-juicer's side)"]
+
+[nexperia_bat54]
+part = "Nexperia BAT54,215 (wl-juicer's D2/D3 reverse clamps; modelled by Task 10)"
+document = "Nexperia BAT54 series product data sheet (BAT54_SER)"
+revised = "Rev. 5, 5 October 2012"
+retrieved = "2026-12-06"
+url = "nexperia.com returned 403; copy from static.chipdip.ru/lib/782/DOC042782419.pdf (Arrow download stamp, Nexperia copyright)"
+sha256 = "33d72ddf054a43306960a36be84d33dd8dcefb25f8d1760cc21c03a94e7b65fd"
+ir_max_ua_25v_25c = 2.0          # Table 7, VR 25 V, Tamb 25 C
+ir_typ_ua_25v_25c = 1.6          # Fig 2 (typical), curve (3) 25 C, read at VR 25 V
+ir_typ_ua_25v_85c = 55.0         # Fig 2 (typical), curve (2) 85 C, read at VR 25 V
+ir_typ_ua_3v3_25c = 0.42         # Fig 2 (typical), curve (3) 25 C, read at VR 3.3 V
+ir_typ_ua_3v3_85c = 24.0         # Fig 2 (typical), curve (2) 85 C, read at VR 3.3 V
+feeds = ["Task 10 witness_in.cir (R38(c): D3's leakage at 66 C)"]
+
+[ao3400a]
+part = "AO3400A, light low-side switch"
+document = "AOS AO3400A datasheet Rev 3.1"
+revised = "2023-07"
+retrieved = "2026-12-06"
+url = "https://www.aosmd.com/res/datasheets/AO3400A.pdf"
+sha256 = "9c60d0b6c1ddc7609a4b788a91181468d8ffe6c3e9ba425c3d8ffc5ba88c5033"
+lcsc = "C20917 (basic)"
+vds_max_v = 30.0
+vgs_max_v = 12.0
+vgs_th_max_v = 1.45
+rds_on_max_mohm_2v5 = 48.0
+rds_on_max_mohm_4v5 = 32.0
+ciss_pf = 630.0
+id_max_a_25c = 5.7               # Absolute Maximum Ratings, continuous, TA = 25 C
+id_max_a_70c = 4.7               # Absolute Maximum Ratings, continuous, TA = 70 C
+rds_on_2v5_test_id_a = 3.0       # Electrical Characteristics: RDS(ON) < 48 mOhm at VGS 2.5 V, ID 3 A
+vgs_th_min_v = 0.65              # Electrical Characteristics, VDS = VGS, ID 250 uA
+igss_max_na = 100.0              # Electrical Characteristics, VGS +-12 V
+# Pin numbers (Task 9): page 1 draws the SOT23 top view with the pin-1 dot beside G; S is the
+# other lead on that side and D the lead opposite, which is SOT-23 numbering 1, 2, 3.
+pins = { G = 1, S = 2, D = 3 }
+feeds = ["Task 9 power_light"]
+
+# ---------------------------------------------------------------------------
+# Photodiode chain
+# ---------------------------------------------------------------------------
+
+[bpw34]
+part = "Vishay BPW34"
+document = "Vishay 81521 Rev. 2.1"
+revised = "2011-08-23"
+retrieved = "2026-12-06"
+url = "https://www.vishay.com/docs/81521/bpw34.pdf"
+sha256 = "848a480a7dabad95338765a9d6646ca25223db77c4f426aa5218eb7778687c65"
+ira_ua_1klx = 75.0               # reverse light current, illuminant A, VR 5 V
+ik_ua_1klx = 70.0                # short-circuit current
+cd_pf_0v = 70.0
+cd_pf_3v = 25.0
+dark_na_10v = 2.0
+tr_ns = 100.0
+vo_mv_1mw = 350.0                # Basic Characteristics: open-circuit voltage, Ee 1 mW/cm2, 950 nm (typ)
+ik_ua_1mw = 47.0                 # Basic Characteristics: short-circuit current, Ee 1 mW/cm2, 950 nm (typ)
+dark_max_na_10v = 30.0           # Basic Characteristics: reverse dark current max, VR 10 V
+area_mm2 = 7.5                   # Features: radiant sensitive area
+half_angle_deg = 65.0            # Features: angle of half sensitivity
+feeds = ["Task 11 pd_comp.cir"]
+note = "Screen photocurrent is UNVERIFIED (screen not chosen; illuminant A is not an LCD spectrum)"
+
+[opa376]
+part = "OPA376AIDBVR, transimpedance stage"
+document = "TI SBOS406G"
+revised = "2015-12"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/opa376.pdf"
+sha256 = "3c28e2d74508a2295882ebbe8e15439639aea4c620fe58ec263a516fd37f537f"
+vos_max_uv = 25.0
+ib_max_pa = 10.0
+gbw_mhz = 5.5
+en_nv_rthz = 7.5
+swing_max_mv_10k = 20.0
+vs_min_v = 2.2
+vs_max_v = 5.5
+vcm_below_vminus_v = 0.1         # s6.7 Input voltage range: (V-) - 0.1 V to (V+) + 0.1 V
+cin_diff_pf = 6.5                # s6.7 Input capacitance, differential
+cin_cm_pf = 13.0                 # s6.7 Input capacitance, common-mode
+iin_abs_max_ma = 10.0            # s6.1 Absolute Maximum Ratings, Signal input pin current +-10 mA; note 2: inputs diode-clamped to the rails, signals beyond them by more than 0.5 V limited to 10 mA (also s7.3.5)
+vin_abs_beyond_rail_v = 0.5      # s6.1, Signal input pin voltage (V-) - 0.5 V to (V+) + 0.5 V
+aol_min_db = 120.0               # s6.7 Open-loop gain, 50 mV < VO < (V+) - 50 mV, RL 10 kOhm
+sr_v_per_us = 2.0                # s6.7 Slew rate, G = 1
+overload_recovery_us = 0.33      # s6.7, VIN x gain > VS
+ro_ohm_typ = 150.0               # s6.7 RO, open-loop output impedance (typical); s7.3.3: with a capacitive load it puts a pole in the loop
+cload_unity_max_pf = 250.0       # s7.3.3: "in a unity-gain configuration can directly drive up to 250 pF of pure capacitive load"
+fig1_phase_deg = { 2 = -98.0, 5 = -114.0, 9 = -136.0 }   # Figure 1, open-loop phase read off the plot at 2, 5, 9 MHz (+-3 deg)
+excess_pole_mhz_fit = 22.0       # NOT a datasheet value: two coincident poles here reproduce fig1_phase_deg (pd_loop.cir, test_spice_pd.py)
+bypass_uf = 0.1                  # s10.1: "low-ESR, 0.1-uF ceramic bypass capacitors"; one from V+ to ground single-supply
+pins_dbv = { OUT = 1, VMINUS = 2, INP = 3, INN = 4, VPLUS = 5 }   # s5 Pin Configuration, DBV (= KiCad OPA376xxDBV)
+feeds = ["Task 11 pd_comp.cir", "Task 11 sensors"]
+
+[tlv3201]
+part = "TLV3201AIDBVR, comparator"
+document = "TI SBOS561C"
+revised = "2024-05"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/tlv3201.pdf"
+sha256 = "36d5a68afe8948b881051c752db6b02780304eb8feafbc9eb397a900bbc4957e"
+lcsc = "C105188 (extended)"
+vio_max_mv = 3.0                 # s6.5 / s6.7, VCM = VCC/2, 25 C
+hysteresis_mv = 1.2              # internal
+vcm_below_vee_v = 0.2
+vcm_above_vcc_v = 0.2
+vol_max_mv_2v7_4ma = 260.0       # s6.7
+voh_drop_max_mv_2v7_4ma = 250.0  # s6.7
+tpd_max_ns_5v_20mv = 50.0        # s6.6
+vcc_min_v = 2.7
+vcc_max_v = 5.5
+pins_dbv = { OUT = 1, GND = 2, INP = 3, INN = 4, VCC = 5 }
+bypass_uf = 0.1                  # s8.4.1: "Place a decoupling capacitor (0.1uF ceramic, surface-mount capacitor) as close as possible to VCC"
+hyst_eq = "s8.1.2.2 Eq. 4-6: VIN1 = VREF (R1 + R2) / R2; VIN2 = (VREF (R1 + R2) - VCC R1) / R2; dVIN = VCC R1 / R2"
+feeds = ["Task 11 pd_comp.cir"]
+
+# ---------------------------------------------------------------------------
+# Off-board devices the carrier's front ends are sized for
+# ---------------------------------------------------------------------------
+
+[basler_ace2_gpio]
+part = "Basler ace 2 a2A1920-160ucBAS, GPIO line as output"
+document = "Basler product documentation, AW001406, version 139"
+revised = "2026-11-19"
+retrieved = "2026-12-06"
+url = "https://docs.baslerweb.com/a2a1920-160ucbas"
+safe_v_min = 3.3
+safe_v_max = 24.0
+pullup_internal_ohm = 650.0      # 'approx 650 Ohm, with open collector'; rail not stated
+residual_v_50ma = 0.4
+leakage_max_ua = 60.0
+load_max_ma = 50.0
+io_connector = "M8 6-pin male, A-coded, IEC 61076-2-104"
+pins = { reserved = 1, line1_opto_in = 2, opto_gnd = 3, line2_gpio = 4, line3_gpio = 5, gpio_gnd = 6 }
+feeds = ["Task 11 sensors (camera)"]
+note = "No opto-coupled output on this model. Page marked draft, model not in series production. The internal pull-up's rail is not stated: an external V_ext above it can light the carrier's input LED in the off state (part-selection s9.2); bench-check before use."
+
+[adafruit_breakbeam]
+part = "Adafruit 2168 IR break-beam, 5 mm"
+document = "Adafruit product pages 2167 and 2168"
+retrieved = "2026-12-06"
+url = "https://www.adafruit.com/product/2168"
+supply_min_v = 3.3
+supply_max_v = 5.5
+emitter_ma_5v = 20.0
+receiver_ma_5v_assumed = 20.0     # ASSUMPTION: not listed on the Adafruit page; taken equal to the emitter (R41 load)
+receiver_sink_max_ma = 100.0
+pullup_suggested_kohm = 10.0
+response_max_ms = 2.0
+feeds = ["Task 11 sensors (lick)"]
+note = "Output polarity UNVERIFIED; not sealed"
+
+[patlite_le]
+part = "Patlite LE-301 (3 tiers, AC/DC 12 V), steady"
+document = "Patlite LE series datasheet; catalog p.65"
+revised = "2015-12-18 / 2016-02-12"
+retrieved = "2026-12-06"
+url = "https://wolfautomation.com/content/patlite-leseries-datasheet.pdf"
+sha256 = "5f80357bc0e0dc979e94b9719ff659eccef569a0434486ff35289f966a3703cd"
+supply_v = 12.0
+signal_ma_red = 50.0
+signal_ma_amber = 50.0           # 'Y' tier
+signal_ma_green = 40.0
+power_w_le301 = 2.2              # model table: LE-301, AC/DC 12V, 2.2 W
+fuse_a = 1.0                     # Wiring diagrams: "External Fuse 1A" in the Power/Black wire
+wiring = "Power/Black wire to + (through the fuse); LED Red/Red, Amber/Orange, Green/Green wires each switched to - by an NPN output (DC NPN diagram)"
+input = "NPN or PNP compatible"
+feeds = ["Task 9 power_light"]
+note = "Exact order code and lifecycle UNVERIFIED"
+
+# ---------------------------------------------------------------------------
+# Connectors
+# ---------------------------------------------------------------------------
+
+[phoenix_1556854]
+part = "Phoenix Contact 1556854, SACC-DSIV-M12FS-8CON-L180, front module"
+document = "Phoenix Contact online-catalog PDF"
+revised = "2013-11-11"
+retrieved = "2026-12-06"
+url = "https://www.phoenixcontact.com/us/products/1556854"
+sha256 = "533a586272283bdc85b64f374c7808a6c07e663cb474be1a1bc48d19516bec56"
+lifecycle = "Active (DigiKey)"
+rated_v = 30.0
+rated_a_40c = 2.0
+positions = 8
+coding = "A"
+ip = "IP67"
+feeds = ["Task 11 sensors (<= 12 V rule)"]
+note = "Panel feed-through with solder pins, not PCB mount; shield path not stated"
+
+[phoenix_1407285]
+part = "Phoenix Contact 1407285, SAC-8P-M12MS/2,0-28X/M12FS SH OD: M12 A-coded 8-pos male to female, shielded, 2 m (the front-module cable, Task 11 fix round 1, ruling R40)"
+document = "Phoenix Contact product data sheet (German), 1407285"
+revised = "2025-10-27"
+retrieved = "2026-12-06"
+url = "https://www.phoenixcontact.com/de/produkte/1407285 (copy fetched from docs.rs-online.com/8db6/A700000014810333.pdf; phoenixcontact.com refused automated download)"
+sha256 = "5ba0c1abca0e02bca62efee2921d3f717c8701789b4e3c3b7c963698ea1b4469"
+length_m = 2.0                   # p.3 Leitungslaenge
+c_core_core_pf_per_m = 80.0      # p.3 "Betriebskapazitaet ca. 80 pF (Ader-Ader)"; printed without a length unit, read as per metre (the conservative reading for a 2 m cable)
+c_core_shield_pf_per_m = 125.0   # p.3 "ca. 125 pF (Ader-Schirm)"
+cores = 8                        # p.3 8x 0,25 mm2, 32x 0,10 mm
+core_colours = ["white", "brown", "green", "yellow", "grey", "pink", "blue", "red"]  # p.3 Einzelader, Farbe (pin 1-8 order)
+stranding = "8 cores around a filler (p.3 Gesamtverseilung); the cores' order around the ring is NOT given, so any core may neighbour any other"
+shield_coverage_pct = 85.0
+face_ring = [1, 2, 3, 4, 5, 6, 7]  # p.6 Polbild: pins 1-7 on a circle in this order, pin 8 at the centre
+face_centre = 8
+rated_v = 30.0                   # p.2 Nennspannung UN 30 V AC
+rated_a = 2.0                    # p.2 Nennstrom IN
+feeds = ["Task 11 sensors: the lick module's M12 cable (rating); test_spice_pd.py's round-1 negative control"]
+
+[belden_8761]
+part = "Belden 8761: one 22 AWG (7x30) tinned-copper pair, PE, overall Beldfoil shield (100 %) with 22 AWG drain, PVC jacket (the photodiode cable, ruling R44)"
+document = "Belden 8761 Technical Data Sheet, Revision Number 0.537"
+revised = "2026-02-20"
+retrieved = "2026-12-06"
+url = "https://catalog.belden.com/techdata/EN/8761_techdata.pdf"
+sha256 = "d1e0961ba27152c371b1676890e7fe8de578a5f9d2166bfda3eaff620d676558"
+pairs = 1                           # Construction Details: Pair(s) 1, 22 AWG 7x30 TC
+c_cond_cond_pf_per_m = 79.0         # Electricals: Nom. Capacitance Cond-to-Cond 24 pF/ft (79 pF/m)
+c_cond_other_shield_pf_per_m = 150.0  # Electricals: Nom. Capacitance Cond-to-Other (Conds + Shield) 47 pF/ft (150 pF/m)
+capacitance_nominal = true          # the sheet gives nominal figures only
+shield = "Tape, Bi-Laminate (Alum+Poly), 100 % coverage, 22 AWG (7x30) TC drain wire"
+od_mm = 4.45
+dcr_ohm_per_1000ft = 18.2
+feeds = ["Task 11 sensors: the photodiode cable's capacitance (pd_comp.cir, pd_loop.cir)"]
+
+[neutrik_nc3fd_lx_bag]
+part = "Neutrik NC3FD-LX-BAG: XLR 3-pole female panel receptacle, solder cups, all-metal D-size housing (the photodiode panel connector, ruling R44)"
+document = "Neutrik NC3FD-LX-BAG product data sheet, 3 pp."
+revised = "26.08.2026"              # the page footer's date ("All rights reserved / 26.08.2026")
+retrieved = "2026-12-06"
+url = "https://www.neutrik.com/product/nc3fd-lx-bag (copy fetched from docs.rs-online.com/ec7f/A700000016003980.pdf)"
+sha256 = "bd3ce8ee9a11845aa9032d39fb4e9ebd34376d8566d64d128d871f0b4ee559a7"
+poles = 3
+c_contacts_max_pf = 4.0             # Electrical: Capacitance between contacts <= 4 pF
+contact_resistance_max_mohm = 5.0
+insulation_min_gohm = 10.0          # > 10 GOhm (initial)
+rated_a = 16.0                      # Rated current per contact
+rated_v_max = 50.0                  # Rated voltage < 50 V
+mating_cycles_min = 1000
+pin1_shell_link = "optional (Features: 'Optional connection to easily join pin1 to chassis ground'); not fitted: the shield returns through pin 1 to carrier GND only"
+standard = "IEC 61076-2-103"
+feeds = ["Task 11 sensors: the photodiode panel connector (PD_K, PD_BIAS, shield)"]
+
+[mf_msmf014]
+part = "Bourns MF-MSMF014, PTC resettable fuse, 1812, front-module +5V (ruling R41)"
+document = "Bourns MF-MSMF Series datasheet, Rev. BE"   # same document and hash as [mf_msmf050_24x]
+revised = "09/26"
+retrieved = "2026-12-06"
+url = "https://www.bourns.com/docs/Product-Datasheets/mf-msmf.pdf"
+sha256 = "50d80228581842471d563e28ba0f1b67ab095ee95dfac4079f4a49f7f7bbf3c8"
+vmax_v = 60.0                    # Electrical Characteristics, MF-MSMF014
+imax_a = 40.0
+ihold_a_23c = 0.14
+itrip_a_23c = 0.34
+r1max_ohm = 6.5
+ihold_a_40c = 0.12               # Thermal Derating Table
+feeds = ["Task 11 sensors (front-module +5V)"]
+
+[cdsod323_t08lc]
+part = "Bourns CDSOD323-T08LC, bidirectional TVS, SOD-323, mass-module BNC (ruling R42)"
+document = "Bourns CDSOD323-TxxLC TVS Diode Series data sheet"   # same document and hash as [cdsod323_t08l]
+revised = "REV. 04/25/23"
+retrieved = "2026-12-06"
+url = "https://www.bourns.com/docs/Product-Datasheets/CDSOD323-TxxLC.pdf"
+sha256 = "6d0c7007c5fa91b1e226652b743f35fd69b49e412e5deb11a49203fcb408ee30"
+vwm_v = 8.0                      # p.1 Electrical Characteristics, T08LC; note 2: both directions for C parts
+vbr_min_v_1ma = 8.5
+vc_max_v_1a = 13.4               # Maximum Clamping Voltage @ IP = 1 A
+vc_typ_v_15a = 18.3              # Typical Clamping Voltage @ 8/20 us @ IPP 15 A
+id_max_ua_vwm = 2.0
+esd_contact_min_kv = 8.0         # IEC 61000-4-2 contact, min
+ppp_w_8_20us = 350.0
+bidirectional = true             # note 1: suffix C = bidirectional
+cj_typ_pf = 1.0                  # Typical Capacitance @ 0 V, 1 MHz
+feeds = ["Task 11 scales (ch1 BNC), ch1_esd.cir", "Task 12 R46: dose BNC (J6), FM_5V (M12 pin 3); dose_out.cir"]
+
+[cdsod323_t24lc]
+part = "Bourns CDSOD323-T24LC, bidirectional TVS, SOD-323, across the camera input (ruling R46)"
+document = "Bourns CDSOD323-TxxLC TVS Diode Series data sheet"   # same document and hash as [cdsod323_t08lc]
+revised = "REV. 04/25/23"
+retrieved = "2026-12-06"
+url = "https://www.bourns.com/docs/Product-Datasheets/CDSOD323-TxxLC.pdf"
+sha256 = "6d0c7007c5fa91b1e226652b743f35fd69b49e412e5deb11a49203fcb408ee30"
+vwm_v = 24.0                     # p.2 Electrical Characteristics, T24LC; note 2: both directions
+vbr_min_v_1ma = 26.7
+vc_max_v_1a = 43.0               # Maximum Clamping Voltage @ IP = 1 A
+vc_typ_v_6a = 56.0               # Typical Clamping Voltage @ 8/20 us @ IPP 6 A
+id_max_ua_vwm = 1.0
+cj_typ_pf = 1.0
+esd_contact_min_kv = 8.0         # p.1, IEC 61000-4-2 contact, min (whole series)
+ppp_w_8_20us = 350.0
+bidirectional = true
+feeds = ["Task 12 R46: camera input J11, CAM_IN_P to CAM_IN_N (floating)"]
+
+[esd321]
+part = "TI ESD321DYAR, 1-channel unidirectional ESD diode (snapback), SOD-523 DYA (ruling R46)"
+document = "TI ESD321 data sheet SLVSEN8C"
+revised = "JULY 2018 - REVISED JUNE 2025"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/esd321.pdf"
+sha256 = "a1483d13a4f0a3f46225b11d34eb42e86f72b68c8c9d7cc7753a3c72315475da"
+pins_dya = { GND = 1, IO = 2 }   # Table 4-2, DYA (SOD-523)
+vin_max_v = 3.6                  # s5.4 Recommended Operating Conditions, VIN max
+vrwm_v = 3.6                     # s5.6: VRWM 3.6 V with IIO < 50 nA across the operating temperature range
+ileak_max_na_vrwm_temp = 50.0    # s5.6, VRWM test condition (and s6.3: "50nA (maximum, across operating temperature range) with a bias of 3.6V")
+ileak_max_na_3v6_25c = 10.0      # s5.6, ILEAKAGE at 3.6 V, 25 C
+vbr_min_v = 4.5                  # s5.6 VBRF, IIO = 1 mA
+vhold_typ_v = 5.1                # s5.6 VHOLD (snapback holding voltage)
+vclamp_typ_v_16a_tlp = 6.8       # s5.6, IPP 16 A, 100 ns TLP, I/O to GND
+vclamp_typ_v_6a_surge = 6.3      # s5.6, IPP 6 A, 8/20 us
+vclamp_typ_v_16a_tlp_gnd_io = 4.7  # s5.6, IPP 16 A, 100 ns TLP, GND to I/O (the negative strike)
+rdyn_typ_ohm_io_gnd = 0.13       # s5.6, 100 ns TLP, 10-20 A, I/O to GND
+rdyn_typ_ohm_gnd_io = 0.2        # s5.6, 100 ns TLP, 10-20 A, GND to I/O
+vbrf_max_v = 7.5                 # s5.6, IIO = 1 mA
+cline_typ_pf = 0.9               # s5.6, VIO = 0 V, 1 MHz
+cline_max_pf = 1.1
+esd_contact_kv = 30.0            # s5.3, IEC 61000-4-2 contact
+ipp_a_8_20us = 6.0               # s5.1
+feeds = ["Task 12 R46: witness BNC (J7), barcode BNC (J8), PD_K, PD_BIAS (J9), LICK_RAW (J10); witness_in.cir, pd_comp.cir, pd_loop.cir"]
+
+[tpd2e2u06]
+part = "TI TPD2E2U06DRLR, 2-channel ESD array, SOT-5X3 DRL, USB 2.0 D+/D- (ruling R46)"
+document = "TI TPD2E2U06 data sheet SLLSEG9C"
+revised = "JUNE 2013 - REVISED DECEMBER 2019"
+retrieved = "2026-12-06"
+url = "https://www.ti.com/lit/ds/symlink/tpd2e2u06.pdf"
+sha256 = "a133b86ea3d3c3d34667339b92d3b5e98d541d10e9775d63e7cdfa153794f4ed"
+pins_drl = { NC1 = 1, NC2 = 2, IO1 = 3, GND = 4, IO2 = 5 }   # s5 Pin Functions
+vrwm_v = 5.5                     # s6.5, IIO < 10 uA
+cl_typ_pf = 1.5                  # s6.5, f = 1 MHz, VBIAS 2.5 V
+cl_max_pf = 1.9
+ileak_max_na_2v5 = 10.0          # s6.5, VIO = 2.5 V
+vbr_min_v = 6.5                  # s6.5, IIO = 1 mA
+vclamp_typ_v_5a_tlp = 12.4       # s6.5, IO to GND, IPP 5 A TLP
+esd_contact_kv = 25.0            # s6.2, IEC 61000-4-2 contact
+ipp_a_8_20us = 5.5               # s6.1
+feeds = ["Task 12 R46: USB_DP, USB_DM at J2"]
+
+[usb4105]
+part = "GCT USB4105-GF-A, USB 2.0 Type-C receptacle"
+document = "GCT USB4105 drawing Rev A3"
+revised = "2023-02-27"
+retrieved = "2026-12-06"
+url = "https://gct.co/files/drawings/usb4105.pdf"
+sha256 = "372fe1bc0e0b1b4ce7e18b61514e967c7c2f883f0c7fe1f4586b567785ee9cd2"
+lcsc = "C3020560 (extended)"
+vbus_a = 5.0                     # s4.1, VBUS pins collectively
+rated_v_dc = 48.0                # s4.2
+feeds = ["Task 9 pi_mcu"]
+
+[rpi_header]
+part = "Raspberry Pi 5, 40-pin GPIO header (shared with every classic SBC since the B+)"
+document = "Raspberry Pi documentation: computers/raspberry-pi/gpio-on-raspberry-pi.adoc, figure GPIO-Pinout-Diagram-2.png; computers/sbcs/sbc-models.adoc"
+revised = "github.com/raspberrypi/documentation @ dca9d9c (gpio page last changed 0fb4163, 2026-10-29)"
+retrieved = "2026-12-06"
+url = "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio"
+sha256 = "646c2db09e9eb5894440b22c9fe1b9623dfd4ecefcf3aaae7f554e5fd8c1c934"  # GPIO-Pinout-Diagram-2.png
+# BCM GPIO -> physical header pin, read off the figure.
+gpio_pins = { 0 = 27, 1 = 28, 2 = 3, 3 = 5, 4 = 7, 5 = 29, 6 = 31, 7 = 26, 8 = 24, 9 = 21, 10 = 19, 11 = 23, 12 = 32, 13 = 33, 14 = 8, 15 = 10, 16 = 36, 17 = 11, 18 = 12, 19 = 35, 20 = 38, 21 = 40, 22 = 15, 23 = 16, 24 = 18, 25 = 22, 26 = 37, 27 = 13 }
+pins_5v = [2, 4]
+pins_3v3 = [1, 17]
+pins_gnd = [6, 9, 14, 20, 25, 30, 34, 39]
+feeds = ["Task 9 pi_mcu"]
+note = "gpio-on-raspberry-pi.adoc: 'All current classic single-board computers ... include a 40-pin GPIO header'; the figure is 'the standard Raspberry Pi pin layout for Raspberry Pi B+ and later'. sbc-models.adoc: Raspberry Pi 5 'is the fifth-generation classic SBC'."
+
+[usb_typec]
+part = "USB Type-C device (sink) CC termination"
+document = "USB Type-C Cable and Connector Specification, Release 2.0"
+revised = "2019-08"
+retrieved = "2026-12-06"
+url = "https://www.usb.org/sites/default/files/USB%20Type-C%20Spec%20R2.0%20-%20August%202019.pdf"
+sha256 = "87d15160bf8bd25129b27e0b7c5e261ed0b1806b3b0d3a7b5d8b1eb783dc9981"
+rd_kohm = 5.1                    # Table 4-25, Sink CC Termination (Rd): resistor to GND, 5.1 kOhm
+rd_tolerance_pct = 10.0          # Table 4-25: +-10 % can detect power capability; +-20 % cannot
+feeds = ["Task 9 pi_mcu"]
+
+[ap2112k_3v3]
+part = "Diodes AP2112K-3.3TRG1, 600 mA LDO, SOT25 (SOT-23-5), +5V -> +3V3"
+document = "Diodes Inc. AP2112 datasheet, DS39724 Rev. 2 - 2"
+retrieved = "2026-12-06"
+url = "https://www.diodes.com/assets/Datasheets/AP2112.pdf"
+sha256 = "ef8d376f2ec356e29172eb9e053819a0ebdcc576dba7fc9ab0505c568427920f"
+pins_sot25 = { VIN = 1, GND = 2, EN = 3, NC = 4, VOUT = 5 }  # Pin Descriptions, SOT25 column
+vin_abs_max_v = 6.5              # Absolute Maximum Ratings, VCC
+iout_max_ma = 600.0              # AP2112-3.3 Electrical Characteristics, IOUT(MAX) min
+vdrop_max_mv_300ma = 200.0       # AP2112-3.3, VDROP max at 300 mA
+ven_high_min_v = 1.5             # VIH
+ven_high_max_v = 6.0
+rpd_en_mohm = 3.0                # EN pull-down, typ
+cin_uf = 1.0                     # Typical Applications Circuit, CIN 1 uF; Note 4: X7R or X5R
+cout_uf = 1.0                    # Typical Applications Circuit, COUT 1 uF; Note 4: X7R or X5R
+vout_tol_pct = 1.5               # Features: "Output Voltage Accuracy: +-1.5%" (Task 10 witness rail)
+theta_ja_sot25_c_w = 184.0       # Absolute Maximum Ratings, SOT25
+feeds = ["Task 9 power_light"]
+
+[mf_msmf050_24x]
+part = "Bourns MF-MSMF050/24X, PTC resettable fuse, 1812, +12V input"
+document = "Bourns MF-MSMF Series datasheet, Rev. BE"
+revised = "09/26"
+retrieved = "2026-12-06"
+url = "https://www.bourns.com/docs/Product-Datasheets/mf-msmf.pdf"
+sha256 = "50d80228581842471d563e28ba0f1b67ab095ee95dfac4079f4a49f7f7bbf3c8"
+vmax_v = 24.0                    # Electrical Characteristics, MF-MSMF050/24X
+imax_a = 100.0
+ihold_a_23c = 0.50
+itrip_a_23c = 1.00
+r1max_ohm = 1.3
+ihold_a_60c = 0.37               # Thermal Derating Table
+ihold_a_85c = 0.25               # Thermal Derating Table
+feeds = ["Task 9 power_light"]
+
+[mbrs140]
+part = "onsemi MBRS140T3G, 1 A 40 V Schottky, SMB, +12V reverse-polarity series diode"
+document = "onsemi MBRS140T3/D, Rev. 15"
+revised = "2025-11"
+retrieved = "2026-12-06"
+url = "https://www.onsemi.com/download/data-sheet/pdf/mbrs140t3-d.pdf"
+sha256 = "65e02cf60262e74c6a0cb0e7a38350ebd7378da08e63ac703f90ae79bfcf68b8"
+vrrm_v = 40.0                    # Maximum Ratings
+if_av_a = 1.0                    # Maximum Ratings, TL = 115 C
+vf_max_v_1a_25c = 0.6            # Electrical Characteristics, iF = 1.0 A, TJ = 25 C
+feeds = ["Task 9 power_light"]
+
+# ---------------------------------------------------------------------------
+# Design values derived from the parameters above (not datasheet values).
+# Each is computed in hardware/part-selection.md, at the section named.
+# ---------------------------------------------------------------------------
+
+[design]
+ch1_divider_top_kohm = 82.5        # s4.1, 0.1 % [call]
+ch1_divider_bottom_kohm = 22.1     # s4.1, 0.1 % [call]
+ch1_series_ohm = 100.0             # s4.1 (plan Task 11)
+ch1_divider_ratio_nominal = 4.98   # s4.1: with ADS131M02 Zin 330 kOhm (Eq. 4); 5.01 with 300 kOhm; measured per board
+ch1_input_kohm = 103.0             # s4.1: 82.5 + (22.1 || 330)
+ch1_protect_min_v = -7.97          # R42: BNC volts that keep AIN1P >= AGND - 1.6 V (SBAS853A s6.1): -1.6 x 4.98
+ch1_pin_window_max_v = 17.7        # R42: BNC volts that keep AIN1P <= AVDD + 0.3 V at AVDD 3.25 V (ap2112k_3v3 -1.5 %): 3.55 x 4.98
+ch1_protect_max_v = 8.0            # R42 fix round 2: sustained upper bound = the TVS's VWM (cdsod323_t08lc.vwm_v), under the pin window; above VBR 8.5 V min it conducts and is rated for 8/20 us pulses only
+loadcell_excitation_v = 3.3        # s3: = ADS1220 AVDD, ratiometric
+loadcell_excitation_ma = 8.0       # s3: 3.3 V / 415 Ohm
+dose_loop_ohm = 3800.0             # s5: our 100 + wl-juicer's 100 + 3600
+dose_led_vf_v = 1.2                # s5: wl-juicer spec s4.1's figure
+dose_led_floor_ma = 0.68           # s5, ruling R25: (3.8 - 1.2) / 3800, NOMINAL VF; bounded worst case 0.613 mA (R37)
+dose_ctr_needed_pct = 7.4          # s5: 0.05 mA (5 V / 100 kOhm at wl-juicer) / 0.68 mA
+dose_oe_pulldown_kohm = 10.0       # s5 [call]
+witness_pullup_kohm = 10.0         # s7
+cam_in_vin_min_v = 2.9             # s9.2: 3.3 V less Basler's 0.4 V residual
+cam_in_vin_max_v = 24.0            # s9.2
+cam_in_rs_ohm = 1000.0             # s9.2, 1 %, rated >= 1 W
+cam_in_rsh_ohm = 4700.0            # s9.2, across the LED
+cam_in_if_min_ma = 1.19            # s9.2, at 2.9 V, VF 1.4 V
+cam_in_if_max_ma = 23.1            # s9.2, at 24 V, VF 1.1 V
+cam_in_pullup_kohm = 22.0          # s9.2, carrier side, to +3V3
+code_series_ohm = 33.0             # plan Task 9: every CODEn and STROBE, MCU -> Pi
+strobe_pulldown_kohm = 10.0        # ruling R30: STROBE, Pi side of its 33 Ohm
+vbus_sense_top_kohm = 47.0         # ruling R34: VBUS_HOST -> VBUS_SENSE, 1 % (s14.3)
+vbus_sense_bottom_kohm = 68.0      # ruling R34: VBUS_SENSE -> GND, 1 % (s14.3)
+vbus_sense_tol_pct = 1.0
+vbus_max_v = 5.25                  # ruling R34's upper VBUS
+vbus_min_v = 4.4                   # ruling R34's lower VBUS
+light_gate_series_ohm = 100.0      # s14.4 [call]
+light_gate_pulldown_kohm = 10.0    # s14.4 [call]: gate node = 2.62 V x 10k/10.1k = 2.59 V >= 2.5 V
+light_12v_bulk_uf = 10.0           # s14.4 [call]
+dose_series_ohm = 100.0            # Task 10: spec s6.5 / wl-juicer spec s2.1 "through 100 Ohm"
+dose_in_pulldown_kohm = 10.0       # Task 10 [call]: DOSE_MCU (buffer A) pull-down
+dose_bnc_pulldown_kohm = 47.0      # Task 10 [call]: weak pull-down at the BNC side (part-selection s15)
+witness_series_ohm = 100.0         # spec s6.3 front end: 100 Ohm -> BAT54S -> buffer
+barcode_series_ohm = 100.0         # Task 10 [call]: the house panel series value
+barcode_pulldown_kohm = 100.0      # Task 10 [call]: holds the barcode buffer input while Pi GPIO17 is an input
+witness_low_guard_v = 0.15         # Task 10 [call]: the guard band wl-juicer uses below V_IL (its spec s2.3)
+witness_k_age = 0.25               # ruling R38(b): the design case for the floor and the LOW; no primary source (part-selection s15.2)
+witness_k_age_reported = 0.5       # R38(b): reported beside the design case, not designed to
+dose_r_tol_pct = 1.0               # R37: resistor tolerance in the bounded dose case (ours and wl-juicer's R14, R15: assumed 1 %)
+dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. ASSUMED for the Pi 5 +5V (no Raspberry Pi minimum found); bench row in firmware/README.md
+carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambient 25 +- 15 C (wl-juicer spec s6.4's lab figure)
+# Task 11, sensors sheet (part-selection s16). [call] unless a source is named.
+front_module_pins = { LICK_5V = 3, LICK_OUT = 5, LICK_GND = 7, GUARD_GND = 8 }  # R44 [call]: the M12 carries the lick module only; 1, 2, 4, 6 spare (1, 2 were PD_K, PD_BIAS until R44)
+pd_pins = { SHIELD = 1, PD_K = 2, PD_A = 3 }  # R44 [call]: 3-pole header, pin n to the NC3FD-LX-BAG's pin n; XLR pin 1 is the 8761's drain, bonded to GND at the carrier only
+pd_rf_kohm = 200.0                 # s16 [call]: 2 uA (the assumed weakest white) -> 0.40 V above the bias
+pd_cf_pf = 22.0                    # R44: smallest E12 value above both floors: stability (6.8 pF, 45 deg at the design run, pd_loop.cir) and the lick residual (3.3 V x 1 pF / 0.175 V = 18.9 pF); tau = Rf Cf = 4.4 us. With R49's 1 kOhm the loop floor is 4.7 pF
+pd_bias_top_kohm = 7.5             # s16 [call]: PD_BIAS = 3.3 x 1/8.5 = 0.388 V, above Vo 0.35 V - 0.1 V
+pd_bias_bottom_kohm = 1.0
+pd_bias_cap_uf = 1.0               # s16 [call]
+pd_hys_in_kohm = 10.0              # s16 [call]: R1 of TLV3201 Figure 8-5
+pd_hys_fb_kohm = 220.0             # s16 [call]: R2; band = 3.3 x 10/220 = 150 mV at the TIA output (Eq. 6)
+pd_vth_top_kohm = 8.2              # s16 [call]: trimmer network, wiper 0.51-2.04 V at nominal values
+pd_vth_pot_kohm = 10.0
+pd_vth_bottom_kohm = 3.3
+pd_vth_cap_nf = 100.0              # s16 [call]: holds the threshold quiet
+pd_iph_white_min_ua = 2.0          # s16 ASSUMPTION (no screen luminance or window was opened): full-white photocurrent, weakest
+pd_iph_white_max_ua = 50.0         # s16 ASSUMPTION: strongest (BPW34 75 uA/klx illuminant A, ~650 lx from a 250 cd/m2 panel)
+pd_cable_len_m = 2.0               # R44 ASSUMPTION: the photodiode cable's run between the units (spec s5.2 puts both on one cart; no length given)
+pd_pigtail_len_m = 0.3             # R44 ASSUMPTION: 8761 from the panel receptacle to the board header
+pd_cable_len_max_m = 25.0          # R44: longest 8761 (pigtail included) with >= 45 deg at Cf 22 pF and no series R (49 deg here, 45 deg near 30 m). With R49's 1 kOhm: 119 deg here, > 120 deg at 100 m; 25 m stays as the declared limit for the delay (1k x C(PD_K) = 3.8 us, edges +11.6 us)
+pd_k_series_ohm = 1000.0          # R49: PD_K -> 1 kOhm -> OPA376 IN- (Rf, Cf on the IN- side): bounds IN- current behind the ESD321 to <= 10 mA (opa376 s6.1)
+pd_pm_min_deg = 45.0               # R44 item 4: the asserted phase-margin floor
+pd_lick_residual_pf = 1.0          # R44 ASSUMPTION: LICK_RAW to PD_K, and to PD_BIAS, through separate shielded cables, connectors and board (basis: part-selection s16.4)
+pd_lick_margin_v = 0.1             # R44: the clearance kept between the coupled kick and the band
+fm_cable_len_m = 2.0               # R40 ASSUMPTION: the front-module (M12) cable run; the cited 1407285 is 2 m
+lick_dv_v = 3.3                    # LICK_RAW swing: pulled to +3V3, open collector to ~0 V
+lick_edge_ns = 100.0               # R40 ASSUMPTION: the open collector's edge at the sensor end (any edge << Rf Cf couples the full charge)
+fm_5v_load_ma = 40.0               # R41: lick emitter 20 mA (adafruit_breakbeam.emitter_ma_5v) + receiver 20 mA ASSUMED; the photodiode draws nothing from +5V (PD_BIAS is from +3V3)
+pd_ripple_frac = 0.05              # s16 ASSUMPTION: backlight PWM ripple on the photocurrent, +-5 % (panel unknown)
+pd_ripple_hz = 5000.0              # s16 ASSUMPTION: its frequency
+pd_ripple_hz_low = 1000.0          # R40 ASSUMPTION: a slower PWM (with tau 4.4 us the TIA passes both unfiltered)
+lick_series_ohm = 1000.0           # R52 (was 100, s9.1, spec s6.3): a FM_5V-to-LICK_RAW short back-feeds <= (5.25 - 3.25)/1k = 2.0 mA into +3V3, not ~20 mA; tau 1k x 27.5 pF = 28 ns
+lick_in_trace_pf = 3.0             # R52 ASSUMPTION: LICK_IN copper, for the 1 kOhm time constant
+# Task 11, scales sheet (part-selection s16).
+loadcell_pins = { EXC_P = 1, EXC_N = 2, SIG_P = 3, SIG_N = 4, SHIELD = 5 }  # [call]; Tedea 1004 green, black, red, white, spiral shield (tedea_1004.wiring)
+lc_rf_ohm = 1000.0                 # s16 [call]: RF1, RF2 of SBAS501D Figure 9-11
+lc_cdif_uf = 0.94                  # ruling R56: CDIF1, two lc_cdif_part_uf in parallel; differential corner 1/(2 pi 2k 0.99u) = 80 Hz, inside s9.1.2's 20-200 Hz
+lc_cdif_part_uf = 0.47             # ruling R56: Murata GRM31C5C1E474JE01L, C0G 25 V 1206 (no 1 uF C0G was found at Task 13; the reviewer's DigiKey facet lists some, R56 chose 2 x 0.47)
+lc_ccm_nf = 100.0                  # s16 [call]: CCM1, CCM2; Cdif/Ccm = 9.4 (R56; SBAS501D s9.2.1.2 asks >= 10)
+lc_cref_uf = 0.1                   # s16 [call]: CDIF2 across REFP0-REFN0 (Figure 9-11 names it, gives no value)
+adc_cs_pullup_kohm = 4.7           # s16 [call]: ADC_CS_N, LC_CS_N; 36/(36+4.7) = 0.885 DVDD > VIH 0.8 DVDD
+adc_sync_pulldown_kohm = 10.0      # ruling R33: ADC_SYNC_RST_N pulled DOWN
+
+# ---------------------------------------------------------------------------
+# wl-juicer's side of the two BNC loops, read at wl-juicer-build efd5a27 (Step 9f merged).
+# Not datasheet values: the counterpart board's own committed design. Task 10's SPICE
+# models these. Sources: docs/superpowers/specs/2026-09-12-wl-juicer-design.md (s2.3, s3.1,
+# s4.1, s12) and hardware/spice/bnc_loops.py at that commit.
+# ---------------------------------------------------------------------------
+
+[wl_juicer]
+commit = "efd5a27f11c04f5ba54f7be7d4e46e302cb47c30"
+branch = "wl-juicer-build"
+input_series_ohm = 100.0           # R14 (bnc_loops.py SHEET; spec s4.1 drawing)
+input_led_ohm = 3600.0             # R15
+input_collector_pullup_kohm = 100.0  # R16 to its +5V
+input_led_vf_v = 1.2               # spec s4.1: (5 V - 1.2 V) / 3700 Ohm
+input_ctr_needed_pct_068ma = 7.4   # spec s4.1 CTR argument, at the kiosk's 0.68 mA
+input_switch_max_ma = 0.5          # spec s12 per-board input threshold row: switches at <= 0.5 mA
+input_min_low_between_commands_ms = 5.0  # spec s3.1 row; s4.1 Propagation: turn-off ~2 ms
+witness_series_ohm = 100.0         # R20
+witness_led_ohm = 470.0            # R19
+witness_if_nominal_ma = 8.1        # spec s2.3 / bnc_loops.py IF_U9
+witness_if_worst_ma = 6.3          # bnc_loops.py ISINK_WORST: VF 1.4 V max, +4.75 V, ~0.4 V across the mux
+witness_vce_sat_worst_v = 0.30     # spec s2.3: TLP291 p.4 guarantee, Ta 25 C
+witness_vce_sat_k_66c = 1.20       # spec s2.3: p.7 VCE(sat)-Ta reference curve, 25 -> 66 C (IF 1 mA curve)
+witness_ic_k_66c = 0.75            # spec s2.3: p.7 IC-Ta reference curve, 25 -> 66 C (IF 1 mA curve)
+interior_max_c = 66.0              # spec s2.3 / s5: the box's interior limit
+lab_ambient_min_c = 10.0           # spec s6.4 (cited in s2.3): lab ambient 25 +- 15 C
+clamp_mpn = "BAT54,215"            # D2, D3: Nexperia (gen_juicer_interface.py CLAMP_MPN)
+witness_pullup_floor_kohm = 4.7    # spec s2.3, ruling R-L64 (was 3.3 kOhm)
+# wl-juicer's local step9h (60f468e, ruling R-L65) makes the floor "10 kOhm or more -- a
+# requirement". Not on wl-juicer-build or origin on 2026-12-07, so not taken here: tracked as
+# procurement-check.md B8 (ruling R63).
+witness_pullup_recommended_kohm = 10.0
+witness_low_req_v = 0.65           # spec s2.3: wl-sync's LVC541A V_IL 0.8 V less 0.15 V
+witness_low_worst_25c_10k_v = 0.399  # spec s2.3 table (5.25 V rail): ours is computed in Task 10
+witness_low_worst_66c_10k_v = 0.458
+tvs_leak_model_mohm = 2.75         # bnc_loops.py: 2 uA at 5.5 V as a shunt (RLK1, RLK2)

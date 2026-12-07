@@ -1,0 +1,118 @@
+# Carrier: procurement check (plan Task 13)
+
+This is the third of wl-sync's three BOM files. The other two:
+
+- `carrier-bom.csv` is the export. It is `python hardware/gen/export_fab.py bom`, unedited,
+  and `test_the_raw_bom_is_todays_kicad_export` proves it.
+- `carrier-bom-order.csv` is the buying file. It has every board line with its order code,
+  plus the sixteen off-board items.
+
+`carrier-bom-pcbway.csv` is the export again, in PCBWay's turnkey columns.
+`tests/test_bom_matches_netlist.py` pins all three to `carrier.net`.
+
+**The order (ruling R53, the lab standard).** PCBWay, **5 boards, 1 of them assembled**,
+4 layers, 1.6 mm, ENIG. Assembly is **partial turnkey**:
+
+- PCBWay sources every line by MPN.
+- The lab ships the Pimoroni PGA2350 (PIM722) to them, **pre-pinned** on its four Samtec
+  HTSW headers (ruling R57; §2 and the assembly notes below).
+
+PCBWay quotes assembly by hand (1–2 business days). The four bare boards are spares, for
+rework or a second kiosk.
+
+**Checked 2026-12-07**, against the DigiKey Product Information API v4. Every MPN was looked up
+exactly, and Newark was searched where DigiKey had nothing. Stock is a snapshot: re-check
+before ordering. "stock not shown" means the API returned no quantity for the product, not
+that it has none.
+
+## 1. Blockers: resolve before the order is placed
+
+| # | Line | What blocks it | To clear it |
+|---|---|---|---|
+| **B1** | U11, TLP291(GB-TP,SE | Toshiba's current (SE datasheet (dated September 2026) has a different rank table. **It could not be obtained:** Toshiba's site returned HTML to an automated download (brief item 9). The copy read here is Farnell 3622562's (SE datasheet, 2019-05-27 (sha256 `fd306864…2fd8`). Its p.3 Coupled Electrical Characteristics give rank GB as CTR 100–400 % at IF 5 mA; IC/IF(sat) ≥ 30 % at IF 1 mA; VCE(sat) ≤ 0.3 V at IC 0.2 mA, IF 1 mA. Those agree with what the design uses (part-selection §9.2, §15.3). It also lists new ranks (YH, GRL, GRH, BLL). | Download Toshiba's current TLP291 (SE datasheet by hand. On its p.4, confirm three things: rank GB still exists under (GB-TP,SE; its saturated CTR is ≥ 30 % at IF 1 mA; VCE(sat) is ≤ 0.3 V. If GB has been split or renamed, choose the rank whose guaranteed rows meet §9.2 and change `carrier_parts.PARTS`. DigiKey: Active, 428 004 in stock. |
+| **B2** | C23, C24 (CDIF1, the load-cell differential filter cap, SBAS501D Figure 9-11) | **Cleared (ruling R56, fix round 1). The original blocker was false.** C0G at 1 µF can be ordered: the reviewer found that DigiKey API v4's capacitance facet lists 11 parts at 1 µF and 4 at 0.94 µF. Task 13's keyword searches never returned more than 0.1 µF, and its exact-MPN guesses all missed. Option (b) above was unsound as well: SBAS501D §9.2.1.2 says "Limit the filter resistor values to below 1kΩ, if possible", and it would have left CDIF/CCM at 4.7. CDIF1 is now **two Murata GRM31C5C1E474JE01L in parallel** (0.47 µF, C0G, 25 V, 1206; DigiKey Active, 76 160 in stock, 2026-12-07): 0.94 µF. Both 1 kΩ stay. The corner is 1/(2π · 2 kΩ · 0.99 µF) ≈ 80 Hz, and CDIF/CCM is 9.4, just under §9.2.1.2's "at least an order of magnitude", which R56 accepts. `test_cdif_is_two_orderable_c0g_parts_in_parallel`. | — |
+| **B3** | — | **Cleared at Task 13.** The two 100 nF C0G common-mode caps (now C25, C26) had no orderable 0805. They moved to 1206: TDK C3216C0G1H104J160AA, C0G 50 V ±5 %, Active, 309 363 in stock. The value and dielectric are unchanged; only the package was a [call] (part-selection §16). `test_loadcell_common_mode_caps_are_an_orderable_c0g_1206`. | — |
+| **B4** | J1, ESQ-120-23-G-D | 165 in stock. The lead style (−23, 13.59 mm body) sets the stack height at about 16.1 mm (floorplan.md §2). The Pi header's plastic height (about 2.5 mm) is ASSUMED, not read from a drawing. | Measure a Pi 5 header, or read Samtec's ESQ mating chart. Then confirm −23 against the 16 mm standoffs and the Active Cooler's 13.7 mm. If the stack must be taller, pick the lead style that gives it, and change `carrier_parts.PARTS`. |
+| **B5** | U1, PGA2350 mounting | **Changed at fix round 1 (ruling R57).** The module cannot sit flush: Pimoroni's mechanical diagram shows an IC and passives on its underside. It stands on 64 pins: Samtec **HTSW-110-07-G-D × 2** (rows A–B, I–J) and **HTSW-106-07-G-D × 2** (columns 1–2, 9–10 over rows C–H). Samtec F-226 gives 0.025" (0.64 mm) square posts, a 2.54 mm insulator and lead style −07 (5.84 mm post, 2.54 mm tail). It gives the **recommended hole as 1.02 ± 0.03 mm**, and U1's drill is now 1.02 mm (`test_pga2350_holes_take_the_header_pins_it_is_mounted_on`). HTSW (LCP) rather than TSW (PBT): F-226 rates HTSW lead-free solderable and TSW "Lead Wave Only". What is still open: the drawing gives **no heights** for the underside parts, which must clear the 2.54 mm insulator. | Measure a PIM722's underside parts (ASSUMED ≤ 1 mm). Pre-pin the module: solder the four headers into it, insulators under it and posts up through it, soldered on its top. Then ship it. |
+| **B6** | Stackup | The layer thicknesses in the board file are ASSUMED (PCBWay's usual 1.6 mm four-layer build). Nothing is impedance-controlled. | Confirm the build on the PCBWay quote. |
+| **B7** | PIM699 and the SSD (off-board, §4) | **Provisional: user decision before order (ruling R60).** wl-sync's recorder rules: no SD card in the boot or log path, boot from NVMe, no header-mounted storage HAT (wl-sync breakout spec §4.1, lines 211–247 at `72da929`). That section also calls a flex ribbon carrying the boot device "a mechanical failure mode worth designing out", and it does not consider a Pi 5 on a moving cart. | The user chooses: PIM699 with its flex retained and the base fixed rigidly to the Pi (`floorplan.md` §2, the stack as drawn), or a USB-attached SSD, secured. The second changes the off-board lines and the stack. |
+| **B8** | R34, the witness pull-up: 10 kΩ ±1 %, YAGEO RC0603FR-0710KL (`design.witness_pullup_kohm`; `docs/wl-juicer-counterpart-note.md` §3, Ask 2) | **Tracking (ruling R63): wl-juicer may raise its floor to a requirement.** wl-juicer's local branch `step9h`, commit 60f468e (ruling R-L65), changes its spec (`docs/superpowers/specs/2026-09-12-wl-juicer-design.md` lines 122, 578 and 624 at that commit) from "4.7 kΩ or more, 10 kΩ recommended" (R-L64, the text on `wl-juicer-build` at efd5a27, which our counterpart note cites) to "10 kΩ or more — a requirement". It says "10 kΩ, the `RWD_BTN` precedent, meets it exactly" (line 581). On 2026-12-07, 60f468e is on neither `wl-juicer-build` nor origin (`git merge-base --is-ancestor`). Our part's minimum is 9.9 kΩ, under that bound read literally. Our own derived floor, 8.24 kΩ (counterpart note §3), is cleared either way. | Once R-L65 is on `wl-juicer-build`: counterpart note revision 2 must take it. Confirm with wl-juicer that a nominal 10 kΩ 1 % part meets the requirement. If it does not, fit the next value up and re-run `hardware/spice/witness_in.cir`'s released-HIGH cases (`tests/test_spice_reward.py`: `test_witness_reads_high_when_the_juicer_releases_it`, `test_witness_reads_high_when_released_at_66c`, `test_witness_released_66c_headroom_for_the_record`), since a larger pull-up lowers the released HIGH. **No part change until then.** |
+
+## 2. Watch items: orderable, with a caveat
+
+| Line | Caveat |
+|---|---|
+| F2, MF-MSMF014-2 | DigiKey: **Not For New Designs**, 82 773 in stock. Enough for this build. For a later build, find a 140 mA hold, 60 V, 1812 replacement. |
+| R49, RC0603FR-0722KL | Active but **only 349 in stock**. Any 22 kΩ 1 % 0603 thick-film part is equivalent (part-selection: not a precision position). |
+| U5–U7, U10, U12, SN74LVC1G17DBVR | DigiKey's exact match is listed under **UMW**, a second-source maker using TI's number. Order **Texas Instruments** (the BOM comment says so). The TI listing is the one the datasheets cite. |
+| SW1, SW2, PTS645SM43SMTR92 LFS | DigiKey lists the maker as "Littelfuse/C&K". Same part. |
+| ESQ-120-23-G-D, PIM722, 1407285, 1556854 | Low or unshown stock: confirm the lead time before PCBWay's quote is accepted. |
+| U1, PIM722 | **The lab supplies it** (consigned), **pre-pinned** (B5). The method, for PCBWay's assembly notes: "U1 is a customer-supplied module, already fitted with four 2.54 mm pin headers. Insert its 64 pins (0.64 mm square, 2.54 mm tails) into U1's 1.02 mm holes from the top, with the header insulators resting on the board, and hand- or selective-solder them on the bottom. Do not reflow it." Fallback, if PCBWay asks for parts instead: ship the module and the four HTSW headers loose, and ask them to pin the module first. |
+| J3, HTSW-103-07-G-S | **Cleared (ruling R58, fix round 1).** Samtec F-226 rates TSW (PBT) "Lead Wave Only" and HTSW (LCP) lead-free solderable; PCBWay assembles lead-free, so J3 moved from TSW-103-07-G-S to HTSW-103-07-G-S. Same F-226 page, same 2.54 mm pitch, 0.64 mm post and recommended 1.02 ± 0.03 mm hole, so the footprint is unchanged: KiCad's PinHeader_1x03_P2.54mm_Vertical, 1.0 mm drill. DigiKey Active, 8 380 in stock (2026-12-07). |
+| J1 | **Bottom side**, through-hole: PCBWay must fit it on the opposite side to every other part. Hand-solder after reflow is the fallback. Put both in the assembly notes. |
+
+## 3. Every board line (DigiKey, 2026-12-07)
+
+Every MPN below was an exact match and **Active** unless the table says otherwise.
+
+| MPN | Manufacturer | Lines | Stock |
+|---|---|---|---|
+| CL32B106KBJNNNE | Samsung | C1 (replaces the discontinued GRM32ER71H106KA12L) | 235 436 |
+| CL10B105KA8NNNC | Samsung | C2, C3, C8, C15, C16, C18 | not shown |
+| CL10B104KB8NNNC | Samsung | 12 × 100 nF X7R | not shown |
+| CL10B224KO8NNNC | Samsung | C17 | 618 253 |
+| CC0603FRNPO9BN220 | Yageo | C10 (Cf, C0G 1 %) | 25 108 |
+| GRM1885C1H103JA01D | Murata | C19 | not shown |
+| GRM31C5C1E474JE01L | Murata | C23, C24 (CDIF1, two in parallel, R56) | 76 160 |
+| C3216C0G1H104J160AA | TDK | C25, C26 | 309 363 |
+| RC0603FR-07xxxL (15 values) | Yageo | the 0603 1 % resistors | ≥ 6 065 for every value except 22K (349) |
+| RT0603BRD07100RL, RT0603BRD0782K5L, RT0603BRD0722K1L | Yageo | R53–R55 (0.1 % thin film) | not shown |
+| RC2512FK-071KL | Yageo | R47 (1 W) | 11 847 |
+| 3314J-1-103E | Bourns | RV1 | 8 922 |
+| MBRS140T3G | onsemi | D1 | 81 978 |
+| CDSOD323-T08LC / -T24LC | Bourns | D2, D8, D9, D13 / D11 | 45 215 / 14 055 |
+| ESD321DYAR | TI | D3, D5–D7 | 364 801 |
+| BAT54S-7-F / BAT54-7-F | Diodes Inc. | D4, D10 / D12 | not shown / 37 197 |
+| MF-MSMF050/24X-2 / MF-MSMF014-2 | Bourns | F1 / F2 (NRND) | 879 / 82 773 |
+| AO3400A | AOS | Q1–Q3 | 66 945 |
+| PIM722 | Pimoroni | U1 (consigned, pre-pinned: B5) | not shown |
+| TPD2E2U06DRLR | TI | U2 | 62 122 |
+| AP2112K-3.3TRG1 | Diodes Inc. | U3 | 395 444 |
+| SN74AHCT1G126DBVR | TI | U4 | 30 508 |
+| SN74LVC1G17DBVR | TI | U5–U7, U10, U12 | (see §2) |
+| OPA376AIDBVR / TLV3201AIDBVR | TI | U8 / U9 | not shown |
+| TLP291(GB-TP,SE | Toshiba | U11 | 428 004 (**B1**) |
+| ADS131M02IPWR / ADS1220IPWR | TI | U13 / U14 | 3 485 / not shown |
+| CDC6CE008192ADLER | TI | X1 | 2 598 |
+| ESQ-120-23-G-D | Samtec | J1 | 165 |
+| USB4105-GF-A | GCT | J2 | 296 283 |
+| HTSW-103-07-G-S | Samtec | J3 (R58) | 8 380 |
+| 1803277, 1803293, 1803280, 1803332, 1803303 | Phoenix Contact | J4, J5, J9, J10, J13 | 49 984, 19 080, 12 210, 2 385, 2 106 |
+| 1757242 | Phoenix Contact | J11 (MSTBA 5.08) | 51 171 |
+| 112404 | Amphenol RF | J6–J8, J12 | 15 136 |
+| PTS645SM43SMTR92 LFS | C&K | SW1, SW2 | 119 371 |
+
+## 4. Off-board items (in `carrier-bom-order.csv`, Reference "--")
+
+| Order code | Item | Note |
+|---|---|---|
+| 1803578, 1803594, 1803581, 1803633, 1803604 | MC 1,5/n-ST-3,81 plugs for J4, J5, J9, J10, J13 | all Active, ≥ 3 731 in stock |
+| 1757019 | MSTB 2,5/2-ST-5,08 plug for J11 | Active, 50 008. Its pitch differs from J4's plug, so the two cannot be swapped (K6). |
+| 1407285 | M12 A-coded 8-pos cable, shielded, 2 m | the front-module cable (R40). Active, stock not shown. |
+| 1556854 | M12 8-pos female panel feed-through | Active, stock not shown |
+| NC3FD-LX-BAG | XLR 3-pole female panel receptacle | Active, 271. Do not fit its optional pin-1-to-shell link. |
+| NC3MXX | XLR 3-pole male cable plug | Active, 643. **Its shell must not be linked to pin 1** (review K7). Neutrik's datasheet (17.06.2025) gives a zinc die-cast shell and no shell contact, so nothing in the plug links them. The cable builder must not add one. |
+| 8761 06010000 | Belden 8761, cut to length | the photodiode cable (R44). It runs **≤ 25 m**, pigtail included (part-selection §16.4). 8 ft per kiosk at the assumed 2.3 m. The bare number 8761 is not a DigiKey MPN; this cut-to-length listing is (Active, 1 891 ft). |
+| GENERIC M2.5 × 16 mm standoff | 4 male-female standoffs with screws | Pi to carrier (HAT+ ch.7). The male end goes down through the Pi into the NVMe base's 7 mm standoffs (floorplan.md §2). H5 and H6 land on the enclosure's posts (floorplan.md §3). |
+| HTSW-110-07-G-D × 2, HTSW-106-07-G-D × 2 | the PGA2350's 64 header pins (R57) | Active: 1 161 and 3 823 in stock. The lab fits them to the PIM722 before consigning it (B5). |
+| PIM699 | Pimoroni NVMe Base for Raspberry Pi 5 (under the Pi, PCIe FFC) | **Provisional: user decision before order (ruling R60, B7).** Ruling R55, as wl-sync stores to NVMe. Active, stock not shown: confirm the lead time. |
+| OM8SGP4256K2-A00 | Kingston NVMe SSD, M.2 2280, 256 GB | **Provisional: user decision before order (ruling R60, B7).** Ruling R55. Active, 31 in stock. About 1 GB per 8 h session (wl-sync breakout spec §4.1). Its compatibility with the Pi 5 was not checked against a list: confirm at bring-up. |
+
+## 5. Tools
+
+- **kicad-happy `bom` (`bom_manager.py analyze --recursive`).** After fix round 1: 63 lines,
+  134 parts, every line with an MPN (before it, 62 of 63, the gap being C23). The field convention found was MPN/Manufacturer,
+  "names_canonical". There are no DigiKey, Mouser, LCSC or element14 PN columns: PCBWay
+  sources by MPN.
+- **kicad-happy `pcbway`.** The column set in `carrier-bom-pcbway.csv`, and the 0.3 mm
+  copper-to-edge rule in `carrier.kicad_dru`.

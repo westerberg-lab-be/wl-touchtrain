@@ -1,0 +1,111 @@
+* dose_out.cir -- the carrier's dose drive into wl-juicer's input (plan Task 10, ruling R35)
+*
+* Node 0 is the dose BNC's shell: our DGND, and through the braid wl-juicer's J4 shell,
+* which is where its input loop returns (RWD_RTN, Step 9f). Every level is against it.
+*
+* OUR SIDE (hardware/gen/gen_carrier_reward.py):
+*   MCU pad -> DOSE_MCU (10k pull-down) -> buffer A;  MCU pad -> DOSE_OE (10k pull-down) -> OE
+*   SN74AHCT1G126 (OE active high, ruling R19) -> DOSE_5V -> 100 Ohm -> DOSE_BNC (47k to 0)
+*   DOSE_5V also feeds the RWD_CMD tap, an SN74LVC1G17 input (its leakage is in ileak_5v).
+*   DOSE_BNC has our own CDSOD323-T08LC to the shell at the connector (ruling R46): the
+*   wl-juicer TVS model below (BV 8.5 V, 1 pF; the T08LC's VBR min and typical CJ, Bourns
+*   REV. 04/25/23) plus `ileak_tvs` drawn from the line (Bourns: ID <= 2 uA at VWM 8 V,
+*   25 C only; the tests pass an ASSUMED hot figure).
+* The buffer is behavioural: an ideal source of `voh` while A is above VIL max, through a
+* switch closed while OE is above VIL max (0.8 V, SCLS380L s5.3: the worst-case reading of
+* "enabled"), plus its off-state leakage IOZ 2.5 uA (s5.5) sourced into the line. `voh`
+* defaults to 3.8 V: the guaranteed VOH at IOH -8 mA, VCC 4.5 V, -40 to 125 C (s5.5,
+* ruling R25), which already includes the output's own drop at a load far above ours.
+*
+* WL-JUICER'S SIDE, its final Step 9f topology at wl-juicer-build efd5a27
+* (docs/superpowers/specs/2026-09-12-wl-juicer-design.md s4.1; hardware/spice/bnc_loops.py):
+*   J4 -> FB1 (~0 Ohm DC) -> R14 100 -> RWD_IN_PROT -> R15 3.6k -> U6 LED -> RWD_RTN (= 0)
+*   D2 BAT54 (anode RWD_RTN, cathode the line); TVS1 CDSOD323-T08L the same way round,
+*   with its maximum leakage (2 uA at VWM 8 V, Bourns REV. 04/25/23 p.1) applied as
+*   wl-juicer's own 2.75 MOhm shunt (2 uA at 5.5 V).
+*   U6 is TLP291(GB,E). Only its LED matters here; the current through it is the result.
+* Diode models are wl-juicer's (bnc_loops.py at efd5a27): BAT54 and IRED. IRED gives
+* ~1.12 V at 1 mA and ~1.26 V at 10 mA (TLP291 p.3: VF 1.25 V typ at 10 mA).
+* Two ON cases override led_is (ruling R37):
+*   NOMINAL VF (wl-juicer s4.1 arithmetic): VF = 1.2 V at 0.68 mA, nominal resistors.
+*   BOUNDED WORST CASE: VF >= 1.4285 V at every current above 0.5 mA -- TLP291 p.3 VF max 1.4 V
+*   (stated at IF 10 mA, 25 C; VF rises with IF on p.5's IF-VF curve, so it bounds VF below
+*   1 mA) plus 15 K x 1.9 mV/K for the lab's 10 C cold corner (p.5 dVF/dTa-IF reference
+*   curve near 0.6 mA; wl-juicer s6.4's 25 +- 15 C); rser, r14, r15 at +1 %, rpdb at -1 %.
+* `voh` is the buffer's 3.8 V row in both, which assumes VCC >= 4.5 V at the buffer (no
+* Raspberry Pi document states the Pi 5's +5V minimum: firmware/README.md bench row 10).
+*
+* The coax: 0.05 Ohm (wl-juicer's RCOAX); 1G means unplugged. Its capacitance, 300 pF,
+* is ~3 m of 50 Ohm coax at ~100 pF/m: an assumption, used only for the edge timing.
+*
+* THE PULSE: A rises at 1 ms, stays HIGH 10 ms (policy DOSE_HIGH_US), falls at 11 ms.
+* Measured: the LED current before (0.5 ms), mid-pulse (6 ms) and 100 us after the fall,
+* its maximum over the run, and the maxima of DOSE_OE and DOSE_5V.
+
+.param voh=3.8
+.param va=2.62
+.param voe=2.62
+.param ra=0.1
+.param roe=0.1
+.param rcoax=0.05
+.param ileak_oe=0
+.param ileak_5v=2.5e-06
+.param led_is=3.7e-13
+.param rser=100
+.param rpdb=47000
+.param r14=100
+.param r15=3600
+.param ileak_tvs=0
+
+.model BAT54 D(IS=9.9e-8 N=1.34 RS=1 CJO=10p BV=30)
+.model IRED D(IS={led_is} N=2 RS=2 CJO=20p BV=5 IBV=10u)
+.model TVS D(IS=1e-12 N=1 RS=0.5 CJO=1p BV=8.5 IBV=1m)
+.model SWOE SW(VT=0.8 VH=0.01 RON=1 ROFF=1e12)
+
+* -- the MCU's two pads: driven through `ra`/`roe`, or floating (1G) --------------------
+* VA's PULSE high level is VOH min of the RP2350 (2.62 V, Table 1683). VOE holds `voe`.
+VA AM 0 PULSE(0 {va} 1m 1u 1u 10m 1)
+RA AM DOSE_MCU {ra}
+RPDA DOSE_MCU 0 10k
+VOE OEM 0 DC {voe}
+ROE OEM DOSE_OE {roe}
+RPDOE DOSE_OE 0 10k
+* Leakage sourced INTO DOSE_OE: RP2350 IIN 1 uA (Table 1683) + AHCT II 1 uA (s5.5).
+IOE 0 DOSE_OE {ileak_oe}
+
+* -- the buffer ---------------------------------------------------------------------
+BDRV DRV 0 V = V(DOSE_MCU) > 0.8 ? {voh} : 0
+SOE DRV DOSE_5V DOSE_OE 0 SWOE
+* Leakage sourced INTO DOSE_5V: IOZ 2.5 uA, plus (worst case) the tap's II 5 uA.
+I5V 0 DOSE_5V {ileak_5v}
+CY DOSE_5V 0 10p
+
+* -- the 100 Ohm, the BNC-side pull-down, the coax ----------------------------------
+RSER DOSE_5V DOSE_BNC {rser}
+RPDB DOSE_BNC 0 {rpdb}
+RCOAX DOSE_BNC J4C {rcoax}
+CCOAX DOSE_BNC 0 300p
+* our CDSOD323-T08LC at J6 (R46) and its leakage
+DTVS0 0 DOSE_BNC TVS
+ITVS0 DOSE_BNC 0 {ileak_tvs}
+
+* -- wl-juicer's input (efd5a27) ----------------------------------------------------
+R14 J4C P {r14}
+D2 0 P BAT54
+DTVS1 0 P TVS
+RLK1 P 0 2.75MEG
+R15 P A {r15}
+VSENS A A2 0
+DLED A2 0 IRED
+
+.tran 1u 20m 0 5u
+.control
+run
+meas tran ILED_IDLE find i(vsens) at=0.5m
+meas tran ILED_ON find i(vsens) at=6m
+meas tran ILED_AFTER find i(vsens) at=11.1m
+meas tran ILED_MAX max i(vsens) from=0 to=20m
+meas tran VOE_MAX max v(dose_oe) from=0 to=20m
+meas tran V5_MAX max v(dose_5v) from=0 to=20m
+.endc
+.end
