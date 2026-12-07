@@ -133,19 +133,49 @@ That second requirement is what drives the spout design (§9).
   commanded, the reservoir at start and end, and a verdict.
 - **A dead kiosk alerts nobody.** "Only a light at the cage can report that" (same spec §5).
 - **Water is water *received*.** A commanded figure must never reach a water entry, and a
-  group's reservoir drop is no single animal's. Under current rulings, a group kiosk files no
-  automatic per-animal water. Whether a camera-witnessed dose counts as received is a PI
-  question for wl-works' queued brainstorm ("ONE KIOSK SESSION, SEVERAL ANIMALS",
-  `docs/superpowers/brainstorm-queue.md`). That brainstorm wants a measurement of how often a
-  delivered dose is not drunk. **This kiosk is built to produce that measurement** (§9).
-- **Not settled:** wl-works' lean for multi-animal sessions is one ELN session per
-  (kiosk session, animal). It is explicitly not a ruling.
+  group's reservoir drop is no single animal's.
+- **Settled 2026-12-07: one kiosk session, several animals.** wl-works' design of that name
+  (`wl-works/docs/superpowers/specs/2026-12-07-one-kiosk-session-several-animals-design.md`,
+  on wl-works' branch `brainstorm-kiosk` at `0b4e6060`, not pushed when read; approved by the
+  PI as written) answers the brainstorm this section used to call open. It is designed, not
+  built: "Nothing on any side touching wl.works is built" (its header).
+  - **The record.** One ELN session per (kiosk session, animal, lab day), siblings found by the
+    kiosk session (its §3, approach A, chosen; its R1, relayed from wl-xcon).
+  - **The water.** A dose counts as received by the animal the camera sees drink it
+    (`seen_drinking`); if no confirmed animal is seen drinking it, it is credited to the animal
+    that earned it (`credited_to_earner`). Both reach wl.works as received, marked (its R2), and
+    both count toward the daily water: the PI chose that over the recommendation (its answer 2).
+  - **The reservoir** is reconciled per kiosk session per lab day, never per animal (its R5). A
+    verdict that disagrees, or is missing, is shown beside each animal's water, not held (its
+    answer 3).
+  - **Filing** is as the animal drinks: at most one change every 15 minutes (its answer 4),
+    applied per (animal session, mark), with a final entry when the listing closes the
+    animal's day (its §5.1).
+  - **Who judges.** wl-works makes face recognition, the per-dose drinking judgement and the
+    reservoir reconciliation non-goals of its own, "wl-touchtrain's and wl-xcon's" (its §2,
+    citing our §9.2), and consumes one mark per figure through wl-xcon's listing. wl-xcon's
+    design (*One kiosk session, several animals*, its §5.5, on wl-xcon's branch `kiosk-design`
+    at `4de1b603`, not merged when read) puts the per-dose answer on us: "Whether that comes
+    from the kiosk camera's view of the spout, a separate spout camera, or a lick sensor with
+    face ID is `wl-touchtrain`'s to say. wl-xcon consumes one answer per dose." **So this
+    kiosk owes one "who drank it" answer per dose, not only the signals** (§9.2 is updated to
+    match). How it is produced is open (§15).
+  - **What wl-works asks** (its §9, addressed to wl-xcon and wl-touchtrain, its fields
+    wl-xcon's): the per-animal-day and per-session-day listing fields; that a session is listed
+    again when any figure changes; which mark a person-assigned unattributed dose carries;
+    whether a reported running total can fall; and the lab-host protocol's Appendix C text.
+  - **Our reading, not theirs:** the measurement this kiosk is built to make, how often a
+    delivered dose is not drunk (§9), now bounds how often a `credited_to_earner` dose is
+    water the animal never received.
 
 ### 3.4 The multi-animal session is not designed here
 
 D6 changes wl-xcon's welfare model, wl-xsync's session identity, wl-preproc's one-animal
 assumption and wl-works' record. That project is led from wl-xcon with the PI; the `xcon`
-session holds the brief, sent 2026-12-06.
+session holds the brief, sent 2026-12-06, and wl-xcon's design of it is on its branch
+`kiosk-design` at `4de1b603`, not merged when read (§3.3). **Since 2026-12-07 wl-works' side is designed**
+(§3.3); the session's shape (one kiosk session, several animals, its R1) and the meaning of a
+kiosk dose (its R2) were ruled by the PI on 2026-12-06 in wl-xcon's session.
 
 **This hardware is designed to serve any outcome.** It delivers per-trial identity, and
 per-dose evidence of who was at the spout, all on the recorder's clock. Nothing in §§5–12
@@ -535,8 +565,10 @@ Gravimetric calibration happens in the installed tubing, per fluid.
   plastic spout where a capacitive sensor would need metal.
 - Conditioned on the carrier → `lick` (GPIO24) on the recorder clock.
 - A drinking bout is a run of breaks. "Received" evidence for a dose is lick activity after
-  its witness rise by the identified animal. **The rule is wl-works' and wl-xcon's to set;
-  the kiosk supplies the signals.**
+  its witness rise by the identified animal. **The rule is set:** the PI ruled on 2026-12-06
+  that a dose counts as received by the animal the camera sees drink it, else it is credited
+  to its earner (our §3.3). **This kiosk owes wl-xcon one "who drank it" answer per dose**
+  (wl-xcon's design §5.5; our §3.3), from these signals, the camera, or both; how is open (§15).
 
 ### 9.3 Drip catch and scales
 
@@ -666,11 +698,12 @@ its DIO "Hardware" form (which owns the USB port and logs send times), and Appen
 | wl-xsync | Confirm `wl-xsync record` + session endpoint on a Pi 5 (R65: a CM5 on the CM5 IO Board) with the kiosk map, and bench-day flood under kiosk load | ask |
 | wl-xcon | Touch input device (evdev, kernel stamps; `RESPONSE_TOUCH` code); identity input device + "identified" trial-start guard, accepting both *camera* and *staff-asserted* identity (D17); the bridge as a DIO Hardware form that owns the port and logs send times (§6.5); juicer status reader on the host; `runs_on` gains `kiosk/host`; Python 3.12 on Fedora 44 | ask |
 | wl-xcon | **Interface note**: bridge protocol, kiosk GPIO map, identity-sample format, scale stream, clock-map method | owed by this repo |
+| wl-xcon | **One "who drank it" answer per dose** (wl-xcon's design §5.5, `kiosk-design` at `4de1b603`; §3.3, §9.2); how it is produced is open (§15) | owed by this repo |
 | wl-xcon (lead) | The multi-animal session/welfare design (D6) | PI + `xcon` |
 | wl-juicer | **Counterpart note**: this carrier meets §2.3's asks (inbound front end and 10 kΩ pull-up on the witness) and §2.1's drive (5 V, 100 Ω, LOW through boot) | owed by this repo |
 | wl-juicer | Mass module build (D14 depends on it); status connector choice (its Task 10) | dependency |
 | wl-juicer | ~~Hot-water flush?~~ Answered 2026-12-06: ≤ 45 °C until a head and line with ratings are chosen (§9.4) | answered |
-| wl-works | Readings (`state`, reservoir drop, drip catch, light state) and the evidence of §9 for the queued brainstorm; Appendix C content via wl-xcon | owed / ask |
+| wl-works | Readings (`state`, reservoir drop, drip catch, light state) and the evidence of §9; the brainstorm is settled (2026-12-07, §3.3); its §9 asks are addressed to wl-xcon and to us, and their fields are wl-xcon's; Appendix C content via wl-xcon | owed / ask |
 | wl-stack | `hosts.yaml` entries `wl-kiosk-host0` (Fedora 44) and `wl-kiosk-sync0` (Pi OS); roles `host`, `sync` confirmed | ask |
 | this repo | `wl.yaml`: `runs_on: [kiosk/host, kiosk/sync]`, `builds_on: [dws]`, `third_party` (KiCad ≥10, ngspice, arm-none-eabi-gcc, CadQuery, onnxruntime…), `requires: [wl-sync/wl-xsync]`, `lifecycle` past `scaffolded`; then `wl-check` | owed |
 
@@ -697,7 +730,11 @@ declaring an edge before a design exists puts a guess into the graph.
 - **The mass module's schedule.** If it slips, the fallback is a kiosk reservoir load cell on
   the same ADC. That would reopen D14 with the PI, not be decided silently.
 - **The undrunk-dose rate**: unknown until Phase 4. That is the point of §9.
-- **How the multi-animal session resolves** (§3.4), and with it the kiosk's recording model
+- **How the per-dose "who drank it" answer is produced** (§3.3, §9.2): the kiosk camera's view
+  of the spout, a separate spout camera, or the lick sensor with face ID. wl-xcon's design
+  leaves the choice to this repository.
+- **How the multi-animal session resolves** (§3.4; wl-works' side is designed, §3.3, wl-xcon's
+  is not built), and with it the kiosk's recording model
   (S13 §5, open item 1). Under D18 no animal session runs before both are settled, so the
   formats of the evdev touch log, the identity samples and `readings.py` are fixed in the plan
   only as far as the bench needs them.

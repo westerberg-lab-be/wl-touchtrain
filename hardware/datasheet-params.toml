@@ -942,7 +942,8 @@ adc_sync_pulldown_kohm = 10.0      # ruling R33: ADC_SYNC_RST_N pulled DOWN
 # ---------------------------------------------------------------------------
 # wl-juicer's side of the two BNC loops, read at wl-juicer-build a7c1132 (Step 9i merged;
 # Step 9f's topology, Step 9h's 1 % resistors and designator map, Step 9i's ruling R-L71).
-# a7c1132 is on wl-juicer's LOCAL wl-juicer-build branch, not yet pushed (2026-12-07).
+# a7c1132 was on wl-juicer's local branch only when read; since pushed: origin/wl-juicer-build
+# at 134ff0a contains it (a branch, not main; checked 2026-12-07, counterpart note r3).
 # Not datasheet values: the counterpart board's own committed design. Task 10's SPICE
 # models these. Sources: docs/superpowers/specs/2026-09-12-wl-juicer-design.md (s2.3, s3.1,
 # s4.1, s12, s14), hardware/spice/bnc_loops.py and hardware/gen/bnc_designators.py (the
@@ -951,7 +952,7 @@ adc_sync_pulldown_kohm = 10.0      # ruling R33: ADC_SYNC_RST_N pulled DOWN
 
 [wl_juicer]
 commit = "a7c1132869f5cb9d69174c1413dcb766bea03468"
-branch = "wl-juicer-build"     # local only on 2026-12-07; efd5a27 before counterpart note r2
+branch = "wl-juicer-build"     # pushed (origin at 134ff0a contains it); efd5a27 before counterpart note r2
 input_series_ohm = 100.0           # R17, "100 1%" (bnc_designators.py input_series_r; spec s4.1 drawing)
 input_led_ohm = 3600.0             # R18, "3.6k 1%"
 input_r_tol_pct = 1.0              # R17, R18: "R17 and R18 are 1 % parts" (spec s4.1, ruling R-L66)

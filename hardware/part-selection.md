@@ -399,8 +399,8 @@ output is already active high (`wl_touchtrain/bridge/policy.py`). See §13.
 
 **What the dose line drives at wl-juicer (updated at plan Task 10, ruling R36; designators
 and tolerances at counterpart note r2).** wl-juicer's input is Step 9f's, read now on its
-`wl-juicer-build` at **a7c1132** (Step 9i merged; a local branch, not yet pushed on
-2026-12-07). Its spec §4.1 (`docs/superpowers/specs/2026-09-12-wl-juicer-design.md`) and
+`wl-juicer-build` at **a7c1132** (Step 9i merged; pushed since: `origin/wl-juicer-build` at
+134ff0a contains it, checked 2026-12-07). Its spec §4.1 (`docs/superpowers/specs/2026-09-12-wl-juicer-design.md`) and
 `hardware/spice/bnc_loops.py` at that commit give the loop as: our buffer → our 100 Ω → coax
 centre → J4 → FB1 (ferrite) → R17 100 Ω 1 % → R18 3.6 kΩ 1 % → U6 LED, a **TLP291(GB,E)** →
 `RWD_RTN` → net tie NT1 → J4's own shell → coax braid → our DGND. Beside the LED, on the line:
@@ -896,8 +896,8 @@ JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
   (RP2350 §9.7; §5 here).
 - wl-juicer's Step 9f return path, its witness floor (now 10 kΩ nominal, ±1 % allowed, a
   requirement: rulings R-L65, R-L71) and its ≤ 0.5 mA acceptance row are committed at
-  wl-juicer-build a7c1132, a local branch not yet pushed (§5, §7; updated at counterpart
-  note r2).
+  wl-juicer-build a7c1132, pushed since (`origin/wl-juicer-build` at 134ff0a contains it;
+  §5, §7; updated at counterpart notes r2 and r3).
 - The Basler page is a draft of a model not yet in production.
 - Patlite's order code and lifecycle are unverified (§10.1).
 
