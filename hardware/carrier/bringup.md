@@ -97,16 +97,17 @@ With a DMM, everything unpowered and the recorder not fitted:
    the CAM/DISP0 connector J5 (`floorplan.md` §2, the table). Record the BNC tail length below
    the carrier, and the BNC's height above it (Amphenol's 112404 drawing was not obtained:
    `floorplan.md` §2, the stack's total).
-7. **R66, R69: the BNC row's support.** With the carrier on its four HAT standoffs and H5's
+7. **R66, R69, R70: the BNC row's support.** With the carrier on its four HAT standoffs and H5's
    nylon standoff, all screwed down:
-   - **Shim the support first (R69).** Slide a 0.05 mm feeler under the R66 support's lower
-     face. If it passes, take the carrier off, add one nylon washer (MFW020A, 0.51 mm, OD
-     5.99 mm) between the support's standoff and the carrier's underside, refit and retry, until
-     the feeler just fails to pass. **No preload:** a 0.05 mm feeler must still fail to pass
-     under the carrier at each HAT standoff, so the shim has not lifted the carrier off them.
-     If one 0.51 mm washer lifts it and none leaves a gap, fit none and record the gap with
-     feelers: no thinner nylon washer was found (`floorplan.md` §3), and the gap adds to the
-     deflection below. Record the shim count and any gap.
+   - **Shim the support first (R69, R70).** Slide a 0.05 mm feeler under the R66 support's
+     lower face. If it passes, measure the gap with feelers. Take the carrier off and build the
+     shim between the support's standoff and the carrier's underside: a nylon washer (MFW020A,
+     0.51 mm, OD 5.99 mm) only for each whole 0.51 mm of gap, then rings of 3M 5413 polyimide
+     tape (about 0.07 mm each), cut with a 2.7 mm hole and an OD of at most 6 mm, stacked one
+     at a time. Refit and retry after each, until the 0.05 mm feeler just fails to pass.
+     **No preload:** a 0.05 mm feeler must still fail to pass under the carrier at each HAT
+     standoff, so the shim has not lifted the carrier off them; if one has, take the last
+     ring off. Record the washers and rings fitted.
    - **Then the deflection (R66).** Set a dial indicator (or a feeler gauge under a straight
      edge) on the carrier's top-right corner, x 161–165, y 70–76, which carries only SMD
      parts. Mate a BNC plug on J8 (barcode) with a firm hand push, as in use, then unmate it;

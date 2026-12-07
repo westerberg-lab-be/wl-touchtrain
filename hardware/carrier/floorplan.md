@@ -246,16 +246,17 @@ H7 (111, 79), H6 (232.5, 79) and H8 (232.5, 148), in the Pi frame. The whole top
 nylon (so its hex cannot short J12's GND pad or anything else it touches): Würth 970160155,
 polyamide, female-female, 5 mm across the flats (DigiKey: "HEX STANDOFF M2.5 POLYAMIDE 16MM",
 Active, 2026-12-07; no nylon male-female part of 16 mm was confirmed: Würth's 971160155, the
-WA-SPAIE stud, is listed at L 20 in its own table). A nylon screw from above holds the
-carrier to it. Below it (ruling R68), the back box's floor standoff at the IO Board's H7 is a
+WA-SPAIE stud, is listed at L 20 in its own table). A nylon M2.5 × 5 mm screw from above
+(Essentra 50M025045P005, ruling R70) holds the carrier to it. Below it (ruling R68), the back box's floor standoff at the IO Board's H7 is a
 nylon **male-female** standoff, Würth 971100155 (M2.5, 5 mm hex, 10 mm body, 8 mm stud;
 DigiKey "HEX STANDOFF M2.5 POLYAMIDE 10MM", male-female, Active, 2026-12-07): its stud goes up
 through H7 into H5's standoff and clamps the IO Board between the two, with no screw head
 between the IO Board and the floor post. The 10 mm body is provisional: **the back box sets
 the floor height** (the same family is Active at 8 and 15 mm). The 8 mm stud reaches 6.4 mm
-into H5's standoff past the 1.6 mm IO Board, and the top screw 4.4 mm; the standoff's
-internal thread depth was not read (Würth refuses the datasheet download), so check both
-engage at assembly. The load path is plug → BNC → carrier → H5's standoff → the IO Board's
+into H5's standoff past the 1.6 mm IO Board, and the 5 mm top screw 3.4 mm past the 1.6 mm
+carrier: 6.4 + 3.4 = 9.8 mm of a 16 mm body, so **the stud and the screw cannot meet inside
+H5, whatever its thread depth** (6.2 mm between their tips). That depth was not read (Würth
+refuses the datasheet download), so check at assembly that both engage. The load path is plug → BNC → carrier → H5's standoff → the IO Board's
 corner → the floor post. J12 is at x 121 (R67, below), and the row moved down (y 77 → 81.5) to
 clear the IO Board's FPC connectors, power button and R8; the row is x 121–158.8 at a
 12.6 mm pitch (13 mm before R67; the courtyards, 11.1 mm across, stay 1.5 mm apart).
@@ -291,15 +292,18 @@ carrier's corner would press on parts (R36, D5, J8). R66 puts the support betwee
   M2.5 screw from above through the carrier. Its lower face rests on the IO Board's PCB and is
   fastened to nothing: it pushes and never pulls, so the carrier's height stays the HAT
   standoffs'.
-- **Shims (ruling R69).** The standoff is 16.0 mm and the socket stack about 16.1 mm (§2), so
-  at rest it may not touch. Nylon M2.5 washers go between it and the carrier's underside,
-  inside the 7 mm copper-free circle, until a 0.05 mm feeler just fails to pass under its
-  lower face, with no preload that lifts the carrier off its HAT standoffs. The order has
-  Essentra MFW020A, 0.51 mm, OD 5.99 mm (DigiKey, Active). **No nylon M2.5 washer near
-  0.25 mm was found** at DigiKey on 2026-12-07; if 0.51 mm lifts the carrier, the gap is
-  recorded and left, and it adds to the deflection bring-up measures. Every washer near J12 —
-  there are none at H5 — and these at the support have an OD ≤ 6.0 mm, ISO 7089's d2 for
-  M2.5, the figure R67's J12 clearance assumes.
+- **Shims (rulings R69, R70).** The standoff is 16.0 mm and the socket stack about 16.1 mm
+  (§2), so at rest it may not touch. Shims go between it and the carrier's underside, inside
+  the 7 mm copper-free circle, until a 0.05 mm feeler just fails to pass under its lower face,
+  with no preload that lifts the carrier off its HAT standoffs (one 0.51 mm washer against a
+  0.1 mm gap would bow the carrier on its four HAT holes). The fine step (R70) is 3M 5413
+  polyimide tape, "Total Tape Thickness: 2.7 mils (.07mm)" (3M Technical Data, 5413; copy in
+  the datasheets folder, `3m-5413-tds-tedpella.pdf`), cut as rings with a 2.7 mm hole and an
+  OD of at most 6 mm and stacked: about 0.07 mm a ring. The coarse step is Essentra MFW020A,
+  a nylon washer, 0.51 mm, OD 5.99 mm (DigiKey, Active); no nylon M2.5 washer near 0.25 mm
+  was found. Both are insulators. Every washer or ring near J12 (there are none at H5) and
+  these at the support have an OD ≤ 6.0 mm, ISO 7089's d2 for M2.5, the figure R67's J12
+  clearance assumes.
 - **On the carrier:** no part's courtyard and no copper within **3.5 mm** of the hole (Ø 7:
   the hex face's corners, 2.89 mm, below, and an M2.5 pan head, 5 mm, above), and a keepout
   rule area on F.Cu and B.Cu, "BNC row support (R66)", so no track, via or pour goes there
@@ -311,7 +315,7 @@ carrier's corner would press on parts (R36, D5, J8). R66 puts the support betwee
   HDMI0_HOTPLUG, HDMI0_SDA and HDMI0_SCL tracks and the F.Cu GND pour, with HDMI0_CEC within
   3.5 mm; no vias. Nylon on mask is harmless. **A conductive part (a metal standoff, washer
   or shim) must never be used there.**
-- **Bring-up (step 2.7), rulings R66 and R69:** shim the support first (above); then a dial
+- **Bring-up (step 2.7), rulings R66, R69 and R70:** shim the support first (above); then a dial
   indicator or feeler gauge at the carrier's top-right corner; a hand mating push on J8 and J7
   deflects it **≤ 0.2 mm**. No BNC mating
   force was opened (the 112404 drawing is not on disk), so this measurement is the check.
