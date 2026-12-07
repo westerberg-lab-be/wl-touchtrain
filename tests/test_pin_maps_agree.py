@@ -12,13 +12,18 @@ Four sources say which GPIO carries which net, and each could drift from the oth
 Each test below reads (4) and compares it with one of the others. The Pi map is the brief's
 dict, typed out verbatim: it is the recorder's view of the board (wl-sync's kiosk profile
 captures every Pi GPIO, mapped or not, and expects zero edges at idle on the unmapped ones).
+Being typed, it is held to wl-sync's own KIOSK profile where a ../wl-sync checkout exists
+(test_pi_map_is_wl_syncs_kiosk_profile).
 """
+import ast
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
+SYNC = REPO.parent / "wl-sync"
 sys.path.insert(0, str(REPO / "hardware" / "gen"))
 sys.path.insert(0, str(REPO / "tests"))
 
@@ -69,6 +74,62 @@ def test_pi_gpio_map_matches_spec_6_2(nl):
     """Pi header pin -> net, read from KiCad's netlist, against the brief's dict."""
     assert chk.pi_map(nl) == BRIEF_PI_MAP
     assert gen_carrier_pi_mcu.PI_GPIO_NETS == BRIEF_PI_MAP
+
+
+# wl-sync's slot names for the kiosk's lines, against our net names: the interface note's §8
+# table (docs/wl-xcon-interface-note.md), which reads the names from wl-sync's KIOSK profile.
+SYNC_NAME_TO_NET = {**{f"evt_d{i}": f"CODE{i}" for i in range(16)}, "evt_strobe": "STROBE",
+                    "barcode_out": "BARCODE", "pd1_comp": "PD_COMP", "rwd_cmd": "RWD_CMD",
+                    "rwd_dlvr": "WITNESS", "lick": "LICK", "scale_drdy": "ADC_DRDY",
+                    "cam_frame_beh": "CAM_FRAME"}
+
+
+def _sync_kiosk_map(src: str) -> dict[str, int]:
+    """wl-sync's KIOSK profile, name -> GPIO, from the text of its wl_sync/pins.py, without
+    importing wl-sync. Only the constants the profile is built from are evaluated: the pin
+    numbers, FIXED_SLOTS (a dict display with a comprehension) and the mapping passed to
+    `_profile("kiosk", ...)`. Nothing else in the file runs, and only `range` is a builtin."""
+    tree = ast.parse(src)
+    wanted = {"CODE_DATA_BASE", "CODE_DATA_COUNT", "CODE_STROBE_PIN", "BARCODE_PIN",
+              "FIXED_SLOTS"}
+    body: list[ast.stmt] = []
+    kiosk = None
+    for node in tree.body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names = {t.id for t in targets if isinstance(t, ast.Name)}
+            if names & wanted:            # an annotation is dropped, never evaluated
+                body.append(ast.Assign(targets=targets, value=node.value))
+            if "KIOSK" in names:
+                call = node.value
+                assert isinstance(call, ast.Call) and getattr(call.func, "id", "") == "_profile"
+                assert isinstance(call.args[0], ast.Constant) and call.args[0].value == "kiosk"
+                kiosk = call.args[1]
+    assert kiosk is not None, "no KIOSK = _profile('kiosk', ...) in wl_sync/pins.py"
+    body.append(ast.Assign(targets=[ast.Name("KIOSK_MAP", ast.Store())], value=kiosk))
+    module = ast.fix_missing_locations(ast.Module(body=body, type_ignores=[]))
+    ns: dict = {"__builtins__": {"range": range}}
+    exec(compile(module, "wl-sync wl_sync/pins.py (KIOSK)", "exec"), ns)
+    return dict(ns["KIOSK_MAP"])
+
+
+@pytest.mark.parametrize("rev", ["72da929", "origin/main"])
+def test_pi_map_is_wl_syncs_kiosk_profile(rev):
+    """Drift guard for BRIEF_PI_MAP, which is typed by hand: wl-sync's KIOSK profile
+    (wl_sync/pins.py), at the commit the interface note's §8 read and on wl-sync's
+    origin/main, names the same GPIOs, each with the net our map puts there. Needs a sibling
+    ../wl-sync checkout; without one it skips rather than passes."""
+    if not (SYNC / ".git").exists():
+        pytest.skip("no ../wl-sync checkout")
+    src = subprocess.run(["git", "-C", str(SYNC), "show", f"{rev}:wl_sync/pins.py"],
+                         capture_output=True, text=True)
+    if src.returncode != 0:
+        pytest.skip(f"wl-sync has no {rev} here")
+    kiosk = _sync_kiosk_map(src.stdout)
+    assert set(kiosk) == set(SYNC_NAME_TO_NET), rev
+    assert {gpio: SYNC_NAME_TO_NET[name] for name, gpio in kiosk.items()} == BRIEF_PI_MAP, rev
+    # What the profile leaves unnamed is what the carrier leaves unconnected.
+    assert set(range(28)) - set(kiosk.values()) == {18, 19, 21, 26}, rev
 
 
 @pytest.mark.parametrize("gpio", [21, 26])
