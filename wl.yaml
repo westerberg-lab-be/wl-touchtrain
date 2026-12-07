@@ -15,19 +15,35 @@ summary: >-
 
 status:
   phase: >-
-    Design only: the kiosk design spec is written and its plans are being
-    executed. The first code is the bridge frame codec
-    (wl_touchtrain/bridge/protocol.py, protocol version 1); nothing is
-    designed in hardware, ordered or built.
+    Built and tested in this repository, not yet on hardware: the bridge frame
+    codec (wl_touchtrain/bridge/protocol.py, protocol version 1), the policy
+    oracle and both vector files, the C core held to them
+    (firmware/core/), the bridge firmware (firmware/target/: built for the
+    RP2350, its platform C tested on the host and its code strobe in
+    simulation) and the bench client (wl_touchtrain/bench.py, against a fake
+    bridge). The carrier board is designed and placed in KiCad 10, with root
+    ERC and placement DRC clean; it is not routed, ordered or built. The
+    interface note for wl-xcon is at revision 3; the counterpart note for
+    wl-juicer is at revision 1.
   next: >-
-    The carrier board, the bridge firmware and the interface note for wl-xcon,
-    per docs/superpowers/plans/.
-  describes: "9f05d7d"
+    A person routes the carrier, orders it from PCBWay and brings it up
+    (hardware/carrier/bringup.md); the recorder's storage (ruling R60) is
+    their decision before the order. Then bench day (docs/bench-day.md),
+    with results in docs/next-session.md. The wl-juicer counterpart note's
+    revision 2 waits for wl-juicer to commit its kiosk bound (0.613 mA) and
+    1 % resistors to its build branch: on 2026-12-07 they were only on its
+    local step9h branch (60f468e), not on wl-juicer-build or origin.
+  describes: "9491b03"
 
-# runs_on, builds_on, third_party and requires are declared from the design
-# (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md). The roles
-# `host` and `sync` of machine class `kiosk` (added 2026-11-20, wl-stack
-# docs/naming.md) run this package's software. No publishes or consumes yet:
+# runs_on and requires are declared from the design
+# (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md); builds_on
+# and third_party from what the repository now builds and tests with, each
+# line citing where it is used. The roles `host` and `sync` of machine class
+# `kiosk` (added 2026-11-20, wl-stack docs/naming.md: "host, sync expected;
+# wl-touchtrain decides") are the kiosk's two computers: the host, whose USB
+# the bridge MCU enumerates on (docs/wl-xcon-interface-note.md §1), and the
+# recorder Pi under the carrier, whose configuration this repository sets
+# (firmware/README.md, "Recorder Pi configuration"). No publishes or consumes yet:
 # the bridge frame codec is a wire contract with wl-xcon, to be written in an
 # interface note rather than declared here as a software artifact. The packages
 # the summary names that are still not requires edges (wl-xcon, wl-xtasks,
@@ -52,43 +68,75 @@ requires:
     for: the reduced sync module the kiosk recorder runs
 
 third_party:
+  - name: python
+    constraint: ">=3.11"
+    where: dws
+    why: >-
+      pyproject.toml's requires-python: the codec, the oracle, the vector
+      generators, the schematic and board generators and the bench client.
+      The floor wl-sync and wl-juicer declare, so one floor in the lab.
+  - name: pytest
+    where: dws
+    why: >-
+      Every claim in this repository is held by the test suite (pyproject.toml's
+      dev extra). It runs on 9.2 here; pyproject's ">=8.0" floor has no recorded
+      reason, so none is declared.
+  - name: adafruit-circuitpython-pioasm
+    where: dws
+    why: >-
+      tests/test_code_out_pio.py assembles firmware/target/code_out.pio with it
+      and checks the committed code_out.pio.hex (pyproject.toml's dev extra;
+      1.3.8 here). It pulls Adafruit-Blinka and its USB and serial packages into
+      the dev environment.
   - name: kicad
     constraint: ">=10"
     where: dws
     why: >-
       The carrier board's schematic and layout are KiCad sources, and the floor
       matches wl-juicer and wl-sync, which generate KiCad 10's modern (property
-      ...) form; one floor in the lab, not two.
+      ...) form; one floor in the lab, not two. kicad-cli runs in the tests: the
+      netlist export behind carrier.net (tests/carrier_netlist.py), root ERC
+      (tests/test_sheet_*.py), DRC with schematic parity
+      (tests/test_placement.py), and the BOM and fab exports
+      (hardware/gen/export_fab.py). carrier.net names its exporter, Eeschema
+      10.0.5, and tests/test_netlist.py holds it to that string, so another
+      10.x passes only after a re-export is reviewed.
   - name: ngspice
     where: dws
     why: >-
-      Hand-written testbenches in hardware/spice/ (comparators, front ends)
-      answer circuit questions on the carrier before a board is ordered; the
-      design spec's repository layout reserves that directory.
-      tests/test_spice_reward.py runs dose_out.cir and witness_in.cir in batch
-      mode (skipped where it is missing).
+      Hand-written testbenches in hardware/spice/ answer circuit questions on
+      the carrier before a board is ordered: dose_out.cir and witness_in.cir
+      (tests/test_spice_reward.py), pd_comp.cir and pd_loop.cir
+      (tests/test_spice_pd.py) and ch1_esd.cir (tests/test_spice_ch1_esd.py),
+      run in batch mode and skipped where it is missing. ngspice-47 here.
   - name: arm-none-eabi-gcc
     where: dws
     why: >-
-      Builds the bridge firmware for the RP2350B on the carrier board.
-      tests/test_c_core.py also cross-compiles the C core with it to show it
-      has no floats, allocator or recursion (skipped where it is missing).
+      The Arm GNU Toolchain (15.3 here). Builds the bridge firmware for the
+      RP2350B on the carrier. tests/test_c_core.py also cross-compiles the C
+      core with it to show it has no floats, allocator or recursion, and
+      tests/test_target_boundary.py reads the firmware with its nm (both
+      skipped where it is missing). Its gdb reads the bench counters over SWD
+      (docs/bench-day.md step 1).
   - name: gcc
     where: dws
     why: >-
       Builds the bridge's C core for the host (firmware/host/Makefile, as cc),
       which tests/test_c_core.py loads with ctypes and holds to the Python
-      oracle's vectors. Any C11 compiler works; Apple's clang serves on
-      macOS. Its AddressSanitizer and UBSan run the decode fuzz.
+      oracle's vectors, and the firmware's platform C (tests/test_plat.py). Any
+      C11 compiler works; Apple's clang serves on macOS. Its AddressSanitizer
+      and UBSan run the decode fuzz and the policy vectors.
   - name: make
     where: dws
-    why: Runs firmware/host/Makefile, which tests/test_c_core.py invokes.
+    why: Runs firmware/host/Makefile, which tests/test_c_core.py and tests/test_plat.py invoke.
   - name: pico-sdk
     constraint: "2.x"
     where: dws
     why: >-
       The RP2350 is supported only from pico-sdk 2.0; 1.x has no RP2350
-      targets.
+      targets (built with 2.3.1). The firmware uses its TinyUSB, the lib/tinyusb
+      submodule (tinyusb_device in firmware/target/CMakeLists.txt, for the CDC
+      device in usb.c), and its pioasm for code_out.pio.
   - name: cmake
     constraint: ">=3.13"
     where: dws
@@ -109,4 +157,12 @@ third_party:
       configure downloads its source from GitHub and builds it with the host
       C++ compiler, so that first configure needs the network. pioasm, which
       assembles code_out.pio, is built from the SDK's own tree and needs no
-      download.
+      download. It can also flash the board (hardware/carrier/bringup.md
+      step 6).
+  - name: openocd
+    where: dws
+    why: >-
+      SWD through a CMSIS-DAP probe on the carrier's J3: flashing without
+      BOOTSEL (hardware/carrier/bringup.md step 6) and the GDB server for the
+      bench counters (docs/bench-day.md step 1). It needs the target/rp2350.cfg
+      configuration those commands name. Bench only; not installed here.
