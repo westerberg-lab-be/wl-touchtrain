@@ -153,7 +153,7 @@ With a CMSIS-DAP probe **[composed]**:
 **Pass:** the copy or the `program ... verify` completes, and after the reset the light
 shows the firmware's pattern. With no host sending heartbeats it is red: "Before any
 heartbeat has arrived since the bridge's power-up or reset, the host has never been heard, and
-the light is `RED_FAST`" (`docs/wl-xcon-interface-note.md:401-402`). The firmware's
+the light is `RED_FAST`" (`docs/wl-xcon-interface-note.md:404-405`). The firmware's
 `RED_FAST` is "red 125 ms on, 125 ms off" (`firmware/README.md:171-172`).
 
 ## 7. USB enumeration, and the udev rule

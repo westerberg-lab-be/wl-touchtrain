@@ -1,6 +1,9 @@
 # wl-touchtrain → wl-xcon interface note: the USB bridge, protocol version 1
 
-**Written 2026-12-06. Protocol version 1. Note revision 2** (2026-12-06: §7's scale row filled
+**Written 2026-12-06. Protocol version 1. Note revision 3** (2026-12-07: Status brought up to
+date; the contract's scale row points to §7 for the index rule; §5's strobe row gives minimums and
+the built values; §8 names the lines from wl-sync's merged `kiosk` profile. No byte or behaviour
+changed, so the protocol version stays 1. Revision 2, 2026-12-06: §7's scale row filled
 from part selection; §3's deadline split into the bridge's guarantee and the host's threshold;
 dose counts only; automatic re-arm; the first heartbeat after reset; a started pulse always
 completes (ruling R24); `State.armed` defined (R27); Status. No byte changed. R24 changes only when
@@ -57,7 +60,7 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 | Dose queue | **15** pulses, the same depth as wl-juicer's own queue |
 | Re-arm after heartbeat loss | heartbeats resumed, then `Session(open=False)`, then `Session(open=True)`. wl-xcon may do it automatically (§4) |
 | Host clock | `CLOCK_MONOTONIC` for code send instants and touch stamps. `t_mcu_us` is diagnostic only |
-| Scale samples | raw ADC codes, `index` counting `ADC_DRDY` edges from 0 at session open. The scale factors are in §7's table, keyed by `HelloAck.board_rev`. On board revision 1, ch0 and ch1 come from two ADCs (§7) |
+| Scale samples | raw ADC codes, numbered by `index`: §7 says what it counts, where each run's 0 is, and how it pairs with `scale_drdy` edges. The scale factors are in §7's table, keyed by `HelloAck.board_rev`. On board revision 1, ch0 and ch1 come from two ADCs (§7) |
 
 ---
 
@@ -457,7 +460,7 @@ in `State.light`. The rule, first match wins:
 | Recorder-silent timeout | 2.5 s |
 | Witness-fault threshold | 1.45 s |
 | `State` sent | on change, and at 1 Hz |
-| Code strobe, at the recorder | setup 1 µs, high 3 µs, hold 4 µs, ≥ 10 µs between rises |
+| Code strobe, at the recorder | minimums: setup ≥ 1 µs, high ≥ 3 µs, hold ≥ 4 µs from the rise, ≥ 10 µs between rises. Built: setup 1.5 µs, high 3.5 µs, hold 9 µs, 10.5 µs between rises, at PIO clock divider 75 (0.5 µs a cycle at the RP2350's 150 MHz; `firmware/target/code_out.pio`, `tests/test_code_out_pio.py`). The hold is 9 µs at the minimum period; with no word queued the word stays on the pins until the next one |
 
 ---
 
@@ -613,18 +616,20 @@ the same things. The recorder is wl-xsync, which runs **unforked** on the kiosk'
 | 27 | `cam_frame_beh` | face camera exposure output, opto-isolated |
 | 18, 19, 21, 26 | spare | unwired |
 
-**Naming `lick` and `scale_drdy`.** The names on 24 and 25 come from wl-xsync's **`kiosk` board
-profile**. It is being built now on wl-sync's `board-profiles` branch, approved by the PI
-2026-12-06. As read on that branch (`wl_sync/pins.py`, `KIOSK`; `docs/boards.md`), the profile:
+**Naming the lines.** The names come from the recorder's **`kiosk` board profile**, merged on
+wl-sync's origin/main (read at `72da929`: `wl_sync/pins.py:213-221`, `KIOSK`; `docs/boards.md`).
+The profile names `barcode_out` 17, `pd1_comp` 20, `rwd_cmd` 22, `rwd_dlvr` 23, `lick` 24,
+`scale_drdy` 25 and `cam_frame_beh` 27, beside the fixed `evt_d0`–`evt_d15` and `evt_strobe`.
+It leaves 21 and 26 unnamed (`docs/boards.md:29-40`), and it is selected with
+`wl-sync record --board kiosk` (`docs/boards.md:84`). The design spec calls the recorder
+wl-xsync; the command that runs today is wl-sync's.
 
-- names `lick` on GPIO24 and `scale_drdy` on GPIO25;
-- drops `pd2_comp` (21) and `cam_frame_eye` (26);
-- is selected with `wl-sync record --board kiosk`.
-
-A kiosk log's header `gpio_map` then says `lick` and `scale_drdy` where a breakout log says
-`stim_trig` and `acc_trig`. The profile still captures edges on 21 and 26, recorded by GPIO
-number with no name. Until that branch merges, the bench checks 24 and 25 with a scope (plan
-Task 14).
+A kiosk log's header `gpio_map` says `lick` and `scale_drdy` where a breakout log says
+`stim_trig` and `acc_trig`. The recorder still captures edges on 21 and 26, by GPIO number
+with no name (`docs/boards.md:42-45`). A reader names an edge from its own segment's
+`header.gpio_map`, never from `wl_sync.pins.GPIO_MAP` (`docs/boards.md:76-77`). The bench
+checks every named line on the recorder: [`docs/bench-day.md`](bench-day.md) step 3 checks the
+map, and its later steps count each line's edges by name.
 
 ---
 
@@ -651,6 +656,8 @@ Task 14).
 
 ## Status
 
+As of note revision 3 (2026-12-07).
+
 **Built and tested** (this repository, under `pytest`):
 
 - the frame codec, `wl_touchtrain/bridge/protocol.py`, and its vector file
@@ -661,17 +668,34 @@ Task 14).
 - the policy oracle, `wl_touchtrain/bridge/policy.py` with `light.py`: every rule of §3–§5 and
   §7's index counting, as one pure function of state and inputs;
 - its scenario vectors, `docs/bridge-vectors/policy-v1.json`, generated from the oracle and held
-  to it by a test.
+  to it by a test;
+- the C core, `firmware/core/bridge_core.c`: built for the host and held to both vector files, to
+  a random differential run against the oracle, and to a decode fuzz, also under AddressSanitizer
+  and UBSan (`tests/test_c_core.py`). Cross-compiled for the RP2350's Cortex-M33, it calls no
+  float or allocator routine and has no recursion;
+- the firmware, `firmware/target/`: it builds with pico-sdk 2.x to a UF2 (`firmware/README.md`,
+  "Build"). It runs only in tests and simulation: its pure platform C (`plat_*.c`: the frame
+  splitter, the rings, the header seq, the ADC start sequence, the sample pairing, the light) on
+  the host, plain and under the sanitizers (`tests/test_plat.py`); the code-strobe PIO program in
+  an instruction-level simulator, against §5's strobe row and wl-sync's capture
+  (`tests/test_code_out_pio.py`); and the policy boundary as a static check
+  (`tests/test_target_boundary.py`);
+- the bench client, `wl_touchtrain/bench.py` (`python -m wl_touchtrain.bench`): a host of this
+  note, tested against a fake bridge on a pty that answers as the oracle does
+  (`tests/test_bench.py`).
 
 **The valid frame vectors are codec-valid, not behaviour-valid.** A frame in
 `protocol-v1.json` decodes, but it is not necessarily a frame the bridge would accept in every
 state. Behaviour is in `policy-v1.json`.
 
-**Not built:** the C core (`bridge_core.c`), the firmware, and the board. The board's parts are
-chosen (`hardware/part-selection.md`), and that choice filled §7's row. Where the oracle and this
+**Designed, not built:** the carrier board. Its parts are chosen (`hardware/part-selection.md`,
+which filled §7's row), its schematic is drawn, and it is placed
+(`hardware/carrier/floorplan.md`). It is not routed, ordered or fabricated: a person routes and
+orders it, and brings it up (`hardware/carrier/bringup.md`). Where the oracle, the C core and this
 note disagree, one of them has a bug, and it is fixed before wl-xcon builds on it.
 
-**Measured: nothing.** No carrier has been fabricated or brought up. The 20 ms answer guarantee,
-the pulse widths, the heartbeat timeout, the strobe timing, the scale noise and the ch1 divider
-ratio are design values. The bench rows of plan Task 14 measure them. Read this note as the
-designed contract, not as a measured one.
+**Measured: nothing.** No carrier has been fabricated or brought up, and the firmware has not run
+on an RP2350. The 20 ms answer guarantee, the pulse widths, the heartbeat timeout, the strobe
+timing, the scale noise and the ch1 divider ratio are design values, and the built strobe values
+above are simulated. The bench day measures them ([`docs/bench-day.md`](bench-day.md)). Read this
+note as the designed contract, not as a measured one.

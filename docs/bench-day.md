@@ -214,15 +214,15 @@ the Pi, so the carrier comes up with it. Then, on the host:
   `:230`) and gives no pass line. Record the two ramps and the largest difference between
   them during the ramp.
 - `bench` prints `light=AMBER_IDLE` once it has sent heartbeats and the recorder's barcode
-  has been seen (note §5, `docs/wl-xcon-interface-note.md:423-430`). Before the first
+  has been seen (note §5, `docs/wl-xcon-interface-note.md:426-433`). Before the first
   heartbeat, the light is red: "the host has never been heard, and the light is `RED_FAST`"
-  (note §5, `:401-402`).
+  (note §5, `:404-405`).
 - The dose BNC stays LOW through the power-up and after.
 
 ### 5. USB
 
 **Cite.** README row 4 (moved here; `firmware/README.md:239-248` at `1349bd3`), ruling R34;
-the interface note's 20 ms answer deadline (note §3, `:224-230`).
+the interface note's 20 ms answer deadline (note §3, `:227-233`).
 
 > 4. **USB.** `lsusb` shows `1209:0001` and the product string; the serial is the chip ID; the
 >    udev rule makes `/dev/wl-touchtrain-bridge`. Then the host round-trip script for the note's
@@ -329,7 +329,7 @@ code rate.
 ### 8. Scales
 
 **Cite.** Plan row 6 (`plan:989-994`); README row 7 (`firmware/README.md:252-276` at
-`1349bd3`), rulings R31 and R32; the interface note §7 (`docs/wl-xcon-interface-note.md:523-536`).
+`1349bd3`), rulings R31 and R32; the interface note §7 (`docs/wl-xcon-interface-note.md:526-539`).
 
 Moved from `firmware/README.md`, unchanged:
 
@@ -901,5 +901,5 @@ Remove the stacking header before the board goes back into its enclosure.
   (`design.dose_vcc_min_v`), and the measured answer round trip (note §3, §6). Each goes back
   into `hardware/datasheet-params.toml` or the note, marked as measured, with the date.
 - **`wl.yaml`.** Update `status` and `next`, and run `wl-check` (CLAUDE.md).
-- **The interface note's Status** says "Measured: nothing" (`docs/wl-xcon-interface-note.md:674`).
+- **The interface note's Status** says "Measured: nothing" (`docs/wl-xcon-interface-note.md:697`).
   Revise it with what this day measured.
