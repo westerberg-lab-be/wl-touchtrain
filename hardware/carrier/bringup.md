@@ -132,6 +132,10 @@ both rails at power-up" (`:230`). It is bench-day step 4, on the Pi's own `+5V`.
 The Debug build, which bench-day step 7 needs, goes into `firmware/target/build-debug` with
 `-DCMAKE_BUILD_TYPE=Debug` (`firmware/README.md:58-59`).
 
+Give a build that goes on a board its own version number with `-DBC_FW_VERSION=<n>` on the
+first `cmake` line; it defaults to 1, and `HelloAck` reports it (`firmware/README.md`, "The
+firmware version"). Write the number in `docs/next-session.md`.
+
 ## 6. Flash: BOOTSEL or SWD
 
 **Cite.** `firmware/README.md:61-62`; the BOOTSEL and RUN buttons and the SWD header

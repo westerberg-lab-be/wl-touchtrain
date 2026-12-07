@@ -128,3 +128,54 @@ def test_the_built_firmware_links_no_power_down():
     out = subprocess.run([nm, str(ELF)], capture_output=True, text=True, check=True).stdout
     for word in ["powman", "dormant", "sleep_goto"]:
         assert word not in out.lower(), f"the firmware links {word}"
+
+
+# --- the firmware's version number (ruling R64, minor 1) ----------------------------
+#
+# HelloAck.fw is BC_FW_VERSION (firmware/core/bridge_core.c, bc_reset), and
+# bridge_core.h defaults it to 0 only when nothing defines it. The host build leaves
+# it at 0, the oracle's FW_VERSION; the target build must define it, or every board
+# reports fw=0 (note §1: the host logs it).
+
+CMAKE = TARGET / "CMakeLists.txt"
+
+
+def _cmake_code() -> str:
+    return re.sub(r"#[^\n]*", "", CMAKE.read_text())
+
+
+def test_cmake_defines_the_firmware_version_from_a_cache_variable():
+    code = _cmake_code()
+    m = re.search(r'set\(\s*BC_FW_VERSION\s+(\d+)\s+CACHE\s+STRING\s+"[^"]+"\s*\)', code)
+    assert m, "BC_FW_VERSION is not a CACHE STRING with a numeric default"
+    assert int(m.group(1)) >= 1, "the default must differ from the host build's 0"
+    defs = re.search(r"target_compile_definitions\(\s*touchtrain_bridge\s+PRIVATE(.*?)\)\s*\n",
+                     code, flags=re.S)
+    assert defs and re.search(r"\bBC_FW_VERSION=\$\{BC_FW_VERSION\}u\b", defs.group(1)), \
+        "the target's compile definitions do not pass BC_FW_VERSION"
+    # A value that is not a decimal u32 is refused at configure time, not truncated by
+    # the compiler or read as octal (a leading zero).
+    assert 'BC_FW_VERSION MATCHES "^(0|[1-9][0-9]*)$"' in code
+    assert "BC_FW_VERSION GREATER 4294967295" in code
+    assert "FATAL_ERROR" in code
+
+
+def test_readme_says_how_to_set_the_firmware_version():
+    readme = (ROOT / "firmware" / "README.md").read_text()
+    assert "-DBC_FW_VERSION=" in readme
+
+
+def test_a_configured_build_passes_its_cached_version_to_the_core():
+    """Where firmware/target/build has been configured since BC_FW_VERSION became a cache
+    variable, the core's compile line carries the cached value."""
+    cache = TARGET / "build" / "CMakeCache.txt"
+    ninja = TARGET / "build" / "build.ninja"
+    if not cache.exists() or not ninja.exists():
+        pytest.skip("firmware/target/build is not configured (firmware/README.md)")
+    m = re.search(r"^BC_FW_VERSION:STRING=(\d+)$", cache.read_text(), flags=re.M)
+    if not m:
+        pytest.skip("firmware/target/build was configured before BC_FW_VERSION existed")
+    rule = re.search(r"^build \S*bridge_core\.c\.o: .*?(?=^build )", ninja.read_text(),
+                     flags=re.M | re.S)
+    assert rule, "no compile rule for bridge_core.c in build.ninja"
+    assert f"-DBC_FW_VERSION={m.group(1)}u" in rule.group(0)

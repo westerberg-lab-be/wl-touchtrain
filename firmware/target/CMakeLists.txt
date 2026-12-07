@@ -44,9 +44,20 @@ set_source_files_properties(${TT_SOURCES} PROPERTIES COMPILE_OPTIONS
     "-Wall;-Wextra;-Werror;-Wvla;-Wshadow;-Wstrict-prototypes;-Wmissing-prototypes"
 )
 
+# The firmware's version number, reported as HelloAck.fw (interface note §1: logged,
+# no protocol meaning). Set it per build with -DBC_FW_VERSION=<n>, a u32. The default,
+# 1, is this firmware's first version; 0 stays the host build's and the oracle's
+# (bridge_core.h, policy.py), so a default build never reports what the fake bridge does.
+set(BC_FW_VERSION 1 CACHE STRING "HelloAck.fw: the firmware's version number, a u32")
+# No leading zero: C would read 010u as octal.
+if (NOT BC_FW_VERSION MATCHES "^(0|[1-9][0-9]*)$" OR BC_FW_VERSION GREATER 4294967295)
+    message(FATAL_ERROR "BC_FW_VERSION must be a decimal u32, not '${BC_FW_VERSION}'")
+endif ()
+
 # A Debug build keeps the worst-case tick duration in tt_tick_max_us
 # (firmware/README.md, bench day). Release builds leave it out.
 target_compile_definitions(touchtrain_bridge PRIVATE
+    BC_FW_VERSION=${BC_FW_VERSION}u
     $<$<CONFIG:Debug>:TT_TICK_TIMING=1>
 )
 

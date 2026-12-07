@@ -48,15 +48,30 @@ arm-none-eabi-size firmware/target/build/touchtrain_bridge.elf
 ```
 
 Output: `firmware/target/build/touchtrain_bridge.uf2`. The Release build (the default) on
-2026-12-06, pico-sdk 2.3.1, arm-none-eabi-gcc 15.3.1:
+2026-12-07, pico-sdk 2.3.1, arm-none-eabi-gcc 15.3.1, `BC_FW_VERSION` 1:
 
 ```
    text	   data	    bss	    dec	    hex	filename
-  34800	      0	   5776	  40576	   9e80	firmware/target/build/touchtrain_bridge.elf
+  35512	      0	   5800	  41312	   a160	firmware/target/build/touchtrain_bridge.elf
 ```
 
 A Debug build (`-DCMAKE_BUILD_TYPE=Debug`, into `firmware/target/build-debug`) also keeps the
 longest tick in `tt_tick_max_us` (`docs/bench-day.md` step 7).
+
+**The firmware version.** `HelloAck.fw` is the cache variable `BC_FW_VERSION`, a decimal u32
+with no leading zero (interface note §1: logged, with no protocol meaning). It defaults to **1**.
+0 is what the host build and the policy oracle report (`bridge_core.h`, `policy.py`), and so
+what the bench's fake bridge reports. For a build that goes on a board, give it a number of
+its own and record it with the bench log:
+
+```
+cmake -S firmware/target -B firmware/target/build -G Ninja -DPICO_BOARD=pimoroni_pga2350 \
+      -DBC_FW_VERSION=2
+cmake --build firmware/target/build
+```
+
+It is cached: a later `cmake --build` keeps it, and a new value needs a new `-D`. The bench
+client prints it (`python -m wl_touchtrain.bench hello`: `HelloAck proto=1 fw=2 board_rev=1`).
 
 Flash: hold BOOTSEL on the PGA2350 while it powers up and copy the UF2 to the drive that
 appears, or `picotool load -x firmware/target/build/touchtrain_bridge.uf2`.
