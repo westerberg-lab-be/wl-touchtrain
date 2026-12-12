@@ -1,4 +1,4 @@
-"""Counts for comparing routed carrier boards (routing-report.md's router comparison).
+"""Counts for comparing routed carrier boards (how Task 13 chose between routers).
 
 Forked from wl-sync's hardware/breakout/bakeoff/count_drc.py at a49ee29 (wl.yaml `tools:`),
 where it compared the breakout's routing candidates. Kept: the per-layer track count, the

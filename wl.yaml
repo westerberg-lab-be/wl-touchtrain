@@ -51,7 +51,7 @@ status:
     bring-up, collect wl-juicer's raw hot-soak record for the box this
     carrier runs with and recompute the leakage
     (hardware/carrier/bringup.md B8).
-  describes: "d65b78e"
+  describes: "0707cbd"
 
 # runs_on and requires are declared from the design
 # (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md); builds_on
@@ -271,7 +271,7 @@ tools:
     what: >-
       Counts that compare routed boards: tracks and length per layer, vias, inner-layer
       signal length, rule areas, and a staged kicad-cli DRC counted by class and by the rule
-      a clearance names. Run over each router's board for routing-report.md's comparison;
+      a clearance names. Run over each router's board to choose between them (Task 13);
       the breakout's J45 and optocoupler places are dropped.
     forked_from:
       package: wl-sync

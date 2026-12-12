@@ -753,7 +753,8 @@ are from Diodes DS11005 Rev. 35-2. VF is 1.1 min, 1.25 typ and 1.4 max at 10 mA.
   that rail or the GPIO used in its sourcing sense.
 - **Polarity:** an active camera output lights the LED and pulls `CAM_FRAME` LOW. The recorder
   records both edges either way.
-- **Speed.** Toshiba gives ton 2 µs, ts 30 µs and toff 60 µs typ at RL 1.9 kΩ, IF 16 mA. With
+- **Speed.** Toshiba gives ton 0.5 µs, ts 25 µs and toff 40 µs typ at RL 1.9 kΩ, VCC 5 V,
+  IF 16 mA (TLP291(SE Rev.3.0, 2026-09-30, p.4 §10; the 2014 copy gave 2, 30 and 60). With
   22 kΩ the turn-off is slower. A fixed delay is calibratable; a varying one is not. A
   logic-output opto is the alternative if the bench shows jitter. None was opened, so it is
   **UNVERIFIED**.

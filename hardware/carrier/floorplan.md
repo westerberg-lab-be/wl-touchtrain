@@ -599,15 +599,16 @@ finished outer 1 oz, inner 1 oz, inner residual copper 70 %):
 | Layer | PCBWay | Board file now |
 |---|---|---|
 | F.Cu, B.Cu | 0.5 oz base (0.0175), "Plating to 1OZ": 0.035 | 0.035 |
-| prepreg ×2 | 7628 RC46 %, DK 4.74: 0.1960, **0.1855 after lamination** | 0.2104, εr 4.4 |
-| In1.Cu, In2.Cu | **1 oz, 0.0350** | 0.0175 (½ oz) |
-| core | DK 4.6, **1.0300** (1.1 with its copper) | 1.065, εr 4.4 |
-| total | "after lamination 1.51mm"; "Finished PCB Thickness: 1.61mm", ±10 % | 1.591 copper + dielectric |
+| prepreg ×2 | 7628 RC46 %, DK 4.74: 0.1960, **0.1855 after lamination** | 0.1855, εr 4.74 |
+| In1.Cu, In2.Cu | **1 oz, 0.0350** | 0.035 |
+| core | DK 4.6, **1.0300** (1.1 with its copper) | 1.03, εr 4.74 (the file takes one εr: the prepreg's) |
+| total | "after lamination 1.51mm"; "Finished PCB Thickness: 1.61mm", ±10 % | 1.541 copper + dielectric |
 
 PCBWay publishes 112 four-layer builds and **none at 1.6 mm has ½ oz inner copper**, so the
 earlier "½ oz inner" was wrong. Entries 2 and 3 (50 % and 30 % inner copper) differ only in
 prepreg after lamination (0.1785, 0.1715). Entry 1 fits: In1 is a solid GND plane, and
-PCBWay's rule for the 70 % structure is "> 60 %". **The board file still has the old figures:**
-`gen_carrier_pcb.py` `STACKUP` should become `outer_cu=0.035, inner_cu=0.035,
-prepreg=0.1855, core=1.03` (`procurement-check.md` B6). Nothing here is impedance-controlled,
-so the only effect is the board's nominal thickness. Confirm the build on the quote.
+PCBWay's rule for the 70 % structure is "> 60 %". **The board file has these figures** since
+Task 13: `gen_carrier_pcb.py` `STACKUP`, held by `tests/test_stackup.py`
+(`procurement-check.md` B6). Nothing here is impedance-controlled, so the only effect is the
+board's nominal thickness. The order must say **inner copper 1 oz**; confirm the build on the
+quote.

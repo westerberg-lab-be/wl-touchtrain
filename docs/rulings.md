@@ -1,10 +1,11 @@
-# Design rulings, R1–R72
+# Design rulings, R1–R75
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
 `docs/superpowers/plans/2026-12-06-carrier-and-bridge.md`, 2026-12-06 to 2026-12-07), and were
 first written in that work's progress ledger, which is not committed. This file is their
-committed record. *(Written 2026-12-07, at counterpart note r2; R71 and R72 added the same day.)*
+committed record. *(Written 2026-12-07, at counterpart note r2; R71 to R73 added the same day, and
+R74 to R75, made while the carrier was routed, by 2026-12-12.)*
 
 Each entry gives what was decided, why, what it costs if it is wrong, and what superseded it.
 The wording follows the ledger. Where the ledger gives no reason or no cost, the entry says
@@ -20,7 +21,8 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Tasks 13–14](#tasks-1314-placement-order-bench) (R53–R61) ·
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
-[Other decisions](#other-recorded-decisions).
+[Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
+(R74–R75).
 
 ---
 

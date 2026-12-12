@@ -425,7 +425,7 @@ vf_min_v_10ma = 1.1              # Electrical Characteristics
 vr_max_v = 5.0                   # Absolute Maximum Ratings, LED reverse voltage
 ic_off_max_ua = 10.0             # IC(off) at VF = 0.7 V, VCE = 48 V
 ic_off_vf_v = 0.7
-toff_typ_us = 60.0               # RL 1.9 kOhm, VCC 5 V, IF 16 mA
+toff_typ_us = 40.0               # Rev.3.0 p.4 s10: RL 1.9 kOhm, VCC 5 V, IF 16 mA (2014 copy: 60)
 vce_sat_max_v_8ma = 0.3          # p.4, IC 2.4 mA, IF 8 mA, every rank, Ta 25 C
 pins = { ANODE = 1, CATHODE = 2, EMITTER = 3, COLLECTOR = 4 }   # p.1 Pin Configuration
 package = "SO4 (Toshiba 11-3C1): 4.55 x 2.6 mm body, 1.27 mm pitch, 7.0 mm span"   # p.1 drawing
