@@ -2,7 +2,7 @@ schema: 1
 slug: wl-touchtrain
 class: device
 lifecycle: active
-visibility: private
+visibility: public
 remote: https://github.com/westerberg-lab-be/wl-touchtrain.git
 
 summary: >-
