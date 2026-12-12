@@ -16,6 +16,15 @@ from __future__ import annotations
 
 YAGEO_RC = "RC0603FR-07{}L"     # Yageo RC0603, 1 %, 0.1 W thick film
 
+# The PGA2350 fits its 64 holes four ways round, and the other three put the board's +5V (pad
+# A3) on GP44, GP28 or GP14. Pimoroni's pinout diagram has A1 (a GND pad) in the corner with GP1
+# and GP2 beside it and GP0 just inside; wl-touchtrain.pretty's PGA2350 has its one square pad
+# and its silkscreen corner mark there. Said wherever PCBWay reads about U1: here (the BOM
+# comment), export_fab.CONSIGNED (PCBWay's own BOM) and procurement-check.md's assembly note.
+U1_ORIENTATION = (
+    "ORIENTATION: module pad A1 (the corner next to GP0/GP1/GP2) goes to U1's square pad, at the "
+    "corner mark on the silkscreen. Any other way round puts +5V on a GPIO and destroys the module")
+
 # (lib:symbol, value): (MPN, Manufacturer, BOM comment)
 PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     # -- capacitors -----------------------------------------------------------------------
@@ -68,7 +77,8 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
         "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and "
         "2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its top; "
         "its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts the "
-        "2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced"),
+        "2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced. "
+        + U1_ORIENTATION),
     ("Power_Protection:TPD2E2U06DRL", "TPD2E2U06DRLR"): ("TPD2E2U06DRLR", "Texas Instruments", ""),
     ("Regulator_Linear:AP2112K-3.3", "AP2112K-3.3TRG1"): ("AP2112K-3.3TRG1",
                                                           "Diodes Incorporated", ""),
@@ -79,8 +89,8 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("Amplifier_Operational:OPA376xxDBV", "OPA376AIDBVR"): ("OPA376AIDBVR", "Texas Instruments", ""),
     ("wl-touchtrain:TLV3201", "TLV3201AIDBVR"): ("TLV3201AIDBVR", "Texas Instruments", ""),
     ("Isolator:TLP291", "TLP291(GB-TP,SE"): ("TLP291(GB-TP,SE", "Toshiba",
-                                             "rank GB required. BLOCKED until the Sep 2026 (SE "
-                                             "datasheet's p.4 is read: procurement-check.md B1"),
+                                             "rank GB required, marked GB (Toshiba TLP291(SE "
+                                             "Rev.3.0 p.3: procurement-check.md B1)"),
     ("wl-touchtrain:ADS131M02", "ADS131M02IPWR"): ("ADS131M02IPWR", "Texas Instruments", ""),
     ("wl-touchtrain:ADS1220", "ADS1220IPWR"): ("ADS1220IPWR", "Texas Instruments", ""),
     ("wl-touchtrain:CDC6CE008192", "CDC6CE008192ADLER"): ("CDC6CE008192ADLER",
@@ -88,8 +98,8 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     # -- connectors and switches ----------------------------------------------------------
     ("Connector:Raspberry_Pi_4", "RPi5_GPIO_2x20"): (
         "ESQ-120-23-G-D", "Samtec Inc.",
-        "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the Pi's "
-        "header (HAT+ spec ch.7: 16 mm spacers). Hand-solder after reflow"),
+        "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the CM5 "
+        "IO Board's 40-pin header J8 (ruling R65; 16 mm standoffs). Hand-solder after reflow"),
     ("Connector:USB_C_Receptacle_USB2.0_16P", "USB4105-GF-A"): ("USB4105-GF-A", "GCT", ""),
     ("Connector_Generic:Conn_01x03", "SWD"): (
         "HTSW-103-07-G-S", "Samtec Inc.",

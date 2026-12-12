@@ -18,8 +18,11 @@ hardware/gen/route_carrier.py builds from the placement (`--board` names another
   placed board.
 
 `fab` needs a routed board. It runs DRC and refuses to write anything while DRC reports an
-error or an unconnected item, or while any BOM line has no MPN. `--force` overrides both, for
-a look at the outputs, never for an order. It writes into `hardware/carrier/fab/`:
+error, an unconnected item or a difference from the schematic, or while any BOM line has no
+MPN. `--force` overrides these, for a look at the outputs, never for an order. Nothing
+overrides a DRC that did not run: the last run's report is deleted first, so it cannot pass
+for this one's. tests/test_export_fab.py holds the committed files to the committed board.
+It writes into `hardware/carrier/fab/`:
 
 - Gerbers for the four copper layers, both masks, both silks, both pastes and the outline,
   with Protel extensions, and the job file;
@@ -52,6 +55,9 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from carrier_parts import U1_ORIENTATION  # noqa: E402
+
 CARRIER = HERE.parent / "carrier"
 SCH = CARRIER / "carrier.kicad_sch"
 PCB = CARRIER / "carrier.kicad_pcb"
@@ -88,7 +94,7 @@ _STAMPS = [
 ]
 CONSIGNED = {"PIM722": "SUPPLIED BY THE LAB (consigned), PRE-PINNED on 2 x HTSW-110-07-G-D + "
                        "2 x HTSW-106-07-G-D (ruling R57): insert the pinned module's 2.54 mm "
-                       "tails into U1 and solder them (THT)"}
+                       "tails into U1 and solder them (THT). " + U1_ORIENTATION}
 
 
 def run(*args: str) -> None:
@@ -169,15 +175,36 @@ def zip_gerbers(gdir: Path, dest: Path) -> None:
             z.writestr(info, (gdir / f).read_bytes())
 
 
-def fab(force: bool, pcb: Path = ROUTED_PCB) -> None:
-    PCB = pcb  # noqa: N806 (the routed board, for every export below)
-    FAB.mkdir(exist_ok=True)
-    report = FAB / "drc.json"
-    subprocess.run([KICAD_CLI, "pcb", "drc", "--format", "json", "--severity-all",
-                    "--schematic-parity", "-o", str(report), str(PCB)], capture_output=True)
+def run_drc(pcb: Path, report: Path) -> dict:
+    """DRC with schematic parity on `pcb`, into `report`; stops if it did not run."""
+    report.unlink(missing_ok=True)
+    if not pcb.with_suffix(".kicad_sch").exists():    # kicad-cli would report no difference
+        sys.exit(f"not writing fab outputs: no schematic beside {pcb} to compare it with")
+    r = subprocess.run([KICAD_CLI, "pcb", "drc", "--format", "json", "--severity-all",
+                        "--schematic-parity", "-o", str(report), str(pcb)],
+                       capture_output=True, text=True)
+    if r.returncode or not report.exists():
+        sys.exit(f"not writing fab outputs: DRC did not run (exit {r.returncode}): "
+                 f"{(r.stderr or r.stdout).strip()[-300:]}")
     drc = json.loads(report.read_text())
+    missing = {"violations", "unconnected_items", "schematic_parity"} - set(drc)
+    if missing:
+        sys.exit(f"not writing fab outputs: the DRC report has no {sorted(missing)}")
+    return drc
+
+
+def expected_files() -> list[str]:
+    """Everything `fab` writes."""
+    return sorted(GERBER_FILES + DRILL_FILES + [f"{NAME}-gerber.zip", "carrier-cpl.csv",
+                                                "carrier-bom-pcbway.csv", "drc.json"])
+
+
+def fab(force: bool, pcb: Path = ROUTED_PCB, out: Path = FAB) -> None:
+    FAB, PCB = out, pcb  # noqa: N806 (where to, and the routed board, for every export below)
+    FAB.mkdir(exist_ok=True)
+    drc = run_drc(PCB, FAB / "drc.json")
     errors = [v for v in drc["violations"] if v["severity"] == "error"]
-    unconnected = drc.get("unconnected_items", [])
+    unconnected, parity = drc["unconnected_items"], drc["schematic_parity"]
     with BOM.open(newline="") as fh:
         blank = [r["Reference"] for r in csv.DictReader(fh) if not r["MPN"].strip()]
     problems = []
@@ -185,6 +212,8 @@ def fab(force: bool, pcb: Path = ROUTED_PCB) -> None:
         problems.append(f"{len(errors)} DRC error(s)")
     if unconnected:
         problems.append(f"{len(unconnected)} unconnected item(s): the board is not routed")
+    if parity:
+        problems.append(f"{len(parity)} difference(s) from the schematic")
     if blank:
         problems.append(f"BOM line(s) with no MPN: {blank} (procurement-check.md)")
     if problems and not force:

@@ -375,7 +375,7 @@
 				(field
 					(name "Manufacturer") "Samtec Inc.")
 				(field
-					(name "BOM Comments") "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the Pi's header (HAT+ spec ch.7: 16 mm spacers). Hand-solder after reflow")
+					(name "BOM Comments") "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the CM5 IO Board's 40-pin header J8 (ruling R65; 16 mm standoffs). Hand-solder after reflow")
 				(field
 					(name "Footprint") "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical")
 				(field
@@ -400,7 +400,7 @@
 			)
 			(property
 				(name "BOM Comments")
-				(value "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the Pi's header (HAT+ spec ch.7: 16 mm spacers). Hand-solder after reflow")
+				(value "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the CM5 IO Board's 40-pin header J8 (ruling R65; 16 mm standoffs). Hand-solder after reflow")
 			)
 			(property
 				(name "Sheetname")
@@ -2476,7 +2476,7 @@
 				(field
 					(name "Manufacturer") "Pimoroni")
 				(field
-					(name "BOM Comments") "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and 2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its top; its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts the 2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced")
+					(name "BOM Comments") "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and 2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its top; its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts the 2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced. ORIENTATION: module pad A1 (the corner next to GP0/GP1/GP2) goes to U1's square pad, at the corner mark on the silkscreen. Any other way round puts +5V on a GPIO and destroys the module")
 				(field
 					(name "Footprint") "wl-touchtrain:PGA2350")
 				(field
@@ -2501,7 +2501,7 @@
 			)
 			(property
 				(name "BOM Comments")
-				(value "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and 2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its top; its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts the 2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced")
+				(value "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and 2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its top; its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts the 2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced. ORIENTATION: module pad A1 (the corner next to GP0/GP1/GP2) goes to U1's square pad, at the corner mark on the silkscreen. Any other way round puts +5V on a GPIO and destroys the module")
 			)
 			(property
 				(name "Sheetname")
@@ -7085,7 +7085,7 @@
 				(field
 					(name "Manufacturer") "Toshiba")
 				(field
-					(name "BOM Comments") "rank GB required. BLOCKED until the Sep 2026 (SE datasheet's p.4 is read: procurement-check.md B1")
+					(name "BOM Comments") "rank GB required, marked GB (Toshiba TLP291(SE Rev.3.0 p.3: procurement-check.md B1)")
 				(field
 					(name "Footprint") "Package_SO:SOIC-4_4.55x2.6mm_P1.27mm")
 				(field
@@ -7110,7 +7110,7 @@
 			)
 			(property
 				(name "BOM Comments")
-				(value "rank GB required. BLOCKED until the Sep 2026 (SE datasheet's p.4 is read: procurement-check.md B1")
+				(value "rank GB required, marked GB (Toshiba TLP291(SE Rev.3.0 p.3: procurement-check.md B1)")
 			)
 			(property
 				(name "Sheetname")

@@ -18,6 +18,9 @@ What this module adds to kicad_sch.py (vendored, not edited here):
 - ``LATE_REFS``: a part added to an early sheet after the numbering was settled takes an
   explicit reference past every sheet's numbers, and seeding ignores it, so no part on a
   later sheet renumbers (the layout, tests and documents name parts by reference).
+- ``write_sheet()``: keeps the ids of the sheet it replaces when only parts' text changed.
+  kicad_sch mints random ones on every run, and the board links each footprint to its symbol
+  by id, so a corrected buying note would otherwise rewrite every link on the board.
 - ``Sheet``: (Task 13) writes each part's MPN, Manufacturer and BOM Comments from
   carrier_parts.PARTS, and a thin wrapper that refuses to put two different labels, or a label and a
   no-connect, on one coordinate. A coincident point silently shorts two nets in this idiom,
@@ -69,6 +72,28 @@ def child_sch(name: str, seed_from: list[str]) -> Sch:
     seeds = [_seed_refs(sheet_path(s).read_text()) for s in seed_from]
     return Sch(project="carrier", instance_path_prefix=prefix,
                ref_start=merge_max_refs(*seeds) if seeds else None)
+
+
+_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+
+def keep_ids(new: str, old: str) -> str:
+    """`new` with `old`'s ids, matched by position, if the two sheets differ in nothing but ids
+    and the text of symbol properties other than Reference; otherwise `new` as it is."""
+    def skeleton(text: str) -> str:
+        text = re.sub(r'(\(property "(?!Reference")[^"]+" )"(?:[^"\\]|\\.)*"', r'\1""', text)
+        return _ID.sub("", text)
+    if skeleton(new) != skeleton(old):
+        return new
+    ours, theirs = _ID.findall(new), _ID.findall(old)
+    same = dict(zip(ours, theirs))
+    assert [same[i] for i in ours] == theirs, "an id is used differently in the two sheets"
+    return _ID.sub(lambda m: same[m.group(0)], new)
+
+
+def write_sheet(path: Path, rendered: str) -> None:
+    """Write a rendered sheet, with the ids of the one it replaces where keep_ids allows."""
+    path.write_text(keep_ids(rendered, path.read_text()) if path.exists() else rendered)
 
 
 class Sheet:

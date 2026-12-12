@@ -245,6 +245,29 @@ def test_the_pcbway_bom_marks_mount_type_and_the_consigned_module():
         assert int(r["Qty"]) == len(d.split(",")), d
 
 
+def test_u1s_orientation_is_said_wherever_pcbway_reads_about_it():
+    """The PGA2350 fits its holes four ways round and three of them put +5V on a GPIO. The
+    same words stand in the BOM comment, PCBWay's BOM, the order file and the assembly note,
+    and they are true of the footprint: A1 is its only square pad, and the silkscreen's corner
+    mark is round that corner and no other."""
+    from carrier_parts import U1_ORIENTATION
+    assert "module pad A1" in U1_ORIENTATION and "square pad" in U1_ORIENTATION
+    u1 = lambda p, k: next(r for r in _rows(p) if U1_ORIENTATION in " ".join(r.values())) [k]  # noqa: E731
+    assert u1(RAW_BOM, "Reference") == u1(ORDER_BOM, "Reference") == "U1"
+    assert u1(PCBWAY_BOM, "Designator") == "U1"
+    assert u1(REPO / "hardware" / "carrier" / "fab" / "carrier-bom-pcbway.csv", "Designator") == "U1"
+    assert U1_ORIENTATION in (REPO / "hardware" / "carrier" / "procurement-check.md").read_text()
+    fp = (REPO / "hardware" / "lib" / "wl-touchtrain.pretty" / "PGA2350.kicad_mod").read_text()
+    pads = re.findall(r'\(pad "([A-J]\d+)" thru_hole (\w+)\s+\(at (\S+) (\S+)\)', fp)
+    assert len(pads) == 64
+    assert [p[0] for p in pads if p[1] != "circle"] == ["A1"]
+    (ax, ay), = [(float(x), float(y)) for n, _, x, y in pads if n == "A1"]
+    lines = re.findall(r'\(fp_line\s+\(start (\S+) (\S+)\)\s+\(end (\S+) (\S+)\)(?:(?!fp_line).)*?'
+                       r'\(layer "F\.SilkS"\)', fp, re.S)
+    ends = [(float(x), float(y)) for a in lines for x, y in (a[:2], a[2:])]
+    assert len(lines) == 2 and all(abs(x - ax) < 2.6 and abs(y - ay) < 2.6 for x, y in ends), ends
+
+
 def test_pcbway_rows_refuse_a_line_of_mixed_mount_types():
     with pytest.raises(AssertionError):
         export_fab.pcbway_rows([{"Reference": "J1,J2", "Value": "x", "Footprint": "a:b",

@@ -212,8 +212,27 @@ def terminals(grid: Grid, piece: list, layers: tuple) -> list:
     return out
 
 
+def _seg_gap(a: dict, b: dict) -> float:
+    """The distance between two tracks' centre lines (0 where they cross)."""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    def to(p, s):
+        (x0, y0), (x1, y1) = s["a"], s["b"]
+        n = (x1 - x0) ** 2 + (y1 - y0) ** 2
+        u = 0.0 if n == 0 else max(0.0, min(1.0, ((p[0] - x0) * (x1 - x0)
+                                                  + (p[1] - y0) * (y1 - y0)) / n))
+        return math.dist(p, (x0 + u * (x1 - x0), y0 + u * (y1 - y0)))
+    if (side(a["a"], a["b"], b["a"]) * side(a["a"], a["b"], b["b"]) < 0
+            and side(b["a"], b["b"], a["a"]) * side(b["a"], b["b"], a["b"]) < 0):
+        return 0.0
+    return min(to(a["a"], b), to(a["b"], b), to(b["a"], a), to(b["b"], a))
+
+
 def in2_runs(tracks: list) -> list[float]:
-    """Each connected chain of In2 tracks, by length (mm)."""
+    """Each connected chain of In2 tracks, by length (mm). Tracks are one chain where their
+    copper touches, whether or not their ends meet; judge_carrier._in2_runs, which grades the
+    board, also counts a join through a via and the way across an overlap."""
     ts = [t for t in tracks if t["layer"] == "In2.Cu"]
     up = list(range(len(ts)))
 
@@ -225,8 +244,7 @@ def in2_runs(tracks: list) -> list[float]:
     for i, a in enumerate(ts):
         for j in range(i + 1, len(ts)):
             b = ts[j]
-            if a["net"] == b["net"] and any(math.dist(p, q) < 1e-3 for p in (a["a"], a["b"])
-                                            for q in (b["a"], b["b"])):
+            if a["net"] == b["net"] and _seg_gap(a, b) <= (a["w"] + b["w"]) / 2:
                 up[top(i)] = top(j)
     runs: dict = {}
     for k, t in enumerate(ts):

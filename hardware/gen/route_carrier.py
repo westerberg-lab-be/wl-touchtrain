@@ -21,8 +21,8 @@ footprints. Nothing in hardware/carrier/routed/ or routes/ is edited by hand. Th
    node and PD_TIA round it, ADC_MISO's U13-to-U14 leg, the USB stubs from J2 to U2, and a
    via beside every GND and +3V3 SMD pad (and +12V inside its pour). A small grid router
    (Grid, below) does the searching, with the clearances of s5 built into its obstacles. The
-   file is stamped with the sha256 of the placement (less the board's silkscreen labels:
-   without_silk_text), the rules and the searching code; a stale file is refused.
+   file is stamped with the sha256 of the placement (routing_text: less the board's
+   silkscreen labels and the BOM notes), the rules and the searching code; a stale file is refused.
 3. The rest by Freerouting (`route`), into routes/freerouting.json, stamped with the
    same placement hash, the rules and the special copper it was routed around; a stale file
    is refused.
@@ -1082,11 +1082,9 @@ def special_body(cop: Copper, removed) -> dict:
 
 
 def without_silk_text(text: str) -> str:
-    """The placement's text less the board's own silkscreen text (gen_carrier_pcb.LABELS), and
-    nothing else: the (gr_text ...) blocks at board level on F.SilkS or B.SilkS. No router
-    reads them and no copper depends on them, so a label may move without a new route. The
-    route files are stamped with the hash of this. A footprint's silk, any other layer's text
-    and every other graphic stay in."""
+    """`text` less the board's own silkscreen text (gen_carrier_pcb.LABELS): the (gr_text ...)
+    blocks at board level on F.SilkS or B.SilkS. A footprint's silk, any other layer's text and
+    every other graphic stay in."""
     out, n = [], 0
     for block in re.split(r'(?m)(?=^\t\((?! ))', text):
         if block.startswith('\t(gr_text "') and re.search(
@@ -1098,39 +1096,59 @@ def without_silk_text(text: str) -> str:
     return "".join(out)
 
 
+def routing_text(text: str) -> str:
+    """The placement's text less the two things in it that no router reads and no copper
+    depends on, and nothing else: the board's silkscreen labels (without_silk_text), and what
+    each footprint's hidden "BOM Comments" property says (a note to the assembler; the
+    property itself stays). The route files are stamped with the hash of this, so a label may
+    move or a note change without a new route."""
+    return re.sub(r'(?m)^(\t\t\(property "BOM Comments" )"(?:[^"\\\n]|\\.)*"$', r'\1""',
+                  without_silk_text(text))
+
+
 def placement_sha(text: str) -> str:
-    return sha256(without_silk_text(text))
+    return sha256(routing_text(text))
+
+
+PLACEMENT_KEY = "placement_less_labels_and_notes_sha256"
+# what the stamp hashed before, by its key in the route files: restamp reads these
+OLD_PLACEMENT_KEYS = {
+    "placement_sha256": lambda t: sha256(t),
+    "placement_less_labels_sha256": lambda t: sha256(without_silk_text(t))}
 
 
 def stamp(text: str, rules: str, body: dict) -> dict:
-    """What the general route was found for: the placement (less its labels), the rules and
-    the special copper."""
-    return {"placement_less_labels_sha256": placement_sha(text), "rules_sha256": sha256(rules),
+    """What the general route was found for: the placement (routing_text), the rules and the
+    special copper."""
+    return {PLACEMENT_KEY: placement_sha(text), "rules_sha256": sha256(rules),
             "special_sha256": sha256(json.dumps(body, sort_keys=True))}
 
 
 def restamp(was: Path) -> None:
-    """Move the three route files from the stamp on the placement's whole text to the one on
-    without_silk_text, with no new search. `was` is the placement they were made for. Refused
-    unless each file's stamp is exactly what `was`, today's rules, today's searching code and
-    the files' own copper give, and `was` and today's placement are the same text once the
-    labels are out."""
+    """Move the three route files from an older kind of placement stamp (OLD_PLACEMENT_KEYS) to
+    today's, with no new search. `was` is the placement they were made for. Refused unless each
+    file's stamp is exactly what `was`, today's rules, today's searching code and the files'
+    own copper give, and routing_text of `was` and of today's placement are the same."""
     old, (text, rules) = was.read_text(), placement()
     sp, fr, pd = (json.loads(f.read_text()) for f in (SPECIAL_FILE, ROUTE_FILE, PCBR_FILE))
     body = {k: sp[k] for k in ("tracks", "vias", "removed")}
-    base = {"placement_sha256": sha256(old), "rules_sha256": sha256(rules)}
+    keys = [k for k in OLD_PLACEMENT_KEYS if k in sp["stamp"]]
+    if len(keys) != 1:
+        raise SystemExit(f"not restamped: no older placement stamp in {sorted(sp['stamp'])}")
+    key = keys[0]
+    base = {key: OLD_PLACEMENT_KEYS[key](old), "rules_sha256": sha256(rules)}
     checks = {
         "special.json's stamp": sp["stamp"] == {**base, "code_sha256": special_code_sha()},
         "freerouting.json's stamp": fr["stamp"] == {
             **base, "special_sha256": sha256(json.dumps(body, sort_keys=True))},
         "pcbr.json's stamp": pd["stamp"]["freerouting_sha256"] == sha256(ROUTE_FILE.read_text())
         and pd["stamp"]["body_sha256"] == pcbr_body_sha(pd),
-        "the placements, labels out": without_silk_text(old) == without_silk_text(text)}
+        "the placements, as routing_text": routing_text(old) == routing_text(text)}
     if not all(checks.values()):
         raise SystemExit(f"not restamped; these differ: {[k for k, v in checks.items() if not v]}")
     for doc in (sp, fr):
-        del doc["stamp"]["placement_sha256"]
-        doc["stamp"]["placement_less_labels_sha256"] = placement_sha(text)
+        del doc["stamp"][key]
+        doc["stamp"][PLACEMENT_KEY] = placement_sha(text)
     SPECIAL_FILE.write_text(json.dumps(sp, indent=1, sort_keys=True) + "\n")
     ROUTE_FILE.write_text(json.dumps(fr, indent=1, sort_keys=True) + "\n")
     pd["stamp"]["freerouting_sha256"] = sha256(ROUTE_FILE.read_text())
@@ -1157,7 +1175,7 @@ def write_special() -> None:
     ROUTES.mkdir(parents=True, exist_ok=True)
     doc = {"what": "The carrier's special nets (floorplan.md s5), searched by route_carrier.py "
                    "special and replayed by build. Never hand-edited.",
-           "stamp": {"placement_less_labels_sha256": placement_sha(text),
+           "stamp": {PLACEMENT_KEY: placement_sha(text),
                      "rules_sha256": sha256(rules), "code_sha256": special_code_sha()},
            **special_body(cop, removed)}
     SPECIAL_FILE.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
@@ -1168,7 +1186,7 @@ def prepare():
     """The placement with the committed special copper on it, refusing a stale special file."""
     text, rules = placement()
     doc = json.loads(SPECIAL_FILE.read_text())
-    want = {"placement_less_labels_sha256": placement_sha(text), "rules_sha256": sha256(rules),
+    want = {PLACEMENT_KEY: placement_sha(text), "rules_sha256": sha256(rules),
             "code_sha256": special_code_sha()}
     if doc["stamp"] != want:
         raise SystemExit(f"{SPECIAL_FILE} is stale (stamped {doc['stamp']}, now {want}): "
@@ -1276,6 +1294,21 @@ def patch_dsn(dsn: str, removed, vkeep=()) -> str:
     pw = "    (class power " + " ".join(power) + "\n      " + re.sub(
         r"\(width \d+\)", f"(width {int(POWER_W * 1000)})", body)
     return dsn[:i] + default + "\n" + pw + dsn[j:]
+
+
+# freerouting-2.6.0.jar, as GitHub's release v2.6.0 publishes it (and as the one that routed
+# this board hashed when it was downloaded, 2026-12-07). wl.yaml pins the version and says why.
+FREEROUTING_JAR_SHA256 = "a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729"
+
+
+def check_jar(jar: Path) -> str:
+    """The jar's sha256, refused if it is not the pinned release: a file's name proves
+    nothing about what is in it."""
+    got = hashlib.sha256(jar.read_bytes()).hexdigest()
+    if got != FREEROUTING_JAR_SHA256:
+        raise SystemExit(f"{jar} is not freerouting-2.6.0.jar: sha256 {got}, pinned "
+                         f"{FREEROUTING_JAR_SHA256}")
+    return got
 
 
 def run_freerouting(dsn: Path, jar: Path, passes: int, seed: int = 0, threads: int = 13) -> Path:
@@ -1700,6 +1733,9 @@ def route(jar: Path | None, passes: int, ses: Path | None = None, seed: int = 0)
     """Freerouting on the DSN, then the route file. With `ses`, a session Freerouting already
     wrote is read instead, if it was written for exactly the DSN written now (the DSN beside it,
     carrier.dsn, must be byte-identical); `passes` and `seed` then say what it was run with."""
+    if jar is None:
+        raise SystemExit("route: name the jar (--jar), also with --ses: the one that wrote it")
+    jar_sha = check_jar(jar)
     text, rules, cop, removed, board = prepare()
     old_dsn = ses.with_suffix(".dsn").read_text() if ses else None
     if ses:
@@ -1721,7 +1757,7 @@ def route(jar: Path | None, passes: int, ses: Path | None = None, seed: int = 0)
     doc = {"what": "Freerouting's tracks and vias for the carrier, and the GND stitching placed "
                    "around them, replayed by route_carrier.py build. Never hand-edited: re-run "
                    "`route_carrier.py route`.",
-           "freerouting": "freerouting-2.6.0.jar", "max_passes": passes, "item_order_seed": seed,
+           "freerouting": {"jar": jar.name, "sha256": jar_sha}, "max_passes": passes, "item_order_seed": seed,
            "dsn_sha256": sha256(dsn.read_text()),
            "stamp": stamp(text, rules, special_body(cop, removed)), **found}
     ROUTE_FILE.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
@@ -2150,8 +2186,8 @@ def main(argv=None) -> int:
     r.add_argument("--seed", type=int, default=0, help="Freerouting's item_order_seed")
     r.add_argument("--ses", type=Path, help="read this session (routed for the same DSN, which "
                    "lies beside it as carrier.dsn) instead of running Freerouting")
-    rp = sub.add_parser("restamp", help="labels-out stamps for route files stamped on the "
-                        "whole placement text, if nothing but labels changed")
+    rp = sub.add_parser("restamp", help="today's placement stamp for route files with an "
+                        "older kind, if nothing a router reads has changed")
     rp.add_argument("--was", type=Path, required=True, help="the placement they were made for")
     lp = sub.add_parser("leftovers", help="for pcbr_finish.py: the nets still in pieces")
     lp.add_argument("--out", type=Path, default=BUILD / "pcbr")

@@ -14,7 +14,10 @@
    "net": "LC_DRDY"
   }
  ],
- "freerouting": "freerouting-2.6.0.jar",
+ "freerouting": {
+  "jar": "freerouting-2.6.0.jar",
+  "sha256": "a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729"
+ },
  "item_order_seed": 0,
  "max_passes": 40,
  "moved_vias": [
@@ -36,7 +39,7 @@
   }
  ],
  "stamp": {
-  "placement_less_labels_sha256": "dacb315cf224d371de9f06ce05c261ca0763d4eaa0e503672c00e31499c616e1",
+  "placement_less_labels_and_notes_sha256": "06406f8957dbd55b65ec6d2341f6d1f5bad3e5de2d6bfba6460e0becd0549658",
   "rules_sha256": "faaf69cb5900fabe151a6a5c9f82da08c2130189bf65213b042fb7ba0d28b527",
   "special_sha256": "a4e9ce4f78604e312d72d8c126fd6d35359e892c6f572c3ffb72d692e84a3f6c"
  },

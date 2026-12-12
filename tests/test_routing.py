@@ -73,14 +73,89 @@ def _footprints(text: str) -> dict[str, tuple[str, str]]:
 
 # --- the build ------------------------------------------------------------------------------
 
-def test_the_routed_board_is_what_the_build_writes_from_the_route_file(tmp_path):
-    """route_carrier.py build, run again from the committed sources and route file, writes
-    the committed board byte for byte (so nobody edited it, and the route file is not stale:
-    the build refuses a route file stamped for another placement, rules or special copper)."""
-    out = tmp_path / "routed"
+def _differences(built: Path, committed: Path) -> list[str]:
+    """The names that differ between two copies of the routed directory: files by content,
+    links by what they point at. The library tables hold a path relative to their own
+    directory, so that path alone is compared as if both stood in the committed place.
+    (.kicad_prl is KiCad's own window state; git ignores it.)"""
+    def read(d: Path) -> dict:
+        lib = os.path.relpath(GEN.parent / "lib", d.resolve())
+        out = {}
+        for p in sorted(d.iterdir()):
+            if p.suffix == ".kicad_prl":
+                continue
+            if p.is_symlink():
+                out[p.name] = ("link", str(p.resolve()))
+            else:
+                t = p.read_text()
+                out[p.name] = t.replace(lib, "<lib>") if p.name.endswith("lib-table") else t
+        return out
+    a, b = read(built), read(committed)
+    return sorted(n for n in a.keys() | b.keys() if a.get(n) != b.get(n))
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory) -> Path:
+    out = tmp_path_factory.mktemp("build") / "routed"
     subprocess.run([KICAD_PY, str(GEN / "route_carrier.py"), "build", "--out", str(out)],
                    check=True, capture_output=True, cwd=REPO)
-    assert (out / "carrier.kicad_pcb").read_text() == PCB.read_text()
+    return out
+
+
+def test_the_routed_board_is_what_the_build_writes_from_the_route_file(built):
+    """route_carrier.py build, run again from the committed sources and route file, writes
+    the committed board byte for byte (so nobody edited it, and the route file is not stale:
+    the build refuses a route file stamped for another placement, rules or special copper),
+    and every other file in routed/ too: the rules and the project decide what DRC reports."""
+    assert (built / "carrier.kicad_pcb").read_text() == PCB.read_text()
+    assert {"carrier.kicad_dru", "carrier.kicad_pro", "carrier.kicad_sch", "sheets",
+            "fp-lib-table", "sym-lib-table"} <= {p.name for p in ROUTED.iterdir()}
+    assert _differences(built, ROUTED) == []
+
+
+def _project_stub(tmp_path: Path) -> str:
+    from kicad_sch import write_project_stub
+    write_project_stub(tmp_path / "stub.kicad_pro")
+    return (tmp_path / "stub.kicad_pro").read_text()
+
+
+def test_the_project_files_are_the_generators_stub(tmp_path):
+    """A .kicad_pro can set any DRC check to "ignore", and then the gate below passes on a
+    board that fails it. Both project files say nothing at all, so DRC runs on KiCad's
+    defaults plus carrier.kicad_dru."""
+    stub = _project_stub(tmp_path)
+    assert json.loads(stub) == {"board": {}, "schematic": {}}
+    for d in (CARRIER, ROUTED):
+        assert (d / "carrier.kicad_pro").read_text() == stub, d
+
+
+def test_a_changed_project_or_rules_file_is_caught(built, tmp_path):
+    """The negative check: a project that ignores clearance, and a rules file with one rule
+    gone, each show up in the comparison above; and DRC's own report would name the check."""
+    bad = built.parent / "tampered"        # beside the build, so its relative paths hold
+    shutil.copytree(built, bad, symlinks=True)
+    assert _differences(bad, ROUTED) == []
+    (bad / "carrier.kicad_pro").write_text(json.dumps(
+        {"board": {"design_settings": {"rule_severities": {"clearance": "ignore"}}},
+         "schematic": {}}))
+    assert _differences(bad, ROUTED) == ["carrier.kicad_pro"]
+    assert (bad / "carrier.kicad_pro").read_text() != _project_stub(tmp_path)
+    ignored = {c["key"] for c in _drc(bad / "carrier.kicad_pcb",
+                                      tmp_path / "drc.json")["ignored_checks"]}
+    assert ignored == IGNORED_BY_KICAD | {"clearance"}
+    rules = (bad / "carrier.kicad_dru").read_text()
+    (bad / "carrier.kicad_dru").write_text(rules[:rules.rindex("(rule ")])
+    assert _differences(bad, ROUTED) == ["carrier.kicad_dru", "carrier.kicad_pro"]
+
+
+# What KiCad 10 leaves out of DRC when the project says nothing.
+IGNORED_BY_KICAD = {"missing_courtyard", "track_not_centered_on_via",
+                    "tuning_profile_track_geometries", "footprint_filters_mismatch",
+                    "footprint_type_mismatch"}
+
+
+def test_drc_ran_every_check_kicad_runs_by_default(drc):
+    assert {c["key"] for c in drc["ignored_checks"]} == IGNORED_BY_KICAD
 
 
 def test_the_routed_board_has_the_placements_footprints_where_the_placement_put_them():
@@ -105,18 +180,61 @@ def _without_labels(text: str) -> str:
                   r'\t\t\(layer "[FB]\.SilkS"\)\n(?:\t\t[^\n]*\n)*\t\)\n', "", text)
 
 
+# The notes to the assembler that were corrected on 2026-12-13, as they were.
+OLD_NOTES = {
+    "J1": "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the Pi's "
+          "header (HAT+ spec ch.7: 16 mm spacers). Hand-solder after reflow",
+    "U1": "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and "
+          "2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its "
+          "top; its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts "
+          "the 2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced",
+    "U11": "rank GB required. BLOCKED until the Sep 2026 (SE datasheet's p.4 is read: "
+           "procurement-check.md B1"}
+
+
+def _without_notes(text: str) -> str:
+    """The other half of route_carrier.routing_text: what each BOM note says, not that it is
+    there."""
+    return re.sub(r'(?m)^(\t\t\(property "BOM Comments" )"(?:[^"\\\n]|\\.)*"$', r'\1""', text)
+
+
 def test_the_placement_the_route_files_were_made_for_differs_only_in_its_labels():
     """Why the route files could be stamped again with no new search: put the twelve labels
-    back where they were and today's placement is, to the byte, the one whose whole-text hash
-    the route files carried. So nothing but those labels has changed since the search."""
+    back where they were, and the three BOM notes back to what they said, and today's
+    placement is, to the byte, the one whose whole-text hash the route files carried. So
+    nothing but those labels and notes has changed since the search."""
     text = PLACED.read_text()
+    for ref, note in OLD_NOTES.items():
+        i = text.index(f'(property "Reference" "{ref}"')
+        j = text.index('(property "BOM Comments" "', i)
+        assert text.find('(property "Reference" "', i + 1) > j, ref
+        end = text.index("\n", j)
+        assert text[j:end] != f'(property "BOM Comments" "{note}"', ref
+        text = text[:j] + f'(property "BOM Comments" "{note}"' + text[end:]
     for t, (x, y, turn, size) in OLD_LABELS.items():
         text, n = re.subn(rf'(\t\(gr_text "{t}"\n\t\t)\(at [^)]*\)(\n\t\t\(layer "F\.SilkS"\)\n'
                           r'\t\t\(uuid [^\n]*\n\t\t\(effects \(font )\(size [^)]*\)',
                           rf'\g<1>(at {x} {y} {turn})\g<2>(size {size} {size})', text)
         assert n == 1, t
     assert hashlib.sha256(text.encode()).hexdigest() == OLD_PLACEMENT_SHA256
-    assert text != PLACED.read_text() and _without_labels(text) == _without_labels(PLACED.read_text())
+    assert text != PLACED.read_text() and (
+        _without_notes(_without_labels(text)) == _without_notes(_without_labels(PLACED.read_text())))
+
+
+def test_the_stamp_leaves_out_what_the_bom_notes_say_and_nothing_else():
+    """Rewording a note keeps the stamp. Losing the property, renaming it, or changing any
+    other property (an MPN, a value) does not. Every part has a note, and all are found; the
+    nine footprints with none (seven mounting holes, two spark gaps) are on no BOM."""
+    text = PLACED.read_text()
+    bare = _without_notes(text)
+    assert bare.count('(property "BOM Comments" ""\n') == text.count('(property "BOM Comments"')
+    assert len(re.findall(r'\n\t\(footprint "', text)) - text.count('(property "BOM Comments"') == 9
+    for old, new, same in (("ORIENTATION: module pad A1", "ORIENTATION: pad A1", True),
+                           ('(property "BOM Comments" "0603', '(property "Comments" "0603', False),
+                           ('(property "MPN" "ESQ-120-23-G-D"', '(property "MPN" "X"', False),
+                           ('(property "Value" "1k"', '(property "Value" "2k2"', False)):
+        assert old in text, old
+        assert (_without_notes(text.replace(old, new, 1)) == bare) is same, old
 
 
 def test_the_stamp_leaves_out_the_boards_labels_and_nothing_else():
@@ -137,7 +255,7 @@ def test_the_stamp_leaves_out_the_boards_labels_and_nothing_else():
 
 def test_the_route_files_are_stamped_for_the_committed_placement_rules_and_code():
     """special.json was searched by today's route_carrier.py for today's placement (less its
-    labels, which no router reads) and rules; freerouting.json was routed on top of exactly
+    labels and BOM notes, which no router reads) and rules; freerouting.json was routed on top of exactly
     that special copper."""
     import hashlib
 
@@ -148,7 +266,8 @@ def test_the_route_files_are_stamped_for_the_committed_placement_rules_and_code(
     special = json.loads((CARRIER / "routes" / "special.json").read_text())
     routed = json.loads((CARRIER / "routes" / "freerouting.json").read_text())
     for doc in (special, routed):
-        assert doc["stamp"]["placement_less_labels_sha256"] == sha(_without_labels(board.render()))
+        assert doc["stamp"]["placement_less_labels_and_notes_sha256"] == sha(
+            _without_notes(_without_labels(board.render())))
         assert doc["stamp"]["rules_sha256"] == sha(gen.rules_text())
     src = (GEN / "route_carrier.py").read_text()
     code = src[src.index("NM = 1_000_000"):src.index("# Polygons: keepouts, rule areas and pours")]
@@ -176,6 +295,29 @@ def test_the_route_files_leave_no_join_open_and_no_via_against_a_pad():
         assert pd["stages"][-1]["stop"] == "converged" and pd["stages"][-1]["hard_blocked"] == []
         assert set(left_open) <= {c["net"] for c in pd["connections"]}
     assert routed["unmoved_vias"] == []
+
+
+def test_the_route_files_name_the_pinned_wl_pcbr_and_freerouting():
+    """pcbr.json was searched by the wl-pcbr commit that wl.yaml pins; and route_carrier takes
+    no Freerouting jar but the pinned release's, by its sha256 and not by its name."""
+    manifest = (REPO / "wl.yaml").read_text()
+    pin = re.search(r"- name: wl-pcbr\n(?:    .*\n)*?    pinned_at: ([0-9a-f]{40})\n", manifest).group(1)
+    pd = json.loads((CARRIER / "routes" / "pcbr.json").read_text())
+    assert pd["stamp"]["wl_pcbr"] == pin
+    src = (GEN / "route_carrier.py").read_text()
+    jar = re.search(r'^FREEROUTING_JAR_SHA256 = "([0-9a-f]{64})"$', src, re.M).group(1)
+    fr = json.loads((CARRIER / "routes" / "freerouting.json").read_text())["freerouting"]
+    assert fr == {"jar": "freerouting-2.6.0.jar", "sha256": jar}
+    assert re.search(r'- name: freerouting\n    constraint: "==2\.6\.0"', manifest)
+
+
+def test_route_refuses_a_jar_that_only_has_the_right_name(tmp_path):
+    (tmp_path / "freerouting-2.6.0.jar").write_bytes(b"not the jar")
+    before = (CARRIER / "routes" / "freerouting.json").read_bytes()
+    r = subprocess.run([KICAD_PY, str(GEN / "route_carrier.py"), "route", "--jar",
+                        str(tmp_path / "freerouting-2.6.0.jar")], capture_output=True, text=True)
+    assert r.returncode and "is not freerouting-2.6.0.jar" in r.stderr
+    assert (CARRIER / "routes" / "freerouting.json").read_bytes() == before
 
 
 # --- DRC: the gate --------------------------------------------------------------------------
@@ -379,6 +521,63 @@ def test_in2_runs_are_short_and_adc_miso_uses_in2_only_on_its_i10_leg(facts):
         for r in runs:
             assert r["length"] <= IN2_RUN_CAP, (net, r)
     assert "U13.15" in facts["adc_miso_u14_leg_without_in2"], facts
+
+
+def _runs_with(net: str, *lines) -> list[dict]:
+    """The judge's runs of `net` on the committed board with more In2 tracks of it laid in, in
+    board with no hole or In2 track near (KiCad gives a track that meets another net that net)."""
+    pts = [f"{x},{y}" for line in lines for x, y in line]
+    r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(PCB), "--in2-runs", net, *pts],
+                       check=True, capture_output=True, text=True)
+    return json.loads(r.stdout[r.stdout.index("{"):])[net]
+
+
+@pytest.mark.parametrize("second, whole", [
+    (((143.05, 106.05), (143.05, 122.0)), True),    # ends 0.07 mm apart, copper overlapping
+    (((135.0, 106.1), (135.0, 122.0)), True),       # a tee on the middle of the first
+    (((143.4, 106.0), (143.4, 122.0)), False),      # a real gap: two runs
+])
+def test_pieces_whose_copper_overlaps_are_one_in2_run(second, whole):
+    """The negative check: two ADC_MISO pieces that touch without sharing an end, 16 mm each,
+    are one run over the 30 mm cap. Joined by their ends only, as the judge once did, they were
+    two runs under it (and LC_DRDY's one 26.3 mm run was reported as 2.657 and 23.565)."""
+    runs = _runs_with("ADC_MISO", ((127.0, 106.0), (143.0, 106.0)), second)
+    if whole:
+        (r,) = runs
+        assert r["pieces"] == 2 and r["length"] > IN2_RUN_CAP, r
+    else:
+        assert len(runs) == 2 and all(r["length"] < IN2_RUN_CAP for r in runs), runs
+
+
+IN2_WINDOW = (95.0, 88.0, 122.0, 112.0)     # floorplan s5: In2 signal copper only inside it
+
+
+def _outside(runs: list[dict]) -> list[dict]:
+    x0, y0, x1, y1 = IN2_WINDOW
+    return [r for r in runs if r["extent"][0] < x0 or r["extent"][1] < y0
+            or r["extent"][2] > x1 or r["extent"][3] > y1]
+
+
+def test_every_in2_run_lies_in_floorplans_window(facts):
+    """floorplan s5: In2 carries signals only at x 95-122, y 88-112. Every run's copper, at
+    its full width, lies inside, and the routers are held to the same window."""
+    import ast
+    assert facts["in2_runs"], "no In2 run measured"
+    for net, runs in facts["in2_runs"].items():
+        assert _outside(runs) == [], (net, runs)
+    src = (GEN / "route_carrier.py").read_text()
+    (node,) = [n for n in ast.parse(src).body if isinstance(n, ast.Assign)
+               and any(getattr(t, "id", "") == "IN2_AREA" for t in n.targets)]
+    assert ast.literal_eval(node.value) == IN2_WINDOW
+
+
+def test_the_window_check_catches_a_run_whose_edge_leaves_it():
+    """The negative check: a track with its centre line inside the window and 0.05 mm of its
+    copper outside is caught; one that stops on the line is not."""
+    (r,) = _runs_with("ADC_MISO", ((118.0, 100.0), (121.95, 100.0)))
+    assert _outside([r]) == [r], r
+    (r,) = _runs_with("ADC_MISO", ((118.0, 100.0), (121.9, 100.0)))
+    assert _outside([r]) == [], r
 
 
 def test_the_in2_planes_have_no_island_and_reach_what_they_reached_without_the_runs(facts):

@@ -373,29 +373,7 @@ def judge(path: Path) -> dict:
     #     nets, and the In2 planes' regions reach the same vias and pins as without them --------
     facts["in1_tracks"] = sorted({t.GetNetname() for t in tracks if t.GetLayer() == pcbnew.In1_Cu})
     in2 = [t for t in tracks if t.GetLayer() == pcbnew.In2_Cu]
-    runs = defaultdict(list)
-    for net in sorted({t.GetNetname() for t in in2}):
-        ts = [t for t in in2 if t.GetNetname() == net]
-        up = list(range(len(ts)))
-
-        def top(k):
-            while up[k] != k:
-                up[k] = up[up[k]]
-                k = up[k]
-            return k
-        for i, a in enumerate(ts):
-            for j in range(i + 1, len(ts)):
-                c = ts[j]
-                if any((p - q).EuclideanNorm() < 1000 for p in (a.GetStart(), a.GetEnd())
-                       for q in (c.GetStart(), c.GetEnd())):
-                    up[top(i)] = top(j)
-        groups = defaultdict(list)
-        for k, t in enumerate(ts):
-            groups[top(k)].append(t)
-        for g in groups.values():
-            runs[net].append({"length": round(sum(mm(t.GetLength()) for t in g), 3),
-                              "from": pt(g[0].GetStart())})
-    facts["in2_runs"] = dict(runs)
+    facts["in2_runs"] = _in2_runs(b)
     # ADC_MISO's U13-to-U14 leg needs no In2: U14.15 still reaches U13.15 with In2 left out
     met, _ = Net(b, "ADC_MISO", skip_layers=(pcbnew.In2_Cu,)).first_pads_from("U14.15")
     facts["adc_miso_u14_leg_without_in2"] = met
@@ -415,6 +393,60 @@ def judge(path: Path) -> dict:
         edge_gap[name] = round(max(b2 - a2 for a2, b2 in zip(marks, marks[1:])), 2)
     facts["edge_stitch_max_gap_mm"] = edge_gap
     return facts
+
+
+def _in2_runs(b) -> dict:
+    """Each In2 run, by net: the tracks whose copper is one piece on In2. Two tracks are joined
+    where their copper overlaps or touches, whether or not their ends meet, and where both reach
+    one via of the net (its pad is copper on In2 too). `length` is the tracks' length plus what
+    the current crosses in the overlaps between centre lines that do not meet; `extent` is the
+    box round the tracks' copper, x0, y0, x1, y1 (mm)."""
+    out: dict = {}
+    vias = [v for v in b.GetTracks() if v.Type() == pcbnew.PCB_VIA_T]
+    in2 = [t for t in b.GetTracks()
+           if t.Type() != pcbnew.PCB_VIA_T and t.GetLayer() == pcbnew.In2_Cu]
+    for net in sorted({t.GetNetname() for t in in2}):
+        ts = [t for t in in2 if t.GetNetname() == net]
+        # (centre line, half width): a via's is the point at its centre
+        nodes = [(pcbnew.SEG(t.GetStart(), t.GetEnd()), t.GetWidth() / 2) for t in ts]
+        nodes += [(pcbnew.SEG(v.GetPosition(), v.GetPosition()), v.GetWidth(pcbnew.In2_Cu) / 2)
+                  for v in vias if v.GetNetname() == net]
+        up = list(range(len(nodes)))
+
+        def top(k):
+            while up[k] != k:
+                up[k] = up[up[k]]
+                k = up[k]
+            return k
+        links = sorted((nodes[i][0].Distance(nodes[j][0]), i, j)
+                       for i in range(len(nodes)) for j in range(i + 1, len(nodes))
+                       if nodes[i][0].Distance(nodes[j][0]) <= nodes[i][1] + nodes[j][1])
+        crossed = [0.0] * len(nodes)
+        for d, i, j in links:            # nearest first: each join counts once, the short way
+            a, c = top(i), top(j)
+            if a != c:
+                up[a] = c
+                crossed[c] += crossed[a] + d
+        runs = []
+        for r in sorted({top(k) for k in range(len(ts))}):
+            g = [t for k, t in enumerate(ts) if top(k) == r]
+            h = [t.GetWidth() / 2 for t in g]
+            xs = [(p.x - w, p.x + w) for t, w in zip(g, h) for p in (t.GetStart(), t.GetEnd())]
+            ys = [(p.y - w, p.y + w) for t, w in zip(g, h) for p in (t.GetStart(), t.GetEnd())]
+            runs.append({"length": round(sum(mm(t.GetLength()) for t in g) + mm(crossed[r]), 3),
+                         "pieces": len(g),
+                         "extent": [round(mm(v), 3) for v in (
+                             min(x for x, _ in xs), min(y for y, _ in ys),
+                             max(x for _, x in xs), max(y for _, y in ys))]})
+        out[net] = sorted(runs, key=lambda r: -r["length"])
+    return out
+
+
+def in2_runs_with(path: Path, net: str, *lines) -> dict:
+    """For the tests' negative checks: _in2_runs on the board with more In2 tracks of `net`,
+    one per (a, c) in `lines`."""
+    add = "".join(_in2_track(net, a, c, k) for k, (a, c) in enumerate(lines, 1))
+    return _in2_runs(_edited(path, add=add, fill=False))
 
 
 def _plane_regions(b, net) -> list[list[str]]:
@@ -618,9 +650,10 @@ def _feed_wide(b, net: str) -> dict:
             "pieces": len(parts), "not_reached": sorted(missed)}
 
 
-def _edited(path: Path, strip_in2: bool = False, add: str = ""):
+def _edited(path: Path, strip_in2: bool = False, add: str = "", fill: bool = True):
     """The board at `path` from its text, without its In2 tracks and with `add` before its
-    end, its zones filled again under the same project and rules. (Taking tracks off a loaded
+    end, its zones filled again under the same project and rules (unless `fill` is off: the
+    filler also gives a track that meets another net's copper that net). (Taking tracks off a loaded
     board leaves KiCad 10's Python wrapper unusable.)"""
     text = path.read_text()
     if strip_in2:
@@ -638,14 +671,15 @@ def _edited(path: Path, strip_in2: bool = False, add: str = ""):
             if path.with_suffix(ext).exists():
                 shutil.copyfile(path.with_suffix(ext), p.with_suffix(ext))
         b = pcbnew.LoadBoard(str(p))
-        pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+        if fill:
+            pcbnew.ZONE_FILLER(b).Fill(b.Zones())
     return b
 
 
-def _in2_track(net: str, a, c) -> str:
+def _in2_track(net: str, a, c, k: int = 1) -> str:
     return (f'\t(segment\n\t\t(start {a[0]} {a[1]})\n\t\t(end {c[0]} {c[1]})\n'
             f'\t\t(width 0.2)\n\t\t(layer "In2.Cu")\n\t\t(net "{net}")\n'
-            f'\t\t(uuid "00000000-0000-4000-8000-000000000001")\n\t)\n')
+            f'\t\t(uuid "00000000-0000-4000-8000-{k:012d}")\n\t)\n')
 
 
 def feed_with_cut(path: Path, a, c) -> dict:
@@ -855,6 +889,10 @@ if __name__ == "__main__":
     if len(sys.argv) > 3 and sys.argv[2] == "--cut":       # --cut x1,y1 x2,y2
         a, c = ([float(v) for v in q.split(",")] for q in sys.argv[3:5])
         print(json.dumps(feed_with_cut(path, a, c)))
+        raise SystemExit(0)
+    if len(sys.argv) > 4 and sys.argv[2] == "--in2-runs":  # --in2-runs NET x1,y1 x2,y2 [...]
+        q = [[float(v) for v in p.split(",")] for p in sys.argv[4:]]
+        print(json.dumps(in2_runs_with(path, sys.argv[3], *zip(q[::2], q[1::2]))))
         raise SystemExit(0)
     if len(sys.argv) > 2 and sys.argv[2] == "--labels":   # --labels [JSON, _labels' `at`]
         print(json.dumps(_labels(pcbnew.LoadBoard(str(path)),

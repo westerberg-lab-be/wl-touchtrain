@@ -108,7 +108,7 @@
  ],
  "stamp": {
   "code_sha256": "bd97ee189eb9be0ba68025cb6edff119be2009d759bc88d673c1d2bf4e8bd9e1",
-  "placement_less_labels_sha256": "dacb315cf224d371de9f06ce05c261ca0763d4eaa0e503672c00e31499c616e1",
+  "placement_less_labels_and_notes_sha256": "06406f8957dbd55b65ec6d2341f6d1f5bad3e5de2d6bfba6460e0becd0549658",
   "rules_sha256": "faaf69cb5900fabe151a6a5c9f82da08c2130189bf65213b042fb7ba0d28b527"
  },
  "tracks": [

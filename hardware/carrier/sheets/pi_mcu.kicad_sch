@@ -3394,7 +3394,7 @@
 			(at 60.96 101.6 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "BOM Comments" "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and 2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its top; its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts the 2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced"
+		(property "BOM Comments" "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and 2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its top; its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts the 2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced. ORIENTATION: module pad A1 (the corner next to GP0/GP1/GP2) goes to U1's square pad, at the corner mark on the silkscreen. Any other way round puts +5V on a GPIO and destroys the module"
 			(at 60.96 101.6 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -4035,7 +4035,7 @@
 			(at 254.0 101.6 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "BOM Comments" "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the Pi's header (HAT+ spec ch.7: 16 mm spacers). Hand-solder after reflow"
+		(property "BOM Comments" "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the CM5 IO Board's 40-pin header J8 (ruling R65; 16 mm standoffs). Hand-solder after reflow"
 			(at 254.0 101.6 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
