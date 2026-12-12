@@ -759,7 +759,9 @@ are from Diodes DS11005 Rev. 35-2. VF is 1.1 min, 1.25 typ and 1.4 max at 10 mA.
   **UNVERIFIED**.
 
 **TLP291 (GB):** LCSC **C55144**, TLP291(GB-TP,SE, extended; DigiKey TLP291(GB,SE Active. CTR at
-IF 5 mA, VCE 5 V: Y 50–150 %, GR 100–300 %, GB 100–400 %. Isolation 3750 Vrms. The PCB keeps
+IF 5 mA, VCE 5 V: Y 50–150 %, GR 100–300 %, GB 100–600 % (Toshiba TLP291(SE Rev.3.0,
+2026-09-30, p.3 Table 8.1; the 2014 copy gave GB 100–400 %, and no check uses the ceiling).
+Isolation 3750 Vrms. The PCB keeps
 the LED side's copper apart from DGND; the clearance is Task 13's.
 
 ---
@@ -817,7 +819,7 @@ Task 9), so the light is dark through boot.
 | Camera exposure in | 2-pos terminal carrying only the opto LED's anode and cathode (§9.2, R26), wired from the camera's own I/O cable (a Basler M8 6-pin, for example) | Basler: camera side M8 6-pin male, A-coded (IEC 61076-2-104); ≥ 0.14 mm², shielded twisted pair; ≤ 10 m | Basler page (§9.2) | not checked |
 | 12 V in | 2-pos pluggable terminal block, Phoenix MC 1,5/2-G-3,81 (**1803277**) [call] | DigiKey Active | Phoenix's PDF **did not download**: ratings **UNVERIFIED** | not checked |
 | Host USB | GCT **USB4105-GF-A**, USB 2.0 Type-C receptacle | 5 A on VBUS pins collectively; 48 V DC rating | GCT drawing Rev A3, 27/02/23 | C3020560, extended |
-| Pi | 2×20, 2.54 mm socket mating the Pi 5's header, e.g. Samtec ESQ-120-xx-G-D (elevated) [call] | 5.7 A per pin (2 pins powered); stack height set by the enclosure | Samtec ESW/ESQ catalog page | not checked |
+| Pi | 2×20, 2.54 mm socket mating the Pi 5's header, e.g. Samtec ESQ-120-xx-G-D (elevated) [call] | 5.7 A per pin (2 pins powered); stack height set by the enclosure. Fitted: ESQ-120-23-G-D, 13.59 mm body on the CM5 IO Board's THD-20-R (2.50 mm insulator): 16.09 mm (procurement-check B4) | Samtec ESW/ESQ catalog page; ESQ print Table 1; Toby/Valcon THD-xx-R | not checked |
 | Load cell | 4-pin header or terminal block | — | not chosen: **UNVERIFIED** | — |
 
 **The front-module connector:**

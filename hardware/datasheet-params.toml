@@ -76,6 +76,13 @@ module_usb_series_ohm = 27.4     # schematic sheet 1: R1, R2 on USB_DP/USB_DM, o
 module_3v3_en_pullup_kohm = 100.0  # schematic sheet 2: R4 from VBUS to 3V3_EN (CTRL of U1 AP7366)
 module_vbus_cap_uf = 2.2         # schematic sheet 2: C3 on VBUS
 module_ldo = "AP7366EA-33SN-7"   # schematic sheet 2: U1, VIN = VBUS, VOUT = 3V3
+# Underside heights (procurement-check B5). No published Pimoroni source gives a part height;
+# there is no STEP or KiCad model (product page, github.com/pimoroni/pga). What is published:
+overall_height_mm_approx = 3.6   # product page: "approx 25.4mm x 25.4mm x 3.6mm (L x W x H)", read 2026-12-07
+rp2350b_height_max_mm = 0.90     # rp2350 datasheet s14.2 Figure 149, QFN-80 "A" max 0.900; on top (pinout diagram)
+psram_height_max_mm = 0.50       # APS6404L-3SQR-ZR: AP Memory datasheet Rev 2.3 s4.2 USON-8L 3x2 mm "A" max 0.50 (sha256 3ab26229..df45, aps6404l-3sqr.pdf)
+ldo_height_max_mm = 0.63         # AP7366EA-33SN-7: U-DFN2020-6, Diodes DS43719 Rev.1-2 p.14 "A" max 0.63
+# The flash ("16MB"), crystal X1 and the passives carry no part number in the schematic.
 feeds = ["Task 8 PGA2350 symbol and footprint", "Task 9 pi_mcu"]
 note = "GND pads read from Pimoroni's pinout diagram (see gnd_pads). GPIO47 is PSRAM CS by a cuttable trace. The module carries its own 27.4 Ohm USB series resistors, VBUS and 3V3 capacitors and 3V3_EN pull-up."
 
@@ -92,6 +99,38 @@ tail_mm = 2.54                     # lead style -07, B; DigiKey "Contact Length 
 hole_mm = 1.02                     # "Recommended hole size (1.02 mm +- 0.03 mm)"
 hole_tol_mm = 0.03
 lead_free_solderable = "HTSW: Yes; TSW: No, Lead Wave Only"   # specifications block; why HTSW (LCP), not TSW (PBT)
+
+[samtec_esq]
+part = "Samtec ESQ-120-23-G-D, J1: the elevated 2x20 socket on the carrier's underside (procurement-check B4)"
+document = "Samtec catalog page F-226 ESW/ESQ (Rev 16JUN26), and print ESQ-1XX-XX-X-X-XXX-XX-X-XX, revision CN, sheet 2 Table 1"
+retrieved = "catalog 2026-12-06; print 2026-12-07"
+url = "https://suddendocs.samtec.com/catalog_english/esq_th.pdf ; https://suddendocs.samtec.com/prints/esq-1xx-xx-x-x-xxx-xx-x-xx-mkt.pdf (both linked from samtec.com/products/esq)"
+sha256 = "a2145f4fcc571903cbcda85e4009a787f5a04f0f141c1e158b55e96267ad55b8"          # samtec-esq.pdf (catalog)
+sha256_print = "6e6d233dc09f1be08f93b03d72b480006974aa6800332dfabc74a74516f5e475"    # samtec-esq-print.pdf
+body_mm_lead_23 = 13.59          # Table 1 "C" .535 [13.59] for -23 (and -24); Fig 1: "C" +-.010 [0.25], insulator height
+body_tol_mm = 0.25
+tail_mm_lead_23 = 4.83           # Table 1 "B" .19 [4.83]; catalog "A" (4.83) .190
+insertion_depth_min_mm = 3.68    # catalog: "Insertion Depth: (3.68 mm) .145" to (6.35 mm) .250""
+insertion_depth_max_mm = 6.35
+bodies_mm = [11.05, 13.59, 16.13, 18.67]   # every "C" in Table 1: the only stack steps the series offers
+note = "Mated stack = the header's insulator + C, when the header's post is within the insertion depth so the socket face seats on the insulator. Samtec states no mated-height figure on either document; this sum is read from Fig 1's geometry."
+
+[cm5io_j8]
+part = "CM5 IO Board J8, the 40-pin HAT header J1 mates: Toby THD-20-R (Valcon THD-xx-R series)"
+document = "Toby Electronics / Valcon data sheet THD-xx-R Series (Toby document 1673.pdf, PDF created 2017-11-08)"
+retrieved = "2026-12-07"
+url = "https://www.toby.co.uk/board-to-board-pcb-connectors/254mm-headers/thd-valcon-2.54mm-pitch-dual-row-pin-header/THD-20-R (Product Data Sheet button; downloads 1673.pdf, the file RP-008099-DD-1's J8 Datasheet field names)"
+sha256 = "2ffcec53adbda15930b3aa25096d2a1139593ee839e71223098653f089a6cdf2"          # toby-thd-xx-r.pdf
+identity = "RP-008099-DD-1, CM5IO.kicad_pcb footprint J8: Value THD-20-R, fields 'Toby' and 'THD-20-R', Datasheet toby.co.uk/uploads/publications/1673.pdf; CM5IOBOM.txt line 9"
+insulator_mm = 2.50              # side view, "2.50"
+insulator_tol_mm = 0.20          # title block: .XX +- 0.20
+post_mm = 6.1                    # above the insulator, "6.1"; .X +- 0.30
+tail_mm = 3.0
+overall_mm = 11.6
+stack_mm = 16.09                 # insulator_mm + samtec_esq.body_mm_lead_23
+stack_min_mm = 15.64             # both tolerances at their low end
+stack_max_mm = 16.54
+note = "The KiCad file names the part; a production IO Board could carry another maker's 2.54 mm header. Bring-up step 2 still measures J8 before the carrier goes on."
 
 # ---------------------------------------------------------------------------
 # Scale ADCs
@@ -362,11 +401,23 @@ retrieved = "2026-12-06"
 url = "Toshiba document, fetched through DigiKey's datasheet link for TLP291(GB,SE; exact URL not recorded"
 sha256 = "8ae81223c7ef2759e3318445e6196435a8875c6171eb7149df506dabad686432"
 lcsc = "C55144 TLP291(GB-TP,SE (extended)"
+# The fitted part's current datasheet (procurement-check B1, closed 2026-12-07). Every
+# guaranteed row this file's TLP291 values feed into is unchanged in it: IF 50 mA, VF
+# 1.1/1.4 V, CTR(GB) >= 100 % at IF 5 mA, IC/IF(sat) >= 30 % and VCE(sat) <= 0.3 V at
+# IF 1 mA for (GR, GB, BL, GRL, GRH, BLL), IC(off) <= 10 uA, IDARK <= 50 uA at 85 C.
+# What changed: GB's CTR ceiling is 600 % (was 400 %), and the typical switching
+# times at RL 1.9 kOhm are ton 0.5, ts 25, toff 40 us (were 2, 30, 60; typical, unused
+# by any check).
+document_current = "Toshiba TLP291(SE datasheet, Rev.3.0 (PDF title TLP291(SE_E_20260929)"
+revised_current = "2026-09-30"
+retrieved_current = "2026-12-07"
+url_current = "https://toshiba.semicon-storage.com/info/docget.jsp?did=14152&prodName=TLP291(SE (DigiKey's datasheet link for TLP291(GB-TP,SE)"
+sha256_current = "f83be3f022db7a1226a1a964cf78aa92af18ae249e0f3ab88d3773e42f7d00a8"
 if_max_ma = 50.0
 vf_typ_v_10ma = 1.25
 vf_max_v_10ma = 1.4
 ctr_min_pct_gb_5ma = 100.0       # IF 5 mA, VCE 5 V
-ctr_max_pct_gb_5ma = 400.0
+ctr_max_pct_gb_5ma = 600.0       # Rev.3.0 2026-09-30, p.3 s8 and Table 8.1 (the 2014 copy said 400)
 ctr_min_pct_y_5ma = 50.0         # rank Y (wl-juicer's)
 ctr_sat_min_pct_gb_1ma = 30.0    # IF 1 mA, VCE 0.4 V
 vce_sat_max_v_gb = 0.3           # IC 0.2 mA, IF 1 mA
@@ -388,7 +439,7 @@ iceo_dec_per_c = 0.0435          # p.6 ICEO-Ta reference curve slope (VCE 48 V l
 bvs_min_vrms_1min = 3750.0       # p.3 Absolute Maximum Ratings, BVS, Note 3: AC, 1 minute, LED pins and detector pins each shorted (p.1: "3750 Vrms (min)"); 5.3 kV peak
 bvs_typ_v_1s_oil = 10000.0       # Isolation Characteristics, BVS, AC 1 s in OIL (and DC 1 min in oil): TYPICAL, not a rating
 vtr_vpk = 6000.0                 # EN 60747 Isolation Characteristics (p.10): highest permissible overvoltage, transient, tpr 60 s. Stated for the EN 60747-5-5 Option (V4) types; the fitted (GB-TP,SE is not V4
-note = "The 2014-09-22 copy is watermarked Not Recommended for New Design; the current orderable is the (SE series (DigiKey TLP291(GB,SE Active)"
+note = "The 2014-09-22 copy is watermarked Not Recommended for New Design; the current orderable is the (SE series (DigiKey TLP291(GB-TP,SE Active). Its Rev.3.0 (2026-09-30, sha256_current) keeps rank GB, marking GB, and gives TLP291(GB-TP,SE as its own ordering example (p.13 s15.1)"
 feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-juicer's U6/U9 are TLP291(GB,E), wl-juicer efd5a27)"]
 
 [cdsod323_t08l]
@@ -842,6 +893,24 @@ vrrm_v = 40.0                    # Maximum Ratings
 if_av_a = 1.0                    # Maximum Ratings, TL = 115 C
 vf_max_v_1a_25c = 0.6            # Electrical Characteristics, iF = 1.0 A, TJ = 25 C
 feeds = ["Task 9 power_light"]
+
+[pcbway_4l_1v6]
+part = "PCBWay standard stackup, 4 layers, 1.6 mm, finished outer 1 oz, inner 1 oz (procurement-check B6)"
+document = "PCBWay, 'Stackup for 4, 6, 8,..., 18 layers Multi-layer laminated structure', 4 Layers entry 1 (inner residual copper 70 %)"
+retrieved = "2026-12-07"
+url = "https://www.pcbway.com/multi-layer-laminated-structure.html"
+outer_cu_base_mm = 0.0175        # "Outer Base Copper 0.5OZ 0.0175 (Plating to 1OZ)"
+outer_cu_finished_mm = 0.035     # 1 oz finished
+prepreg = "7628 RC46%"
+prepreg_dk = 4.74
+prepreg_mm = 0.196               # before lamination
+prepreg_laminated_mm = 0.1855    # after lamination, at 70 % inner residual copper (0.1785 at 50 %, 0.1715 at 30 %)
+inner_cu_mm = 0.035              # "Inner Copper 1OZ 0.0350"
+core_mm = 1.03                   # "Core DK:4.6 1.0300"; 1.1 with its copper
+core_dk = 4.6
+laminated_mm = 1.51              # "Thickness after lamination: 1.51mm, tolerance: +-10%"
+finished_mm = 1.61               # "Finished PCB Thickness: 1.61mm, tolerance: +-10%"
+note = "All 112 published 4-layer builds were read: none at 1.6 mm has 0.5 oz inner copper; every 1.6 mm build has >= 1 oz inner. Entries 1-3 differ only in prepreg after lamination. The quote confirms the build at order time."
 
 # ---------------------------------------------------------------------------
 # Design values derived from the parameters above (not datasheet values).
