@@ -29,14 +29,23 @@ USB4105-GF-A, part-selection s11). The RP2350 needs 27 Ohm series resistors on e
 (RP2350 datasheet Table 1678); the module already carries them (pga2350.module_usb_series_ohm,
 R1/R2 on Pimoroni's sheet 1), so none are fitted here. CC1 and CC2 each get Rd = 5.1 kOhm to
 GND (usb_typec.rd_kohm, Type-C R2.0 Table 4-25; 1 %, inside the +-10 % row that lets a sink
-read the source's current). VBUS_HOST lands on the receptacle's four VBUS pins and on the
-top of the VBUS_SENSE divider, nothing else: never joined to +5V, so the host's 5 V cannot
+read the source's current). VBUS_HOST lands on the receptacle's four VBUS pins, its clamp
+D14 (below) and the top of the VBUS_SENSE divider, nothing else: never joined to +5V, so the host's 5 V cannot
 back-feed the Pi and the Pi cannot drive the host's VBUS. The shield joins GND [call].
 
 USB ESD (ruling R46, superseding part-selection's "none"). TI TPD2E2U06DRLR (tpd2e2u06;
 SLLSEG9C) on USB_DP and USB_DM at the receptacle: 2 channels to GND, 1.5 pF typical, 1.9 pF
 max (cl_*), VRWM 5.5 V, 10 nA at 2.5 V, IEC 61000-4-2 +-25 kV contact. 1.9 pF is nothing to
 a 12 Mb/s full-speed line. Pins (DRL): 1, 2 NC, 3 IO1, 4 GND, 5 IO2.
+
+VBUS ESD (ruling R75, the user's decision, replacing UC-002's "47 kOhm alone"). Bourns
+CDSOD323-T08LC (D14, cdsod323_t08lc; the part already on FM_5V, also a 5 V line) from
+VBUS_HOST to GND at the receptacle: VWM 8 V, so off at the 5.25 V a host may give; VBR 8.5 V
+min; 13.4 V max at 1 A, 18.3 V typical at 15 A (8/20 us); <= 2 uA at 8 V, drawn from the
+host, not from the divider; IEC 61000-4-2 +-8 kV contact. TI's ESD321, the other clamp on the
+board, does not fit: its VRWM is 3.6 V (esd321.vrwm_v), below VBUS. A strike now meets the
+clamp at the connector before 47 kOhm, and R21 (the 47 kOhm) sits at the receptacle too
+(gen_carrier_pcb), so the long run to GPIO25 is VBUS_SENSE behind 47 kOhm, not VBUS_HOST.
 
 VBUS_SENSE (ruling R34). The carrier is a self-powered device, and TinyUSB forces VBUS
 detect, so without a sense line the D+ pull-up stays on while the host is off (USB 2.0
@@ -135,6 +144,7 @@ FP_USB = "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"
 FP_SW = "Button_Switch_SMD:SW_SPST_PTS645Sx43SMTR92"
 FP_SWD = "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
 FP_ESD_USB = "Package_TO_SOT_SMD:SOT-553"   # TI DRL (SOT-5X3)
+FP_SOD323 = "Diode_SMD:D_SOD-323"           # Bourns CDSOD323-T08LC (VBUS_HOST, R75)
 FP_PGA2350 = "wl-touchtrain:PGA2350"  # Task 13: gen_touchtrain_footprints.py (pads A1..J10 = pin numbers)
 
 # Layout (mm, top-left origin; every value a multiple of 1.27 after GRID()).
@@ -207,6 +217,9 @@ def build() -> tuple[Sheet, dict]:
     s.wire(esd, 162.56, Y_USB, pins, {tp["IO1"]: "USB_DP", tp["IO2"]: "USB_DM",
                                       tp["GND"]: "GND", tp["NC1"]: None, tp["NC2"]: None})
     refs["USB_ESD"] = esd
+    # VBUS_HOST's clamp at the receptacle (ruling R75): the T08LC already on FM_5V, a 5 V line.
+    refs["VBUS_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", 175.26, Y_USB,
+                                 "VBUS_HOST", "GND", FP_SOD323, ref="D14")
     refs["RD"] = [s.two_pin("Device", "R", "R", R_RD, x, Y_USB, cc, "GND", FP_R)
                   for x, cc in zip(X_CC, ("USB_CC1", "USB_CC2"))]
     # VBUS_SENSE divider (ruling R34): VBUS_HOST -> 47k -> VBUS_SENSE -> 68k -> GND, GPIO25.
@@ -234,6 +247,7 @@ def build() -> tuple[Sheet, dict]:
         "USB: module pads straight to USB-C (27.4R series is on the module). Rd 5.1k on CC1, CC2 (Type-C Table 4-25).",
         "VBUS_HOST: receptacle and the 47k/68k VBUS_SENSE divider to GPIO25 (R34) only; never +5V, no back-feed.",
         "USB ESD (R46): TPD2E2U06 on USB_DP, USB_DM at the receptacle (1.5 pF, +-25 kV contact).",
+        "VBUS ESD (R75): CDSOD323-T08LC (D14) VBUS_HOST to GND at the receptacle; VWM 8 V, 13.4 V at 1 A.",
         "PGA2350 GND pads A1 A10 B2 B9 J1 J10 from Pimoroni's pinout diagram; bench: check continuity first.",
     ], X_NOTE, Y_NOTE)
     return s, refs

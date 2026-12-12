@@ -225,6 +225,7 @@ CLAMPS = {   # clamp: (its signal pad, the connector, that connector's pin)
     "D10": ("3", "J10", "5"),    # BAT54S on LICK_IN, behind the 1 kOhm
     "D11": ("1", "J11", "1"),    # T24LC across the camera pair
     "D13": ("1", "J12", "1"),    # T08LC, MASS_BNC
+    "D14": ("1", "J2", "A9"),    # T08LC, VBUS_HOST (ruling R75)
     "U2": ("3", "J2", "A6"),     # TPD2E2U06, USB_DP
 }
 

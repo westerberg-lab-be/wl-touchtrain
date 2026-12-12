@@ -15,6 +15,9 @@ What this module adds to kicad_sch.py (vendored, not edited here):
   every regeneration. The order is pi_mcu, power_light (Task 9), then the Task 10-11 sheets,
   each of which seeds past everything before it. If an earlier sheet gains a part, the
   sheets after it must be regenerated; Task 12's annotation check catches a miss.
+- ``LATE_REFS``: a part added to an early sheet after the numbering was settled takes an
+  explicit reference past every sheet's numbers, and seeding ignores it, so no part on a
+  later sheet renumbers (the layout, tests and documents name parts by reference).
 - ``Sheet``: (Task 13) writes each part's MPN, Manufacturer and BOM Comments from
   carrier_parts.PARTS, and a thin wrapper that refuses to put two different labels, or a label and a
   no-connect, on one coordinate. A coincident point silently shorts two nets in this idiom,
@@ -46,11 +49,24 @@ def sheet_path(name: str) -> Path:
     return SHEETS / f"{name}.kicad_sch"
 
 
+# References placed explicitly after the numbering was settled (module docstring), with the
+# reason. Seeding past an earlier sheet skips them.
+LATE_REFS = {
+    "D14": "pi_mcu: VBUS_HOST's clamp at J2 (ruling R75), after scales' D13",
+}
+
+
+def _seed_refs(sch_text: str) -> dict[str, int]:
+    for ref in LATE_REFS:
+        sch_text = sch_text.replace(f'(property "Reference" "{ref}"', '(property "Reference" "late"')
+    return find_max_refs(sch_text)
+
+
 def child_sch(name: str, seed_from: list[str]) -> Sch:
     root_text = ROOT_SCH.read_text()
     root_uuid = find_root_uuid(root_text)
     prefix = find_sheet_instance_path(root_text, root_uuid, f"sheets/{name}.kicad_sch")
-    seeds = [find_max_refs(sheet_path(s).read_text()) for s in seed_from]
+    seeds = [_seed_refs(sheet_path(s).read_text()) for s in seed_from]
     return Sch(project="carrier", instance_path_prefix=prefix,
                ref_start=merge_max_refs(*seeds) if seeds else None)
 
@@ -105,8 +121,9 @@ class Sheet:
                 self.label(net, px, py)
 
     def two_pin(self, lib: str, sym: str, prefix: str, value: str, x: float, y: float,
-                net1: str, net2: str, footprint: str = "") -> str:
-        ref, pins = self.place(lib, sym, prefix, value, x, y, footprint)
+                net1: str, net2: str, footprint: str = "", ref: str | None = None) -> str:
+        assert ref is None or ref in LATE_REFS, f"{ref}: an explicit reference must be a LATE_REFS entry"
+        ref, pins = self.place(lib, sym, prefix, value, x, y, footprint, ref=ref)
         self.wire(ref, x, y, pins, {"1": net1, "2": net2})
         return ref
 

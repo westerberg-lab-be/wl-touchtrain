@@ -8,7 +8,7 @@
 "C23,C24","470nF C0G","Capacitor_SMD:C_1206_3216Metric","GRM31C5C1E474JE01L","Murata Electronics","2","1206 C0G 25 V; two in parallel are CDIF1 (ruling R56). C0G is the design, do not substitute X7R"
 "C25,C26","100nF C0G","Capacitor_SMD:C_1206_3216Metric","C3216C0G1H104J160AA","TDK","2","1206: no 100 nF C0G in 0805 was orderable (DigiKey, Newark, 2026-12-07)"
 "D1","MBRS140T3G","Diode_SMD:D_SMB","MBRS140T3G","onsemi","1",""
-"D2,D8,D9,D13","CDSOD323-T08LC","Diode_SMD:D_SOD-323","CDSOD323-T08LC","Bourns Inc.","4","bidirectional"
+"D2,D8,D9,D13,D14","CDSOD323-T08LC","Diode_SMD:D_SOD-323","CDSOD323-T08LC","Bourns Inc.","5","bidirectional"
 "D3,D5-D7","ESD321DYAR","Diode_SMD:D_SOD-523","ESD321DYAR","Texas Instruments","4","polarised: pin 1 (the ID band) is GND, footprint pad 1"
 "D4,D10","BAT54S-7-F","Package_TO_SOT_SMD:SOT-23","BAT54S-7-F","Diodes Incorporated","2",""
 "D11","CDSOD323-T24LC","Diode_SMD:D_SOD-323","CDSOD323-T24LC","Bourns Inc.","1","bidirectional"

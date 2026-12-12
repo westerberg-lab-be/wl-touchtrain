@@ -90,14 +90,20 @@ COOLER_ZONE = (100.0, 106.0, 164.0, 149.0)
 HOLE_FP = "MountingHole:MountingHole_2.7mm_M2.5"
 J1_AT = (108.37, 104.77, 270)                     # pin 1; flipped to B.Cu
 
-# PCBWay four-layer 1.6 mm, 1 oz outer, 0.5 oz inner, FR-4. ASSUMED: PCBWay's standard
-# build; confirm against the quote (floorplan.md s7). Nothing on this board is impedance-
-# controlled (USB is full speed), so the figures only set the board thickness.
+# PCBWay's own 1.6 mm four-layer build (procurement-check B6): "Stackup for 4, 6, 8,..., 18
+# layers Multi-layer laminated structure" (pcbway.com/multi-layer-laminated-structure.html,
+# read 2026-12-07), 4 layers entry 1, "4-layers PCB Regular, Thickness: 1.6MM Finished Outer
+# Copper: 1OZ Inner Copper: 1OZ", residual copper 70 % (In1 is a solid plane): 7628 RC46 %
+# prepreg 0.1855 mm after lamination (DK 4.74), core 1.03 mm (DK 4.6), 1 oz inner copper
+# (0.035), outer 0.5 oz base plated to 1 oz. PCBWay lists no 1.6 mm build with 0.5 oz inner
+# copper. One epsilon_r is written: the prepreg's 4.74, the dielectric under F.Cu and B.Cu.
+# Nothing is impedance-controlled (USB is full speed). Mask thickness and loss tangent are not
+# on PCBWay's page (kept as before). Confirm the build on the quote (floorplan.md s7).
 STACKUP = four_layer_stackup(
-    outer_cu=0.035, inner_cu=0.0175, prepreg=0.2104, core=1.065,
-    prepreg_material="FR4 prepreg (PCBWay standard, ASSUMED)",
-    core_material="FR4 core (PCBWay standard, ASSUMED)",
-    epsilon_r=4.4, loss_tangent=0.02, mask=0.01524, finish="ENIG")
+    outer_cu=0.035, inner_cu=0.035, prepreg=0.1855, core=1.03,
+    prepreg_material="7628 RC46% (PCBWay 4L 1.6 mm, entry 1)",
+    core_material="FR4 core (PCBWay 4L 1.6 mm, entry 1)",
+    epsilon_r=4.74, loss_tangent=0.02, mask=0.01524, finish="ENIG")
 
 # Camera-side nets (ruling R26): isolated from everything else but the spark gaps (R50).
 CAMERA_NETS = ("CAM_IN_P", "CAM_IN_N", "CAM_LED_A")
@@ -125,7 +131,13 @@ FIXED: dict[str, tuple[float, float, float]] = {
     "J3": (105.8, 85.5, 0),        # SWD (bench), between the MCU and the ADC
     # ICs
     "U13": (116.0, 91.5, 0),       # ADS131M02, under J12, beside the MCU's SPI corner
-    "U14": (96.0, 112.0, 0),       # ADS1220, beside J13
+    # ADS1220, in the free strip under J1's west end. It was at (96, 112), beside J13: boxed in
+    # by the code bus's resistors above, its input filter to the left and its bypass caps
+    # across DRDY/DOUT/DIN, so SCLK, MOSI and LC_DRDY found no way out to U1 and U13 (routing,
+    # Task 13; floorplan.md s4). Unturned: the Kelvin pair comes down between its pin rows to
+    # C22 below it, which puts LC_REFN on the REFN0 (west) side, as only this turn allows on
+    # one layer (NT1, LC_REFP, is north of NT2)
+    "U14": (107.5, 111.0, 0),
     "U3": (95.0, 132.0, 0),        # AP2112K
     "U4": (128.0, 89.0, 0), "U5": (128.0, 96.0, 0),   # dose buffer, dose copy
     "U6": (141.0, 89.0, 0), "U7": (154.0, 89.0, 0),   # witness, barcode
@@ -139,6 +151,45 @@ FIXED: dict[str, tuple[float, float, float]] = {
     # keeps the 2.5 mm barrier from it (fix round 1: the old `||` rule hid a 1.72 mm gap).
     "D11": (137.54, 154.4, 0),
 }
+# Moves made for routing, applied after every other part is placed, so nothing else moves
+# with them. floorplan.md s5 (the Kelvin reference) puts C22 "at U14": straight across REFN0
+# (pin 8) and REFP0 (pin 9), below the package, pad 1 (LC_REFP) toward pin 9. The general pass
+# had put it 13 mm away beside NT1/NT2. The input filter resistors R58/R59 move down 2 mm to
+# make room, still between J13's signal pins and U14.
+# Routing (Task 13) moved U14 (FIXED, above), and with it its parts, fixed too so that the general
+# pass cannot put anything in the lanes (FIXED_U14 below). The ROUTING_MOVES of commit 1d75aa8
+# (C22, R58, R59 at the old U14) are among them.
+ROUTING_MOVES: dict[str, tuple[float, float, float]] = {}
+# U14's parts:
+# - the load cell's input filter west of it, below the lane the Kelvin pair takes along J1's
+#   underside: R59 and C26 (AINN) level with pin 7, C23 and C24 across the inputs, R58 and
+#   C25 (AINP) below; SCLK and CS leave pins 1-2 west above the filter;
+# - C22 straight across REFN0 (pin 8) and REFP0 (pin 9) below the package, pad 1 (LC_REFP)
+#   east toward pin 9 (K3);
+# - the bypass caps C20 (AVDD, pin 12) and C21 (DVDD, pin 13) east of the package below
+#   DRDY/DOUT/DIN's way out (NEAR had put them beside pins 12-13, across it); they reach the
+#   pins through the planes.
+FIXED_U14: dict[str, tuple[float, float, float]] = {
+    "R59": (95.3, 110.8, 0), "C26": (100.0, 110.8, 0),
+    "C23": (95.0, 113.4, 0), "C24": (100.0, 113.4, 0),
+    "R58": (97.3, 116.3, 0), "C25": (101.5, 116.3, 0),
+    "C22": (107.7, 114.9, 180),
+    "C21": (113.6, 112.0, 0), "C20": (113.6, 113.8, 0),
+}
+FIXED.update(FIXED_U14)
+# Ruling R75 (the user's decision): VBUS_HOST's clamp D14 (CDSOD323-T08LC) at J2, pad 1
+# (VBUS_HOST) toward the receptacle's A9/B4 pins, and the VBUS_SENSE divider's top, R21
+# (47 kOhm), beside it, pad 1 (VBUS_HOST) toward D14. R21 was about 80 mm away by U1, so a
+# strike on VBUS crossed the board before it met 47 kOhm (review.md UC-002); now the long run
+# to GPIO25 is VBUS_SENSE, behind both. R22 (68 kOhm) stays by U1.
+# U2 (TPD2E2U06, the USB data clamp) 6 mm north of J2, on the way to U1's A6/A7, so that each
+# data line runs J2 -> U2 -> U1 and none forks at J2 (Task 13). NEAR had put it against J2's
+# pins, where U1's run joined the line before the clamp.
+FIXED_J2: dict[str, tuple[float, float, float]] = {
+    "D14": (93.6, 156.4, 90), "R21": (93.6, 152.6, 90),
+    "U2": (88.75, 155.6, 0),
+}
+FIXED.update(FIXED_J2)
 # The spark gaps (R50), (net, x, y, rot): beside J11's pins, pad 1 (the line) toward the pin
 # and pad 2 (GND) pointing outward, away from J11 and D11, so the GND tip keeps the 2.5 mm
 # barrier (fix round 1).
@@ -153,7 +204,7 @@ NEAR: dict[str, tuple[str, str]] = {
     "R33": ("J7", "1"), "D4": ("J7", "1"),
     "D6": ("J9", "2"), "D7": ("J9", "3"), "D8": ("J10", "5"), "D9": ("J10", "3"),
     "R46": ("J10", "5"), "D10": ("J10", "5"),
-    "U2": ("J2", "A6"),
+    # U2 (the USB clamp) is in FIXED_J2
     "X1": ("U13", "17"),
     # camera, LED side, between U11's pins 1-2 and J11
     "R47": ("U11", "1"), "R48": ("U11", "2"), "D12": ("U11", "2"),
@@ -165,7 +216,7 @@ NEAR: dict[str, tuple[str, str]] = {
     "C2": ("U3", "1"), "C3": ("U3", "5"), "C4": ("U4", "5"), "C5": ("U5", "5"),
     "C6": ("U6", "5"), "C7": ("U7", "5"), "C9": ("U8", "5"), "C11": ("U9", "5"),
     "C13": ("U10", "5"), "C14": ("U12", "5"), "C15": ("U13", "1"), "C16": ("U13", "20"),
-    "C18": ("X1", "4"), "C20": ("U14", "12"), "C21": ("U14", "13"),
+    "C18": ("X1", "4"),     # C20, C21 (U14's) are in FIXED_U14
 }
 COURTYARD_GAP = 0.15
 FIELDS = ("MPN", "Manufacturer", "BOM Comments")   # carried onto each footprint (parity)
@@ -418,6 +469,12 @@ def place_all(comps, pin_nets) -> Placer:
             pl.near(ref, *tgt)
         assert len(later) < len(todo), f"nothing to place beside: {later}"
         todo = later
+    for ref in ROUTING_MOVES:
+        del pl.boxes[ref]
+    for ref, (x, y, rot) in ROUTING_MOVES.items():
+        lib_id = comps[ref]["lib_id"]
+        assert pl.fits(ref, lib_id, x, y, rot), f"{ref}: the routing move to ({x}, {y}) is not free"
+        pl.put(ref, x, y, rot)
     return pl
 
 
@@ -496,11 +553,21 @@ def ref_to_fab(block: str) -> str:
                   r'\1\2.Fab"', block)
 
 
-LABELS = [   # silkscreen: what each off-board conductor is (review K6: 12 V and camera labelled)
-    ("12V IN", 89.0, 119.5), ("CAMERA", 137.5, 154.0 - 3.6), ("LIGHT", 89.0, 151.2),
-    ("LOAD CELL", 92.0, 99.5), ("PHOTODIODE", 153.0, 155.2), ("FRONT MODULE", 112.0, 156.3),
-    ("USB", 89.0, 159.0), ("MASS", 121.0, 73.5), ("DOSE", 133.6, 73.5),
-    ("WITNESS", 146.2, 73.5), ("BARCODE", 158.8, 73.5), ("SWD", 105.8, 94.2),
+# Silkscreen: what each off-board conductor is (review K6: 12 V and camera labelled), as (text,
+# connector, x, y, turn, size in mm). The 12 V, light and load-cell terminals are look-alike
+# blocks side by side, so a label under a part is a wrong-plug risk: each one is clear of every
+# part, pad, hole, mask opening and other silk, and clearly nearest to its own connector
+# (tests/test_routing.py measures both on the routed board). None is under PCBWay's smallest
+# legend, characters 0.8 mm high with a 0.15 mm line
+# (https://www.pcbway.com/capabilities.html, read 2026-12-12).
+# Moving a label does not make the route files stale (route_carrier.without_silk_text).
+LABELS = [
+    ("12V IN", "J4", 89.5, 128.7, 0, 1.0), ("CAMERA", "J11", 137.7, 152.7, 0, 1.0),
+    ("LIGHT", "J5", 79.3, 151.8, 0, 1.0), ("LOAD CELL", "J13", 90.9, 115.4, 0, 1.0),
+    ("PHOTODIODE", "J9", 149.0, 152.5, 90, 1.0), ("FRONT MODULE", "J10", 121.0, 151.9, 90, 1.0),
+    ("USB", "J2", 84.6, 159.8, 0, 1.0), ("MASS", "J12", 112.4, 75.3, 0, 1.0),
+    ("DOSE", "J6", 133.9, 87.9, 0, 1.0), ("WITNESS", "J7", 148.6, 90.3, 90, 1.0),
+    ("BARCODE", "J8", 160.4, 72.0, 0, 0.9), ("SWD", "J3", 109.6, 94.3, 0, 1.0),
 ]
 
 
@@ -549,8 +616,12 @@ def build(net_path: Path = NET_PATH):
     b.keepout_poly([(round(sx + rr * math.cos(2 * math.pi * k / n), 4),
                      round(sy + rr * math.sin(2 * math.pi * k / n), 4)) for k in range(n)],
                    name="BNC row support (R66): bare both sides", layers=("F.Cu", "B.Cu"))
-    for text, tx, ty in LABELS:
-        b.silk_text(text, tx, ty, size=1.0)
+    for text, _ref, tx, ty, turn, size in LABELS:
+        b.silk_text(text, tx, ty, size=size)
+        if turn:     # kicad_pcb.silk_text (wl-sync's) writes upright text only
+            at = f"(at {tx} {ty} 0)"
+            assert b.graphics_text[-1].count(at) == 1
+            b.graphics_text[-1] = b.graphics_text[-1].replace(at, f"(at {tx} {ty} {turn})")
     # the HAT frame and the tail keep-out zone, on a drawing layer, for the person routing
     b.drawing_rect(PI_X0, PI_Y0, PI_X0 + 85, PI_Y0 + 56, layer="Cmts.User")
     b.drawing_rect(*COOLER_ZONE, layer="Cmts.User")
@@ -621,6 +692,13 @@ def rules_text() -> str:
 (rule "power_width"
 	(constraint track_width (min 0.5mm))
 	(condition "A.NetName == '+12V' || A.NetName == 'VIN_12V_RAW' || A.NetName == 'VIN_12V_FUSED' || A.NetName == '+5V' || A.NetName == 'LIGHT_R_SINK' || A.NetName == 'LIGHT_G_SINK' || A.NetName == 'LIGHT_A_SINK'"))
+
+# No via in an SMD pad, and 0.2 mm from a via's copper to every SMD pad, its own net's
+# included: a solder-mask web between the pad's opening and the tented via (wl-sync's rule
+# N-16, hardware/breakout/constraints.md; physical_clearance holds within a net).
+(rule "via_clear_of_smd_pads"
+	(constraint physical_clearance (min 0.2mm))
+	(condition "A.Type == 'Via' && B.Type == 'Pad' && B.Pad_Type == 'SMD'"))
 """
 
 

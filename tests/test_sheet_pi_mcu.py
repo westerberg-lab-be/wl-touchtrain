@@ -214,11 +214,17 @@ def divider(nl):
 
 
 def test_vbus_host_reaches_only_the_receptacle_and_the_sense_divider(nl, usb):
-    """The module runs from the Pi's +5V; the host's VBUS goes to the receptacle's pins and
-    the top of the VBUS_SENSE divider (ruling R34), never to +5V."""
+    """The module runs from the Pi's +5V; the host's VBUS goes to the receptacle's pins, the
+    top of the VBUS_SENSE divider (ruling R34) and, since ruling R75, its clamp, a T08LC to
+    GND, never to +5V."""
     top, _ = divider(nl)
     pins = [p for r, p in nl.nets["VBUS_HOST"] if r == top]
-    assert nl.nets["VBUS_HOST"] == {(usb, p) for p in ("A4", "A9", "B4", "B9")} | {(top, pins[0])}
+    (clamp,) = [r for r, _ in nl.nets["VBUS_HOST"] if nl.comps[r][1] == "Device:D_TVS"]
+    assert nl.comps[clamp] == ("CDSOD323-T08LC", "Device:D_TVS")
+    c_pin = [p for r, p in nl.nets["VBUS_HOST"] if r == clamp]
+    assert nl.net_of(clamp, "2" if c_pin[0] == "1" else "1") == "GND"
+    assert nl.nets["VBUS_HOST"] == ({(usb, p) for p in ("A4", "A9", "B4", "B9")}
+                                    | {(top, pins[0]), (clamp, c_pin[0])})
     assert "+5V" not in {nl.net_of(r, p) for r, p in nl.nets["VBUS_HOST"]}
     for p in ("A1", "A12", "B1", "B12", "SH"):
         assert nl.net_of(usb, p) == "GND"
