@@ -3,6 +3,9 @@
     python hardware/gen/export_fab.py bom          # any time: the two schematic BOMs
     python hardware/gen/export_fab.py fab          # after routing: Gerbers, drill, CPL, BOM
 
+`fab` reads the routed board, hardware/carrier/routed/carrier.kicad_pcb, which
+hardware/gen/route_carrier.py builds from the placement (`--board` names another).
+
 `bom` writes:
 
 - `hardware/carrier/carrier-bom.csv`. This is `kicad-cli sch export bom` exactly, with the MPN,
@@ -18,10 +21,19 @@
 error or an unconnected item, or while any BOM line has no MPN. `--force` overrides both, for
 a look at the outputs, never for an order. It writes into `hardware/carrier/fab/`:
 
-- Gerbers for the four copper layers, both masks, both silks, both pastes and the outline;
-- Excellon drill files (PTH and NPTH separate) with a map;
+- Gerbers for the four copper layers, both masks, both silks, both pastes and the outline,
+  with Protel extensions, and the job file;
+- Excellon drill files (PTH and NPTH separate, mm, decimal, absolute origin, alternate mode
+  for oval holes) with Gerber maps;
+- `carrier-gerber.zip`, the Gerbers and drill files for PCBWay's upload;
 - the position file (CPL), both sides, in mm;
 - the PCBWay BOM again, and the DRC report.
+
+The Gerber and drill steps, the fixed stamps and the zip are wl-sync's (hardware/gen/
+export_fab.py at a49ee29, declared in wl.yaml `tools:`): KiCad stamps each file with the time
+it was written, and this rewrites the stamps to a fixed one (STAMP), so the same board gives
+the same bytes and a stale output shows in a diff. Its BOM side (a hand-kept LCSC map) is
+not used: this board's BOM is the schematic's own MPN properties, as above.
 
 PCBWay's order (lab standard, ruling R53): 5 boards, 1 of them assembled. Partial turnkey,
 because the PGA2350 module (PIM722) is supplied by the lab, pre-pinned on its four Samtec
@@ -36,12 +48,14 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CARRIER = HERE.parent / "carrier"
 SCH = CARRIER / "carrier.kicad_sch"
 PCB = CARRIER / "carrier.kicad_pcb"
+ROUTED_PCB = CARRIER / "routed" / "carrier.kicad_pcb"
 BOM = CARRIER / "carrier-bom.csv"
 PCBWAY_BOM = CARRIER / "carrier-bom-pcbway.csv"
 FAB = CARRIER / "fab"
@@ -53,6 +67,25 @@ PCBWAY_COLUMNS = ["Line#", "Qty", "Designator", "MPN", "Manufacturer", "Descript
                   "Type"]
 GERBER_LAYERS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Mask,B.Mask,F.Silkscreen,B.Silkscreen,"
                  "F.Paste,B.Paste,Edge.Cuts")
+NAME = "carrier"
+# from wl-sync's export_fab.py (a49ee29): what kicad-cli names each layer's file, with Protel
+# extensions, the drill files, and the fixed stamp
+GERBERS = {"F.Cu": "F_Cu.gtl", "In1.Cu": "In1_Cu.g1", "In2.Cu": "In2_Cu.g2",
+           "B.Cu": "B_Cu.gbl", "F.Paste": "F_Paste.gtp", "B.Paste": "B_Paste.gbp",
+           "F.Silkscreen": "F_Silkscreen.gto", "B.Silkscreen": "B_Silkscreen.gbo",
+           "F.Mask": "F_Mask.gts", "B.Mask": "B_Mask.gbs", "Edge.Cuts": "Edge_Cuts.gm1"}
+DRILLS = ["PTH.drl", "NPTH.drl", "PTH-drl_map.gbr", "NPTH-drl_map.gbr"]
+STAMP = "2000-01-01T00:00:00"    # what every write-time stamp is rewritten to
+GERBER_FILES = [f"{NAME}-{g}" for g in GERBERS.values()] + [f"{NAME}-job.gbrjob"]
+DRILL_FILES = [f"{NAME}-{d}" for d in DRILLS]
+_STAMPS = [
+    # the Gerber comment and attribute, the drill-file header, the job file
+    (re.compile(r"(G04 Created by KiCad \([^)]*\) date )[0-9-]+ [0-9:]+"),
+     r"\g<1>" + STAMP.replace("T", " ")),
+    (re.compile(r"(TF\.CreationDate,)[^*\n]*"), r"\g<1>" + STAMP),
+    (re.compile(r"(; DRILL file .* date )\S+"), r"\g<1>" + STAMP),
+    (re.compile(r'("CreationDate":\s*")[^"]*(")'), r"\g<1>" + STAMP + r"\g<2>"),
+]
 CONSIGNED = {"PIM722": "SUPPLIED BY THE LAB (consigned), PRE-PINNED on 2 x HTSW-110-07-G-D + "
                        "2 x HTSW-106-07-G-D (ruling R57): insert the pinned module's 2.54 mm "
                        "tails into U1 and solder them (THT)"}
@@ -117,7 +150,27 @@ def write_pcbway_bom(out: Path = PCBWAY_BOM) -> Path:
     return out
 
 
-def fab(force: bool) -> None:
+def fix_stamps(path: Path) -> None:
+    """wl-sync's (a49ee29): the write-time stamps, rewritten to STAMP."""
+    text = path.read_text()
+    for pat, rep in _STAMPS:
+        text = pat.sub(rep, text)
+    path.write_text(text)
+
+
+def zip_gerbers(gdir: Path, dest: Path) -> None:
+    """wl-sync's (a49ee29): the Gerbers and drill files, in a zip with fixed member times and
+    order."""
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(GERBER_FILES + DRILL_FILES):
+            info = zipfile.ZipInfo(f, date_time=(2000, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, (gdir / f).read_bytes())
+
+
+def fab(force: bool, pcb: Path = ROUTED_PCB) -> None:
+    PCB = pcb  # noqa: N806 (the routed board, for every export below)
     FAB.mkdir(exist_ok=True)
     report = FAB / "drc.json"
     subprocess.run([KICAD_CLI, "pcb", "drc", "--format", "json", "--severity-all",
@@ -137,9 +190,16 @@ def fab(force: bool) -> None:
     if problems and not force:
         sys.exit("not writing fab outputs: " + "; ".join(problems))
     run("pcb", "export", "gerbers", "--layers", GERBER_LAYERS, "--subtract-soldermask",
-        "--check-zones", "-o", str(FAB) + "/", str(PCB))
-    run("pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
-        "--generate-map", "--map-format", "pdf", "-o", str(FAB) + "/", str(PCB))
+        "--no-x2", "--no-netlist", "-o", str(FAB) + "/", str(PCB))
+    run("pcb", "export", "drill", "--format", "excellon", "--drill-origin", "absolute",
+        "--excellon-zeros-format", "decimal", "--excellon-oval-format", "alternate",
+        "--excellon-units", "mm", "--excellon-separate-th", "--generate-map",
+        "--map-format", "gerberx2", "-o", str(FAB) + "/", str(PCB))
+    for f in GERBER_FILES + DRILL_FILES:
+        if not (FAB / f).exists():
+            sys.exit(f"kicad-cli wrote no {f}")
+        fix_stamps(FAB / f)
+    zip_gerbers(FAB, FAB / f"{NAME}-gerber.zip")
     run("pcb", "export", "pos", "--format", "csv", "--units", "mm", "--side", "both",
         "-o", str(FAB / "carrier-cpl.csv"), str(PCB))
     write_pcbway_bom(FAB / "carrier-bom-pcbway.csv")
@@ -152,12 +212,14 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("what", choices=["bom", "fab"])
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--board", type=Path, default=ROUTED_PCB,
+                    help="the routed board (default: hardware/carrier/routed/carrier.kicad_pcb)")
     a = ap.parse_args()
     if a.what == "bom":
         print("wrote", export_bom())
         print("wrote", write_pcbway_bom())
     else:
-        fab(a.force)
+        fab(a.force, a.board)
 
 
 if __name__ == "__main__":
