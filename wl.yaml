@@ -22,7 +22,11 @@ status:
     RP2350, its platform C tested on the host and its code strobe in
     simulation) and the bench client (wl_touchtrain/bench.py, against a fake
     bridge). The carrier board is designed and placed in KiCad 10, with root
-    ERC and placement DRC clean; it is not routed, ordered or built. It is a
+    ERC and placement DRC clean. It is fully routed
+    (hardware/gen/route_carrier.py: a grid router and Freerouting 2.6.0,
+    finished by wl-pcbr) at 0 DRC errors and 0 open connections, meets
+    floorplan.md's routing rules, and its fabrication files are in
+    hardware/carrier/fab/. It is not ordered or built. It is a
     HAT+ on the recorder, which ruling R65 made a CM5 on the official CM5 IO
     Board (NVMe in the IO Board's M.2), placed against the IO Board's own
     KiCad files. The
@@ -35,7 +39,8 @@ status:
     R71 made that pull-up 0.1 %, so the budget is 44.00 uA and 43 uA a hard
     ceiling). The design rulings are recorded in docs/rulings.md.
   next: >-
-    A person routes the carrier, orders it from PCBWay and brings it up
+    Review the routed carrier (hardware/carrier/floorplan.md §4-§6,
+    review.md §9), then order it from PCBWay and bring it up
     (hardware/carrier/bringup.md, with R65's checks: J8's height, the BNC
     row's support, tails over the IO Board's parts). Then bench day (docs/bench-day.md),
     with results in docs/next-session.md. B8 is closed: wl-juicer's ruling
@@ -80,6 +85,18 @@ builds_on: [dws]
 requires:
   - name: wl-sync
     for: the reduced sync module the kiosk recorder runs
+  - name: wl-pcbr
+    for: >-
+      the carrier's routing finish: hardware/gen/pcbr_finish.py runs its negotiated
+      rip-up (wl_pcbr.route.negotiate) over the connections Freerouting left open and
+      writes hardware/carrier/routes/pcbr.json, which route_carrier.py build replays
+    pinned_at: b0f0358299b1ce3a0d82fba6322158a0babc8257
+    why: >-
+      pcbr.json records the wl-pcbr commit that searched it, and another commit's grid,
+      search or negotiation constants route differently, so a re-run is a new review, not
+      a refresh. Only pcbr_finish.py needs it (pip install "wl-pcbr @
+      git+https://github.com/westerberg-lab-be/wl-pcbr.git@<this sha>"); build, the
+      tests and the fab outputs replay the route file without it.
 
 third_party:
   - name: python
@@ -115,6 +132,21 @@ third_party:
       (hardware/gen/export_fab.py). carrier.net names its exporter, Eeschema
       10.0.5, and tests/test_netlist.py holds it to that string, so another
       10.x passes only after a re-export is reviewed.
+  - name: freerouting
+    constraint: "==2.6.0"
+    where: dws
+    why: >-
+      The carrier's general routing (hardware/gen/route_carrier.py route, which
+      runs the jar headless on the DSN it writes). Pinned because its output is
+      the committed route file hardware/carrier/routes/freerouting.json, which
+      records the jar it came from: another version routes differently, so a
+      re-route is a new review, not a refresh. Only `route` needs it; `build`,
+      the tests and the fab outputs replay the route file without it.
+  - name: java
+    where: dws
+    why: >-
+      Runs Freerouting's jar for route_carrier.py route (Java 27 here). Not
+      needed to build or test the routed board.
   - name: ngspice
     where: dws
     why: >-
@@ -219,3 +251,29 @@ tools:
       package: wl-sync
       at: tests/piosim.py
       commit: 74fe837b48c7a4b7d8275c12f0ea6a79eea1f907
+  # The two below are adapted, not equal to their originals: each keeps the original's
+  # method and states in its docstring what it carries and what it changed for the carrier.
+  - name: export_fab
+    at: hardware/gen/export_fab.py
+    topics: [kicad, fab, gerber, pcbway]
+    what: >-
+      The carrier's BOM and fabrication outputs. Carries wl-sync's Gerber and Excellon
+      settings, its fixed write-time stamps (the same board gives the same bytes) and its
+      Gerber zip; keeps this repository's BOM from the schematic's MPN properties in place
+      of wl-sync's hand-kept LCSC map.
+    forked_from:
+      package: wl-sync
+      at: hardware/gen/export_fab.py
+      commit: a49ee29aa32b450192996dac60505ea4941e5253
+  - name: count_drc
+    at: hardware/gen/count_drc.py
+    topics: [kicad, drc, routing, bakeoff]
+    what: >-
+      Counts that compare routed boards: tracks and length per layer, vias, inner-layer
+      signal length, rule areas, and a staged kicad-cli DRC counted by class and by the rule
+      a clearance names. Run over each router's board for routing-report.md's comparison;
+      the breakout's J45 and optocoupler places are dropped.
+    forked_from:
+      package: wl-sync
+      at: hardware/breakout/bakeoff/count_drc.py
+      commit: a49ee29aa32b450192996dac60505ea4941e5253

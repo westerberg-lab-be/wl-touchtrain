@@ -340,8 +340,46 @@ from H7's DIN965 courtyard in RP-008099-DD-1.
 | Left edge (mating faces to −x) | J13 load cell, J4 12 V in, J5 light |
 | Top left | U1 PGA2350 (rot 90: columns 1–2, the code bus, face down toward J1; rows G–I, columns 9–10, the SPI pads, face up and right) |
 | Between U1 and the BNCs | J3 SWD, U13 ADS131M02 and X1, the reward buffers U4–U7 |
-| Left extension | U14 ADS1220 beside J13, the code-bus 33 Ω resistors under U1, the 12 V entry and U3, the light FETs |
+| Left extension | the load cell's input filter (R58, R59, C23–C26), the code-bus 33 Ω resistors under U1, the 12 V entry and U3, the light FETs |
+| Under J1's west end | U14 ADS1220 at (107.5, 111.0), unturned; C22 across REFN0/REFP0 below it; its bypass caps C20/C21 east of it (moved at routing, below) |
 | Over the IO Board's HAT area (SMD only) | SW1/SW2, the photodiode front end (U8, U9, RV1), the lick buffer U10, the camera opto U11 and U12 |
+
+**U14 moved at routing (Task 13, 2026-12-07).** U14 was at (96, 112), unturned, beside J13.
+Routed there, its SCLK, MOSI and LC_DRDY found no way out to U1 and U13: the code bus's 33 Ω
+resistors sat above it, its input filter on its left, the Kelvin pair ran under its body to
+C22 below it, MISO left between pins 14 and 16, and NEAR had put C20/C21 beside pins 12–13,
+across DRDY/DOUT/DIN. Freerouting left them open in a 40-pass run (three other item-order
+seeds, stopped at passes 12–14, still had 13–17 connections open against that run's 16 at
+pass 10), and the grid router's finishing pass, with rip-up of nearby routed nets, found no
+way either: the walls were placed parts and the special nets, which nothing may rip up.
+
+U14 now sits in the free strip between J1's west end and SW1, unturned: the Kelvin pair runs
+along J1's underside and down between U14's pin rows to C22 below it, which puts LC_REFN on
+the REFN0 (west) side without a crossing, as only this turn allows on one layer (NT1, on
+LC_REFP, is north of NT2). A first try turned U14 270° and put C22 at its west end; the
+special search then found no way into REFP0 and it was dropped. `gen_carrier_pcb.FIXED_U14`
+holds U14's parts so that the general pass cannot fill the lanes: the input filter west of it
+(R59 and C26 level with pin 7, C23 and C24 across the inputs, R58 and C25 below), C22 across
+REFN0 (pin 8) and REFP0 (pin 9) below the package, and C20/C21 east of the package below
+DRDY/DOUT/DIN's way out. C20/C21 reach AVDD and DVDD through the planes, about 6 mm away,
+not beside the pins. This replaces commit 1d75aa8's routing moves for C22, R58 and R59.
+U14's DOUT stays within 60 mm of U1's I10 (`test_the_adcs_sit_near_the_mcus_spi_pads`).
+
+**How the corner closed (2026-12-12).** The move alone did not do it: every way from U14 to
+U13 and U1 crosses the code bus, which fans across the whole width from U1's columns 1-2 to J1
+on both outer layers. Ruling R74 opened In2 to the crossing nets, and wl-pcbr's negotiated
+rip-up (`hardware/gen/pcbr_finish.py`) joined what Freerouting left. The first complete board
+failed two of ruling R74a's three conditions (§5). One criterion was then changed (R74b) and the
+other was given to the search as a rule, and the search run again. DRC on the routed board now
+finds 0 errors, 0 unconnected items and parity 0, and all three conditions hold.
+
+**The connector labels (2026-12-12).** The 12 V, light and load-cell terminals are look-alike
+blocks side by side, so a hidden label is a wrong-plug risk. Parts covered seven of the twelve
+until then. Each label is now clear by 0.2 mm of every part, pad, mask opening, hole and other
+silk, and clearly nearest to its own connector
+(`test_every_connector_label_can_be_read_on_the_assembled_board`). No part and no copper moved:
+the route files are stamped with the placement less these labels
+(`route_carrier.without_silk_text`), and the routed board is otherwise the same to the byte.
 
 Every clamp is within 10 mm of its connector pin:
 `test_every_esd_part_and_bat54s_is_within_10_mm_of_its_connector_pin` covers twelve parts.
@@ -358,6 +396,42 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
   connector. (EMC VS-001 asks for ≤ 48 mm; the connectors want more.)
 - **Do not split GND.** There is one GND: the camera side is not a ground domain, it is a
   floating input (below).
+- **Signals on the inner layers (ruling R74).** Nothing is routed on In1. On In2, only the
+  nets that cross the code bus to U14 may run, and only to cross it: ADC_SCLK, ADC_MOSI,
+  LC_DRDY, and ADC_MISO on its leg from U1's I10 (its U13-to-U14 leg stays on the outer
+  layers). Each In2 run is at most 30 mm (**ruling R74a**, the controller, 2026-12-08:
+  R74 asked for a small plane cut, not a length; SPI at these rates does not care about
+  27 mm), lies inside the code-bus window x 95–122, y 88–112 (`IN2_AREA`) and directly under
+  unbroken In1. wl-pcbr's finish refuses a longer run (`pcbr_finish.IN2_RUN_CAP`); the grid
+  router keeps its own 20 mm (`route_carrier.IN2_MAX_RUN`). R74a's cap holds only while
+  `hardware/gen/judge_carrier.py` (`in2_planes`) finds all three of these, and
+  `tests/test_routing.py` pins them with the cap (`test_the_in2_run_cap_is_ruling_r74as`):
+  1. **No In2 plane island.** Filled with the runs and without them, every In2 plane region
+     reaches the same vias and pins, and none reaches nothing.
+  2. **No In2 cut across the +12V or +3V3 feed** between its source (D1's cathode, U3's
+     VOUT) and its loads. **Ruling R74b** (the controller, 2026-12-12) says what a cut is:
+     every via and drilled pad on the two pours must be reached from the source through
+     copper at least 0.5 mm wide, the `power_width` floor (the filled pour, eroded by
+     0.25 mm, still joins them). The board without the runs must pass the same measure. No
+     feed may get more than 10 mm longer.
+     *This criterion was changed after a board failed it.* The first measure was path length
+     alone, with 0.36 mm allowed. The first complete board failed that: the path from U3 to
+     R52's via grew by 5.03 mm (47.16 to 52.19 mm, 11 %), and those to C15 (two vias), R51
+     and C16 by 0.62 to 2.69 mm. All 37 feeds were still reached, and these five serve two
+     4.7 kΩ pull-ups and two bypass capacitors. On the present board the same five paths are
+     longer by 1.45 to 5.81 mm, the most at C15.
+  3. **Unbroken In1 directly above every In2 run**, over the track's full width: no antipad
+     and no thermal relief. The one exception is the hole In1 must have round a via the run
+     itself ends on, a disc of 0.5 mm radius (the via's 0.3 mm pad radius plus the pour's
+     0.2 mm clearance), measured exactly: no area at all may be left outside it.
+     `pcbr_finish.py` gives the search this rule: every opening in the filled base board's In1
+     is a keep-out for In2 tracks. One thing the search cannot see is the cusp In1 leaves open
+     between two via holes less than 1.25 mm apart. ADC_MOSI's exit from its via at (110.85,
+     107.9) clipped the one beside CODE6's via by 0.02 mm, so `pcbr_finish.IN2_EXITS` redraws
+     that exit.
+
+  The ADC_MISO limits below still hold. `tests/test_routing.py` pins the net list
+  (`test_the_in2_allowed_net_list_is_ruling_r74s`), so no other net can drift onto In2.
 
 ### The camera barrier (rulings R26, R50) — DRC
 
@@ -458,7 +532,11 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 ### USB (J2)
 
 - USB_DP/USB_DM are a 90 Ω differential pair: full speed, so the length match is loose.
-  Route them through U2's pins, then to U1's A6/A7.
+  Route them through U2's pins, then to U1's A6/A7. U2 sits 6 mm north of J2, on the way to
+  U1, so neither line forks at J2.
+- VBUS_HOST (ruling R75): J2's VBUS pads meet the clamp D14 (CDSOD323-T08LC) first, with no
+  via, and D14's GND pad has its own via. The divider's top R21 (47 kΩ) sits beside D14, so
+  the long run to U1's GPIO25 pad is VBUS_SENSE, behind both.
 - Ground the shell pads to GND at the receptacle (the schematic ties SH to GND).
 
 ### Power
@@ -480,9 +558,11 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 
 ## 6. After routing
 
-1. DRC: `kicad-cli pcb drc --severity-all --schematic-parity hardware/carrier/carrier.kicad_pcb`.
-   It must report 0 errors and 0 unconnected items.
-2. Re-run the EMC analysis. See review.md §9 for the findings that wait on routing.
+1. DRC: `kicad-cli pcb drc --severity-all --schematic-parity hardware/carrier/routed/carrier.kicad_pcb`.
+   It must report 0 errors and 0 unconnected items. The routed board is
+   `hardware/carrier/routed/carrier.kicad_pcb`, built by `hardware/gen/route_carrier.py`; the
+   placement, `hardware/carrier/carrier.kicad_pcb`, stays unrouted.
+2. Re-run the EMC analysis and disposition it in review.md §9 (done 2026-12-12).
 3. Run the fab outputs: `hardware/gen/export_fab.py` (Gerbers, drill, position file and the
    PCBWay BOM, into `hardware/carrier/fab/`).
 4. Run `.venv/bin/pytest -q`. `test_the_board_file_is_what_the_generator_writes_today`
@@ -497,13 +577,11 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
    SG2's line and GND stubs: no error, no `track_dangling`, and **no `via_dangling`** on either
    GND via, so each via really lands in the pour. A via the pour does not reach leaves that
    gap's GND point floating, and the gap fires nowhere.
-6. **Decide the VBUS_HOST strike question** (a deferred Task 12 minor; ruling R46 and
-   `review.md` UC-002). VBUS_HOST has no clamp at J2: R46 clamped USB_DP and USB_DM only,
-   and UC-002 explains VBUS as feeding only the 47 kΩ / 68 kΩ divider into VBUS_SENSE, an
-   FT pad, so a strike "meets 47 kΩ before the pad". The deferred question is whether 47 kΩ
-   alone is enough against a strike on VBUS. Now that the routing is final, look at
-   VBUS_HOST's path from J2 to the 47 kΩ and its distance to other nets, and either record
-   the answer in `review.md` (UC-002) or add a clamp before the order.
+6. **The VBUS_HOST strike question: decided (ruling R75, the user's decision).** It was a
+   deferred Task 12 minor (ruling R46, `review.md` UC-002): R21, the 47 kΩ the strike was to
+   meet, sat about 80 mm from J2. R75 takes both measures: the clamp D14
+   (CDSOD323-T08LC) at J2, and R21 moved beside it (§5 USB). `review.md` UC-002 records the
+   part and its figures.
 
 ## 7. Stackup (ASSUMED)
 
