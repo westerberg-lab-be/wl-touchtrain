@@ -219,6 +219,16 @@ third_party:
 # piosim.py). The KiCad generators reached this repo through wl-juicer
 # (3c5d4f4), whose copy is itself wl-sync's; wl-sync is named as the original
 # because 2a2df15 is on its main and wl-juicer's commit is not.
+learnings:
+  - at: docs/learnings.md
+    topics: [pcb, kicad, checks, testing, tools]
+    what: >-
+      What routing the carrier cost: a courtyard check is not a mating check
+      (the BNC row could not take four plugs); a strict test on the wrong
+      measure (feed path length, not copper width); a gate that read its own
+      settings from the board's project file; and never stopping a process by
+      name on a shared machine.
+
 tools:
   - name: kicad_sch
     at: hardware/gen/kicad_sch.py
