@@ -800,7 +800,9 @@ def _plug_clashes(fps, plug_mm, wrench_mm=0.0) -> list:
 
 
 def test_a_plug_mates_on_every_jack_with_its_neighbours_mated(fps):
-    """Ruling R76. All four SMA plugs on at once, the last of them tightened with a wrench."""
+    """Ruling R76. All four SMA plugs on at once, the last of them tightened with a wrench. The
+    first-choice cable's nut is no larger than the one measured here."""
+    assert _PARAMS["sma_bnc_patch"]["sma_nut_in"] <= _PARAMS["sma_bnc_cable"]["sma_nut_in"]
     assert _plug_clashes(fps, SMA_NUT_MM, SMA_WRENCH_MM) == []
 
 

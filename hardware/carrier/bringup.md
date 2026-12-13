@@ -29,7 +29,7 @@ open, check it here, and write what you found in `docs/next-session.md`.
 | **Pi PCB** | **Closed by R65:** there is no Pi 5 in the stack. The IO Board's PCB is 1.6 mm, from its own KiCad file (`floorplan.md` §2) | — | — |
 | **R66: jack row support** | The jack row's right end has no post: H5 stands in the IO Board's H7, at the row's left end. Ruling R66 adds a compression-only nylon support at the carrier's H7 (161.5, 91), bearing on bare IO Board PCB; J8 is 9.9 mm from it | `floorplan.md` §3, "H5" and "The compression support" | Step 2, item 7: corner deflection ≤ 0.2 mm |
 | **R65: tails over IO Board parts** | Every carrier tail keeps 1 mm in plan from the IO Board's parts (tightest 1.21 mm, J11 to HDMI1). Vertically, the SMA jacks' tails are 3.94 mm (the maker's drawing), but the IO Board's part heights were not opened | `floorplan.md` §2, "No tail on an IO Board part" | Step 2, item 6 |
-| **R76: the BNC bulkheads' isolation** | The board's jacks are SMA, with a cable each to a BNC bulkhead in the box's wall. The shells are the board's DGND and the box may be earthed, so no shell may touch the panel. The maker states "Isolated Ground" in a table, with no test voltage | `docs/rulings.md` R76; part-selection §11 | Step 2, item 8 |
+| **R76: the BNC bulkheads' isolation** | The board's jacks are SMA, with a cable each to a BNC bulkhead in the box's wall. The shells are the board's DGND and the box may be earthed, so no shell may touch the panel. Neutrik calls the NBB75FI "Isolated panel mount" and gives > 5 GΩ and 1.5 kV DC, without saying between which parts | `docs/rulings.md` R76; part-selection §11 | Step 2, item 8 |
 | **R65: HDMI plugs** | Full-size HDMI plugs under the bottom extension: no receptacle or plug drawing opened. HDMI is unused in service | `floorplan.md` §2, "Tails over the IO Board's plugs" | Only if a bench HDMI cable is used: plug it in with the carrier on, and look |
 
 Two more checks belong here because the order relied on them:
@@ -43,6 +43,10 @@ Two more checks belong here because the order relied on them:
 
 **[composed]**, from the BOM and the floorplan.
 
+- **U1's corner, before anything else.** The module fits four ways round, and three of them put
+  +5V on a GPIO and destroy it. The module's corner next to **GP0, GP1 and GP2** (pad A1) must be
+  at U1's **square pad** and the corner mark on the silkscreen, the corner nearest J13. **If it is
+  not, do not power the board.**
 - **U1 (PGA2350):** seated square on its four headers, with the insulators on the carrier and
   every one of its 64 pins soldered on the bottom. Nothing on the module's underside touches
   an insulator or the carrier (B5).
@@ -52,6 +56,8 @@ Two more checks belong here because the order relied on them:
 - **Polarised and pin-1 parts** match the silkscreen: D1 (MBRS140, SMB, the band is the
   cathode), the TVS and ESD clamps, U2-U14, and X1. The ESD321s (D3, D5-D7) have pad 1 on GND
   (`review.md:257`).
+- **Pin 1 of the terminal blocks J4, J5 and J13** is at the small triangle on the silkscreen, the
+  end nearest U1. The pin key on the board ("12V IN: 1 +12V, 2 GND" and so on) counts from there.
 - **U11** is a TLP291 of rank GB (B1).
 - **No solder bridges** on U13 and U14 (TSSOP, 0.65 mm pitch), U4-U10 and U12 (SOT-23-5), or
   the USB-C receptacle J2.
@@ -114,10 +120,13 @@ With a DMM, everything unpowered and the recorder not fitted:
      parts. Push down by hand, firmly, on J8 (barcode), then let go; then on J7. Pass (ruling R66): the corner deflects **≤ 0.2 mm** under each push and
      returns. Record the largest reading for each.
 
-8. **R76: the BNC bulkheads, when the box is built.** Fit the four cables (PE3W01634-12) in the
-   box's wall and to J12, J6, J7 and J8, in order along the row, finger-tight and then 0.34 N·m
-   with a 5/16 in wrench from the board's front or back. Keep the wrench off the screws on H5
-   and H7. With the box unpowered and nothing plugged into the panel, measure from each BNC's
+8. **R76: the BNC bulkheads, when the box is built.** Fit the four insulated feedthroughs
+   (NBB75FI) in the box's wall: their thread is plastic, so tighten by feel. Join each to its jack
+   with a 415-0028-012 cable, J12, J6, J7 and J8 in order along the row, finger-tight and then
+   0.57 N·m (5 in-lb), the jack maker's recommended torque, with a 5/16 in wrench from the board's
+   front or back (with the Pasternack PE3W01634-12 instead, 0.34 N·m, its maker's figure).
+   Keep the wrench off the screws on H5 and H7. With the box unpowered and nothing plugged
+   into the panel, measure from each BNC's
    shell to the bare metal of the panel, and to the IEC inlet's earth pin. **Pass [composed]:**
    open circuit on the meter's highest range, for all four. A reading means a shell touches the
    panel: the board's DGND would be tied to mains earth. Do not power the box until it is gone.
@@ -131,6 +140,8 @@ the module and the LDO run from it (part-selection §14.3, `:910`). The 12 V inp
 (pin 1 `+12V` in, pin 2 GND) feeds only the light, through F1 and D1 (the netlist;
 part-selection §14.4).
 
+0. Look at U1 again: its GP0/GP1/GP2 corner is at the square pad and the silkscreen's corner mark
+   (step 1). If not, stop: do not power the board.
 1. Set a bench supply to **5.0 V with a 150 mA current limit** **[composed]**. Wire it to J1
    pin 2 (`+5V`) and pin 6 (GND) with jumper wires into the socket. No USB cable, no 12 V, no
    cables on the SMA jacks.

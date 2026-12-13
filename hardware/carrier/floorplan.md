@@ -2,9 +2,9 @@
 
 `hardware/gen/gen_carrier_pcb.py` writes `carrier.kicad_pcb` (placement only) and
 `carrier.kicad_dru` (the rules below that DRC can check). `tests/test_placement.py` reads the
-board file back and holds every geometric claim here. A person routes the board (Step 3);
-the rules in §5 are theirs to keep, and the ones marked **DRC** are also enforced by the
-rules file.
+board file back and holds every geometric claim here. `hardware/gen/route_carrier.py` routes it
+(Step 3) into `routed/`, by the rules in §5; those marked **DRC** are also in the rules file.
+`tests/test_routing.py` measures the routed board against them.
 
 Regenerating overwrites the board. The generator refuses to run over a board with tracks
 unless `--force` is given (`test_the_generator_refuses_to_overwrite_a_routed_board`).
@@ -134,7 +134,7 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
   | standoffs, IO Board to carrier | 16 mm: M2.5 male-female, metal, in the IO Board's four HAT holes; H5's, nylon female-female (Würth 970160155), on its H7; the R66 support, the same nylon part, bearing on its PCB (§3) | HAT+ ch.7; the order |
   | the carrier | 1.6 mm (PCBWay's build: 1.61 finished, ±10 %) | §7 |
   | PGA2350 on its HTSW headers, on the carrier's top | module underside 2.54 mm above the carrier; post tips 8.38 mm above it | Samtec F-226 |
-  | **Total**, IO Board underside to the carrier's top | 1.6 + 16 + 1.6 = **19.2 mm** (19.3 at the socket's 16.1); **27.6 mm** to the PGA2350's post tips | the rows above. **The SMA jacks (R76)** stand 9.56 mm above the carrier, with 3.94 mm tails (the maker's drawing), but what counts is the cable on them: a straight plug, then RG58 with a 24.9 mm bend radius. The box must leave that room over the jacks. Floor standoffs and MC headers are not tallied either (their heights were not opened) |
+  | **Total**, IO Board underside to the carrier's top | 1.6 + 16 + 1.6 = **19.2 mm** (19.3 at the socket's 16.1); **27.6 mm** to the PGA2350's post tips | the rows above. **The SMA jacks (R76)** stand 9.56 mm above the carrier, with 3.94 mm tails (the maker's drawing), but what counts is the cable on them: a straight plug, 17.9 mm long with its crimp sleeve (Cinch 142-0403-011's drawing, .706 in), then RG-316, whose bend radius Cinch's guide does not give (15.2 mm for Crystek's double-shielded RG316DS; the alternative cable's RG58 needs 24.9 mm). The box must leave that room over the jacks. Floor standoffs and MC headers are not tallied either (their heights were not opened) |
 
   Beside the carrier, not under it: the CM5, its footprint at Pi frame x 179.9–220.1,
   y 65.9–121.1 (RP-008099-DD-1, `Module1`),
@@ -328,8 +328,8 @@ carrier's corner would press on parts (R36, D5, J8). R66 puts the support betwee
   or shim) must never be used there.**
 - **Bring-up (step 2.7), rulings R66, R69 and R70:** shim the support first (above); then a dial
   indicator or feeler gauge at the carrier's top-right corner; a firm hand push on J8 and J7
-  deflects it **≤ 0.2 mm**. That limit was set for a BNC's mating push; an SMA plug is threaded
-  on (0.34 N·m, Pasternack PE3W01634's drawing), so the same push is a stricter check than use.
+  deflects it **≤ 0.2 mm**. That limit was set for a BNC's mating push. An SMA plug is threaded
+  on, 0.57 N·m (the jack's datasheet) in the board's plane, so the push is the harsher check.
 
 `test_the_bnc_rows_compression_support_is_clear_on_both_boards` holds all of it.
 
@@ -352,7 +352,7 @@ overlap by 1.9 mm: at most every second jack could be used.
 
 | At the 12.6 mm pitch | Figure | Source |
 |---|---|---|
-| SMA nut, 5/16 in hex | 7.94 mm across the flats, 9.17 mm across the corners | Pasternack PE3W01634's drawing, "5/16 HEX" |
+| SMA nut, 5/16 in hex | 7.94 mm across the flats, 9.17 mm across the corners | Cinch 142-0403-011's drawing, the plug on the first-choice cable, "HEX .312 REF"; Pasternack PE3W01634's, "5/16 HEX" |
 | between two mated nuts, corner to corner | 3.43 mm | 12.6 − 9.17 |
 | jack centre to a mated neighbour's nut corner | 8.02 mm | 12.6 − 9.17 / 2 |
 | half the width of a 5/16 in wrench's head | about 7.9 mm (ASSUMED) | scaled from Fairview ST-SMA-516-BO5's drawing, which does not dimension it |
@@ -361,7 +361,10 @@ overlap by 1.9 mm: at most every second jack could be used.
 A wrench only just passes a mated neighbour, so fit the cables in order along the row, and come
 in from the board's front or back. Every part within the wrench's reach is lower than the top of
 the jack's flange, 1.66 mm, and the nut never goes below that. The two exceptions are the screw
-heads on H5 and H7, 7.8 mm from J12's centre and 7.4 mm from J8's: keep the wrench off them.
+heads on H5 and H7: 5 mm heads, 7.8 mm from J12's centre and 7.4 mm from J8's, so 3.2 mm and
+2.8 mm clear of the nuts' corners, but inside a wrench's reach. Keep the wrench off them.
+**The test leaves those two screw heads out of its wrench check**, so it passing says nothing
+about them. For the rest,
 `test_a_plug_mates_on_every_jack_with_its_neighbours_mated` holds all of this, and
 `test_the_plug_check_fails_for_the_bnc_row_it_replaced` shows that it fails for the old row.
 

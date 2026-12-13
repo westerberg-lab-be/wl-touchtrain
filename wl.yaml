@@ -51,7 +51,7 @@ status:
     bring-up, collect wl-juicer's raw hot-soak record for the box this
     carrier runs with and recompute the leakage
     (hardware/carrier/bringup.md B8).
-  describes: "c08b514"
+  describes: "d3d3d63"
 
 # runs_on and requires are declared from the design
 # (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md); builds_on

@@ -792,5 +792,10 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Not chosen:** staggering the BNCs; two BNCs on the board plus soldered pigtails. The user
   also asked whether SMA should replace BNC across the lab. The advice was no: BNC stays for
   anything people plug in, and SMA is used only inside tight boxes.
-- **Cost if wrong:** four cables a kiosk (about $279), and one more joint in each line.
+- **Parts** (the controller, 2026-12-13): first choice is an insulated BNC feedthrough in the panel,
+  Neutrik NBB75FI, with a stock BNC-plug-to-SMA-plug RG-316 cable, Cinch 415-0028-012. The one-piece
+  Pasternack PE3W01634-12 is the alternative. Nothing is bought until the box's depth and panel
+  thickness are known.
+- **Cost if wrong:** four feedthroughs and four cables a kiosk (about $163; $279 with the
+  Pasternack), and two more joints in each line (one with the Pasternack).
 - **Superseded by:** —

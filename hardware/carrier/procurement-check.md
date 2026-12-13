@@ -5,7 +5,7 @@ This is the third of wl-sync's three BOM files. The other two:
 - `carrier-bom.csv` is the export. It is `python hardware/gen/export_fab.py bom`, unedited,
   and `test_the_raw_bom_is_todays_kicad_export` proves it.
 - `carrier-bom-order.csv` is the buying file. It has every board line with its order code,
-  plus the twenty-nine off-board items.
+  plus the thirty off-board items.
 
 `carrier-bom-pcbway.csv` is the export again, in PCBWay's turnkey columns.
 `tests/test_bom_matches_netlist.py` pins all three to `carrier.net`.
@@ -102,7 +102,8 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | 1757019 | MSTB 2,5/2-ST-5,08 plug for J11 | Active, 50 008. Its pitch differs from J4's plug, so the two cannot be swapped (K6). |
 | 1407285 | M12 A-coded 8-pos cable, shielded, 2 m | the front-module cable (R40). Active, stock not shown. |
 | 1556854 | M12 8-pos female panel feed-through | Active, stock not shown |
-| PE3W01634-12 × 4 | Pasternack cable, SMA male to isolated-ground BNC female bulkhead, RG58C/U, 12 in | **R76:** J12, J6, J7 and J8 to the back box's wall. **The shell must be insulated from the panel** (it is DGND; the box may be earthed); measured at bring-up 2.8. DigiKey Active, $69.84 each, stock not shown (2026-12-13): confirm lead time. Other lengths: -24 ($74.03), -50CM ($67.32). RG58 is stiff (24.9 mm bend radius): check the length and the depth against the box before ordering. No ready-made isolated RG-316 cable was found |
+| NBB75FI × 4 | Neutrik insulated BNC female-to-female feedthrough, panel mount | **R76, first choice**, with the cable below: J12, J6, J7 and J8 to the back box's wall. **Buy nothing until the box's depth and panel thickness are known.** **The shell must be insulated from the panel** (it is DGND; the box may be earthed). Neutrik: "Isolated panel mount (solves potential grounding problems …)", "Insulation resistance > 5 GΩ", "Dielectric strength 1,5 kVdc", rated < 50 V; it does not say between which parts the two figures hold, so bring-up 2.8 measures it. 75 Ω, harmless at these lines' speeds. Panel hole Ø12.7 +0.1/0 with a flat 5.6 ± 0.05 from the centre; 34 mm long, 11 mm of it each end; 16 mm hex, so 18.5 mm across the corners. **The drawing gives no maximum panel thickness.** DigiKey Active, $13.35, 165 in stock (2026-12-13) |
+| 415-0028-012 × 4 | Cinch Johnson cable, SMA straight plug to BNC straight plug, RG-316, 12 in | **R76, first choice.** The BNC plug mates the feedthrough's inside end, the SMA plug the board's jack. Its SMA plug is Cinch's 142-0403-011 (the maker's cable guide): 5/16 in nut, 17.9 mm long. That drawing says 7–10 in-lb, the jack's datasheet 0.57 N·m (5 in-lb): use the jack's. DigiKey Active, $27.33, 282 in stock (2026-12-13). Same series: 6 in ($26.66, 140), 500 mm ($28.80, 29) |
 | SM-BF50+ | Mini-Circuits adapter, SMA male to BNC female | **R76,** bench only. DigiKey Active, 1 414 in stock (2026-12-13). Not on two neighbouring jacks at once |
 | NC3FD-LX-BAG | XLR 3-pole female panel receptacle | Active, 271. Do not fit its optional pin-1-to-shell link. |
 | NC3MXX | XLR 3-pole male cable plug | Active, 643. **Its shell must not be linked to pin 1** (review K7). Neutrik's datasheet (17.06.2025) gives a zinc die-cast shell and no shell contact, so nothing in the plug links them. The cable builder must not add one. |
@@ -123,6 +124,17 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | CM5 Cooler | Raspberry Pi CM5 Cooler | **R65; passive, by the user's decision (2026-12-07).** wl-sync's "Active cooler fitted." (breakout spec §4.1, line 249) names no part. Raspberry Pi's CM5 Cooler is "a passive heat sink", about 41 × 56 × 12.7 mm, beside the carrier. No fan. Bench-day step 18a soaks it in the closed box. |
 | 27W USB-C Power Supply | Raspberry Pi 27W USB-C Power Supply | **Fix round 1.** "Output voltage: 5.1V", "Output current: 5.0A" (Raspberry Pi's product page; no part number printed). IO-DS §2.1: a standard Raspberry Pi 5 power supply powers the CM5IO. The boot check reads `max_current` 5000. |
 
+**The box cable's alternatives (R76),** all read on DigiKey on 2026-12-13, none on the order:
+
+| Part | For | What was read |
+|---|---|---|
+| Pasternack PE3W01634-12 | the feedthrough and the cable in one | $69.84, Active, stock not shown. SMA male to "BNC Female Bulkhead Isolated Ground", RG58C/U, 12 in. D-hole Ø12.83 +0.13/0, flat at 11.99, panel ≤ 3.30 mm. Its hole is larger than the NBB75FI's: cut the panel only once the part is chosen. Bend radius 24.9 mm. No test voltage given |
+| Amphenol RF 112443 | the NBB75FI | $5.88, 6 070 in stock, "Isolated" in DigiKey's listing, 50 Ω by the reviewer's reading. **Its drawing could not be opened** (amphenolrf.com refuses the request), so its hole and insulation are unread: open it before buying |
+| Amphenol RF 245101-01-12.00 | the 415-0028-012 | $22.92, 214 in stock; BNC plug to SMA plug, RG-316, 12 in. Drawing not opened, for the same reason |
+| Mueller BU-4150028012 | the 415-0028-012 | $15.90, 130 in stock; BNC plug to SMA plug, RG-316, 12 in. The datasheet was opened; it has no dimensions |
+
+First choice: 4 × ($13.35 + $27.33) = **$163** a kiosk. Pasternack: 4 × $69.84 = $279.
+
 ## 5. Tools
 
 - **kicad-happy `bom` (`bom_manager.py analyze --recursive`).** After fix round 1: 63 lines,
@@ -131,3 +143,25 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
   sources by MPN.
 - **kicad-happy `pcbway`.** The column set in `carrier-bom-pcbway.csv`, and the 0.3 mm
   copper-to-edge rule in `carrier.kicad_dru`.
+
+## 6. Notes for PCBWay
+
+Send these with the order, besides U1's and J1's notes in §2.
+
+- **The through-hole GND pads need heat.** The outer GND pours join them solidly, with no thermal
+  relief (`connect_pads yes` in the routed board; only the inner planes have reliefs). Preheat the
+  board, or use a hot iron with a large tip, and check that the solder fills the hole. U1 and
+  every connector except J5 and J11 have such pads.
+- **No substitute for the SMA jacks** (J6, J7, J8, J12; Würth 60312002114503) except Cinch
+  142-0701-201, which has the same hole pattern.
+- **Send a photo of U1, from above, before shipping**, with the silkscreen's corner mark in view.
+
+## 7. Before paying
+
+1. The quote says 4 layers, 1.6 mm, ENIG, **outer copper 1 oz and inner copper 1 oz**, 5 boards,
+   1 of them assembled.
+2. The PGA2350's headers are on its underside, the short 2.54 mm tails pointing down, away from
+   the module. Pad A1, the corner next to GP0/GP1/GP2, is marked on the module before it is sent.
+3. J1 is on the **bottom** in PCBWay's preview.
+4. D1, U11, the clamps and other diodes (D2–D14) and the ICs are turned as on the board in PCBWay's preview.
+5. Stock on the day: R49 (349 on 2026-12-07), J1 (165) and the SMA jacks (2 000 on 2026-12-13).

@@ -796,11 +796,11 @@ failing.
 | Machine-vision camera, lens, I/O cable | ~600 |
 | IR lick pair, drip-catch load cell, photodiode | ~70 |
 | Status light, speaker, cabling, connectors | ~250 |
-| Carrier to box panel (R76): 4 × Pasternack PE3W01634-12, SMA to isolated BNC bulkhead, $69.84 each | ~255 |
+| Carrier to box panel (R76): 4 × Neutrik NBB75FI insulated BNC feedthrough ($13.35) and 4 × Cinch 415-0028-012 SMA-to-BNC cable ($27.33); ~255 with Pasternack's one-piece cable. Not bought until the box's depth and panel thickness are known | ~150 |
 | Stainless adapter plate (first cage) and front module (shop fab), back-box enclosure | ~1,200–1,800 |
 | Transport cart with lift | ~300–600 |
 | Spare monitor (if no front pane possible) | (569) |
-| **Total** | **≈ €4,650–5,550** (≈ $5.1–6.0k), at the top of D9's $2–6k |
+| **Total** | **≈ €4,550–5,450** (≈ $5.0–6.0k), at the top of D9's $2–6k |
 
 wl-juicer and its mass module are excluded (D9). **Each further cage needs its own adapter plate**
 (~€200–400 each, shop fab; D19), outside this total.

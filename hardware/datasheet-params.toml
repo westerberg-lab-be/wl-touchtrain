@@ -907,13 +907,43 @@ shell_square_mm = 5.08
 tail_mm = 3.94
 height_mm = 9.56                 # above the board
 flange_top_mm = 1.66             # the mating nut never goes below this
+mating_torque_nm = 0.57          # "Recommended Mating Torque 57 Ncm"
 second_source = "Cinch Connectivity 142-0701-201: 5.08 mm square, holes 1.57 and 1.70, tail 3.94 (its datasheet, sha256 1410f930df0308edd91b811a74e2a5da009fa5cb17dd574f48ec5a411c1a3ee0)"
 feeds = ["Task 13 placement: the mated-plug test"]
 
+[bnc_feedthrough]
+part = "Neutrik NBB75FI, BNC female-to-female panel feedthrough, insulated from the panel, 75 Ohm (ruling R76, first choice)"
+document = "Neutrik NBB75FI data sheet; drawing 3102 ST 2505 (sha256 0708eda8a635575df2853663cce26cc2e5313f530c8d6599cd97c46a559c4e2d)"
+revised = "2025-08-06"
+retrieved = "2026-12-13"
+url = "https://www.neutrik.com/en/product/nbb75fi"
+sha256 = "f1337197309aa7fdeaed9193750d522c2cbbe5a34bbfd3b05cd5bda7f7a5b940"
+insulation_min_gohm = 5.0        # "> 5 GOhm"; the sheet does not say between which parts
+dielectric_kvdc = 1.5            # the same
+rated_max_v = 50.0               # "<50 V"
+panel_hole_mm = 12.7             # drawing: D-hole, +0.1/-0
+panel_flat_from_centre_mm = 5.6  # drawing: +-0.05
+length_mm = 34.0                 # drawing; 11 mm of it at each end
+hex_mm = 16.0
+note = "No maximum panel thickness is given. 'Isolated panel mount (solves potential grounding problems ...)'; bring-up 2.8 measures it."
+feeds = ["part-selection.md s11", "procurement-check.md s4"]
+
+[sma_bnc_patch]
+part = "Cinch Johnson 415-0028-012, SMA straight plug to BNC straight plug, RG-316, 12 in (ruling R76, first choice)"
+document = "Cinch RF Cable Assembly Guide, p.13: the SMA plug is 142-0403-011; the plug's drawing C-142-0403-011/020 rev 1f (sha256 4ec49bac21579e631d291b6c18998f49c3197a8d8a5cdc8999c1e5f43dcca6d8)"
+retrieved = "2026-12-13"
+url = "https://www.cinch.com/media/brochures/products/rf-microwave/cable-assemblies/cable-assembly/br-ccs-john-rf-cable-assembly-guide.pdf"
+sha256 = "725dc2cac9dfd5fb6c44386152524693a464d3265035214dba033f1505b2ef8f"
+sma_nut_in = 0.312               # plug drawing: "HEX .312 REF"
+sma_plug_length_in = 0.706       # plug drawing, +-0.020, with its crimp sleeve
+sma_torque_in_lb = [7.0, 10.0]   # plug drawing, "MATING TORQUE"; the jack's 0.57 N.m governs
+feeds = ["floorplan.md s3, The mating plugs", "Task 13 placement: the mated-plug test"]
+
 [sma_bnc_cable]
-part = "Pasternack PE3W01634-12, SMA male to BNC female bulkhead, isolated ground, RG58C/U, 12 in (ruling R76)"
+part = "Pasternack PE3W01634-12, SMA male to BNC female bulkhead, isolated ground, RG58C/U, 12 in (ruling R76, the alternative)"
 document = "Pasternack PE3W01634 datasheet, Rev 1.0"
 retrieved = "2026-12-13"
+url = "https://www.pasternack.com/images/ProductPDF/PE3W01634-12.pdf"
 sha256 = "9d0c2d9348ba277a2670a358936b098fef6cf467fa652b0ecaea76e12769bf8e"
 sma_nut_in = 0.3125              # drawing: "5/16 HEX"
 sma_torque_nm = 0.34
@@ -925,6 +955,33 @@ bend_radius_once_mm = 24.9
 bend_radius_repeated_mm = 49.8
 note = "Isolation is stated in the specification table only ('BNC Female Bulkhead Isolated Ground'), with no test voltage; bring-up 2.8 measures it."
 feeds = ["floorplan.md s3, The mating plugs"]
+
+[bnc_plug]
+part = "Pasternack PE3067, BNC male to BNC male cable, RG58C/U: read only for how wide a BNC plug is"
+document = "Pasternack PE3067 datasheet, Rev 1.1"
+retrieved = "2026-12-13"
+url = "https://www.pasternack.com/images/ProductPDF/PE3067.pdf"
+sha256 = "d9a68e170d60974d9ed3724a03ddbd0a27bfc83ef87a950858ad1146e23bdd17"
+plug_diameter_mm = 14.5          # "0.571 in [14.5 mm]"
+feeds = ["floorplan.md s3, The mating plugs", "Task 13 placement: the mated-plug test"]
+
+[sma_wrench]
+part = "Fairview Microwave ST-SMA-516-BO5, 5/16 in break-over torque wrench, 5 in-lb"
+document = "Fairview Microwave ST-SMA-516-BO5 data sheet"
+retrieved = "2026-12-13"
+url = "https://fairviewmicrowave.com/content/dam/infinite-electronics/product-assets/fairview-microwave/product-datasheets/ST-SMA-516-BO5.pdf"
+sha256 = "2f8f9d4a437883690cb9e1a544055ed8b671e53b79cfd873fbb5d47057478a1c"
+torque_nm = 0.57                 # "5 in-lbs [0.57 Nm]"
+head_width_mm = 15.8             # ASSUMED: scaled from the drawing, which does not dimension it
+feeds = ["floorplan.md s3, The mating plugs", "Task 13 placement: the mated-plug test"]
+
+[bnc_adapter]
+part = "Mini-Circuits SM-BF50+, SMA male to BNC female adapter, 50 Ohm; bench only (ruling R76)"
+document = "Mini-Circuits SM-BF50+ datasheet, Rev. D"
+retrieved = "2026-12-13"
+url = "https://www.minicircuits.com/pdfs/SM-BF50+.pdf"
+sha256 = "9d250fdf80d8cc41ca3075b639770724c8b15029d669460851b4067860c8b26a"
+feeds = ["bench-day.md, the adapter for the board's SMA jacks"]
 
 [pcbway_4l_1v6]
 part = "PCBWay standard stackup, 4 layers, 1.6 mm, finished outer 1 oz, inner 1 oz (procurement-check B6)"

@@ -72,8 +72,9 @@ OFF_BOARD_CODES = {
     # R68: the floor standoff under the IO Board's H7, male up into H5; R69: shims for the
     # R66 support
     "971100155", "MFW020A",
-    # R76: the board's SMA jacks to the box's isolated BNC bulkheads, and the bench's adapter
-    "PE3W01634-12", "SM-BF50+",
+    # R76: the box's insulated BNC feedthroughs, the cables from the board's SMA jacks to them
+    # (the one-piece PE3W01634-12 is the alternative, off the order), and the bench's adapter
+    "NBB75FI", "415-0028-012", "SM-BF50+",
 }
 
 
@@ -307,8 +308,11 @@ def test_the_off_board_items_are_in_the_order():
     qty = {r["Order Code"]: int(r["Qty"]) for r in off}
     assert qty["HTSW-110-07-G-D"] * 20 + qty["HTSW-106-07-G-D"] * 12 == 64  # R57
     assert "PIM722" in note["HTSW-110-07-G-D"]
-    # R76: one cable for each of J12, J6, J7, J8, and the bulkhead's shell is off the panel
-    assert qty["PE3W01634-12"] == 4 and "insulated from the panel" in note["PE3W01634-12"]
+    # R76: one feedthrough and one cable for each of J12, J6, J7, J8; the feedthrough's shell is
+    # off the panel, and neither is bought before the box is measured. Never the alternative too
+    assert qty["NBB75FI"] == 4 and "insulated from the panel" in note["NBB75FI"]
+    assert qty["415-0028-012"] == 4 and "PE3W01634-12" not in codes
+    assert all("BUY NOTHING until the box's depth" in note[c] for c in ("NBB75FI", "415-0028-012"))
     # R65/R67: four metal 16 mm standoffs at the HAT holes; H5 (on the IO Board's H7) and
     # the R66 support are nylon, Wurth 970160155, female-female, 16 mm, 5 mm hex
     assert qty["GENERIC M2.5 x 16 mm standoff"] == 4
