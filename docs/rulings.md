@@ -1,11 +1,11 @@
-# Design rulings, R1–R75
+# Design rulings, R1–R76
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
 `docs/superpowers/plans/2026-12-06-carrier-and-bridge.md`, 2026-12-06 to 2026-12-07), and were
 first written in that work's progress ledger, which is not committed. This file is their
 committed record. *(Written 2026-12-07, at counterpart note r2; R71 to R73 added the same day, and
-R74 to R75, made while the carrier was routed, by 2026-12-12.)*
+R74 to R76, made while the carrier was routed, by 2026-12-12.)*
 
 Each entry gives what was decided, why, what it costs if it is wrong, and what superseded it.
 The wording follows the ledger. Where the ledger gives no reason or no cost, the entry says
@@ -22,7 +22,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
-(R74–R75).
+(R74–R76).
 
 ---
 
@@ -778,4 +778,19 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Why:** VBUS_HOST had run 130.8 mm across the board to R21, so a strike on the USB
   connector's power pins would have crossed most of the board before meeting 47 kΩ.
 - **Cost if wrong:** one clamp per board.
+- **Superseded by:** —
+
+### R76 — SMA jacks on the board, BNC on the box
+- **Decided** (by the user, 2026-12-12, in the question dialog: "SMA inside, BNC outside"): the
+  four BNC jacks on the carrier (J12, J6, J7, J8) become vertical SMA jacks on the same centres.
+  Four short cables, SMA male to a BNC female bulkhead, take them to the back box's wall, where
+  people plug in. The bulkheads' shells are insulated from the panel.
+- **Why:** the jacks stand 12.6 mm apart and a BNC plug is about 14.5 mm across, so neighbouring
+  plugs could not both mate. The floorplan had checked only the courtyards. The shells must be
+  insulated because they are the board's DGND, and the back box, which has mains in it, may be
+  earthed metal: a joined shell would be a ground loop, or a path for a mains fault.
+- **Not chosen:** staggering the BNCs; two BNCs on the board plus soldered pigtails. The user
+  also asked whether SMA should replace BNC across the lab. The advice was no: BNC stays for
+  anything people plug in, and SMA is used only inside tight boxes.
+- **Cost if wrong:** four cables a kiosk (about $279), and one more joint in each line.
 - **Superseded by:** —

@@ -814,7 +814,8 @@ Task 9), so the light is dark through boot.
 
 | Use | Part | Checked values | Source | JLCPCB |
 |---|---|---|---|---|
-| Dose out, witness in, barcode out, mass module in | Amphenol RF **112404** BNC, 50 Ω, PCB vertical (×4) | DigiKey Active, 15136 in stock. Land pattern: wl-shook verified it against KiCad `Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical` (`wl-shook/docs/wl-sync-bnc-warning.md`) | Amphenol's drawing **did not download** (the site served HTML): ratings **UNVERIFIED** | C3172567, extended, 57 in stock |
+| Dose out, witness in, barcode out, mass module in (ruling R76) | Würth Elektronik **60312002114503**, WR-SMA jack, 50 Ω, vertical, through-hole (×4). Second source, same holes: Cinch **142-0701-201** | Würth: DigiKey Active, 2 000 in stock, $5.47 (2026-12-13). Holes Ø1.5 ±0.05 and 4 × Ø1.7 ±0.05 on a 5.08 mm square; tails 3.94 mm; 9.56 mm above the board; flange top 1.66 mm. KiCad's `Connector_Coaxial:SMA_Wurth_60312002114503_Vertical` has the same holes. Cinch: Active, 28 613 in stock, $6.92; 5.08 mm square, holes 1.57 and 1.70, tails 3.94 mm | Würth datasheet rev 001.000, 2018-03-19 (sha256 `988148de…6964`); Cinch datasheet (sha256 `1410f930…3ee0`); both drawings viewed | not checked |
+| Board to box, for each of the four (ruling R76) | Pasternack **PE3W01634-12**: 12 in of RG58C/U, SMA male to "BNC Female Bulkhead Isolated Ground" (×4) | DigiKey Active, $69.84 (2026-12-13; stock not shown). Panel: D-hole Ø12.83 +0.13/0, flat at 11.99 +0.13/0, panel ≤ 3.30 mm, 5/8 in hex nut. Cable Ø4.95 mm, bend radius 24.9 mm once, 49.8 mm repeated. The isolation is stated in the maker's table only, with no test voltage, and no IP rating is given | Pasternack datasheet Rev 1.0 (sha256 `9d0c2d93…bf8e`) | panel part, not assembled |
 | Front module | Phoenix Contact **1556854**, SACC-DSIV-M12FS-8CON-L180: M12, 8-pos, A-coded female, rear mount, M12 × 1 with locking nut | Rated 30 V (≥ 12 V), 2 A at 40 °C, IP67, coding A, IEC 61076-2-101, solder pins | Phoenix online-catalog PDF, 11.11.2013 | panel part, not assembled |
 | Front module, photodiode (ruling R44, §16.4) | Neutrik **NC3FD-LX-BAG**, XLR 3-pole female panel receptacle, solder cups; cable Belden **8761** (one shielded pair) | ≤ 4 pF between contacts, 16 A, < 50 V; 8761 150 pF/m conductor to other + shield, 100 % foil, drain | Neutrik data sheet (26.08.2026); Belden Technical Data Sheet Rev. 0.537 | panel part, not assembled |
 | Camera exposure in | 2-pos terminal carrying only the opto LED's anode and cathode (§9.2, R26), wired from the camera's own I/O cable (a Basler M8 6-pin, for example) | Basler: camera side M8 6-pin male, A-coded (IEC 61076-2-104); ≥ 0.14 mm², shielded twisted pair; ≤ 10 m | Basler page (§9.2) | not checked |
@@ -848,7 +849,7 @@ from Raspberry Pi's documentation (§14.2).
 | TLP291 (GB) | C55144 | extended |
 | TLV3201 | C105188 | extended |
 | BAT54S | C571351 | extended |
-| Amphenol 112404 | C3172567 | extended (57 in stock) |
+| Würth 60312002114503 | not looked up | — |
 | USB4105-GF-A | C3020560 | extended |
 | ADS131M02, ADS1220, SN74AHCT1G126, SN74LVC1G17, OPA376, CDC6CE008192, BPW34 | not found by MPN | **UNVERIFIED** |
 | PGA2350, load cell, signal light, M12, break-beam | modules or off-board | PGA2350 consigned pre-pinned (R57); the rest off-board, wired |
@@ -1001,7 +1002,7 @@ designators from its `hardware/gen/bnc_designators.py`).
 | Barcode series | 100 Ω [call] | `design.barcode_series_ohm` |
 | Barcode input pull-down | 100 kΩ [call] | `design.barcode_pulldown_kohm`; SCES351Y §8.4.1 |
 | Bypass | 100 nF X7R, 0603, one per IC | SCLS380L §8.3, SCES351Y §8.3 ("0.1 µF") |
-| BNCs | Amphenol RF 112404 ×3, `BNC_TEConnectivity_1478204_Vertical` | §11; plan Global Constraints |
+| Jacks | Würth 60312002114503 SMA ×3, `SMA_Wurth_60312002114503_Vertical`; BNC at the box's wall (nets keep the name `_BNC`) | §11; ruling R76 |
 | wl-juicer's TVS (modelled, not fitted here) | Bourns CDSOD323-T08L: VWM 8.0 V, VBR ≥ 8.5 V, ID ≤ 2 µA at VWM, 1.0 pF typ | Bourns CDSOD323-TxxLC data sheet REV. 04/25/23, p.1 (`[cdsod323_t08l]`) |
 | wl-juicer's D5 clamp (D3 before its Step 9g; modelled, not fitted here) | Nexperia BAT54,215: IR ≤ 2 µA at VR 25 V, 25 °C (Table 7, a maximum only); Fig 2 typical IR at 25/85/125 °C | Nexperia BAT54 series product data sheet Rev. 5, 2012-10-05 (`[nexperia_bat54]`); nexperia.com refused the download (403), copy from a distributor mirror, hashed |
 

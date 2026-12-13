@@ -65,7 +65,7 @@ is R41.
 | VD-DET | R17/R18 (33 Ω / 10 kΩ), R31/R32 (100 Ω / 47 kΩ), R55/R54 | **Explained.** These are not dividers. Each is a series resistor followed by a pull-down, or a filter resistor behind the ch1 divider. SPICE: ratio 0.997 and 0.998. |
 | VD-DET | R21/R22, R37/R38, R53/R54 | **Explained.** These are the intended dividers: VBUS_SENSE at 0.591 (R34), PD_BIAS at 0.388 V, and ch1 at 0.211 (≈ 1/4.74 unloaded; 4.98 with the ADC's input in parallel, scales docstring). |
 | VD-004 | R22 (68k) package over-designed (0.4 mW in 0603) | **Explained.** All the 0603s are one size by choice. No action. |
-| EP-AUD | J12 (MASS IN BNC): full coverage | Expected: the CDSOD323-T08LC TVS (ruling R42). |
+| EP-AUD | J12 (MASS IN; a BNC then, SMA since R76): full coverage | Expected: the CDSOD323-T08LC TVS (ruling R42). |
 | EP-AUD | J6, J7, J8 (dose, witness and barcode BNCs): none | **Fixed (K1).** A CDSOD323-T08LC on J6, an ESD321 on J7 and J8. |
 | EP-AUD | J9 (photodiode): none; J10 (front module): partial | **Fixed (K1).** An ESD321 on PD_K, PD_BIAS and LICK_RAW; a CDSOD323-T08LC on FM_5V. |
 | EP-AUD | J2 (USB): none | **Fixed (K2).** TPD2E2U06DRLR on USB_DP and USB_DM. |
@@ -103,7 +103,8 @@ schematic that the layout must carry:
 - Cables that leave the board:
   - the M12 to the front module (shielded, Phoenix 1407285 class);
   - Belden 8761 to the photodiode (drain on carrier GND only);
-  - four BNCs;
+  - four coaxial lines (dose, witness, barcode, mass): SMA on the board, a cable each, and an
+    insulated BNC bulkhead on the box (ruling R76). Their shells are the carrier's DGND;
   - the 12 V input (PTC, series Schottky and 10 µF only: no common-mode filter);
   - the light's four leads (switched at blink rates of hundreds of ms in `plat_light.c`, no PWM);
   - the camera pair (isolated);
@@ -281,11 +282,12 @@ is below; where the two differ, that one stands.
 | IO-002 (info) | J5 (light) has no GND pin | **Explained.** The light's return is its common +12V on pin 1: the three FETs sink R, A and G. No signal returns through GND. |
 | EE-001 (info) | Cavity resonances 741 MHz and up | **Noted** for the lab. Nothing on the board runs near them (the fastest clock is 8.192 MHz; edges on the code bus are softened by 33 Ω). |
 
-### On the routed board (2026-12-12)
+### On the routed board (2026-12-12; again 2026-12-13 with the SMA jacks)
 
 The same three commands, with `analyze_pcb.py` on `routed/carrier.kicad_pcb`. **137 findings (32
 errors, 95 warnings, 10 info), score 0/100.** The score counts findings and does not weigh them,
-so more tracks give a lower score. GP-002 (no ground plane) and VS-001 (no stitching) no longer
+so more tracks give a lower score. The run with the SMA jacks (ruling R76) gave the same count
+for every rule. GP-002 (no ground plane) and VS-001 (no stitching) no longer
 appear. Where a rule's number looked doubtful it was measured again on the board file with KiCad's
 own geometry; those figures are given as "measured".
 
@@ -294,7 +296,7 @@ own geometry; those figures are given as "measured".
 | GP-001, camera nets (3 errors) | CAM_IN_P, CAM_IN_N and CAM_LED_A have 0 % plane cover | **By design.** The camera barrier keeps every plane 2.5 mm away from them (floorplan.md §5; rulings R26, R50). They are an optocoupler's LED loop, not a clock. |
 | GP-001, the rest (21 errors, 52 warnings) | 56–95 % plane cover | **Accepted.** Measured: the openings are pads' and vias' own holes in In1, and no single track crosses more than 2.0 mm without In1 under it. In1 has no split, no cut-out beyond the rule areas and no track. 87 % of the F.Cu signal length is over In1's GND, and 90 % of the B.Cu length is over In2's +3V3/+12V. **B.Cu's nearest plane is a power plane, not GND**, as in any build of this kind: its return current reaches GND through the bypass capacitors. |
 | RP-001 (1 error, 17 warnings, 4 info) | Layer changes with no GND via within 1 mm | **Accepted; a real weakness, not a false positive.** Measured over 174 signal vias: 8 have a GND hole within 1 mm, 39 within 2 mm, 74 within 3 mm and 132 within 5 mm; the median is 3.3 mm and the worst 10.1 mm. The floorplan asks for stitching along the edges and at the connectors, not at each via, and the code-bus area has no room for a GND via at each. The busiest net, ADC_SCLK (9 vias, 121.5 mm), runs at 9.375 MHz at most (`firmware/target/adc.c`), and the code bus has 33 Ω in series. If the board fails a scan, look here first. |
-| CK-001, CK-002, CK-003 (10 warnings) | ADC_SCLK, ADC_CLK and MCU_SWCLK on outer layers, long, or near a connector | **Accepted.** No signal may run on In1, and only R74's four may use In2. ADC_CLK is 3.8 mm long. MCU_SWCLK is idle in service. Measured copper to copper on 2026-12-13 (an earlier figure here, 9 to 10 mm from J6 and J12, was wrong): ADC_SCLK passes **0.36 mm from J12's centre pad** (MASS_BNC) and 0.24 mm from its shell, 6.6 mm from J6's centre pad and 1.9 mm from its shell, 0.2 mm from J1 (board to board) and 8 mm from J3 (empty in service). LC_CS_N passes 0.20 mm from J12's centre pad. Both couple into MASS_BNC, whose cable could carry the clock out of the box. If the board fails a scan, or the mass channel shows SPI noise, look here. |
+| CK-001, CK-002, CK-003 (10 warnings) | ADC_SCLK, ADC_CLK and MCU_SWCLK on outer layers, long, or near a connector | **Accepted.** No signal may run on In1, and only R74's four may use In2. ADC_CLK is 3.8 mm long. MCU_SWCLK is idle in service. Measured copper to copper on 2026-12-13 with the SMA jacks (ruling R76): ADC_SCLK passes **0.87 mm from J12's centre pad** (MASS_BNC; 0.36 mm with the BNC) and 0.37 mm from its shell, 7.3 mm from J6's centre pad and 3.6 mm from its shell, 0.2 mm from J1 (board to board) and 8 mm from J3 (empty in service). LC_CS_N passes 0.95 mm from J12's centre pad (it was 0.20 mm) and 0.89 mm from J6's, and ADC_CS_N 0.89 mm from J6's. ADC_SCLK and LC_CS_N couple into MASS_BNC, whose cable could carry the clock out of the box. If the board fails a scan, or the mass channel shows SPI noise, look here. |
 | BE-001 (8 warnings) | Eight nets 0.01–0.18 mm from the board edge | **False positive.** Measured to Edge.Cuts, the nearest of the eight (PD_BIAS) is 6.5 mm away and the rest are 8.3 to 23.7 mm. DRC's 0.3 mm edge rule also passes. |
 | DP-001, DP-003, DP-004, USB | 3.3 mm of skew, two vias in USB_DM, outer layers | **Accepted.** The module's USB is full speed (12 Mb/s), where a bit is 83 ns and the skew is 19 ps. USB_DP has no via. |
 | DP-001, DP-003, DP-004, camera and load cell | Skew, vias, outer layers | **False positive.** Neither is a high-speed pair: one is an optocoupler's LED loop, the other a bridge read at tens of samples per second behind an 80 Hz filter. |

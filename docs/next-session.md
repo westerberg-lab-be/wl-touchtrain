@@ -33,8 +33,9 @@ How to fill a row:
 | 2.3 | `VBUS_HOST` is not `+5V` | | | | |
 | 2.4 | J1 pin 1 meets the IO Board J8's pin 1 | | | | |
 | 2.5 | J8's plastic height, and the stack gap (B4) | | | | |
-| 2.6 | R65: no carrier tail touches an IO Board part; BNC tail length below the carrier | | | | |
-| 2.7 | R69/R70: support shim (washers, polyimide rings), the feeler checks at the support and the HAT standoffs; R66: the carrier's top-right corner deflection under a hand BNC mating push on J8 and J7 (pass ≤ 0.2 mm) | | | | |
+| 2.6 | R65: no carrier tail touches an IO Board part | | | | |
+| 2.7 | R69/R70: support shim (washers, polyimide rings), the feeler checks at the support and the HAT standoffs; R66: the carrier's top-right corner deflection under a firm hand push on J8 and J7 (pass ≤ 0.2 mm) | | | | |
+| 2.8 | R76: each BNC bulkhead's shell to the box's panel and to mains earth (pass: open circuit, all four) | | | | |
 | 3 | First power from a bench supply: the current | | | | |
 | 3 | The dose BNC, `DOSE_OE` and `DOSE_MCU` LOW with no firmware | | | | |
 | 3 | 12 V on J4: `+12V` at C1, the light dark | | | | |
@@ -84,7 +85,7 @@ How to fill a row:
 | 13 | Scope: three 10 ms pulses ≥ 50 ms apart, `DOSE_OE` around them | | | | |
 | 13 | `+5V` at U4 VCC ≥ 4.5 V under load (R37) | | | | |
 | 13 | A close mid-pulse: the pulse completes, `DOSE_OE` falls with it (R24) | | | | |
-| 13 | Witness BNC unplugged → Fault | | | | |
+| 13 | Witness cable unplugged at the box → Fault | | | | |
 | 14 | Heartbeat loss: disarm time; `rwd_cmd` rises (at most 9, first to last ≤ about 0.5 s); `Dose` Nacked until open; re-arm | | | | |
 | 15 | Boot safety, wl-juicer armed: Pi ×100, MCU ×100, USB ×100, zero witnessed doses | | | | |
 | 16 | Finger in the beam → `lick` edges (recorder or scope) | | | | |

@@ -41,8 +41,8 @@ status:
   next: >-
     Review the routed carrier (hardware/carrier/floorplan.md §4-§6,
     review.md §9), then order it from PCBWay and bring it up
-    (hardware/carrier/bringup.md, with R65's checks: J8's height, the BNC
-    row's support, tails over the IO Board's parts). Then bench day (docs/bench-day.md),
+    (hardware/carrier/bringup.md, with R65's checks: J8's height, the jack
+    row's support, R76's isolated BNC bulkheads, tails over the IO Board's parts). Then bench day (docs/bench-day.md),
     with results in docs/next-session.md. B8 is closed: wl-juicer's ruling
     R-L71 (Step 9i, merge a7c1132) sets its witness floor at 10 kOhm nominal
     with +-1 % allowed, which R34 (10 kOhm 0.1 % since ruling R71) meets.
@@ -51,7 +51,7 @@ status:
     bring-up, collect wl-juicer's raw hot-soak record for the box this
     carrier runs with and recompute the leakage
     (hardware/carrier/bringup.md B8).
-  describes: "0707cbd"
+  describes: "c08b514"
 
 # runs_on and requires are declared from the design
 # (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md); builds_on

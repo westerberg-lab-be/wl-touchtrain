@@ -5,7 +5,7 @@ This is the third of wl-sync's three BOM files. The other two:
 - `carrier-bom.csv` is the export. It is `python hardware/gen/export_fab.py bom`, unedited,
   and `test_the_raw_bom_is_todays_kicad_export` proves it.
 - `carrier-bom-order.csv` is the buying file. It has every board line with its order code,
-  plus the twenty-seven off-board items.
+  plus the twenty-nine off-board items.
 
 `carrier-bom-pcbway.csv` is the export again, in PCBWay's turnkey columns.
 `tests/test_bom_matches_netlist.py` pins all three to `carrier.net`.
@@ -91,7 +91,7 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | HTSW-103-07-G-S | Samtec | J3 (R58) | 8 380 |
 | 1803277, 1803293, 1803280, 1803332, 1803303 | Phoenix Contact | J4, J5, J9, J10, J13 | 49 984, 19 080, 12 210, 2 385, 2 106 |
 | 1757242 | Phoenix Contact | J11 (MSTBA 5.08) | 51 171 |
-| 112404 | Amphenol RF | J6–J8, J12 | 15 136 |
+| 60312002114503 | Würth Elektronik | J6–J8, J12 (R76) | 2 000 (2026-12-13) |
 | PTS645SM43SMTR92 LFS | C&K | SW1, SW2 | 119 371 |
 
 ## 4. Off-board items (in `carrier-bom-order.csv`, Reference "--")
@@ -102,11 +102,13 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | 1757019 | MSTB 2,5/2-ST-5,08 plug for J11 | Active, 50 008. Its pitch differs from J4's plug, so the two cannot be swapped (K6). |
 | 1407285 | M12 A-coded 8-pos cable, shielded, 2 m | the front-module cable (R40). Active, stock not shown. |
 | 1556854 | M12 8-pos female panel feed-through | Active, stock not shown |
+| PE3W01634-12 × 4 | Pasternack cable, SMA male to isolated-ground BNC female bulkhead, RG58C/U, 12 in | **R76:** J12, J6, J7 and J8 to the back box's wall. **The shell must be insulated from the panel** (it is DGND; the box may be earthed); measured at bring-up 2.8. DigiKey Active, $69.84 each, stock not shown (2026-12-13): confirm lead time. Other lengths: -24 ($74.03), -50CM ($67.32). RG58 is stiff (24.9 mm bend radius): check the length and the depth against the box before ordering. No ready-made isolated RG-316 cable was found |
+| SM-BF50+ | Mini-Circuits adapter, SMA male to BNC female | **R76,** bench only. DigiKey Active, 1 414 in stock (2026-12-13). Not on two neighbouring jacks at once |
 | NC3FD-LX-BAG | XLR 3-pole female panel receptacle | Active, 271. Do not fit its optional pin-1-to-shell link. |
 | NC3MXX | XLR 3-pole male cable plug | Active, 643. **Its shell must not be linked to pin 1** (review K7). Neutrik's datasheet (17.06.2025) gives a zinc die-cast shell and no shell contact, so nothing in the plug links them. The cable builder must not add one. |
 | 8761 06010000 | Belden 8761, cut to length | the photodiode cable (R44). It runs **≤ 25 m**, pigtail included (part-selection §16.4). 8 ft per kiosk at the assumed 2.3 m. The bare number 8761 is not a DigiKey MPN; this cut-to-length listing is (Active, 1 891 ft). |
 | GENERIC M2.5 × 16 mm standoff | 4 male-female standoffs with screws | IO Board to carrier (HAT+ ch.7) at the CM5 IO Board's four HAT holes, male end down through the IO Board, a nut below. H6 lands on the back box's own post. |
-| 970160155 × 2 | Würth M2.5 × 16 mm female-female hex standoff, polyamide, 5 mm across flats | **R67:** H5, on the IO Board's H7. **R66:** the BNC row's compression support at the carrier's H7, bearing on the IO Board's solder mask over live HDMI0 traces: never substitute a conductive part (floorplan.md §3). DigiKey "HEX STANDOFF M2.5 POLYAMIDE 16MM", Active, 689 in stock (2026-12-07). |
+| 970160155 × 2 | Würth M2.5 × 16 mm female-female hex standoff, polyamide, 5 mm across flats | **R67:** H5, on the IO Board's H7. **R66:** the jack row's compression support at the carrier's H7, bearing on the IO Board's solder mask over live HDMI0 traces: never substitute a conductive part (floorplan.md §3). DigiKey "HEX STANDOFF M2.5 POLYAMIDE 16MM", Active, 689 in stock (2026-12-07). |
 | 971100155 | Würth M2.5 male-female hex standoff, polyamide, 5 mm hex, 10 mm body, 8 mm stud | **R68:** the back box's floor standoff under the IO Board's H7; its stud goes up through H7 into H5's 970160155, clamping the IO Board. 10 mm is provisional: the back box sets it (8 and 15 mm are Active in the same family). DigiKey Active, 1 030 in stock (2026-12-07). |
 | 50M025045P005 | Essentra nylon 6/6 M2.5 × 5 mm pan-head screw | **R70:** H5's top screw: 3.4 mm into H5's standoff, against the floor stud's 6.4 mm from below, 9.8 of 16 mm: they cannot meet. DigiKey Active, 2 905 in stock (2026-12-07). **Confirmed 2026-12-07.** DigiKey API v4: "Thread Size M2.5x0.45", "Screw Head Type Pan Head", Phillips, "Length - Below Head 0.197" (5.00mm)", "Material Nylon", head Ø 5.00 mm. Essentra's own page (en-za and en-gb): "Screw M2.5 x 0.45 5.0 mm Nylon 6/6 Natural", thread length 5.0 mm, head height 2.1 mm. Essentra's catalog p.226, which is DigiKey's datasheet for this part (Micro Plastics, Section XIII; sha256 `55476ce3…f209`): "50M025045P005 M2.5 X .45 X 5MM Pan Phil", M2.5 pan head A 4.7–5.0, H 1.9–2.1, length ±0.3. |
 | 50M025045P006 | Essentra nylon 6/6 M2.5 × 6 mm pan-head screw | **R66:** the compression support's screw, through the carrier and its shims. DigiKey Active, 4 197 in stock (2026-12-07). **Confirmed 2026-12-07.** DigiKey API v4: "Thread Size M2.5x0.45", Pan Head, Phillips, "Length - Below Head 0.236" (6.00mm)", "Material Nylon". Essentra's catalog p.226: "50M025045P006 M2.5 X .45 X 6MM Pan Phil". The catalog's p.248 says the 6/6 grade covers every Micro Plastics screw: "molded nylon components are accurately molded of Type 6/6 Nylon". Essentra's own page says only "Nylon" / "PA", thread length 6.0 mm, Pan Head, Crossed Drive. It also lists "Pitch Diameter 0.5 mm" and head height 1.6 mm against P005's 2.1 mm; both disagree with the catalog (0.45 pitch; H 1.9–2.1), so they read as listing errors. |
