@@ -1,5 +1,5 @@
 """Generator for hardware/carrier/carrier.kicad_pcb and carrier.kicad_dru: the touchtrain
-carrier's placement (plan Task 13, Step 2). A person routes it (Step 3).
+carrier's placement (plan Task 13, Step 2). route_carrier.py routes it (Step 3).
 
     .venv/bin/python hardware/gen/gen_carrier_pcb.py            # writes both files
     .venv/bin/python hardware/gen/gen_carrier_pcb.py --force    # over a board with tracks
@@ -645,7 +645,7 @@ def build(net_path: Path = NET_PATH):
             at = f"(at {tx} {ty} 0)"
             assert b.graphics_text[-1].count(at) == 1
             b.graphics_text[-1] = b.graphics_text[-1].replace(at, f"(at {tx} {ty} {turn})")
-    # the HAT frame and the tail keep-out zone, on a drawing layer, for the person routing
+    # the HAT frame and the tail keep-out zone, on a drawing layer, for whoever reads the board
     b.drawing_rect(PI_X0, PI_Y0, PI_X0 + 85, PI_Y0 + 56, layer="Cmts.User")
     b.drawing_rect(*COOLER_ZONE, layer="Cmts.User")
     b.silk_text("HAT frame (a Pi 5's 85 x 56); zone: no THT tails (floorplan.md s2)",

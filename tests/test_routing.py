@@ -285,6 +285,13 @@ def test_the_route_was_carried_to_the_sma_jacks_from_the_searched_board():
     key = "placement_less_labels_and_notes_sha256"
     (carried,) = doc["carried"]
     assert [carried["from"][key], doc["stamp"][key]] == sha and sha[0] != sha[1]
+    # the whole of what it was carried from: the same rules, and the special copper of the last
+    # commit with the BNC jacks (cd9b350), which no file in the tree holds any more
+    assert carried["from"] == {
+        key: sha[0], "rules_sha256": hashlib.sha256(gen.rules_text().encode()).hexdigest(),
+        "special_sha256": "a4e9ce4f78604e312d72d8c126fd6d35359e892c6f572c3ffb72d692e84a3f6c"}
+    assert doc["stamp"]["rules_sha256"] == carried["from"]["rules_sha256"]
+    assert doc["stamp"]["special_sha256"] != carried["from"]["special_sha256"]
     assert carried["footprints"] == sorted(JACKS) and "R76" in carried["why"]
     assert carried["special_tags"] == sorted(
         f"{kind}-{d}" for kind in ("clamp", "gndvia") for d in ("D13", "D2", "D3", "D5"))
@@ -366,6 +373,17 @@ def test_the_route_files_are_stamped_for_the_committed_placement_rules_and_code(
     assert routed["tracks"] and routed["vias"] and routed["stitch"]
 
 
+def test_special_json_is_what_the_search_finds(tmp_path):
+    """Searched again and compared to the byte. The stamps hold only what the search was run on,
+    and a hand edit can set freerouting.json's hash of the copper as well: narrower clamp stubs
+    with the hashes put right once passed every other test here. About 40 s of CPU."""
+    out = tmp_path / "special.json"
+    r = subprocess.run([KICAD_PY, str(GEN / "route_carrier.py"), "special", "--out", str(out)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert out.read_bytes() == (CARRIER / "routes" / "special.json").read_bytes()
+
+
 def test_the_route_files_leave_no_join_open_and_no_via_against_a_pad():
     """The route files' own record: every piece of a net that Freerouting left apart was
     joined, by finish or, for what finish left open, by wl-pcbr's stage (routes/pcbr.json,
@@ -398,6 +416,26 @@ def test_the_route_files_name_the_pinned_wl_pcbr_and_freerouting():
     fr = json.loads((CARRIER / "routes" / "freerouting.json").read_text())["freerouting"]
     assert fr == {"jar": "freerouting-2.6.0.jar", "sha256": jar}
     assert re.search(r'- name: freerouting\n    constraint: "==2\.6\.0"', manifest)
+
+
+def test_the_route_file_says_the_jars_hash_came_after_the_search():
+    """The search that routed this board wrote the jar's name only. Its sha256 was added later
+    by `record-jar`, and the file has to say so; a new `route` writes both and no such note."""
+    what = json.loads((CARRIER / "routes" / "freerouting.json").read_text())["what"]
+    for said in ("added after the search, which recorded only the jar's name", "record-jar",
+                 "no search was re-run"):
+        assert said in what, said
+
+
+def test_record_jar_refuses_a_jar_that_only_has_the_right_name(tmp_path):
+    (tmp_path / "freerouting-2.6.0.jar").write_bytes(b"not the jar")
+    route = CARRIER / "routes" / "freerouting.json"
+    before = route.read_bytes()
+    r = subprocess.run([KICAD_PY, str(GEN / "route_carrier.py"), "record-jar", "--jar",
+                        str(tmp_path / "freerouting-2.6.0.jar"), "--was", str(route)],
+                       capture_output=True, text=True)
+    assert r.returncode and "is not freerouting-2.6.0.jar" in r.stderr
+    assert route.read_bytes() == before
 
 
 def test_route_refuses_a_jar_that_only_has_the_right_name(tmp_path):

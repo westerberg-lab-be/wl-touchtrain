@@ -17856,5 +17856,5 @@
    "size": 0.6
   }
  ],
- "what": "Freerouting's tracks and vias for the carrier, and the GND stitching placed around them, replayed by route_carrier.py build. Never hand-edited: re-run `route_carrier.py route`."
+ "what": "Freerouting's tracks and vias for the carrier, and the GND stitching placed around them, replayed by route_carrier.py build. Never hand-edited: re-run `route_carrier.py route`. The jar's sha256 under `freerouting` was added after the search, which recorded only the jar's name: `route_carrier.py record-jar` read it from a jar that matches the pinned release, and no search was re-run."
 }

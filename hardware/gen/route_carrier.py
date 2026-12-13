@@ -1179,8 +1179,9 @@ def carry(was: Path, was_special: Path, refs: list[str], why: str) -> None:
     """Keep the general route when only the named connectors' footprints change, at the same
     places. `was` and `was_special` are the placement and special.json it was routed on. Refused
     unless freerouting.json's stamp is theirs; the placements are the same but for those
-    footprints, which sit where they sat with the same pads on the same nets; the rules are
-    today's; and the special copper is the same but for those connectors' own clamp stubs and
+    footprints, each at the same position and rotation and with the same set of pad numbers and
+    nets (pins() compares no pad's size, shape or place within its footprint: those may differ,
+    and what they do to the copper is DRC's to find); the rules are today's; and the special copper is the same but for those connectors' own clamp stubs and
     clamp GND vias. freerouting.json then says it was carried, from what and why. Nothing here
     says the board is good: DRC and the judge do, on what `build` makes of it."""
     old, (text, rules) = was.read_text(), placement()
@@ -1209,7 +1210,7 @@ def carry(was: Path, was_special: Path, refs: list[str], why: str) -> None:
         and pd["stamp"]["body_sha256"] == pcbr_body_sha(pd),
         "the rest of the placement": without_footprints(routing_text(old), refs)
         == without_footprints(routing_text(text), refs),
-        "the footprints' places, pads and nets": pins(old) == pins(text),
+        "the named footprints' positions, rotations, pad numbers and their nets": pins(old) == pins(text),
         "the rest of the special copper": others(sp0) == others(sp)}
     if not all(checks.values()):
         raise SystemExit(f"not carried; these differ: {[k for k, v in checks.items() if not v]}")
@@ -1219,7 +1220,8 @@ def carry(was: Path, was_special: Path, refs: list[str], why: str) -> None:
     ROUTE_FILE.write_text(json.dumps(fr, indent=1, sort_keys=True) + "\n")
     pd["stamp"]["freerouting_sha256"] = sha256(ROUTE_FILE.read_text())
     PCBR_FILE.write_text(json.dumps(pd, indent=1, sort_keys=True) + "\n")
-    print(f"carried: {', '.join(checks)} all hold")
+    print(f"carried; the same in both: {', '.join(checks)}. Not compared: the named footprints' "
+          "pad sizes, shapes and places within the footprint (run build, DRC and the judge)")
 
 
 def special_code_sha() -> str:
@@ -1232,9 +1234,11 @@ def special_code_sha() -> str:
     return sha256(src[i:j])
 
 
-def write_special() -> None:
+def write_special(out: Path) -> None:
     """Search the special nets (special()) and write the special route file, stamped with the
-    placement, the rules and this file's code: `build` refuses it if any of the three moved."""
+    placement, the rules and this file's code: `build` refuses it if any of the three moved.
+    The search has no random choice in it, so a test writes it again elsewhere and compares the
+    bytes: the stamps alone cannot show a hand edit of the copper, which could set them too."""
     text, rules = placement()
     board = load(text, BUILD / "special")
     cop, removed, _ = special(board)
@@ -1244,8 +1248,8 @@ def write_special() -> None:
            "stamp": {PLACEMENT_KEY: placement_sha(text),
                      "rules_sha256": sha256(rules), "code_sha256": special_code_sha()},
            **special_body(cop, removed)}
-    SPECIAL_FILE.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
-    print(f"special file: {len(cop.tracks)} tracks, {len(cop.vias)} vias -> {SPECIAL_FILE}")
+    out.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    print(f"special file: {len(cop.tracks)} tracks, {len(cop.vias)} vias -> {out}")
 
 
 def prepare():
@@ -1375,6 +1379,39 @@ def check_jar(jar: Path) -> str:
         raise SystemExit(f"{jar} is not freerouting-2.6.0.jar: sha256 {got}, pinned "
                          f"{FREEROUTING_JAR_SHA256}")
     return got
+
+
+ROUTE_WHAT = ("Freerouting's tracks and vias for the carrier, and the GND stitching placed "
+              "around them, replayed by route_carrier.py build. Never hand-edited: re-run "
+              "`route_carrier.py route`.")
+JAR_NOTE = (" The jar's sha256 under `freerouting` was added after the search, which recorded only "
+            "the jar's name: `route_carrier.py record-jar` read it from a jar that matches the "
+            "pinned release, and no search was re-run.")
+
+
+def record_jar(jar: Path, was: Path) -> None:
+    """Write the jar's name and sha256 into a freerouting.json whose search recorded only the
+    name (route() has recorded both since 2026-12-13), and say so in the file. `was` is the file as
+    the search left it. Refused unless the jar is the pinned release, has the name the search
+    recorded, and the committed file differs from `was` only in its stamp, what `carry` recorded
+    and these two fields. It cannot prove which bytes ran: the search left only the name."""
+    sha = check_jar(jar)
+    old, fr, pd = (json.loads(f.read_text()) for f in (was, ROUTE_FILE, PCBR_FILE))
+    may = ("stamp", "carried", "freerouting", "what")
+    checks = {
+        "the search recorded this jar's name": old["freerouting"] == jar.name,
+        "the search's own record": {k: v for k, v in old.items() if k not in may}
+        == {k: v for k, v in fr.items() if k not in may},
+        "pcbr.json's stamp": pd["stamp"]["freerouting_sha256"] == sha256(ROUTE_FILE.read_text())
+        and pd["stamp"]["body_sha256"] == pcbr_body_sha(pd)}
+    if not all(checks.values()):
+        raise SystemExit(f"not recorded; these fail: {[k for k, v in checks.items() if not v]}")
+    fr["freerouting"] = {"jar": jar.name, "sha256": sha}
+    fr["what"] = ROUTE_WHAT + JAR_NOTE
+    ROUTE_FILE.write_text(json.dumps(fr, indent=1, sort_keys=True) + "\n")
+    pd["stamp"]["freerouting_sha256"] = sha256(ROUTE_FILE.read_text())
+    PCBR_FILE.write_text(json.dumps(pd, indent=1, sort_keys=True) + "\n")
+    print(f"recorded {jar.name}, sha256 {sha}")
 
 
 def run_freerouting(dsn: Path, jar: Path, passes: int, seed: int = 0, threads: int = 13) -> Path:
@@ -1820,9 +1857,7 @@ def route(jar: Path | None, passes: int, ses: Path | None = None, seed: int = 0)
     found["finished"] = finish(board, found)
     found["stitch"] = [list(p) for p in stitch_points(board, cop)]
     ROUTES.mkdir(parents=True, exist_ok=True)
-    doc = {"what": "Freerouting's tracks and vias for the carrier, and the GND stitching placed "
-                   "around them, replayed by route_carrier.py build. Never hand-edited: re-run "
-                   "`route_carrier.py route`.",
+    doc = {"what": ROUTE_WHAT,
            "freerouting": {"jar": jar.name, "sha256": jar_sha}, "max_passes": passes, "item_order_seed": seed,
            "dsn_sha256": sha256(dsn.read_text()),
            "stamp": stamp(text, rules, special_body(cop, removed)), **found}
@@ -2278,7 +2313,8 @@ def fill(board: Path) -> None:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("special", help="search the special nets and write routes/special.json")
+    sp = sub.add_parser("special", help="search the special nets and write routes/special.json")
+    sp.add_argument("--out", type=Path, default=SPECIAL_FILE, help="another file (the tests' re-run)")
     bp = sub.add_parser("build", help="replay the committed route files into hardware/carrier/routed/")
     bp.add_argument("--out", type=Path, default=ROUTED, help="another directory (the tests' rebuild)")
     r = sub.add_parser("route", help="route with Freerouting, write the route file, then build")
@@ -2296,13 +2332,20 @@ def main(argv=None) -> int:
     cp.add_argument("--was-special", type=Path, required=True, help="the special.json it was on")
     cp.add_argument("--why", required=True)
     cp.add_argument("refs", nargs="+", metavar="REF")
+    jp = sub.add_parser("record-jar", help="add the pinned jar's sha256 to a freerouting.json "
+                        "whose search recorded only the jar's name (see record_jar)")
+    jp.add_argument("--jar", type=Path, required=True, help="freerouting-2.6.0.jar")
+    jp.add_argument("--was", type=Path, required=True, help="freerouting.json as the search left it")
     lp = sub.add_parser("leftovers", help="for pcbr_finish.py: the nets still in pieces")
     lp.add_argument("--out", type=Path, default=BUILD / "pcbr")
     lp.add_argument("--rip", type=Path, help="a JSON list of Freerouting route-file items "
                     "(tracks and vias, as the route file holds them) to leave out")
     a = ap.parse_args(argv)
     if a.cmd == "special":
-        write_special()
+        write_special(a.out.resolve())
+        return 0
+    if a.cmd == "record-jar":
+        record_jar(a.jar.resolve(), a.was)
         return 0
     if a.cmd == "restamp":
         restamp(a.was)
