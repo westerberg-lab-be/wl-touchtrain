@@ -742,7 +742,8 @@ def _labels(b, at: dict | None = None) -> dict:
     """The board's own F.SilkS texts as an assembled board shows them. For each: the box round
     its drawn strokes; everything within LABEL_GAP of that box (`hits`: a part's courtyard or
     body, a pad, a mask opening, a hole, a via's drill, other silk, another label, the board
-    edge); and the distance from the box to each connector's courtyard (`to`). `at` moves
+    edge); and the distance from the box to each connector's courtyard (`to`). The texts that are
+    no connector's own name (the board's name and the pin key) come apart, as `key`. `at` moves
     labels first: {text: [x, y, turn, size]} (the tests' negative check)."""
     lay = pcbnew.F_SilkS
     texts = [d for d in b.GetDrawings() if d.Type() == pcbnew.PCB_TEXT_T and d.GetLayer() == lay]
@@ -824,7 +825,12 @@ def _labels(b, at: dict | None = None) -> dict:
         out[t] = {"hits": sorted(map(list, hits)), "size_mm": mm(d.GetTextSize().y),
                   "line_mm": mm(d.GetTextThickness()),
                   "to": {r: to(c) for r, (c, _) in sorted(conns.items())}}
-    return {"labels": out, "connectors": {r: v for r, (_, v) in sorted(conns.items())}}
+    # a connector's label is the start of its value in the schematic; the rest is the key
+    key = [t for t in out
+           if not any(v.replace("_", " ").startswith(t) for _, v in conns.values())]
+    return {"labels": {t: e for t, e in out.items() if t not in key},
+            "key": {t: out[t] for t in key},
+            "connectors": {r: v for r, (_, v) in sorted(conns.items())}}
 
 
 def _in_outline(fs, p) -> bool:

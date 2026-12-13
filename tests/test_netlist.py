@@ -161,7 +161,7 @@ DOSE_NETS = {
     "DOSE_5V": [("74xGxx:74AHCT1G126", "SN74AHCT1G126DBVR", "4"),        # Y
                 ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2"),            # RWD_CMD tap, A
                 ("Device:R", "100", "*")],
-    "DOSE_BNC": [("Connector:Conn_Coaxial", "DOSE OUT BNC Amphenol RF 112404", "1"),
+    "DOSE_BNC": [("Connector:Conn_Coaxial", "DOSE OUT SMA Wurth 60312002114503", "1"),
                  ("Device:R", "100", "*"), ("Device:R", "47k", "*"),
                  ("Device:D_TVS", "CDSOD323-T08LC", "1")],           # R46, its other pin GND
 }

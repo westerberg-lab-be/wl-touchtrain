@@ -730,7 +730,7 @@ ihold_a_40c = 0.12               # Thermal Derating Table
 feeds = ["Task 11 sensors (front-module +5V)"]
 
 [cdsod323_t08lc]
-part = "Bourns CDSOD323-T08LC, bidirectional TVS, SOD-323, mass-module BNC (ruling R42)"
+part = "Bourns CDSOD323-T08LC, bidirectional TVS, SOD-323, mass-module line, J12 (ruling R42)"
 document = "Bourns CDSOD323-TxxLC TVS Diode Series data sheet"   # same document and hash as [cdsod323_t08l]
 revised = "REV. 04/25/23"
 retrieved = "2026-12-06"
@@ -893,6 +893,38 @@ vrrm_v = 40.0                    # Maximum Ratings
 if_av_a = 1.0                    # Maximum Ratings, TL = 115 C
 vf_max_v_1a_25c = 0.6            # Electrical Characteristics, iF = 1.0 A, TJ = 25 C
 feeds = ["Task 9 power_light"]
+
+[sma_jack]
+part = "Wurth Elektronik 60312002114503, WR-SMA jack, 50 Ohm, vertical, through-hole; J6, J7, J8, J12 (ruling R76)"
+document = "Wurth Elektronik 60312002114503 datasheet, rev 001.000"
+revised = "2018-03-19"
+retrieved = "2026-12-13"
+url = "https://www.we-online.com/catalog/datasheet/60312002114503.pdf"
+sha256 = "988148de4bbfbc25c979f5607927ad9365d417fcc6d8145a78fbb767931e6964"
+hole_centre_mm = 1.5             # recommended hole pattern, +-0.05
+hole_shell_mm = 1.7              # four, +-0.05
+shell_square_mm = 5.08
+tail_mm = 3.94
+height_mm = 9.56                 # above the board
+flange_top_mm = 1.66             # the mating nut never goes below this
+second_source = "Cinch Connectivity 142-0701-201: 5.08 mm square, holes 1.57 and 1.70, tail 3.94 (its datasheet, sha256 1410f930df0308edd91b811a74e2a5da009fa5cb17dd574f48ec5a411c1a3ee0)"
+feeds = ["Task 13 placement: the mated-plug test"]
+
+[sma_bnc_cable]
+part = "Pasternack PE3W01634-12, SMA male to BNC female bulkhead, isolated ground, RG58C/U, 12 in (ruling R76)"
+document = "Pasternack PE3W01634 datasheet, Rev 1.0"
+retrieved = "2026-12-13"
+sha256 = "9d0c2d9348ba277a2670a358936b098fef6cf467fa652b0ecaea76e12769bf8e"
+sma_nut_in = 0.3125              # drawing: "5/16 HEX"
+sma_torque_nm = 0.34
+panel_hole_mm = 12.83            # D-hole, +0.13/-0
+panel_flat_mm = 11.99            # +0.13/-0
+panel_max_mm = 3.30
+cable_od_mm = 4.95
+bend_radius_once_mm = 24.9
+bend_radius_repeated_mm = 49.8
+note = "Isolation is stated in the specification table only ('BNC Female Bulkhead Isolated Ground'), with no test voltage; bring-up 2.8 measures it."
+feeds = ["floorplan.md s3, The mating plugs"]
 
 [pcbway_4l_1v6]
 part = "PCBWay standard stackup, 4 layers, 1.6 mm, finished outer 1 oz, inner 1 oz (procurement-check B6)"

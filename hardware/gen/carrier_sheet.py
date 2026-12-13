@@ -78,10 +78,12 @@ _ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 def keep_ids(new: str, old: str) -> str:
-    """`new` with `old`'s ids, matched by position, if the two sheets differ in nothing but ids
-    and the text of symbol properties other than Reference; otherwise `new` as it is."""
+    """`new` with `old`'s ids, matched by position, if the two sheets differ in nothing but ids,
+    the text of symbol properties other than Reference, and the words of the sheet's notes;
+    otherwise `new` as it is."""
     def skeleton(text: str) -> str:
         text = re.sub(r'(\(property "(?!Reference")[^"]+" )"(?:[^"\\]|\\.)*"', r'\1""', text)
+        text = re.sub(r'(?m)^(\t\(text )"(?:[^"\\]|\\.)*"', r'\1""', text)
         return _ID.sub("", text)
     if skeleton(new) != skeleton(old):
         return new

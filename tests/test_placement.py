@@ -22,6 +22,7 @@ import math
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -509,9 +510,9 @@ import cm5io  # noqa: E402
 IO_OFFSET = (21.0, -4.0)
 # A through-hole tail is no wider than its hole, so a tail's extent is its drill (an oval
 # drill as a circle of its long axis). It must keep TAIL_CLEARANCE_MM, in plan, from every
-# top-side part of the IO Board: the BNC tail length is UNCONFIRMED (Amphenol's 112404
-# drawing never downloaded) and so are the IO Board's part heights, so no vertical margin is
-# counted on.
+# top-side part of the IO Board. The SMA jacks' tails are 3.94 mm (Wurth 60312002114503's
+# drawing, ruling R76), so they end about 2.3 mm under the carrier; but the IO Board's part
+# heights are UNCONFIRMED, so no vertical margin is counted on.
 TAIL_CLEARANCE_MM = 1.0
 # A post is an M2.5 standoff, 5 mm across the flats (ASSUMED: the order line is generic), so
 # a circle of 2.89 mm, its corners. It keeps POST_CLEARANCE_MM from every IO Board part but
@@ -524,7 +525,7 @@ POST_CLEARANCE_MM = 1.0
 # M2.5 row: d2 5.7-6), whichever reaches further.
 H5_KEEP_RADIUS_MM = max(5.5 / math.sqrt(3), 6.0 / 2)
 J12_H7_CLEARANCE_MM = 1.5
-# Ruling R66: the BNC row's right end gets a compression-only nylon support, a 16 mm
+# Ruling R66: the jack row's (J12, J6, J7, J8) right end gets a compression-only nylon support, a 16 mm
 # female-female standoff screwed to the carrier from above, its lower face bearing on the IO
 # Board's PCB. SUPPORT_REF is its hole. On the carrier, a circle SUPPORT_CLEAR_MM in radius
 # holds no part's courtyard and no copper on either outer layer (the standoff's 5 mm hex face
@@ -532,10 +533,27 @@ J12_H7_CLEARANCE_MM = 1.5
 # part within POST_CLEARANCE_MM of the hex face's corners.
 SUPPORT_REF = "H7"
 SUPPORT_CLEAR_MM = 3.5
-# Each BNC within this distance of a support: a post, or a J1 pin (J1 is soldered to the
+# Each jack within this distance of a support: a post, or a J1 pin (J1 is soldered to the
 # carrier and mated on the IO Board's J8 between the two upper HAT standoffs). The R55 layout
 # on the Pi 5 had 25.2 mm (J12, J6 and J7 to J1's pins); floorplan.md s3.
-BNC_SUPPORT_MM = 22.0
+JACK_SUPPORT_MM = 22.0
+# Ruling R76: what a mated plug needs round each jack. The SMA plug's nut is 5/16 in hex, 7.94 mm
+# across the flats (Pasternack PE3W01634's drawing: "5/16 HEX"), so 9.17 mm across the corners.
+# A 5/16 open-end wrench's head is taken as 15.8 mm wide, scaled from Fairview ST-SMA-516-BO5's
+# drawing, which does not dimension it: ASSUMED. The nut's underside is never lower than the top
+# of the jack's flange, 1.66 mm (the jack's drawing). A BNC plug is 14.5 mm (Pasternack PE3067:
+# "0.571 in [14.5 mm]").
+JACKS = ("J12", "J6", "J7", "J8")
+_PARAMS = tomllib.loads((REPO / "hardware" / "datasheet-params.toml").read_text())
+SMA_NUT_MM = _PARAMS["sma_bnc_cable"]["sma_nut_in"] * 25.4 / math.cos(math.pi / 6)
+SMA_WRENCH_MM = 15.8
+SMA_FLANGE_TOP_MM = _PARAMS["sma_jack"]["flange_top_mm"]
+BNC_PLUG_MM = 14.5
+# The height of each kind of part that stands within a wrench's reach of a jack, at most: the
+# package standards' maxima (MO-178 SOT-23-5, MO-153 TSSOP, TO-236 SOT-23, "VSON" = 1.0 at most).
+LOW_PARTS_MM = {"C_0603_1608Metric": 1.0, "R_0603_1608Metric": 0.55, "D_SOD-323": 1.1,
+                "D_SOD-523": 0.8, "SOT-23": 1.12, "SOT-23-5": 1.45,
+                "TSSOP-20_4.4x6.5mm_P0.65mm": 1.2, "TI_DLE0004A_VSON-4_2.5x3.2mm": 1.0}
 
 
 def _io(p):
@@ -658,7 +676,7 @@ def test_every_post_needs_no_io_board_hole_it_does_not_have(fps, outline):
 
 
 def test_the_bnc_row_post_stands_in_the_io_boards_h7(fps):
-    """H5 carries the BNC row (floorplan.md s3). R65: on the IO Board's own corner hole H7,
+    """H5 carries the jack row (floorplan.md s3). R65: on the IO Board's own corner hole H7,
     the only IO Board hole under the top extension."""
     assert fps["H5"]["at"][:2] == pytest.approx(_io(cm5io.HOLES["H7"]))
 
@@ -682,12 +700,12 @@ def _pad_circles(f) -> list[tuple[str, tuple[float, float], float]]:
 
 
 def test_j12_clears_the_io_boards_h7(fps):
-    """Ruling R67: J12's nearest copper, its GND shell pad (3.81 mm), keeps
+    """Ruling R67: J12's nearest copper, its GND shell pad (2.25 mm, ruling R76), keeps
     J12_H7_CLEARANCE_MM from H5's post: a 5.5 mm hex or an M2.5 washer."""
     h5 = fps["H5"]["at"][:2]
     assert h5 == pytest.approx(_io(cm5io.HOLES["H7"]))
     pads = _pad_circles(fps["J12"])
-    assert len(pads) == 5 and max(r for _p, _c, r in pads) == pytest.approx(1.905)
+    assert len(pads) == 5 and max(r for _p, _c, r in pads) == pytest.approx(1.125)
     gap = min(dist(c, h5) - r - H5_KEEP_RADIUS_MM for _p, c, r in pads)
     assert gap >= J12_H7_CLEARANCE_MM, f"J12's pad is {gap:.2f} mm from H5's hex or washer"
 
@@ -706,7 +724,7 @@ def _courtyard_box(f):
 
 
 def test_the_bnc_rows_compression_support_is_clear_on_both_boards(fps, text):
-    """Ruling R66. The support's hole is an NPTH at the BNC row's right end, beside J8. On the
+    """Ruling R66. The support's hole is an NPTH at the jack row's right end, beside J8. On the
     carrier: no other part's courtyard or copper within SUPPORT_CLEAR_MM, and a keepout on
     F.Cu and B.Cu over it, so routing keeps off it too. On the IO Board below: no top-side
     part within POST_CLEARANCE_MM of the standoff's hex face, so it bears on bare PCB."""
@@ -749,13 +767,64 @@ def test_the_bnc_rows_compression_support_is_clear_on_both_boards(fps, text):
     assert y0 + POST_RADIUS_MM <= c[1] <= y1 - POST_RADIUS_MM
 
 
+def _plug_clashes(fps, plug_mm, wrench_mm=0.0) -> list:
+    """What stops a plug `plug_mm` across, turned with a wrench `wrench_mm` wide, from mating on
+    each of JACKS while its neighbours are mated: a neighbour's plug nearer than the wrench (or
+    the plug itself) reaches, a courtyard or a mounting screw's head (5 mm) under the plug, or a
+    part under the wrench that is not known to be lower than the jack's flange."""
+    out = []
+    for j in JACKS:
+        c = fps[j]["at"][:2]
+        for k in JACKS:
+            if k != j:
+                gap = dist(c, fps[k]["at"][:2]) - plug_mm / 2 - max(plug_mm, wrench_mm) / 2
+                if gap < 0:
+                    out.append((j, k, "plug", round(gap, 2)))
+        for ref, f in fps.items():
+            if ref in JACKS or f["layer"] != "F.Cu":
+                continue
+            kind = f["lib_id"].split(":")[1]
+            if kind.startswith("MountingHole"):
+                gap = dist(c, f["at"][:2]) - 2.5
+            else:
+                box = _courtyard_box(f)
+                if box is None:
+                    continue
+                gap = _circle_to_box(c, 0.0, box)
+            if gap < plug_mm / 2:
+                out.append((j, ref, "under the plug", round(gap, 2)))
+            elif gap < wrench_mm / 2 and not kind.startswith("MountingHole") and \
+                    LOW_PARTS_MM.get(kind, 99.0) >= SMA_FLANGE_TOP_MM:
+                out.append((j, ref, "under the wrench", round(gap, 2)))
+    return out
+
+
+def test_a_plug_mates_on_every_jack_with_its_neighbours_mated(fps):
+    """Ruling R76. All four SMA plugs on at once, the last of them tightened with a wrench."""
+    assert _plug_clashes(fps, SMA_NUT_MM, SMA_WRENCH_MM) == []
+
+
+def test_the_plug_check_fails_for_the_bnc_row_it_replaced(fps):
+    """The negative checks. The four jacks stand where the BNCs stood, so a BNC's plug on them
+    is the old row: each neighbouring pair overlaps by 1.9 mm. And a tall part under an SMA
+    plug's nut, or under the wrench, is found."""
+    got = [x for x in _plug_clashes(fps, BNC_PLUG_MM) if x[2] == "plug"]
+    assert got == [(a, b, "plug", -1.9) for a, b in (("J12", "J6"), ("J6", "J12"), ("J6", "J7"),
+                                                     ("J7", "J6"), ("J7", "J8"), ("J8", "J7"))]
+    x, y = fps["J6"]["at"][:2]
+    for dy, why in ((-5.0, "under the plug"), (-13.0, "under the wrench")):
+        tall = {**fps["J3"], "at": (x, y + dy, *fps["J3"]["at"][2:]), "layer": "F.Cu"}
+        got = _plug_clashes({**fps, "J3": tall}, SMA_NUT_MM, SMA_WRENCH_MM)
+        assert [(a, b, w) for a, b, w, _g in got] == [("J6", "J3", why)], (dy, got)
+
+
 def test_every_bnc_is_near_a_support(fps, pads):
     supports = [f["at"][:2] for f in fps.values() if f["lib_id"].startswith("MountingHole:")]
     supports += [pads[("J1", str(n))] for n in range(1, 41)]
     for ref in ("J12", "J6", "J7", "J8"):
         c = fps[ref]["at"][:2]
         d = min(dist(c, s) for s in supports)
-        assert d <= BNC_SUPPORT_MM, f"{ref} is {d:.1f} mm from its nearest support"
+        assert d <= JACK_SUPPORT_MM, f"{ref} is {d:.1f} mm from its nearest support"
 
 
 def test_the_io_board_table_is_raspberry_pis_kicad_file():

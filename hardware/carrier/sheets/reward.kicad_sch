@@ -1845,11 +1845,11 @@
 			(at 162.05200000000002 63.5 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Value" "DOSE OUT BNC Amphenol RF 112404"
+		(property "Value" "DOSE OUT SMA Wurth 60312002114503"
 			(at 162.05200000000002 66.04 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Footprint" "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical"
+		(property "Footprint" "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical"
 			(at 160.02 63.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -1857,15 +1857,15 @@
 			(at 160.02 63.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "MPN" "112404"
+		(property "MPN" "60312002114503"
 			(at 160.02 63.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "Manufacturer" "Amphenol RF"
+		(property "Manufacturer" "Würth Elektronik"
 			(at 160.02 63.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "BOM Comments" "PCB vertical BNC"
+		(property "BOM Comments" "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes"
 			(at 160.02 63.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -2140,11 +2140,11 @@
 			(at 35.05200000000001 190.5 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Value" "WITNESS IN BNC Amphenol RF 112404"
+		(property "Value" "WITNESS IN SMA Wurth 60312002114503"
 			(at 35.05200000000001 193.04 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Footprint" "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical"
+		(property "Footprint" "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical"
 			(at 33.02 190.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -2152,15 +2152,15 @@
 			(at 33.02 190.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "MPN" "112404"
+		(property "MPN" "60312002114503"
 			(at 33.02 190.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "Manufacturer" "Amphenol RF"
+		(property "Manufacturer" "Würth Elektronik"
 			(at 33.02 190.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "BOM Comments" "PCB vertical BNC"
+		(property "BOM Comments" "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes"
 			(at 33.02 190.5 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -2942,11 +2942,11 @@
 			(at 134.11200000000002 254.0 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Value" "BARCODE OUT BNC Amphenol RF 112404"
+		(property "Value" "BARCODE OUT SMA Wurth 60312002114503"
 			(at 134.11200000000002 256.54 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Footprint" "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical"
+		(property "Footprint" "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical"
 			(at 132.08 254.0 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -2954,15 +2954,15 @@
 			(at 132.08 254.0 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "MPN" "112404"
+		(property "MPN" "60312002114503"
 			(at 132.08 254.0 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "Manufacturer" "Amphenol RF"
+		(property "Manufacturer" "Würth Elektronik"
 			(at 132.08 254.0 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "BOM Comments" "PCB vertical BNC"
+		(property "BOM Comments" "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes"
 			(at 132.08 254.0 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -3103,7 +3103,7 @@
 		(effects (font (size 1.27 1.27)))
 		(uuid "bdd145ed-d9da-4f60-bdb4-2f1831b365b7")
 	)
-	(text "BNCs: Amphenol RF 112404, BNC_TEConnectivity_1478204_Vertical. 100 nF on every IC."
+	(text "Jacks (R76): SMA, Wurth 60312002114503; a short cable takes each to a BNC on the box. 100 nF on every IC."
 		(at 228.6 71.12 0)
 		(effects (font (size 1.27 1.27)))
 		(uuid "626a8777-afc0-4f09-b27e-839260259363")

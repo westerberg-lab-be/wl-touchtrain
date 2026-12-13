@@ -26,7 +26,7 @@ from test_sheet_pi_mcu import PLAN_NETS  # noqa: E402
 P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
 D = P["design"]
 SHEET = "reward.kicad_sch"
-BNC_FP = "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical"   # plan Global Constraints
+JACK_FP = "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical"   # ruling R76 (was a BNC)
 AHCT = {k: str(v) for k, v in P["sn74ahct1g126"]["pins_dbv"].items()}
 LVC = {k: str(v) for k, v in P["sn74lvc1g17"]["pins_dbv"].items()}
 REWARD_NETS = {"DOSE_MCU", "DOSE_OE", "DOSE_5V", "RWD_CMD", "WITNESS", "BARCODE"}
@@ -253,12 +253,12 @@ def test_barcode_bnc_centre_is_the_connector_the_100_ohm_and_the_clamp(nl, refs)
                             ("ESD321DYAR", "Device:D_TVS")])
 
 
-# --- parts that every IC and every BNC carries -----------------------------------
+# --- parts that every IC and every jack carries -----------------------------------
 
 def test_every_bnc_is_the_pcb_mount_footprint(refs):
     s, _ = g.build()
     for key in ("DOSE_BNC", "WITNESS_BNC", "BARCODE_BNC"):
-        assert s.sch.footprints[refs[key]] == BNC_FP, key
+        assert s.sch.footprints[refs[key]] == JACK_FP, key
 
 
 @pytest.mark.parametrize("key", ["DOSE_BUF", "RWD_BUF", "WITNESS_BUF", "BARCODE_BUF"])

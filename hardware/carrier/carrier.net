@@ -3384,17 +3384,17 @@
 		)
 		(comp
 			(ref "J6")
-			(value "DOSE OUT BNC Amphenol RF 112404")
-			(footprint "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical")
+			(value "DOSE OUT SMA Wurth 60312002114503")
+			(footprint "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical")
 			(fields
 				(field
-					(name "MPN") "112404")
+					(name "MPN") "60312002114503")
 				(field
-					(name "Manufacturer") "Amphenol RF")
+					(name "Manufacturer") "Würth Elektronik")
 				(field
-					(name "BOM Comments") "PCB vertical BNC")
+					(name "BOM Comments") "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes")
 				(field
-					(name "Footprint") "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical")
+					(name "Footprint") "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical")
 				(field
 					(name "Datasheet")
 				)
@@ -3409,15 +3409,15 @@
 			)
 			(property
 				(name "MPN")
-				(value "112404")
+				(value "60312002114503")
 			)
 			(property
 				(name "Manufacturer")
-				(value "Amphenol RF")
+				(value "Würth Elektronik")
 			)
 			(property
 				(name "BOM Comments")
-				(value "PCB vertical BNC")
+				(value "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes")
 			)
 			(property
 				(name "Sheetname")
@@ -3456,17 +3456,17 @@
 		)
 		(comp
 			(ref "J7")
-			(value "WITNESS IN BNC Amphenol RF 112404")
-			(footprint "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical")
+			(value "WITNESS IN SMA Wurth 60312002114503")
+			(footprint "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical")
 			(fields
 				(field
-					(name "MPN") "112404")
+					(name "MPN") "60312002114503")
 				(field
-					(name "Manufacturer") "Amphenol RF")
+					(name "Manufacturer") "Würth Elektronik")
 				(field
-					(name "BOM Comments") "PCB vertical BNC")
+					(name "BOM Comments") "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes")
 				(field
-					(name "Footprint") "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical")
+					(name "Footprint") "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical")
 				(field
 					(name "Datasheet")
 				)
@@ -3481,15 +3481,15 @@
 			)
 			(property
 				(name "MPN")
-				(value "112404")
+				(value "60312002114503")
 			)
 			(property
 				(name "Manufacturer")
-				(value "Amphenol RF")
+				(value "Würth Elektronik")
 			)
 			(property
 				(name "BOM Comments")
-				(value "PCB vertical BNC")
+				(value "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes")
 			)
 			(property
 				(name "Sheetname")
@@ -3528,17 +3528,17 @@
 		)
 		(comp
 			(ref "J8")
-			(value "BARCODE OUT BNC Amphenol RF 112404")
-			(footprint "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical")
+			(value "BARCODE OUT SMA Wurth 60312002114503")
+			(footprint "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical")
 			(fields
 				(field
-					(name "MPN") "112404")
+					(name "MPN") "60312002114503")
 				(field
-					(name "Manufacturer") "Amphenol RF")
+					(name "Manufacturer") "Würth Elektronik")
 				(field
-					(name "BOM Comments") "PCB vertical BNC")
+					(name "BOM Comments") "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes")
 				(field
-					(name "Footprint") "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical")
+					(name "Footprint") "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical")
 				(field
 					(name "Datasheet")
 				)
@@ -3553,15 +3553,15 @@
 			)
 			(property
 				(name "MPN")
-				(value "112404")
+				(value "60312002114503")
 			)
 			(property
 				(name "Manufacturer")
-				(value "Amphenol RF")
+				(value "Würth Elektronik")
 			)
 			(property
 				(name "BOM Comments")
-				(value "PCB vertical BNC")
+				(value "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes")
 			)
 			(property
 				(name "Sheetname")
@@ -8172,17 +8172,17 @@
 		)
 		(comp
 			(ref "J12")
-			(value "MASS IN BNC Amphenol RF 112404")
-			(footprint "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical")
+			(value "MASS IN SMA Wurth 60312002114503")
+			(footprint "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical")
 			(fields
 				(field
-					(name "MPN") "112404")
+					(name "MPN") "60312002114503")
 				(field
-					(name "Manufacturer") "Amphenol RF")
+					(name "Manufacturer") "Würth Elektronik")
 				(field
-					(name "BOM Comments") "PCB vertical BNC")
+					(name "BOM Comments") "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes")
 				(field
-					(name "Footprint") "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical")
+					(name "Footprint") "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical")
 				(field
 					(name "Datasheet")
 				)
@@ -8197,15 +8197,15 @@
 			)
 			(property
 				(name "MPN")
-				(value "112404")
+				(value "60312002114503")
 			)
 			(property
 				(name "Manufacturer")
-				(value "Amphenol RF")
+				(value "Würth Elektronik")
 			)
 			(property
 				(name "BOM Comments")
-				(value "PCB vertical BNC")
+				(value "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes")
 			)
 			(property
 				(name "Sheetname")

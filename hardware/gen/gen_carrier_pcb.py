@@ -31,7 +31,7 @@ y 66..156.
 THE OUTLINE (floorplan.md s3): x 76..165, y 70..168.5, the HAT+'s 65 x 56.5 extended 24 mm
 left, 30 mm up and 12 mm down, never right. The top extension lies over the IO Board, so its
 through-hole tails keep 1 mm in plan from every IO Board part (cm5io.PARTS), and the post
-that carries the BNC row's left end (H5) stands in the IO Board's own hole H7; its right end
+that carries the jack row's left end (H5) stands in the IO Board's own hole H7; its right end
 bears on the IO Board through a compression-only support at the carrier's H7 (ruling R66).
 Through-hole parts stay off COOLER_ZONE.
 
@@ -71,11 +71,11 @@ def io_point(p: tuple[float, float]) -> tuple[float, float]:
     return round(p[0] + IO_OFFSET[0], 4), round(p[1] + IO_OFFSET[1], 4)
 
 
-# The extension's own posts (floorplan.md s3). H5 carries the BNC row: a 16 mm standoff in the
+# The extension's own posts (floorplan.md s3). H5 carries the jack row: a 16 mm standoff in the
 # IO Board's own corner hole H7, the only IO Board hole under the top extension (R65). H6, the
 # bottom-left corner, is off the IO Board and stands on the back box.
 EXTRA_HOLES = [io_point(cm5io.HOLES["H7"]), (80.0, 164.5)]
-# Ruling R66: the BNC row's right end, which no post can reach, gets a compression-only
+# Ruling R66: the jack row's right end, which no post can reach, gets a compression-only
 # support: a 16 mm nylon female-female standoff screwed to the carrier from above through this
 # NPTH (H7 on the carrier), its lower face bearing on bare IO Board PCB. It pushes and never
 # pulls, so it does not over-constrain the HAT stack. Within SUPPORT_CLEAR_MM: no part and no
@@ -83,6 +83,13 @@ EXTRA_HOLES = [io_point(cm5io.HOLES["H7"]), (80.0, 164.5)]
 # (floorplan.md s3; tests/test_placement.py).
 SUPPORT_AT = (161.5, 91.0)
 SUPPORT_CLEAR_MM = 3.5
+# Ruling R76: the four SMA jacks. A mated plug's 5/16 in nut is 9.17 mm across its corners,
+# wider than the jack's own courtyard (8.34 mm), so no other part comes within JACK_ROOM_MM of
+# a jack's centre line, in x or in y: the nut turns freely and fingers or a wrench reach it.
+# (It is also what the BNC jacks' courtyard kept, so the parts around them stay where the
+# board was routed.)
+JACKS = ("J12", "J6", "J7", "J8")
+JACK_ROOM_MM = 5.5
 OUTLINE = (76.0, 70.0, 165.0, 168.5)
 # No through-hole tail over this zone. It was the Pi 5's Active Cooler; over the IO Board it
 # keeps tails off BT1 (the CR2032 holder) and the HDMI receptacles' backs (floorplan.md s2).
@@ -116,10 +123,11 @@ FIXED: dict[str, tuple[float, float, float]] = {
     # PGA2350: column 1-2 (code bus) down, rows G-I SPI up-right. x 89.5 keeps its right
     # column's tails 1.47 mm from the IO Board's J5 (R65)
     "U1": (89.5, 85.0, 90),
-    # top edge: the four BNCs, the mass input nearest its ADC. R65: the row (y 81.5) keeps
-    # its tails off the IO Board's FPC connectors, power button and R8. R67: J12 at x 121
-    # keeps its GND pad 1.5 mm from a 5.5 mm hex or an M2.5 washer on H5; the pitch is 12.6,
-    # so J8 stays at x 158.8 (floorplan.md s3)
+    # top edge: the four SMA jacks (R76; BNCs until then, at the same centres), the mass input
+    # nearest its ADC. R65: the row (y 81.5) keeps its tails off the IO Board's FPC
+    # connectors, power button and R8. R67: J12 at x 121 cleared H5's post by 1.5 mm with a
+    # BNC's GND pad, and clears it by more with an SMA's; the pitch is 12.6, so J8 stays at
+    # x 158.8 (floorplan.md s3)
     "J12": (121.0, 81.5, 0), "J6": (133.6, 81.5, 0), "J7": (146.2, 81.5, 0),
     "J8": (158.8, 81.5, 0),
     # left edge: load cell, 12 V in, light
@@ -350,6 +358,8 @@ class Placer:
                    max(p[0] + p[2] for p in allp) + 0.25, max(p[1] + p[3] for p in allp) + 0.25)
             self.bottom[ref] = box
             box = top
+        if ref in JACKS:
+            box = (x - JACK_ROOM_MM, y - JACK_ROOM_MM, x + JACK_ROOM_MM, y + JACK_ROOM_MM)
         hit = [r for r, b in self.boxes.items() if _overlap(box, b, 0.0)]
         assert not hit, f"{ref} at ({x}, {y}, {rot}) overlaps {hit}"
         if geom(lib_id)["th"] and not flip:
@@ -565,9 +575,22 @@ LABELS = [
     ("12V IN", "J4", 89.5, 128.7, 0, 1.0), ("CAMERA", "J11", 137.7, 152.7, 0, 1.0),
     ("LIGHT", "J5", 79.3, 151.8, 0, 1.0), ("LOAD CELL", "J13", 90.9, 115.4, 0, 1.0),
     ("PHOTODIODE", "J9", 149.0, 152.5, 90, 1.0), ("FRONT MODULE", "J10", 121.0, 151.9, 90, 1.0),
-    ("USB", "J2", 84.6, 159.8, 0, 1.0), ("MASS", "J12", 112.4, 75.3, 0, 1.0),
-    ("DOSE", "J6", 133.9, 87.9, 0, 1.0), ("WITNESS", "J7", 148.6, 90.3, 90, 1.0),
-    ("BARCODE", "J8", 160.4, 72.0, 0, 0.9), ("SWD", "J3", 109.6, 94.3, 0, 1.0),
+    ("USB", "J2", 84.6, 159.8, 0, 1.0), ("MASS", "J12", 115.4, 76.45, 0, 1.0),
+    ("DOSE", "J6", 133.9, 86.9, 0, 1.0), ("WITNESS", "J7", 148.6, 89.3, 90, 1.0),
+    ("BARCODE", "J8", 160.0, 86.9, 0, 1.0), ("SWD", "J3", 109.6, 94.3, 0, 1.0),
+]
+
+# The board's name and revision (the bridge's `board_rev`, 1), and which pin is which on the
+# three terminal blocks a person wires: one line each, centred on KEY_AT, 1.7 mm apart. They
+# stand in clear board, not at the pins: the parts beside J4, J5 and J13 leave no room for a mark
+# at every one. KiCad's footprint prints a triangle at pin 1 of each block.
+# tests/test_routing.py checks the pins against the netlist, and the room round each line.
+KEY_AT = (141.0, 121.6)
+KEY = [
+    "WL-TOUCHTRAIN CARRIER REV 1",
+    "12V IN: 1 +12V, 2 GND",
+    "LIGHT: 1 +12V, 2 RED, 3 AMBER, 4 GREEN",
+    "LOAD CELL: 1 E+, 2 E-, 3 S+, 4 S-, 5 SHIELD",
 ]
 
 
@@ -638,6 +661,8 @@ def build(net_path: Path = NET_PATH):
         b.drawing_rect(*bx, layer="Dwgs.User", width=0.1)
     b.silk_text("CM5 IO Board below (RP-008099-DD-1): its parts under the carrier "
                 "(floorplan.md s2, s3)", 132.5, 67.5, size=1.0, layer="Dwgs.User")
+    for k, text in enumerate(KEY):      # last, so the ids of all the above stay as they were
+        b.silk_text(text, KEY_AT[0], round(KEY_AT[1] + 1.7 * (k - (len(KEY) - 1) / 2), 3), size=1.0)
     return b, pl
 
 

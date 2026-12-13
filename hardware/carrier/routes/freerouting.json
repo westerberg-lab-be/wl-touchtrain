@@ -1,4 +1,30 @@
 {
+ "carried": [
+  {
+   "footprints": [
+    "J12",
+    "J6",
+    "J7",
+    "J8"
+   ],
+   "from": {
+    "placement_less_labels_and_notes_sha256": "06406f8957dbd55b65ec6d2341f6d1f5bad3e5de2d6bfba6460e0becd0549658",
+    "rules_sha256": "faaf69cb5900fabe151a6a5c9f82da08c2130189bf65213b042fb7ba0d28b527",
+    "special_sha256": "a4e9ce4f78604e312d72d8c126fd6d35359e892c6f572c3ffb72d692e84a3f6c"
+   },
+   "special_tags": [
+    "clamp-D13",
+    "clamp-D2",
+    "clamp-D3",
+    "clamp-D5",
+    "gndvia-D13",
+    "gndvia-D2",
+    "gndvia-D3",
+    "gndvia-D5"
+   ],
+   "why": "ruling R76: the four BNC jacks became SMA jacks on the same centres, with smaller pads inside the old ones"
+  }
+ ],
  "dsn_sha256": "516784d7f4d972cdd3933129be612ad42df315b769441feb451c0f5e7b07572f",
  "finished": [
   {
@@ -39,9 +65,9 @@
   }
  ],
  "stamp": {
-  "placement_less_labels_and_notes_sha256": "06406f8957dbd55b65ec6d2341f6d1f5bad3e5de2d6bfba6460e0becd0549658",
+  "placement_less_labels_and_notes_sha256": "892377844d6e88f938772c1768ecdf63fbeef576eb7a62d99923b33fec1fe73b",
   "rules_sha256": "faaf69cb5900fabe151a6a5c9f82da08c2130189bf65213b042fb7ba0d28b527",
-  "special_sha256": "a4e9ce4f78604e312d72d8c126fd6d35359e892c6f572c3ffb72d692e84a3f6c"
+  "special_sha256": "4bfc533dc97d609d9d48773d92351b0d2c91306863c01a06592543f2feb84913"
  },
  "stitch": [
   [

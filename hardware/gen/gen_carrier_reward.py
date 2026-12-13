@@ -83,8 +83,10 @@ an input at boot (SCES351Y s8.4.1: "verify that inputs do not ever float").
 BYPASS. 100 nF X7R on each IC's VCC (SCLS380L s8.3, SCES351Y s8.3: "0.1 uF";
 sn74ahct1g126.bypass_uf, sn74lvc1g17.bypass_uf).
 
-BNCs: Amphenol RF 112404 on Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical (plan
-Global Constraints; wl-shook docs/wl-sync-bnc-warning.md).
+JACKS (ruling R76): the board carries SMA jacks, Wurth 60312002114503 on
+Connector_Coaxial:SMA_Wurth_60312002114503_Vertical, and a short cable takes each to an insulated
+BNC bulkhead on the back box, where people plug in. The nets keep the name of the line they
+carry, *_BNC, and "BNC" below means that line's connector at the box.
 
 ESD AT EACH BNC (ruling R46; Task 12 review). wl-juicer's own TVS at its end (R35) protects
 its board, not ours, and nothing at all while the cable is unplugged. Each centre gets a clamp
@@ -151,7 +153,7 @@ FP_R = "Resistor_SMD:R_0603_1608Metric"
 FP_C = "Capacitor_SMD:C_0603_1608Metric"
 FP_SOT23_5 = "Package_TO_SOT_SMD:SOT-23-5"     # TI DBV
 FP_SOT23 = "Package_TO_SOT_SMD:SOT-23"         # BAT54S-7-F
-FP_BNC = "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical"   # Amphenol RF 112404
+FP_SMA = "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical"   # ruling R76
 FP_SOD323 = "Diode_SMD:D_SOD-323"              # Bourns CDSOD323-T08LC
 FP_SOD523 = "Diode_SMD:D_SOD-523"              # TI ESD321DYAR (DYA)
 ESD321 = {k: str(v) for k, v in PARAMS["esd321"]["pins_dya"].items()}
@@ -169,9 +171,9 @@ def logic(s: Sheet, sym: str, value: str, x: float, y: float, pins_map: dict[str
     return u, c
 
 
-def bnc(s: Sheet, label: str, x: float, y: float, centre: str) -> str:
-    j, pins = s.place("Connector", "Conn_Coaxial", "J", f"{label} BNC Amphenol RF 112404",
-                      x, y, FP_BNC)
+def jack(s: Sheet, label: str, x: float, y: float, centre: str) -> str:
+    j, pins = s.place("Connector", "Conn_Coaxial", "J", f"{label} SMA Wurth 60312002114503",
+                      x, y, FP_SMA)
     s.wire(j, x, y, pins, {"1": centre, "2": "GND"})   # 2 = shell: our DGND
     return j
 
@@ -200,7 +202,7 @@ def build() -> tuple[Sheet, dict]:
                                  "DOSE_5V", "DOSE_BNC", FP_R)
     refs["DOSE_BNC_PD"] = s.two_pin("Device", "R", "R", R_DOSE_BNC_PD, 132.08, Y_DOSE + 25.4,
                                     "DOSE_BNC", "GND", FP_R)
-    refs["DOSE_BNC"] = bnc(s, "DOSE OUT", 160.02, Y_DOSE, "DOSE_BNC")
+    refs["DOSE_BNC"] = jack(s, "DOSE OUT", 160.02, Y_DOSE, "DOSE_BNC")
     refs["DOSE_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", 160.02,
                                  Y_DOSE + 25.4, "DOSE_BNC", "GND", FP_SOD323)   # R46
 
@@ -211,7 +213,7 @@ def build() -> tuple[Sheet, dict]:
         (66.04, Y_RWD - 25.4))
 
     # -- the witness front end ---------------------------------------------------------
-    refs["WITNESS_BNC"] = bnc(s, "WITNESS IN", 33.02, Y_WIT, "WITNESS_BNC")
+    refs["WITNESS_BNC"] = jack(s, "WITNESS IN", 33.02, Y_WIT, "WITNESS_BNC")
     refs["WITNESS_ESD"] = esd321(s, 33.02, Y_WIT + 25.4, "WITNESS_BNC")           # R46
     refs["WITNESS_SER"] = s.two_pin("Device", "R", "R", R_WIT_SER, 53.34, Y_WIT,
                                     "WITNESS_BNC", "WITNESS_IN", FP_R)
@@ -234,7 +236,7 @@ def build() -> tuple[Sheet, dict]:
         (55.88, Y_BAR - 25.4))
     refs["BARCODE_SER"] = s.two_pin("Device", "R", "R", R_BAR_SER, 106.68, Y_BAR,
                                     "BARCODE_DRV", "BARCODE_BNC", FP_R)
-    refs["BARCODE_BNC"] = bnc(s, "BARCODE OUT", 132.08, Y_BAR, "BARCODE_BNC")
+    refs["BARCODE_BNC"] = jack(s, "BARCODE OUT", 132.08, Y_BAR, "BARCODE_BNC")
     refs["BARCODE_ESD"] = esd321(s, 132.08, Y_BAR + 25.4, "BARCODE_BNC")         # R46
 
     s.check_all_wired()
@@ -247,7 +249,7 @@ def build() -> tuple[Sheet, dict]:
         "Witness: BNC -> 100R -> BAT54S (GND, +3V3) + 10k to +3V3 -> SN74LVC1G17 -> WITNESS (Pi GPIO23, MCU GPIO19).",
         "Witness: 10k 0.1 % fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 10k nom. +-1 %) (R38, R-L71, R71). LOW 0.43 V at 66 C.",
         "Barcode: Pi GPIO17 (BARCODE, 100k down; MCU GPIO20 on it) -> SN74LVC1G17 (+3V3) -> 100R -> BNC.",
-        "BNCs: Amphenol RF 112404, BNC_TEConnectivity_1478204_Vertical. 100 nF on every IC.",
+        "Jacks (R76): SMA, Wurth 60312002114503; a short cable takes each to a BNC on the box. 100 nF on every IC.",
         "ESD at each BNC (R46): dose CDSOD323-T08LC (VWM 8 V); witness, barcode ESD321 (VRWM 3.6 V, <= 50 nA).",
     ], X_NOTE, Y_NOTE)
     return s, refs

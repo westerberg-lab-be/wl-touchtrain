@@ -119,9 +119,11 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
         "(1757019)"),
     ("Connector_Generic:Conn_01x05", "LOAD CELL (Tedea 1004)"): (
         "1803303", "Phoenix Contact", "mates MC 1,5/5-ST-3,81 (1803604)"),
-    **{("Connector:Conn_Coaxial", v): ("112404", "Amphenol RF", "PCB vertical BNC")
-       for v in ["DOSE OUT BNC Amphenol RF 112404", "WITNESS IN BNC Amphenol RF 112404",
-                 "BARCODE OUT BNC Amphenol RF 112404", "MASS IN BNC Amphenol RF 112404"]},
+    # R76. The cable's plug: tighten by hand or with a thin 5/16 in wrench, J12 to J8 in order
+    **{("Connector:Conn_Coaxial", f"{line} SMA Wurth 60312002114503"):
+       ("60312002114503", "Würth Elektronik",
+        "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes")
+       for line in ("DOSE OUT", "WITNESS IN", "BARCODE OUT", "MASS IN")},
     ("Switch:SW_Push", "BOOTSEL"): ("PTS645SM43SMTR92 LFS", "C&K", ""),
     ("Switch:SW_Push", "RUN"): ("PTS645SM43SMTR92 LFS", "C&K", ""),
     # -- copper, not parts ----------------------------------------------------------------

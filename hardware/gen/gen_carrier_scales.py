@@ -23,7 +23,8 @@ No series resistors: part-selection does not call for them (R31). The MISO path'
     MCU pad holds the ADS131M02 in reset, so nothing free-runs onto ADC_DRDY.
 
 ch1, THE MASS MODULE: TI ADS131M02IPWR (SBAS853A), TSSOP-20 (ads131m02.pins_tssop).
-  - Input: BNC (Amphenol RF 112404) centre MASS_BNC -> 100 Ohm (design.ch1_series_ohm) ->
+  - Input: SMA jack J12 (Wurth 60312002114503, ruling R76; a short cable to the
+    box's BNC, the "BNC" below) centre MASS_BNC -> 100 Ohm (design.ch1_series_ohm) ->
     MASS_R -> 82.5 kOhm -> MASS_DIV -> 22.1 kOhm -> GND (design.ch1_divider_top_kohm,
     ch1_divider_bottom_kohm), all 0.1 % (part-selection s4.1). Ratio ~4.98
     (design.ch1_divider_ratio_nominal), measured per board; >= 100 kOhm to the module.
@@ -133,7 +134,7 @@ FP_LC = "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
 FP_OSC = "wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm"   # SNAS843D land pattern (Task 13, K4)
 FP_NETTIE = "NetTie:NetTie-2_SMD_Pad0.5mm"
 FP_SOD323 = "Diode_SMD:D_SOD-323"              # Bourns CDSOD323-T08LC
-FP_BNC = "Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical"   # Amphenol RF 112404
+FP_SMA = "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical"   # ruling R76
 FP_LCJ = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_5-G-3.81_1x05_P3.81mm_Horizontal"
 
 Y_M02, Y_LC = 101.6, 266.7
@@ -191,8 +192,8 @@ def build() -> tuple[Sheet, dict]:
                               254.0, Y_M02 - 38.1, "+3V3", "GND")
 
     # -- ch1 input: BNC, 100 Ohm, divider, antialiasing --------------------------------------
-    j, pins = s.place("Connector", "Conn_Coaxial", "J", "MASS IN BNC Amphenol RF 112404",
-                      25.4, Y_M02, FP_BNC)
+    j, pins = s.place("Connector", "Conn_Coaxial", "J", "MASS IN SMA Wurth 60312002114503",
+                      25.4, Y_M02, FP_SMA)
     s.wire(j, 25.4, Y_M02, pins, {"1": "MASS_BNC", "2": "GND"})   # 2 = shell
     refs["MASS_BNC"] = j
     refs["MASS_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", 33.02, Y_M02 + 25.4,

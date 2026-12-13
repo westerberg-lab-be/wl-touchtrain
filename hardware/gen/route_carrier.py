@@ -37,6 +37,9 @@ footprints. Nothing in hardware/carrier/routed/ or routes/ is edited by hand. Th
    (hardware/gen/pcbr_finish.py, in its own Python) into routes/pcbr.json, stamped with the
    Freerouting route file it finishes; `build` leaves out the Freerouting items it took up,
    lays its copper, and draws back the dead ends that leaves (trim_stubs).
+   When only connectors' footprints change, in place, `carry` keeps both files and records it in
+   freerouting.json; `build` then redraws the runs listed in JACK_REDRAWS (ruling R76: the SMA
+   jacks). A new `route` needs neither: empty the list if its copper no longer holds those runs.
 4. The planes and pours (s5): In1.Cu GND over the whole board; In2.Cu +3V3, with a +12V pour
    over the 12 V entry; GND on F.Cu and B.Cu in the free areas; a rule area with no pour on
    any layer over the camera's LED side.
@@ -1082,7 +1085,7 @@ def special_body(cop: Copper, removed) -> dict:
 
 
 def without_silk_text(text: str) -> str:
-    """`text` less the board's own silkscreen text (gen_carrier_pcb.LABELS): the (gr_text ...)
+    """`text` less the board's own silkscreen text (gen_carrier_pcb.LABELS and KEY): the (gr_text ...)
     blocks at board level on F.SilkS or B.SilkS. A footprint's silk, any other layer's text and
     every other graphic stay in."""
     out, n = [], 0
@@ -1092,7 +1095,8 @@ def without_silk_text(text: str) -> str:
             end = block.index("\n\t)\n") + len("\n\t)\n")
             block, n = block[end:], n + 1
         out.append(block)
-    assert n == len(gen.LABELS), n
+    ours = [t for t, *_ in gen.LABELS] + gen.KEY
+    assert n == sum(f'\t(gr_text "{t}"\n' in text for t in ours) >= len(gen.LABELS), n
     return "".join(out)
 
 
@@ -1154,6 +1158,68 @@ def restamp(was: Path) -> None:
     pd["stamp"]["freerouting_sha256"] = sha256(ROUTE_FILE.read_text())
     PCBR_FILE.write_text(json.dumps(pd, indent=1, sort_keys=True) + "\n")
     print(f"restamped, same copper: {', '.join(checks)} all hold")
+
+
+def without_footprints(text: str, refs) -> str:
+    """`text` less the named footprints, and less every (uuid ...): gen numbers those in
+    sequence (kicad_pcb.seed_uuids), so a footprint with one line more shifts all that follow."""
+    out, pos, gone = [], 0, []
+    for m in re.finditer(r'(?m)^\t\(footprint "', text):
+        block = kicad_pcb._find_balanced(text, m.start() + 1)
+        ref = re.search(r'\(property "Reference" "([^"]+)"', block).group(1)
+        if ref in refs:
+            gone.append(ref)
+            out.append(text[pos:m.start()])
+            pos = m.start() + 1 + len(block)
+    assert sorted(gone) == sorted(refs), gone
+    return re.sub(r'\(uuid "[^"]*"\)', "", "".join(out) + text[pos:])
+
+
+def carry(was: Path, was_special: Path, refs: list[str], why: str) -> None:
+    """Keep the general route when only the named connectors' footprints change, at the same
+    places. `was` and `was_special` are the placement and special.json it was routed on. Refused
+    unless freerouting.json's stamp is theirs; the placements are the same but for those
+    footprints, which sit where they sat with the same pads on the same nets; the rules are
+    today's; and the special copper is the same but for those connectors' own clamp stubs and
+    clamp GND vias. freerouting.json then says it was carried, from what and why. Nothing here
+    says the board is good: DRC and the judge do, on what `build` makes of it."""
+    old, (text, rules) = was.read_text(), placement()
+    sp0, sp = json.loads(was_special.read_text()), json.loads(SPECIAL_FILE.read_text())
+    fr, pd = json.loads(ROUTE_FILE.read_text()), json.loads(PCBR_FILE.read_text())
+
+    def body(d):
+        return {k: d[k] for k in ("tracks", "vias", "removed")}
+
+    def pins(t):
+        b = load(t, BUILD / "carry.kicad_pcb")
+        return {r: (tuple(fp_of(b, r).GetPosition()), fp_of(b, r).GetOrientationDegrees(),
+                    sorted({(p.GetNumber(), p.GetNetname()) for p in fp_of(b, r).Pads()}))
+                for r in refs}
+    tags = {f"{kind}-{clamp}" for conn, _, clamp, *_ in CLAMPS if conn in refs
+            for kind in ("clamp", "gndvia")}
+
+    def others(d):
+        return [[i for i in d[k] if i["tag"] not in tags] for k in ("tracks", "vias")] + [d["removed"]]
+    checks = {
+        "freerouting.json's stamp": fr["stamp"] == stamp(old, rules, body(sp0)),
+        "special.json's stamp": sp["stamp"] == {
+            PLACEMENT_KEY: placement_sha(text), "rules_sha256": sha256(rules),
+            "code_sha256": special_code_sha()},
+        "pcbr.json's stamp": pd["stamp"]["freerouting_sha256"] == sha256(ROUTE_FILE.read_text())
+        and pd["stamp"]["body_sha256"] == pcbr_body_sha(pd),
+        "the rest of the placement": without_footprints(routing_text(old), refs)
+        == without_footprints(routing_text(text), refs),
+        "the footprints' places, pads and nets": pins(old) == pins(text),
+        "the rest of the special copper": others(sp0) == others(sp)}
+    if not all(checks.values()):
+        raise SystemExit(f"not carried; these differ: {[k for k, v in checks.items() if not v]}")
+    fr.setdefault("carried", []).append(
+        {"from": fr["stamp"], "footprints": sorted(refs), "special_tags": sorted(tags), "why": why})
+    fr["stamp"] = stamp(text, rules, body(sp))
+    ROUTE_FILE.write_text(json.dumps(fr, indent=1, sort_keys=True) + "\n")
+    pd["stamp"]["freerouting_sha256"] = sha256(ROUTE_FILE.read_text())
+    PCBR_FILE.write_text(json.dumps(pd, indent=1, sort_keys=True) + "\n")
+    print(f"carried: {', '.join(checks)} all hold")
 
 
 def special_code_sha() -> str:
@@ -2008,6 +2074,40 @@ def trim_stubs(board, fixed: list, loose: list, nets: set) -> list:
     return out
 
 
+# Ruling R76's local reroute. The SMA jacks' shell pads stand 0.64 mm nearer the centre than the
+# BNCs' did, and three runs that passed between shell and centre came within 0.10 to 0.15 mm of
+# one. Each diagonal moves 0.2 to 0.25 mm toward the centre pad, which is now 0.75 mm smaller in
+# radius; nothing else of the carried route is touched.
+# (net, layer, [(segment as routed, segment laid), ...].) Copper that is not there stops the build.
+JACK_REDRAWS = [
+    ("ADC_SCLK", "F.Cu", [
+        (((118.0878, 80.94), (118.0878, 81.7601)), ((118.0878, 80.94), (118.0878, 81.4066))),
+        (((118.0878, 81.7601), (123.3427, 87.015)), ((118.0878, 81.4066), (123.7808, 87.0996))),
+        (((123.3427, 87.0996), (127.2711, 87.0996)), ((123.7808, 87.0996), (127.2711, 87.0996)))]),
+    ("LC_CS_N", "F.Cu", [
+        (((130.3421, 82.2372), (131.1316, 82.2372)), ((130.3421, 82.2372), (131.4852, 82.2372))),
+        (((131.1316, 82.2372), (132.8328, 83.9384)), ((131.4852, 82.2372), (132.8328, 83.5848))),
+        (((132.8328, 83.9384), (132.8328, 97.3272)), ((132.8328, 83.5848), (132.8328, 97.3272)))]),
+    ("ADC_CS_N", "B.Cu", [
+        (((133.6, 83.9327), (132.9037, 83.9327)), ((133.6, 83.9327), (133.1865, 83.9327))),
+        (((132.9037, 83.9327), (120.7601, 71.7891)), ((133.1865, 83.9327), (121.0429, 71.7891))),
+        (((120.7601, 71.7891), (105.288, 71.7891)), ((121.0429, 71.7891), (105.288, 71.7891)))]),
+]
+
+
+def redraw_at_jacks(items: list) -> list:
+    """`items` with each segment of JACK_REDRAWS redrawn in its place."""
+    for net, layer, pairs in JACK_REDRAWS:
+        for old, new in pairs:
+            at = [i for i, t in enumerate(items) if t["net"] == net and t.get("layer") == layer
+                  and {tuple(t["a"]), tuple(t["b"])} == set(old)]
+            if len(at) != 1:
+                raise SystemExit(f"JACK_REDRAWS: {net} {layer} {old} is not in the route files; "
+                                 "check the runs beside the jacks with DRC and edit the list")
+            items[at[0]] = {**items[at[0]], "a": list(new[0]), "b": list(new[1])}
+    return items
+
+
 def build(out_dir: Path = ROUTED, pcbr: bool = True, rip: tuple = ()) -> Path:
     """Replay the route files into `out_dir`: the special copper, Freerouting's (with
     finish and the stitching) and, with `pcbr`, wl-pcbr's negotiated finish. The
@@ -2034,6 +2134,7 @@ def build(out_dir: Path = ROUTED, pcbr: bool = True, rip: tuple = ()) -> Path:
     if pd:
         loose = trim_stubs(board, cop.tracks + cop.vias, loose + pd["tracks"] + pd["vias"],
                            {c["net"] for c in pd["connections"]})
+    loose = redraw_at_jacks(list(loose))
     items += [(via_text if "at" in it else seg_text)(it, codes, False) for it in loose]
     # the planes and pours (s5)
     items.append(zone_text("GND", codes["GND"], ["In1.Cu"], "In1 GND plane", outline_pts()))
@@ -2189,6 +2290,12 @@ def main(argv=None) -> int:
     rp = sub.add_parser("restamp", help="today's placement stamp for route files with an "
                         "older kind, if nothing a router reads has changed")
     rp.add_argument("--was", type=Path, required=True, help="the placement they were made for")
+    cp = sub.add_parser("carry", help="keep the general route when only connectors' footprints "
+                        "change, in place (see carry)")
+    cp.add_argument("--was", type=Path, required=True, help="the placement it was routed on")
+    cp.add_argument("--was-special", type=Path, required=True, help="the special.json it was on")
+    cp.add_argument("--why", required=True)
+    cp.add_argument("refs", nargs="+", metavar="REF")
     lp = sub.add_parser("leftovers", help="for pcbr_finish.py: the nets still in pieces")
     lp.add_argument("--out", type=Path, default=BUILD / "pcbr")
     lp.add_argument("--rip", type=Path, help="a JSON list of Freerouting route-file items "
@@ -2199,6 +2306,9 @@ def main(argv=None) -> int:
         return 0
     if a.cmd == "restamp":
         restamp(a.was)
+        return 0
+    if a.cmd == "carry":
+        carry(a.was, a.was_special, a.refs, a.why)
         return 0
     if a.cmd == "leftovers":
         leftovers(a.out.resolve(), tuple(json.loads(a.rip.read_text())) if a.rip else ())

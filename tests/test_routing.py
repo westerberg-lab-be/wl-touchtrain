@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -37,6 +38,8 @@ KICAD_CLI = shutil.which("kicad-cli") or "/Applications/KiCad/KiCad.app/Contents
 CAMERA = ("CAM_IN_P", "CAM_IN_N", "CAM_LED_A")
 
 sys.path.insert(0, str(GEN))
+
+import kicad_pcb  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not Path(KICAD_PY).exists(), reason="KiCad's Python not found")
 
@@ -198,12 +201,61 @@ def _without_notes(text: str) -> str:
     return re.sub(r'(?m)^(\t\t\(property "BOM Comments" )"(?:[^"\\\n]|\\.)*"$', r'\1""', text)
 
 
+# Ruling R76: the four BNC jacks became SMA jacks on the same centres, and the pin key went on.
+JACKS = ("J12", "J6", "J7", "J8")
+KEY = {"WL-TOUCHTRAIN CARRIER REV 1": (None, []),        # the board's name, then each block's pins
+       "12V IN: 1 +12V, 2 GND": ("J4", ["VIN_12V_RAW", "GND"]),
+       "LIGHT: 1 +12V, 2 RED, 3 AMBER, 4 GREEN":
+           ("J5", ["+12V", "LIGHT_R_SINK", "LIGHT_A_SINK", "LIGHT_G_SINK"]),
+       "LOAD CELL: 1 E+, 2 E-, 3 S+, 4 S-, 5 SHIELD":
+           ("J13", ["+3V3", "GND", "LC_SIG_P", "LC_SIG_N", "GND"])}
+BNC_JACKS = json.loads((REPO / "tests" / "data" / "bnc_jacks_before_r76.json").read_text())["blocks"]
+
+
+def _footprint_blocks(text: str) -> dict:
+    out = {}
+    for m in re.finditer(r'(?m)^\t\(footprint "', text):
+        block = kicad_pcb._find_balanced(text, m.start() + 1)
+        out[re.search(r'\(property "Reference" "([^"]+)"', block).group(1)] = block
+    return out
+
+
+def _with_the_bnc_jacks(text: str) -> str:
+    """The placement as it stood before ruling R76: the key off, the four old footprints back.
+    The generator numbers its ids in sequence (kicad_pcb.seed_uuids), and an SMA footprint has
+    three more than a BNC, so each id after a jack goes back by as many."""
+    seed = uuid.uuid5(uuid.NAMESPACE_URL, "wl-sync:kicad_pcb:carrier")
+    by_n = {n: str(uuid.uuid5(seed, str(n))) for n in range(1, 20000)}
+    n_of = {u: n for n, u in by_n.items()}
+
+    def last(block):
+        return max(n_of[u] for u in re.findall(r'\(uuid "([^"]+)"\)', block) if u in n_of)
+    now = {r: b for r, b in _footprint_blocks(text).items() if r in JACKS}
+    shift = sorted((last(now[r]), last(BNC_JACKS[r]) - last(now[r])) for r in JACKS)
+
+    def back(m):
+        n = n_of.get(m.group(1))
+        by = [d for end, d in shift if n and end < n]
+        return f'(uuid "{by_n[n + by[-1]]}")' if by else m.group(0)
+    for r in JACKS:
+        text = text.replace(now[r], f"@{r}@")
+    text = re.sub(r'\(uuid "([^"]+)"\)', back, text)
+    for r in JACKS:
+        text = text.replace(f"@{r}@", BNC_JACKS[r])
+    for t in KEY:
+        text, n = re.subn(rf'\t\(gr_text "{re.escape(t)}"\n(?:\t\t[^\n]*\n)*\t\)\n', "", text)
+        assert n == 1, t
+    return text
+
+
 def test_the_placement_the_route_files_were_made_for_differs_only_in_its_labels():
     """Why the route files could be stamped again with no new search: put the twelve labels
     back where they were, and the three BOM notes back to what they said, and today's
     placement is, to the byte, the one whose whole-text hash the route files carried. So
-    nothing but those labels and notes has changed since the search."""
-    text = PLACED.read_text()
+    nothing but those labels and notes has changed since the search. Ruling R76 changed four
+    footprints and added the pin key; _with_the_bnc_jacks takes exactly those back first, so
+    the hash is still the searched board's."""
+    text = before = _with_the_bnc_jacks(PLACED.read_text())
     for ref, note in OLD_NOTES.items():
         i = text.index(f'(property "Reference" "{ref}"')
         j = text.index('(property "BOM Comments" "', i)
@@ -217,8 +269,45 @@ def test_the_placement_the_route_files_were_made_for_differs_only_in_its_labels(
                           rf'\g<1>(at {x} {y} {turn})\g<2>(size {size} {size})', text)
         assert n == 1, t
     assert hashlib.sha256(text.encode()).hexdigest() == OLD_PLACEMENT_SHA256
-    assert text != PLACED.read_text() and (
-        _without_notes(_without_labels(text)) == _without_notes(_without_labels(PLACED.read_text())))
+    assert text != before and (
+        _without_notes(_without_labels(text)) == _without_notes(_without_labels(before)))
+
+
+def test_the_route_was_carried_to_the_sma_jacks_from_the_searched_board():
+    """Ruling R76. freerouting.json's stamp is today's placement; its one "carried" entry says
+    which placement it was searched on, and that is the one with the BNC jacks. Today's jacks
+    stand where those stood, with the same pads on the same nets, each pad inside the old one's
+    reach, so the only copper that could conflict is what passed between the old pads."""
+    import gen_carrier_pcb as gen
+    doc = json.loads((CARRIER / "routes" / "freerouting.json").read_text())
+    sha = [hashlib.sha256(_without_notes(_without_labels(t)).encode()).hexdigest()
+           for t in (_with_the_bnc_jacks(PLACED.read_text()), PLACED.read_text())]
+    key = "placement_less_labels_and_notes_sha256"
+    (carried,) = doc["carried"]
+    assert [carried["from"][key], doc["stamp"][key]] == sha and sha[0] != sha[1]
+    assert carried["footprints"] == sorted(JACKS) and "R76" in carried["why"]
+    assert carried["special_tags"] == sorted(
+        f"{kind}-{d}" for kind in ("clamp", "gndvia") for d in ("D13", "D2", "D3", "D5"))
+    assert [k for k in gen.KEY] == list(KEY)
+
+    def pads(block):
+        out = []
+        for c in (c for c in kicad_pcb._split_children(block) if kicad_pcb._child_tag(c) == "pad"):
+            x, y = map(float, re.search(r"\(at (-?[\d.]+) (-?[\d.]+)", c).groups())
+            out.append((re.match(r'\(pad "(\d)" thru_hole', c).group(1), x, y,
+                        float(re.search(r"\(size ([\d.]+)", c).group(1)),
+                        re.search(r'\(net (?:\d+ )?"([^"]+)"\)', c).group(1)))
+        return sorted(out)
+
+    def reach(p):
+        return max(max(abs(x), abs(y)) + d / 2 for _n, x, y, d, _net in p)
+    now = _footprint_blocks(PLACED.read_text())
+    for r in JACKS:
+        was, new = pads(BNC_JACKS[r]), pads(now[r])
+        assert len(was) == len(new) == 5 and [(p[0], p[4]) for p in was] == [(p[0], p[4]) for p in new]
+        at = [re.search(r"\n\t\t\(at ([^)]*)\)", b).group(1) for b in (BNC_JACKS[r], now[r])]
+        assert at[0] == at[1], r
+        assert reach(new) < reach(was), r
 
 
 def test_the_stamp_leaves_out_what_the_bom_notes_say_and_nothing_else():
@@ -242,7 +331,7 @@ def test_the_stamp_leaves_out_the_boards_labels_and_nothing_else():
     footprint's own silk does not."""
     text = PLACED.read_text()
     bare = _without_labels(text)
-    assert text.count('\t(gr_text "') - bare.count('\t(gr_text "') == len(OLD_LABELS)
+    assert text.count('\t(gr_text "') - bare.count('\t(gr_text "') == len(OLD_LABELS) + len(KEY)
     assert len(re.findall(r'(?m)^\t\(gr_text ', bare)) == 2       # Cmts.User and Dwgs.User
     for old, new, same in (("(at 89.5 128.7 0)", "(at 89.6 128.7 0)", True),
                            ("(end 165.0 168.5)", "(end 165.1 168.5)", False),
@@ -694,6 +783,33 @@ def test_every_connector_label_can_be_read_on_the_assembled_board():
     # every connector on the top side has one (J1, the recorder's socket, is underneath)
     assert len(d["labels"]) == len(d["connectors"]) and "J1" not in d["connectors"]
     assert _label_faults(d) == {}
+
+
+def test_the_pin_key_is_readable_and_says_what_the_netlist_says():
+    """The board's name, and which pin is which on J4, J5 and J13 (a wrong wire there puts 12 V
+    on the load cell or the lamp's sinks). Each line meets the same room and size rules as a
+    connector's label, names its connector as the label does, and gives each pin, in order, the
+    name of the net the routed board has on it."""
+    d = _labels_of()
+    assert sorted(d["key"]) == sorted(KEY)
+    for t, e in d["key"].items():
+        assert e["hits"] == [] and e["size_mm"] >= 1.0 and e["line_mm"] >= 0.15, (t, e)
+    says = {"+12V": ("VIN_12V_RAW", "+12V"), "GND": ("GND",), "RED": ("LIGHT_R_SINK",),
+            "AMBER": ("LIGHT_A_SINK",), "GREEN": ("LIGHT_G_SINK",), "E+": ("+3V3",), "E-": ("GND",),
+            "S+": ("LC_SIG_P",), "S-": ("LC_SIG_N",), "SHIELD": ("GND",)}
+    blocks = _footprint_blocks(PCB.read_text())
+    for t, (ref, want) in KEY.items():
+        if ref is None:
+            continue
+        name, pins = t.split(": ")
+        assert d["connectors"][ref].replace("_", " ").startswith(name)
+        nets = {re.match(r'\(pad "(\d)" ', c).group(1):
+                re.search(r'\(net (?:\d+ )?"([^"]+)"\)', c).group(1)
+                for c in kicad_pcb._split_children(blocks[ref]) if c.startswith('(pad "')}
+        assert [nets[str(k + 1)] for k in range(len(want))] == want and len(nets) == len(want), ref
+        for k, pin in enumerate(pins.split(", ")):
+            n, word = pin.split(" ")
+            assert n == str(k + 1) and want[k] in says[word], (t, pin)
 
 
 def test_the_old_label_positions_fail_the_label_test():
