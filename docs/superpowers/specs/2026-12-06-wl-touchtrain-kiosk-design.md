@@ -355,7 +355,10 @@ GPIO0–16, which on a Pi 5 header includes its I²C, SPI and UART pins:
   is no larger than the screen's active area, and is shaped so one head fits at a time.
 - **Back box.** Everything mains-fed or valuable: host, recorder, PSUs, wl-juicer, the mass
   module's bottles, BNC and status panel. It is outside the animal's reach. It is a commercial
-  IP-rated enclosure that rides on the transport cart (D19).
+  IP-rated enclosure that rides on the transport cart (D19). The carrier's dose, witness,
+  barcode and mass jacks are SMA; four short cables take them to BNC bulkheads in the box's
+  wall, which are what people plug into (ruling R76). **Each bulkhead's shell is insulated from
+  the panel**: it is the carrier's DGND, and a metal box is earthed.
 - **Status light.** On top, facing the room (§10).
 
 ### 5.3 Geometry
@@ -442,7 +445,8 @@ design, §14]
 - **To the recorder:** 16 code bits, strobe, and `rwd_cmd`, all 3.3 V straight to the recorder
   GPIO on the same board.
 - **Dose output to wl-juicer:**
-  - A 74AHCT/74HCT buffer to 5 V through 100 Ω to the dose BNC (§3.5).
+  - A 74AHCT/74HCT buffer to 5 V through 100 Ω to the dose line's SMA jack, and by its cable
+    to the dose BNC on the box (§3.5; ruling R76).
   - **The buffer's output enable is held off by a pull-resistor** until the MCU, running
     validated firmware, enables it.
   - The buffer input has a pull-down.
@@ -791,11 +795,12 @@ failing.
 | Carrier board: fab and assembly (5 pcs), parts | ~250 |
 | Machine-vision camera, lens, I/O cable | ~600 |
 | IR lick pair, drip-catch load cell, photodiode | ~70 |
-| Status light, speaker, cabling, BNCs, connectors | ~250 |
+| Status light, speaker, cabling, connectors | ~250 |
+| Carrier to box panel (R76): 4 × Neutrik NBB75FI insulated BNC feedthrough ($13.35) and 4 × Cinch 415-0028-012 SMA-to-BNC cable ($27.33); ~255 with Pasternack's one-piece cable. Not bought until the box's depth and panel thickness are known | ~150 |
 | Stainless adapter plate (first cage) and front module (shop fab), back-box enclosure | ~1,200–1,800 |
 | Transport cart with lift | ~300–600 |
 | Spare monitor (if no front pane possible) | (569) |
-| **Total** | **≈ €4,400–5,300** (≈ $4.8–5.7k), inside D9 but near its top |
+| **Total** | **≈ €4,550–5,450** (≈ $5.0–6.0k), at the top of D9's $2–6k |
 
 wl-juicer and its mass module are excluded (D9). **Each further cage needs its own adapter plate**
 (~€200–400 each, shop fab; D19), outside this total.

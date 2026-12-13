@@ -753,13 +753,16 @@ are from Diodes DS11005 Rev. 35-2. VF is 1.1 min, 1.25 typ and 1.4 max at 10 mA.
   that rail or the GPIO used in its sourcing sense.
 - **Polarity:** an active camera output lights the LED and pulls `CAM_FRAME` LOW. The recorder
   records both edges either way.
-- **Speed.** Toshiba gives ton 2 µs, ts 30 µs and toff 60 µs typ at RL 1.9 kΩ, IF 16 mA. With
+- **Speed.** Toshiba gives ton 0.5 µs, ts 25 µs and toff 40 µs typ at RL 1.9 kΩ, VCC 5 V,
+  IF 16 mA (TLP291(SE Rev.3.0, 2026-09-30, p.4 §10; the 2014 copy gave 2, 30 and 60). With
   22 kΩ the turn-off is slower. A fixed delay is calibratable; a varying one is not. A
   logic-output opto is the alternative if the bench shows jitter. None was opened, so it is
   **UNVERIFIED**.
 
 **TLP291 (GB):** LCSC **C55144**, TLP291(GB-TP,SE, extended; DigiKey TLP291(GB,SE Active. CTR at
-IF 5 mA, VCE 5 V: Y 50–150 %, GR 100–300 %, GB 100–400 %. Isolation 3750 Vrms. The PCB keeps
+IF 5 mA, VCE 5 V: Y 50–150 %, GR 100–300 %, GB 100–600 % (Toshiba TLP291(SE Rev.3.0,
+2026-09-30, p.3 Table 8.1; the 2014 copy gave GB 100–400 %, and no check uses the ceiling).
+Isolation 3750 Vrms. The PCB keeps
 the LED side's copper apart from DGND; the clearance is Task 13's.
 
 ---
@@ -811,13 +814,14 @@ Task 9), so the light is dark through boot.
 
 | Use | Part | Checked values | Source | JLCPCB |
 |---|---|---|---|---|
-| Dose out, witness in, barcode out, mass module in | Amphenol RF **112404** BNC, 50 Ω, PCB vertical (×4) | DigiKey Active, 15136 in stock. Land pattern: wl-shook verified it against KiCad `Connector_Coaxial:BNC_TEConnectivity_1478204_Vertical` (`wl-shook/docs/wl-sync-bnc-warning.md`) | Amphenol's drawing **did not download** (the site served HTML): ratings **UNVERIFIED** | C3172567, extended, 57 in stock |
+| Dose out, witness in, barcode out, mass module in (ruling R76) | Würth Elektronik **60312002114503**, WR-SMA jack, 50 Ω, vertical, through-hole (×4). Second source, same holes: Cinch **142-0701-201** | Würth: DigiKey Active, 2 000 in stock, $5.47 (2026-12-13). Holes Ø1.5 ±0.05 and 4 × Ø1.7 ±0.05 on a 5.08 mm square; tails 3.94 mm; 9.56 mm above the board; flange top 1.66 mm. KiCad's `Connector_Coaxial:SMA_Wurth_60312002114503_Vertical` has the same holes. Cinch: Active, 28 613 in stock, $6.92; 5.08 mm square, holes 1.57 and 1.70, tails 3.94 mm | Würth datasheet rev 001.000, 2018-03-19 (sha256 `988148de…6964`); Cinch datasheet (sha256 `1410f930…3ee0`); both drawings viewed | not checked |
+| Board to box, for each of the four (ruling R76) | First choice: Neutrik **NBB75FI**, an insulated BNC feedthrough in the panel (×4), and Cinch **415-0028-012**, BNC plug to SMA plug, RG-316, 12 in (×4). Alternative for both: Pasternack **PE3W01634-12**, 12 in of RG58C/U, SMA male to "BNC Female Bulkhead Isolated Ground" (×4) | **Nothing is bought until the box's depth and panel thickness are known.** NBB75FI: DigiKey Active, $13.35, 165 in stock; "Isolated panel mount", > 5 GΩ, 1.5 kV DC (between which parts is not said), < 50 V, 75 Ω; hole Ø12.7 +0.1/0, flat 5.6 from the centre, 34 mm long, no maximum panel thickness given. 415-0028-012: DigiKey Active, $27.33, 282 in stock; its SMA plug has a 5/16 in nut. SMA torque 0.57 N·m, the jack's datasheet. Others: procurement-check §4. Pasternack: DigiKey Active, $69.84 (2026-12-13; stock not shown). Panel: D-hole Ø12.83 +0.13/0, flat at 11.99 +0.13/0, panel ≤ 3.30 mm, 5/8 in hex nut. Cable Ø4.95 mm, bend radius 24.9 mm once, 49.8 mm repeated. The isolation is stated in the maker's table only, with no test voltage, and no IP rating is given | Neutrik data sheet, 06.08.2025 (sha256 `f1337197…b940`) and drawing 3102 ST 2505 (`0708eda8…4e2d`); Cinch cable guide (`725dc2ca…ef8f`) and plug drawing C-142-0403-011/020 (`4ec49bac…a6d8`); Pasternack datasheet Rev 1.0 (sha256 `9d0c2d93…bf8e`) | panel part, not assembled |
 | Front module | Phoenix Contact **1556854**, SACC-DSIV-M12FS-8CON-L180: M12, 8-pos, A-coded female, rear mount, M12 × 1 with locking nut | Rated 30 V (≥ 12 V), 2 A at 40 °C, IP67, coding A, IEC 61076-2-101, solder pins | Phoenix online-catalog PDF, 11.11.2013 | panel part, not assembled |
 | Front module, photodiode (ruling R44, §16.4) | Neutrik **NC3FD-LX-BAG**, XLR 3-pole female panel receptacle, solder cups; cable Belden **8761** (one shielded pair) | ≤ 4 pF between contacts, 16 A, < 50 V; 8761 150 pF/m conductor to other + shield, 100 % foil, drain | Neutrik data sheet (26.08.2026); Belden Technical Data Sheet Rev. 0.537 | panel part, not assembled |
 | Camera exposure in | 2-pos terminal carrying only the opto LED's anode and cathode (§9.2, R26), wired from the camera's own I/O cable (a Basler M8 6-pin, for example) | Basler: camera side M8 6-pin male, A-coded (IEC 61076-2-104); ≥ 0.14 mm², shielded twisted pair; ≤ 10 m | Basler page (§9.2) | not checked |
 | 12 V in | 2-pos pluggable terminal block, Phoenix MC 1,5/2-G-3,81 (**1803277**) [call] | DigiKey Active | Phoenix's PDF **did not download**: ratings **UNVERIFIED** | not checked |
 | Host USB | GCT **USB4105-GF-A**, USB 2.0 Type-C receptacle | 5 A on VBUS pins collectively; 48 V DC rating | GCT drawing Rev A3, 27/02/23 | C3020560, extended |
-| Pi | 2×20, 2.54 mm socket mating the Pi 5's header, e.g. Samtec ESQ-120-xx-G-D (elevated) [call] | 5.7 A per pin (2 pins powered); stack height set by the enclosure | Samtec ESW/ESQ catalog page | not checked |
+| Pi | 2×20, 2.54 mm socket mating the Pi 5's header, e.g. Samtec ESQ-120-xx-G-D (elevated) [call] | 5.7 A per pin (2 pins powered); stack height set by the enclosure. Fitted: ESQ-120-23-G-D, 13.59 mm body on the CM5 IO Board's THD-20-R (2.50 mm insulator): 16.09 mm (procurement-check B4) | Samtec ESW/ESQ catalog page; ESQ print Table 1; Toby/Valcon THD-xx-R | not checked |
 | Load cell | 4-pin header or terminal block | — | not chosen: **UNVERIFIED** | — |
 
 **The front-module connector:**
@@ -845,7 +849,7 @@ from Raspberry Pi's documentation (§14.2).
 | TLP291 (GB) | C55144 | extended |
 | TLV3201 | C105188 | extended |
 | BAT54S | C571351 | extended |
-| Amphenol 112404 | C3172567 | extended (57 in stock) |
+| Würth 60312002114503 | not looked up | — |
 | USB4105-GF-A | C3020560 | extended |
 | ADS131M02, ADS1220, SN74AHCT1G126, SN74LVC1G17, OPA376, CDC6CE008192, BPW34 | not found by MPN | **UNVERIFIED** |
 | PGA2350, load cell, signal light, M12, break-beam | modules or off-board | PGA2350 consigned pre-pinned (R57); the rest off-board, wired |
@@ -998,7 +1002,7 @@ designators from its `hardware/gen/bnc_designators.py`).
 | Barcode series | 100 Ω [call] | `design.barcode_series_ohm` |
 | Barcode input pull-down | 100 kΩ [call] | `design.barcode_pulldown_kohm`; SCES351Y §8.4.1 |
 | Bypass | 100 nF X7R, 0603, one per IC | SCLS380L §8.3, SCES351Y §8.3 ("0.1 µF") |
-| BNCs | Amphenol RF 112404 ×3, `BNC_TEConnectivity_1478204_Vertical` | §11; plan Global Constraints |
+| Jacks | Würth 60312002114503 SMA ×3, `SMA_Wurth_60312002114503_Vertical`; BNC at the box's wall (nets keep the name `_BNC`) | §11; ruling R76 |
 | wl-juicer's TVS (modelled, not fitted here) | Bourns CDSOD323-T08L: VWM 8.0 V, VBR ≥ 8.5 V, ID ≤ 2 µA at VWM, 1.0 pF typ | Bourns CDSOD323-TxxLC data sheet REV. 04/25/23, p.1 (`[cdsod323_t08l]`) |
 | wl-juicer's D5 clamp (D3 before its Step 9g; modelled, not fitted here) | Nexperia BAT54,215: IR ≤ 2 µA at VR 25 V, 25 °C (Table 7, a maximum only); Fig 2 typical IR at 25/85/125 °C | Nexperia BAT54 series product data sheet Rev. 5, 2012-10-05 (`[nexperia_bat54]`); nexperia.com refused the download (403), copy from a distributor mirror, hashed |
 

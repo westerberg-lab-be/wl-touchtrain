@@ -72,6 +72,9 @@ OFF_BOARD_CODES = {
     # R68: the floor standoff under the IO Board's H7, male up into H5; R69: shims for the
     # R66 support
     "971100155", "MFW020A",
+    # R76: the box's insulated BNC feedthroughs, the cables from the board's SMA jacks to them
+    # (the one-piece PE3W01634-12 is the alternative, off the order), and the bench's adapter
+    "NBB75FI", "415-0028-012", "SM-BF50+",
 }
 
 
@@ -245,6 +248,29 @@ def test_the_pcbway_bom_marks_mount_type_and_the_consigned_module():
         assert int(r["Qty"]) == len(d.split(",")), d
 
 
+def test_u1s_orientation_is_said_wherever_pcbway_reads_about_it():
+    """The PGA2350 fits its holes four ways round and three of them put +5V on a GPIO. The
+    same words stand in the BOM comment, PCBWay's BOM, the order file and the assembly note,
+    and they are true of the footprint: A1 is its only square pad, and the silkscreen's corner
+    mark is round that corner and no other."""
+    from carrier_parts import U1_ORIENTATION
+    assert "module pad A1" in U1_ORIENTATION and "square pad" in U1_ORIENTATION
+    u1 = lambda p, k: next(r for r in _rows(p) if U1_ORIENTATION in " ".join(r.values())) [k]  # noqa: E731
+    assert u1(RAW_BOM, "Reference") == u1(ORDER_BOM, "Reference") == "U1"
+    assert u1(PCBWAY_BOM, "Designator") == "U1"
+    assert u1(REPO / "hardware" / "carrier" / "fab" / "carrier-bom-pcbway.csv", "Designator") == "U1"
+    assert U1_ORIENTATION in (REPO / "hardware" / "carrier" / "procurement-check.md").read_text()
+    fp = (REPO / "hardware" / "lib" / "wl-touchtrain.pretty" / "PGA2350.kicad_mod").read_text()
+    pads = re.findall(r'\(pad "([A-J]\d+)" thru_hole (\w+)\s+\(at (\S+) (\S+)\)', fp)
+    assert len(pads) == 64
+    assert [p[0] for p in pads if p[1] != "circle"] == ["A1"]
+    (ax, ay), = [(float(x), float(y)) for n, _, x, y in pads if n == "A1"]
+    lines = re.findall(r'\(fp_line\s+\(start (\S+) (\S+)\)\s+\(end (\S+) (\S+)\)(?:(?!fp_line).)*?'
+                       r'\(layer "F\.SilkS"\)', fp, re.S)
+    ends = [(float(x), float(y)) for a in lines for x, y in (a[:2], a[2:])]
+    assert len(lines) == 2 and all(abs(x - ax) < 2.6 and abs(y - ay) < 2.6 for x, y in ends), ends
+
+
 def test_pcbway_rows_refuse_a_line_of_mixed_mount_types():
     with pytest.raises(AssertionError):
         export_fab.pcbway_rows([{"Reference": "J1,J2", "Value": "x", "Footprint": "a:b",
@@ -282,6 +308,11 @@ def test_the_off_board_items_are_in_the_order():
     qty = {r["Order Code"]: int(r["Qty"]) for r in off}
     assert qty["HTSW-110-07-G-D"] * 20 + qty["HTSW-106-07-G-D"] * 12 == 64  # R57
     assert "PIM722" in note["HTSW-110-07-G-D"]
+    # R76: one feedthrough and one cable for each of J12, J6, J7, J8; the feedthrough's shell is
+    # off the panel, and neither is bought before the box is measured. Never the alternative too
+    assert qty["NBB75FI"] == 4 and "insulated from the panel" in note["NBB75FI"]
+    assert qty["415-0028-012"] == 4 and "PE3W01634-12" not in codes
+    assert all("BUY NOTHING until the box's depth" in note[c] for c in ("NBB75FI", "415-0028-012"))
     # R65/R67: four metal 16 mm standoffs at the HAT holes; H5 (on the IO Board's H7) and
     # the R66 support are nylon, Wurth 970160155, female-female, 16 mm, 5 mm hex
     assert qty["GENERIC M2.5 x 16 mm standoff"] == 4

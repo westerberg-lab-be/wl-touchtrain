@@ -42,3 +42,10 @@
 (rule "power_width"
 	(constraint track_width (min 0.5mm))
 	(condition "A.NetName == '+12V' || A.NetName == 'VIN_12V_RAW' || A.NetName == 'VIN_12V_FUSED' || A.NetName == '+5V' || A.NetName == 'LIGHT_R_SINK' || A.NetName == 'LIGHT_G_SINK' || A.NetName == 'LIGHT_A_SINK'"))
+
+# No via in an SMD pad, and 0.2 mm from a via's copper to every SMD pad, its own net's
+# included: a solder-mask web between the pad's opening and the tented via (wl-sync's rule
+# N-16, hardware/breakout/constraints.md; physical_clearance holds within a net).
+(rule "via_clear_of_smd_pads"
+	(constraint physical_clearance (min 0.2mm))
+	(condition "A.Type == 'Via' && B.Type == 'Pad' && B.Pad_Type == 'SMD'"))

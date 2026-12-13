@@ -146,7 +146,7 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from carrier_sheet import Sheet, child_sch, label_names, note_block, sheet_path  # noqa: E402
+from carrier_sheet import Sheet, child_sch, label_names, note_block, sheet_path, write_sheet  # noqa: E402
 
 NAME = "sensors"
 SEED_FROM = ["pi_mcu", "power_light", "reward"]   # generation order: ..., reward, sensors, scales
@@ -378,7 +378,7 @@ def main() -> None:
     self_check(rendered)
     out = sheet_path(NAME)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(rendered)
+    write_sheet(out, rendered)
     print(f"wrote {out} ({len(rendered)} bytes); reference counters: {s.sch.ref_counters}")
 
 

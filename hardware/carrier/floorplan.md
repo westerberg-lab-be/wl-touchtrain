@@ -2,9 +2,9 @@
 
 `hardware/gen/gen_carrier_pcb.py` writes `carrier.kicad_pcb` (placement only) and
 `carrier.kicad_dru` (the rules below that DRC can check). `tests/test_placement.py` reads the
-board file back and holds every geometric claim here. A person routes the board (Step 3);
-the rules in §5 are theirs to keep, and the ones marked **DRC** are also enforced by the
-rules file.
+board file back and holds every geometric claim here. `hardware/gen/route_carrier.py` routes it
+(Step 3) into `routed/`, by the rules in §5; those marked **DRC** are also in the rules file.
+`tests/test_routing.py` measures the routed board against them.
 
 Regenerating overwrites the board. The generator refuses to run over a board with tracks
 unless `--force` is given (`test_the_generator_refuses_to_overwrite_a_routed_board`).
@@ -24,7 +24,10 @@ frame (the Pi frame), which the IO Board's header and HAT holes reproduce.
 | Raspberry Pi GPIO pinout figure (`rpi-gpio-pinout-diagram-2.png`) | — | pin 1 at the end away from the USB and Ethernet jacks; odd pins on the row away from the board edge |
 | Raspberry Pi Active Cooler product brief (`rpi-active-cooler-brief.pdf`) | `8cfa494a…2eed3` | 63.5 × 42.5 × 13.7 mm |
 | KiCad 10's `template/RaspberryPi-HAT/RaspberryPi-HAT.kicad_pcb` | (installed with KiCad 10.0.5) | the socket as KiCad draws it on a HAT: `PinSocket_2x20_P2.54mm_Vertical` on **B.Cu** at (108.37, 48.77, −90) for a board whose corner is (100, 44) |
-| Samtec ESQ catalog (`samtec-esq.pdf`) | `a2145f4f…55b8` | ESQ-120-23-G-D, lead style −23: body 13.59 mm |
+| Samtec ESQ catalog (`samtec-esq.pdf`) | `a2145f4f…55b8` | ESQ-120-23-G-D, lead style −23: body 13.59 mm; insertion depth 3.68–6.35 mm |
+| Samtec ESQ print, revision CN (`samtec-esq-print.pdf`, from samtec.com/products/esq, read 2026-12-07) | `6e6d233d…e475` | sheet 2 Table 1: −23 "C" (insulator) 13.59 ± 0.25 mm, "B" 4.83; the other bodies 11.05, 16.13, 18.67 |
+| Toby / Valcon THD-xx-R data sheet (`toby-thd-xx-r.pdf`, Toby's 1673.pdf, read 2026-12-07) | `2ffcec53…cdf2` | the IO Board's J8 (THD-20-R in RP-008099-DD-1): insulator 2.50 mm (±0.20), post 6.1, tail 3.0, overall 11.6 |
+| PCBWay stackup page (<https://www.pcbway.com/multi-layer-laminated-structure.html>, read 2026-12-07) | — | §7: the 1.6 mm four-layer build |
 | Samtec TSW/HTSW catalog, page F-226 (`samtec-tsw-htsw.pdf`) | `3a5770b1…e71bc` | the PGA2350's headers (ruling R57): 0.64 mm square posts, 2.54 mm insulator, lead style −07 (5.84 mm post, 2.54 mm tail), recommended hole 1.02 ± 0.03 mm |
 | Pimoroni PGA2350 mechanical diagram (`PGA2350-mechanical-diagram.pdf`) | `deb185ce…2e04` | 25.4 mm square, 2.54 mm grid; its second view shows the underside carrying an IC and passives, with no heights |
 | Pimoroni NVMe Base drawing (`pimoroni-nvme-base-drawing.pdf`, PIM699) | `03ddf302…7309` | (R55 only) 87.6 × 56, holes on 58 × 49 (the Pi's grid), Z heights "PCB: 1.6mm, M.2 Connector: 3.2mm, Standoffs: 7mm" |
@@ -82,11 +85,15 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
   pads against the Pi frame. It also checks that a top-side copy at the same position would
   put pin 3 elsewhere. DRC's `lib_footprint_mismatch` check finds the flipped part identical
   to the library's.
-- **Height.** ESQ-120-23-G-D is a 13.59 mm body. With J8's plastic (about 2.5 mm, ASSUMED:
-  RP-008099-DD-1 names J8 only as `THD-20-R`, a generic `PinHeader_2x20_P2.54mm_Vertical`,
-  and its datasheet link, `toby.co.uk/uploads/publications/1673.pdf`, served HTML), the boards
-  are about 16.1 mm apart. **[call]** Measure J8 and confirm the lead style against the
-  standoffs bought: `procurement-check.md` B4.
+- **Height (B4, closed 2026-12-07).** RP-008099-DD-1 gives J8 the value `THD-20-R`, maker
+  fields "Toby", and the datasheet `toby.co.uk/uploads/publications/1673.pdf`. That URL is now
+  a 404; Toby's THD-20-R product page serves the same 1673.pdf. That Valcon THD-xx-R data
+  sheet gives a **2.50 mm insulator** (±0.20) and a 6.1 mm post. ESQ-120-23-G-D's body ("C",
+  Samtec's ESQ print, Table 1) is **13.59 mm** (±0.25). J8's post is inside the ESQ's
+  3.68–6.35 mm insertion depth, so the socket seats on J8's insulator, and the boards are
+  **16.09 mm** apart (15.64–16.54). Samtec states no mated height; the sum is read from its
+  Fig 1. −23 is the closest body to the 16 mm standoffs: the next are 11.05 and 16.13 mm.
+  Bring-up step 2 still measures J8, since a built board could carry another maker's header.
 - **No through-hole tail over `COOLER_ZONE`** (x 100–164, y 106–149). It was the Pi 5's
   Active Cooler, 13.7 mm tall under a 16 mm stack. There is no cooler under the carrier now:
   the CM5 and its cooler are at the IO Board's far end (below). The zone is kept: over the IO
@@ -98,20 +105,20 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
   plan** from every top-side IO Board part under the carrier. A part is the union of its
   courtyard and its footprint's extent in RP-008099-DD-1 (a courtyard is not always an
   extent: wl-shook `docs/lessons-for-future-projects.md` §3). A tail is taken as its drill
-  hole, since the pin is no wider. No vertical margin is counted on: the BNC tail length
-  (Amphenol's 112404 drawing never downloaded, part-selection §11) and the IO Board's part
-  heights are UNCONFIRMED. The IO Board's underside carries only test-point pads (TP1–TP5).
+  hole, since the pin is no wider. No vertical margin is counted on: the SMA jacks'
+  tails are 3.94 mm (the maker's drawing, part-selection §11), about 2.3 mm under the carrier,
+  but the IO Board's part heights are UNCONFIRMED. The IO Board's underside carries only test-point pads (TP1–TP5).
   `test_no_through_hole_tail_lands_on_an_io_board_part`, with a negative control
   (`test_the_tail_check_finds_a_tail_on_an_io_board_part`). The tightest, on the placed board:
 
   | Carrier tail | IO Board part | Plan gap |
   |---|---|---|
   | J11 pin 2 (camera, 140.08, 158) | J10, HDMI1 receptacle | 1.21 mm |
-  | J8 shell pin (barcode BNC, 155.63, 78.33) | R8, a 2.2 kΩ 0402 | 1.39 mm |
   | U1 pad J10 (PGA2350, 100.93, 73.57) | J5, CAM/DISP0 FPC connector | 1.46 mm |
-  | J12 shell pin (mass BNC, 117.83, 78.33) | H7, the IO Board's corner hole (its DIN965 courtyard) | 3.42 mm |
-  | J7 shell pin | J16, CAM/DISP1 FPC connector | 3.52 mm |
-  | J6 shell pin | J16 | 4.02 mm |
+  | J8 shell leg (barcode SMA, 156.26, 78.96) | R8, a 2.2 kΩ 0402 | 2.10 mm |
+  | J12 shell leg (mass SMA, 118.46, 78.96) | H7, the IO Board's corner hole (its DIN965 courtyard) | 3.96 mm |
+  | J7 shell leg | J16, CAM/DISP1 FPC connector | 4.06 mm |
+  | J6 shell leg | SW1, the power button | 4.71 mm |
   | J10 pin 8, J9 pin 2 | J22 HDMI0, J10 HDMI1 | 3.31 mm |
 
   Before R65 moved them, the BNC row's shell pins stood on J5, J16, SW1 and H7, and J11's
@@ -123,11 +130,11 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
   |---|---|---|
   | back-box floor standoffs, under the IO Board's four corner holes (H1, H6, H7, H8) and its HAT holes; at H7 a nylon male-female standoff whose stud goes up into H5's (R68, §3) | not set: the back box is not drawn yet (971100155's 10 mm is provisional) | they must clear the IO Board's through-hole tails underneath (J8, J9, J6, J2, BT1, SW1, the USB, RJ45, HDMI and M.2 pins): length UNCONFIRMED |
   | CM5 IO Board PCB | 1.6 mm | RP-008099-DD-1, `CM5IO.kicad_pcb` `(general (thickness 1.6))` |
-  | J8 + J1: IO Board top to the carrier's underside | about 16.1 mm (J8's plastic about 2.5 mm, **ASSUMED**; ESQ body 13.59 mm) | Samtec ESQ; **bring-up measurement: B4** |
+  | J8 + J1: IO Board top to the carrier's underside | 16.09 mm (J8's insulator 2.50 ± 0.20; ESQ body 13.59 ± 0.25) | Toby/Valcon THD-xx-R; Samtec ESQ print Table 1; bring-up check: B4 |
   | standoffs, IO Board to carrier | 16 mm: M2.5 male-female, metal, in the IO Board's four HAT holes; H5's, nylon female-female (Würth 970160155), on its H7; the R66 support, the same nylon part, bearing on its PCB (§3) | HAT+ ch.7; the order |
-  | the carrier | 1.6 mm (ASSUMED, PCBWay standard) | §7 |
+  | the carrier | 1.6 mm (PCBWay's build: 1.61 finished, ±10 %) | §7 |
   | PGA2350 on its HTSW headers, on the carrier's top | module underside 2.54 mm above the carrier; post tips 8.38 mm above it | Samtec F-226 |
-  | **Total**, IO Board underside to the carrier's top | 1.6 + 16 + 1.6 = **19.2 mm** (19.3 at the socket's 16.1); **27.6 mm** to the PGA2350's post tips | the rows above. **The BNCs are not in it**: the Amphenol 112404 drawing on disk (`amphenol-112404.pdf`) is a 419-byte HTML page, not a drawing, and amphenolrf.com refused a fetch (HTTP 403) on 2026-12-07, so neither the BNC's height above the carrier nor its tail length below it is known. **Bring-up measurement:** both, at step 2.6. Floor standoffs and MC headers are not tallied either (their heights were not opened) |
+  | **Total**, IO Board underside to the carrier's top | 1.6 + 16 + 1.6 = **19.2 mm** (19.3 at the socket's 16.1); **27.6 mm** to the PGA2350's post tips | the rows above. **The SMA jacks (R76)** stand 9.56 mm above the carrier, with 3.94 mm tails (the maker's drawing), but what counts is the cable on them: a straight plug, 17.9 mm long with its crimp sleeve (Cinch 142-0403-011's drawing, .706 in), then RG-316, whose bend radius Cinch's guide does not give (15.2 mm for Crystek's double-shielded RG316DS; the alternative cable's RG58 needs 24.9 mm). The box must leave that room over the jacks. Floor standoffs and MC headers are not tallied either (their heights were not opened) |
 
   Beside the carrier, not under it: the CM5, its footprint at Pi frame x 179.9–220.1,
   y 65.9–121.1 (RP-008099-DD-1, `Module1`),
@@ -158,7 +165,7 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
     cooler fitted is an active one, §4 of `procurement-check.md`); the J2 and J3 jumper
     headers, none fitted.
   - **Covered by the carrier, so set before it goes on:** J6 (the CAM/DISP1 I²C jumpers, Pi
-    frame 139.6–145.8 × 94.8–101.0, between J8 and the BNC row) must be **open**
+    frame 139.6–145.8 × 94.8–101.0, between J8 and the jack row) must be **open**
     (`firmware/README.md`, "Recorder configuration (CM5 on the CM5 IO Board)"); J2 (Pi frame 158–177 × 66–72),
     whose pins 1–2 are nRPIBOOT (IO-DS §5.1), is at the carrier's top-right edge: plan on
     lifting the carrier for a USB recovery boot; J5 and J16.
@@ -202,7 +209,7 @@ the IO Board's LEDs and HDMI1 (§2), with their mating faces still at the edge.
 The extension exists because the board's through-hole parts have to go somewhere:
 
 - the PGA2350;
-- four BNCs;
+- four SMA jacks (BNCs until ruling R76);
 - six MC/MSTB headers;
 - USB-C.
 
@@ -212,18 +219,21 @@ None of them may sit over `COOLER_ZONE`, and none within 1 mm, in plan, of an IO
 There are seven holes, all NPTH:
 
 - the four HAT holes, on the IO Board's own HAT holes (`test_the_pi_mounting_holes_are_on_the_pi_5_grid`);
-- **H5 at (111, 79), which carries the BNC row's left end**, on the IO Board's corner hole H7
+- **H5 at (111, 79), which carries the jack row's left end**, on the IO Board's corner hole H7
   (below);
 - H6 at (80, 164.5), which carries the bottom-left corner. It is off the IO Board (x < 100,
   y > 156) and stands on a post from the back box's floor;
-- **H7 at (161.5, 91), the BNC row's compression support** (ruling R66, below). It bears on
+- **H7 at (161.5, 91), the jack row's compression support** (ruling R66, below). It bears on
   bare IO Board PCB, not in a hole.
 
 `test_every_post_needs_no_io_board_hole_it_does_not_have` checks that each post but H7 either
 stands in an IO Board hole or keeps 1 mm (as a 5 mm across-flats standoff) off the IO Board;
 `test_the_bnc_rows_compression_support_is_clear_on_both_boards` checks H7.
 
-### H5: the BNC row's support (ruling R65)
+### H5: the jack row's support (ruling R65)
+
+*The row was BNCs when R65 to R67 were decided. Ruling R76 made them SMA jacks on the same
+centres; the text below says which figures changed.*
 
 **The problem.** R55 put H5 at (161.5, 75.5), at the BNC row's right end, on a post from the
 back box's floor. Over the IO Board that point is IO KiCad (140.5, 79.5), plain board: the IO
@@ -256,18 +266,20 @@ the floor height** (the same family is Active at 8 and 15 mm). The 8 mm stud rea
 into H5's standoff past the 1.6 mm IO Board, and the 5 mm top screw 3.4 mm past the 1.6 mm
 carrier: 6.4 + 3.4 = 9.8 mm of a 16 mm body, so **the stud and the screw cannot meet inside
 H5, whatever its thread depth** (6.2 mm between their tips). That depth was not read (Würth
-refuses the datasheet download), so check at assembly that both engage. The load path is plug → BNC → carrier → H5's standoff → the IO Board's
+refuses the datasheet download), so check at assembly that both engage. The load path is plug → jack → carrier → H5's standoff → the IO Board's
 corner → the floor post. J12 is at x 121 (R67, below), and the row moved down (y 77 → 81.5) to
 clear the IO Board's FPC connectors, power button and R8; the row is x 121–158.8 at a
-12.6 mm pitch (13 mm before R67; the courtyards, 11.1 mm across, stay 1.5 mm apart).
+12.6 mm pitch (13 mm before R67). The BNCs' courtyards, 11.1 mm across, were 1.5 mm apart, which
+is all this section checked: see "The mating plugs", below.
 
 **Is the row still supported against plug insertion force?** A vertical BNC is pushed down
-and turned to mate, and the kiosk moves between cages with "quick-disconnect cabling" (spec D19), so its BNCs
-are mated often. R55's figure of
-merit, each BNC's distance to its nearest support, a post or a J1 pin (J1 is soldered to the
+and turned to mate, and the kiosk moves between cages with "quick-disconnect cabling" (spec D19).
+Since ruling R76 the plugs on the board are SMA, threaded on once when the box is built, and
+people plug into the box's BNC bulkheads, whose force the panel takes. The support stays. R55's
+figure of merit, each jack's distance to its nearest support, a post or a J1 pin (J1 is soldered to the
 carrier and mated over 48 mm on J8, between the two upper HAT standoffs):
 
-| BNC | R55 (Pi 5) | R65 (IO Board) | R66/R67 (now) |
+| Jack | R55 (Pi 5) | R65 (IO Board) | R66/R67 (now) |
 |---|---|---|---|
 | J12, mass | 25.2 mm (J1) | 9.2 mm (H5's post) | 10.3 mm (H5's post) |
 | J6, dose | 25.2 mm (J1) | 20.7 mm (J1) | 20.7 mm (J1) |
@@ -277,7 +289,7 @@ carrier and mated over 48 mm on J8, between the two upper HAT standoffs):
 Distance alone hid the problem (the review, fix round 1): under R65 alone the row's right end
 was a true cantilever, J8 18.6 mm and J7 12.9 mm outside the line from H5 to the upper-right
 HAT standoff (161.5, 103.5). With the R66 support they are 8.6 mm and 5.7 mm outside the line
-from H5 to it. `test_every_bnc_is_near_a_support` holds every BNC within 22 mm.
+from H5 to it. `test_every_bnc_is_near_a_support` holds every jack within 22 mm.
 
 ### The compression support (ruling R66)
 
@@ -286,13 +298,13 @@ there meets the IO Board (its J2 header is at Pi 158–177 × 66–72), and a li
 carrier's corner would press on parts (R36, D5, J8). R66 puts the support between the boards.
 
 - **Where:** H7, an NPTH at **(161.5, 91)**, the carrier's right edge below J8. Nothing above
-  J8 or to its right can take it: J8's courtyard reaches x 164.35 of the edge's 165, and
+  J8 or to its right can take it: the BNC's courtyard reached x 164.35 of the edge's 165, and
   above the row the IO Board has J2 and J16 (y ≤ 74) and R8.
 - **The part:** the same nylon standoff as H5, Würth 970160155, 16 mm, female-female, a nylon
   M2.5 screw from above through the carrier. Its lower face rests on the IO Board's PCB and is
   fastened to nothing: it pushes and never pulls, so the carrier's height stays the HAT
   standoffs'.
-- **Shims (rulings R69, R70).** The standoff is 16.0 mm and the socket stack about 16.1 mm
+- **Shims (rulings R69, R70).** The standoff is 16.0 mm and the socket stack 16.09 mm nominal (15.64–16.54)
   (§2), so at rest it may not touch. Shims go between it and the carrier's underside, inside
   the 7 mm copper-free circle, until a 0.05 mm feeler just fails to pass under its lower face,
   with no preload that lifts the carrier off its HAT standoffs (one 0.51 mm washer against a
@@ -307,8 +319,7 @@ carrier's corner would press on parts (R36, D5, J8). R66 puts the support betwee
 - **On the carrier:** no part's courtyard and no copper within **3.5 mm** of the hole (Ø 7:
   the hex face's corners, 2.89 mm, below, and an M2.5 pan head, 5 mm, above), and a keepout
   rule area on F.Cu and B.Cu, "BNC row support (R66)", so no track, via or pour goes there
-  either. The nearest courtyard is J8's, 4.0 mm from the hole; the nearest pad J8's shell pin,
-  4.4 mm.
+  either. The nearest pad is J8's shell leg, 5.8 mm from the hole's centre.
 - **On the IO Board below:** no top-side part within 1 mm of the hex face's corners
   (RP-008099-DD-1): the nearest are its H5 and J8 header, 7.0 mm off. The face bears on
   **solder mask over live F.Cu traces**: within the hex's 2.89 mm corner circle, pcbnew finds
@@ -316,32 +327,107 @@ carrier's corner would press on parts (R36, D5, J8). R66 puts the support betwee
   3.5 mm; no vias. Nylon on mask is harmless. **A conductive part (a metal standoff, washer
   or shim) must never be used there.**
 - **Bring-up (step 2.7), rulings R66, R69 and R70:** shim the support first (above); then a dial
-  indicator or feeler gauge at the carrier's top-right corner; a hand mating push on J8 and J7
-  deflects it **≤ 0.2 mm**. No BNC mating
-  force was opened (the 112404 drawing is not on disk), so this measurement is the check.
+  indicator or feeler gauge at the carrier's top-right corner; a firm hand push on J8 and J7
+  deflects it **≤ 0.2 mm**. That limit was set for a BNC's mating push. An SMA plug is threaded
+  on, 0.57 N·m (the jack's datasheet) in the board's plane, so the push is the harsher check.
 
 `test_the_bnc_rows_compression_support_is_clear_on_both_boards` holds all of it.
 
 ### J12 and H5's post (ruling R67)
 
-Measured from J12's copper, not its drill. J12's GND shell pad (Ø 3.81) at (117.825, 78.325)
-keeps **1.78 mm** from a 5.5 mm hex (3.18 mm to its corners: the part bought is 5 mm, 2.89 mm)
+Measured from J12's copper, not its drill. J12's GND shell pad (Ø 2.25 since ruling R76) at
+(118.46, 78.96) keeps **3.16 mm** (1.78 mm with the BNC) from a 5.5 mm hex (3.18 mm to its corners: the part bought is 5 mm, 2.89 mm)
 or an M2.5 washer (ISO 7089: d2 5.7–6.0 mm, so 3.0 mm), whichever reaches further, on H5 at
-(111, 79); 2.07 mm from the 5 mm hex itself. Before R67 (J12 at x 119.8) it was 0.58 mm.
-`test_j12_clears_the_io_boards_h7` holds it at ≥ 1.5 mm. J12's nearest tail is 3.42 mm in plan
+(111, 79). Before R67 (J12 at x 119.8) it was 0.58 mm.
+`test_j12_clears_the_io_boards_h7` holds it at ≥ 1.5 mm. J12's nearest tail is 3.96 mm in plan
 from H7's DIN965 courtyard in RP-008099-DD-1.
+
+### The mating plugs (ruling R76)
+
+**The fault.** The row was checked by its courtyards only. A BNC plug is 14.5 mm across (Pasternack
+PE3067's datasheet: "0.571 in [14.5 mm]") and the jacks are 12.6 mm apart, so neighbouring plugs
+overlap by 1.9 mm: at most every second jack could be used.
+
+**The change.** The jacks are SMA, on the same centres and nets.
+
+| At the 12.6 mm pitch | Figure | Source |
+|---|---|---|
+| SMA nut, 5/16 in hex | 7.94 mm across the flats, 9.17 mm across the corners | Cinch 142-0403-011's drawing, the plug on the first-choice cable, "HEX .312 REF"; Pasternack PE3W01634's, "5/16 HEX" |
+| between two mated nuts, corner to corner | 3.43 mm | 12.6 − 9.17 |
+| jack centre to a mated neighbour's nut corner | 8.02 mm | 12.6 − 9.17 / 2 |
+| half the width of a 5/16 in wrench's head | about 7.9 mm (ASSUMED) | scaled from Fairview ST-SMA-516-BO5's drawing, which does not dimension it |
+| the nearest part's courtyard to a jack's centre | 5.77 mm (R33 to J7), against the nut's 4.58 mm radius | `carrier.kicad_pcb` |
+
+A wrench only just passes a mated neighbour, so fit the cables in order along the row, and come
+in from the board's front or back. Every part within the wrench's reach is lower than the top of
+the jack's flange, 1.66 mm, and the nut never goes below that. The two exceptions are the screw
+heads on H5 and H7: 5 mm heads, 7.8 mm from J12's centre and 7.4 mm from J8's, so 3.2 mm and
+2.8 mm clear of the nuts' corners, but inside a wrench's reach. Keep the wrench off them.
+**The test leaves those two screw heads out of its wrench check**, so it passing says nothing
+about them. For the rest,
+`test_a_plug_mates_on_every_jack_with_its_neighbours_mated` holds all of this, and
+`test_the_plug_check_fails_for_the_bnc_row_it_replaced` shows that it fails for the old row.
 
 ## 4. Where things are
 
 | Edge or area | Parts |
 |---|---|
-| Top edge (y 81.5) | the four BNCs, left to right: J12 mass, J6 dose, J7 witness, J8 barcode, at x 121, 133.6, 146.2, 158.8 (`test_the_bncs_are_on_one_edge`); their clamps above them, and H5's post at (111, 79) left of J12 |
+| Top edge (y 81.5) | the four SMA jacks, left to right: J12 mass, J6 dose, J7 witness, J8 barcode, at x 121, 133.6, 146.2, 158.8 (`test_the_bncs_are_on_one_edge`); their clamps above them, and H5's post at (111, 79) left of J12 |
 | Bottom edge (pins at y 158–165) | J2 USB-C, J10 front module (M12), J11 camera, J9 photodiode (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`) |
 | Left edge (mating faces to −x) | J13 load cell, J4 12 V in, J5 light |
 | Top left | U1 PGA2350 (rot 90: columns 1–2, the code bus, face down toward J1; rows G–I, columns 9–10, the SPI pads, face up and right) |
-| Between U1 and the BNCs | J3 SWD, U13 ADS131M02 and X1, the reward buffers U4–U7 |
-| Left extension | U14 ADS1220 beside J13, the code-bus 33 Ω resistors under U1, the 12 V entry and U3, the light FETs |
+| Between U1 and the jacks | J3 SWD, U13 ADS131M02 and X1, the reward buffers U4–U7 |
+| Left extension | the load cell's input filter (R58, R59, C23–C26), the code-bus 33 Ω resistors under U1, the 12 V entry and U3, the light FETs |
+| Under J1's west end | U14 ADS1220 at (107.5, 111.0), unturned; C22 across REFN0/REFP0 below it; its bypass caps C20/C21 east of it (moved at routing, below) |
 | Over the IO Board's HAT area (SMD only) | SW1/SW2, the photodiode front end (U8, U9, RV1), the lick buffer U10, the camera opto U11 and U12 |
+
+**U14 moved at routing (Task 13, 2026-12-07).** U14 was at (96, 112), unturned, beside J13.
+Routed there, its SCLK, MOSI and LC_DRDY found no way out to U1 and U13: the code bus's 33 Ω
+resistors sat above it, its input filter on its left, the Kelvin pair ran under its body to
+C22 below it, MISO left between pins 14 and 16, and NEAR had put C20/C21 beside pins 12–13,
+across DRDY/DOUT/DIN. Freerouting left them open in a 40-pass run (three other item-order
+seeds, stopped at passes 12–14, still had 13–17 connections open against that run's 16 at
+pass 10), and the grid router's finishing pass, with rip-up of nearby routed nets, found no
+way either: the walls were placed parts and the special nets, which nothing may rip up.
+
+U14 now sits in the free strip between J1's west end and SW1, unturned: the Kelvin pair runs
+along J1's underside and down between U14's pin rows to C22 below it, which puts LC_REFN on
+the REFN0 (west) side without a crossing, as only this turn allows on one layer (NT1, on
+LC_REFP, is north of NT2). A first try turned U14 270° and put C22 at its west end; the
+special search then found no way into REFP0 and it was dropped. `gen_carrier_pcb.FIXED_U14`
+holds U14's parts so that the general pass cannot fill the lanes: the input filter west of it
+(R59 and C26 level with pin 7, C23 and C24 across the inputs, R58 and C25 below), C22 across
+REFN0 (pin 8) and REFP0 (pin 9) below the package, and C20/C21 east of the package below
+DRDY/DOUT/DIN's way out. C20/C21 reach AVDD and DVDD through the planes, about 6 mm away,
+not beside the pins. This replaces commit 1d75aa8's routing moves for C22, R58 and R59.
+U14's DOUT stays within 60 mm of U1's I10 (`test_the_adcs_sit_near_the_mcus_spi_pads`).
+
+**How the corner closed (2026-12-12).** The move alone did not do it: every way from U14 to
+U13 and U1 crosses the code bus, which fans across the whole width from U1's columns 1-2 to J1
+on both outer layers. Ruling R74 opened In2 to the crossing nets, and wl-pcbr's negotiated
+rip-up (`hardware/gen/pcbr_finish.py`) joined what Freerouting left. The first complete board
+failed two of ruling R74a's three conditions (§5). One criterion was then changed (R74b) and the
+other was given to the search as a rule, and the search run again. DRC on the routed board now
+finds 0 errors, 0 unconnected items and parity 0, and all three conditions hold.
+
+**The connector labels (2026-12-12).** The 12 V, light and load-cell terminals are look-alike
+blocks side by side, so a hidden label is a wrong-plug risk. Parts covered seven of the twelve
+until then. Each label is now clear by 0.2 mm of every part, pad, mask opening, hole and other
+silk, and clearly nearest to its own connector
+(`test_every_connector_label_can_be_read_on_the_assembled_board`). No part and no copper moved:
+the route files are stamped with the placement less these labels
+(`route_carrier.without_silk_text`), and the routed board is otherwise the same to the byte.
+With the SMA jacks (2026-12-13) the labels MASS, DOSE, WITNESS and BARCODE moved nearer to their
+smaller jacks, and a key was added in clear board: the board's name and revision, and the pins
+of the 12 V, light and load-cell terminals by number
+(`test_the_pin_key_is_readable_and_says_what_the_netlist_says`).
+
+**The SMA jacks' copper (ruling R76, 2026-12-13).** No new search was needed. The route was carried
+to the new footprints (`route_carrier.py carry`, which refuses unless nothing else in the
+placement changed), and only copper at the jacks differs: the four clamp stubs, the four clamps'
+GND vias, and three runs that passed between the old pads, each moved 0.20 to 0.25 mm
+(ADC_SCLK at J12, LC_CS_N and ADC_CS_N at J6: `JACK_REDRAWS`). 27 of the board's 2 114 tracks and
+vias differ. DRC finds 0 violations, 0 unconnected items and parity 0, and the judge passes.
 
 Every clamp is within 10 mm of its connector pin:
 `test_every_esd_part_and_bat54s_is_within_10_mm_of_its_connector_pin` covers twelve parts.
@@ -358,6 +444,42 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
   connector. (EMC VS-001 asks for ≤ 48 mm; the connectors want more.)
 - **Do not split GND.** There is one GND: the camera side is not a ground domain, it is a
   floating input (below).
+- **Signals on the inner layers (ruling R74).** Nothing is routed on In1. On In2, only the
+  nets that cross the code bus to U14 may run, and only to cross it: ADC_SCLK, ADC_MOSI,
+  LC_DRDY, and ADC_MISO on its leg from U1's I10 (its U13-to-U14 leg stays on the outer
+  layers). Each In2 run is at most 30 mm (**ruling R74a**, the controller, 2026-12-08:
+  R74 asked for a small plane cut, not a length; SPI at these rates does not care about
+  27 mm), lies inside the code-bus window x 95–122, y 88–112 (`IN2_AREA`) and directly under
+  unbroken In1. wl-pcbr's finish refuses a longer run (`pcbr_finish.IN2_RUN_CAP`); the grid
+  router keeps its own 20 mm (`route_carrier.IN2_MAX_RUN`). R74a's cap holds only while
+  `hardware/gen/judge_carrier.py` (`in2_planes`) finds all three of these, and
+  `tests/test_routing.py` pins them with the cap (`test_the_in2_run_cap_is_ruling_r74as`):
+  1. **No In2 plane island.** Filled with the runs and without them, every In2 plane region
+     reaches the same vias and pins, and none reaches nothing.
+  2. **No In2 cut across the +12V or +3V3 feed** between its source (D1's cathode, U3's
+     VOUT) and its loads. **Ruling R74b** (the controller, 2026-12-12) says what a cut is:
+     every via and drilled pad on the two pours must be reached from the source through
+     copper at least 0.5 mm wide, the `power_width` floor (the filled pour, eroded by
+     0.25 mm, still joins them). The board without the runs must pass the same measure. No
+     feed may get more than 10 mm longer.
+     *This criterion was changed after a board failed it.* The first measure was path length
+     alone, with 0.36 mm allowed. The first complete board failed that: the path from U3 to
+     R52's via grew by 5.03 mm (47.16 to 52.19 mm, 11 %), and those to C15 (two vias), R51
+     and C16 by 0.62 to 2.69 mm. All 37 feeds were still reached, and these five serve two
+     4.7 kΩ pull-ups and two bypass capacitors. On the present board the same five paths are
+     longer by 1.45 to 5.81 mm, the most at C15.
+  3. **Unbroken In1 directly above every In2 run**, over the track's full width: no antipad
+     and no thermal relief. The one exception is the hole In1 must have round a via the run
+     itself ends on, a disc of 0.5 mm radius (the via's 0.3 mm pad radius plus the pour's
+     0.2 mm clearance), measured exactly: no area at all may be left outside it.
+     `pcbr_finish.py` gives the search this rule: every opening in the filled base board's In1
+     is a keep-out for In2 tracks. One thing the search cannot see is the cusp In1 leaves open
+     between two via holes less than 1.25 mm apart. ADC_MOSI's exit from its via at (110.85,
+     107.9) clipped the one beside CODE6's via by 0.02 mm, so `pcbr_finish.IN2_EXITS` redraws
+     that exit.
+
+  The ADC_MISO limits below still hold. `tests/test_routing.py` pins the net list
+  (`test_the_in2_allowed_net_list_is_ruling_r74s`), so no other net can drift onto In2.
 
 ### The camera barrier (rulings R26, R50) — DRC
 
@@ -450,15 +572,19 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 
 - Every clamp's signal pad goes to its connector pin by the shortest track, before any other
   part.
-- Its GND pad goes to GND through its own via, next to the pad. For the BNCs, that via is
-  beside the shell pin.
+- Its GND pad goes to GND through its own via, next to the pad. For the four jacks, that via is
+  beside the shell leg.
 - The clamp sits between the connector and everything it protects. Do not route the
   protected line to the connector first and back to the clamp.
 
 ### USB (J2)
 
 - USB_DP/USB_DM are a 90 Ω differential pair: full speed, so the length match is loose.
-  Route them through U2's pins, then to U1's A6/A7.
+  Route them through U2's pins, then to U1's A6/A7. U2 sits 6 mm north of J2, on the way to
+  U1, so neither line forks at J2.
+- VBUS_HOST (ruling R75): J2's VBUS pads meet the clamp D14 (CDSOD323-T08LC) first, with no
+  via, and D14's GND pad has its own via. The divider's top R21 (47 kΩ) sits beside D14, so
+  the long run to U1's GPIO25 pad is VBUS_SENSE, behind both.
 - Ground the shell pads to GND at the receptacle (the schematic ties SH to GND).
 
 ### Power
@@ -480,9 +606,11 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 
 ## 6. After routing
 
-1. DRC: `kicad-cli pcb drc --severity-all --schematic-parity hardware/carrier/carrier.kicad_pcb`.
-   It must report 0 errors and 0 unconnected items.
-2. Re-run the EMC analysis. See review.md §9 for the findings that wait on routing.
+1. DRC: `kicad-cli pcb drc --severity-all --schematic-parity hardware/carrier/routed/carrier.kicad_pcb`.
+   It must report 0 errors and 0 unconnected items. The routed board is
+   `hardware/carrier/routed/carrier.kicad_pcb`, built by `hardware/gen/route_carrier.py`; the
+   placement, `hardware/carrier/carrier.kicad_pcb`, stays unrouted.
+2. Re-run the EMC analysis and disposition it in review.md §9 (done 2026-12-12).
 3. Run the fab outputs: `hardware/gen/export_fab.py` (Gerbers, drill, position file and the
    PCBWay BOM, into `hardware/carrier/fab/`).
 4. Run `.venv/bin/pytest -q`. `test_the_board_file_is_what_the_generator_writes_today`
@@ -497,17 +625,31 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
    SG2's line and GND stubs: no error, no `track_dangling`, and **no `via_dangling`** on either
    GND via, so each via really lands in the pour. A via the pour does not reach leaves that
    gap's GND point floating, and the gap fires nowhere.
-6. **Decide the VBUS_HOST strike question** (a deferred Task 12 minor; ruling R46 and
-   `review.md` UC-002). VBUS_HOST has no clamp at J2: R46 clamped USB_DP and USB_DM only,
-   and UC-002 explains VBUS as feeding only the 47 kΩ / 68 kΩ divider into VBUS_SENSE, an
-   FT pad, so a strike "meets 47 kΩ before the pad". The deferred question is whether 47 kΩ
-   alone is enough against a strike on VBUS. Now that the routing is final, look at
-   VBUS_HOST's path from J2 to the 47 kΩ and its distance to other nets, and either record
-   the answer in `review.md` (UC-002) or add a clamp before the order.
+6. **The VBUS_HOST strike question: decided (ruling R75, the user's decision).** It was a
+   deferred Task 12 minor (ruling R46, `review.md` UC-002): R21, the 47 kΩ the strike was to
+   meet, sat about 80 mm from J2. R75 takes both measures: the clamp D14
+   (CDSOD323-T08LC) at J2, and R21 moved beside it (§5 USB). `review.md` UC-002 records the
+   part and its figures.
 
-## 7. Stackup (ASSUMED)
+## 7. Stackup (B6: PCBWay's published build, read 2026-12-07)
 
-The board uses PCBWay's standard 1.6 mm four-layer build: 1 oz outer, ½ oz inner, FR-4,
-ENIG. Its layer figures in the generator are the usual ones for that build, not figures read
-from PCBWay's page. Nothing here is impedance-controlled, so the only effect is the board's
-nominal thickness. Confirm the build on the quote.
+The board uses PCBWay's standard 1.6 mm four-layer build, from PCBWay's stackup page
+(<https://www.pcbway.com/multi-layer-laminated-structure.html>, "4 Layers", entry 1: 1.6 mm,
+finished outer 1 oz, inner 1 oz, inner residual copper 70 %):
+
+| Layer | PCBWay | Board file now |
+|---|---|---|
+| F.Cu, B.Cu | 0.5 oz base (0.0175), "Plating to 1OZ": 0.035 | 0.035 |
+| prepreg ×2 | 7628 RC46 %, DK 4.74: 0.1960, **0.1855 after lamination** | 0.1855, εr 4.74 |
+| In1.Cu, In2.Cu | **1 oz, 0.0350** | 0.035 |
+| core | DK 4.6, **1.0300** (1.1 with its copper) | 1.03, εr 4.74 (the file takes one εr: the prepreg's) |
+| total | "after lamination 1.51mm"; "Finished PCB Thickness: 1.61mm", ±10 % | 1.541 copper + dielectric |
+
+PCBWay publishes 112 four-layer builds and **none at 1.6 mm has ½ oz inner copper**, so the
+earlier "½ oz inner" was wrong. Entries 2 and 3 (50 % and 30 % inner copper) differ only in
+prepreg after lamination (0.1785, 0.1715). Entry 1 fits: In1 is a solid GND plane, and
+PCBWay's rule for the 70 % structure is "> 60 %". **The board file has these figures** since
+Task 13: `gen_carrier_pcb.py` `STACKUP`, held by `tests/test_stackup.py`
+(`procurement-check.md` B6). Nothing here is impedance-controlled, so the only effect is the
+board's nominal thickness. The order must say **inner copper 1 oz**; confirm the build on the
+quote.

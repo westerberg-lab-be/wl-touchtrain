@@ -1,10 +1,11 @@
-# Design rulings, R1–R72
+# Design rulings, R1–R76
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
 `docs/superpowers/plans/2026-12-06-carrier-and-bridge.md`, 2026-12-06 to 2026-12-07), and were
 first written in that work's progress ledger, which is not committed. This file is their
-committed record. *(Written 2026-12-07, at counterpart note r2; R71 and R72 added the same day.)*
+committed record. *(Written 2026-12-07, at counterpart note r2; R71 to R73 added the same day, and
+R74 to R76, made while the carrier was routed, by 2026-12-12.)*
 
 Each entry gives what was decided, why, what it costs if it is wrong, and what superseded it.
 The wording follows the ledger. Where the ledger gives no reason or no cost, the entry says
@@ -20,7 +21,8 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Tasks 13–14](#tasks-1314-placement-order-bench) (R53–R61) ·
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
-[Other decisions](#other-recorded-decisions).
+[Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
+(R74–R76).
 
 ---
 
@@ -730,3 +732,70 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Cost if wrong** (as stated in the option): it constrains camera placement and the face-ID
   field of view, and the drinking judgement has to be built and validated. If one camera
   cannot frame face and spout together (Phase 2 mock-up), this returns to the user.
+
+---
+
+## Carrier routing
+
+### R74 — Four SPI nets may cross the code bus on In2
+- **Decided** (by the controller, 2026-12-08; the user was asked in the question dialog and
+  answered "What is best?"): ADC_SCLK, ADC_MOSI, LC_DRDY and ADC_MISO's leg from U1's I10 may
+  run on In2, only to cross the code bus to U14, directly under unbroken In1. Their cuts stay
+  off the +12V and +3V3 current paths and leave no In2 island. No other net may use In2, and
+  none may use In1. A test pins the net list.
+- **Why:** the code bus fans across the board's whole width on both outer layers between U14
+  and U13/U1. Moving U14, Freerouting, the grid router and KiCadRoutingTools all left those
+  nets open.
+- **Cost if wrong:** small cuts in the +3V3 pour; noise on the load cell's SPI lines.
+- **Superseded by:** **R74a**, which adds the length cap and its conditions.
+
+### R74a — An In2 run may be up to 30 mm, under three conditions
+- **Decided** (by the controller, 2026-12-08): 30 mm replaces the router's own 20 mm limit, and
+  holds only while the judge finds (1) no In2 island, (2) no In2 cut across the +12V or +3V3
+  feeds, and (3) unbroken In1 above every run. A run's own via holes (0.5 mm radius) are
+  exempt from (3), because In1 must clear the via.
+- **Why:** R74 asked for small plane cuts, not a length. The 20 mm limit had refused complete
+  routes of 24.82 and 26.69 mm.
+- **Cost if wrong:** longer cuts in the +3V3 pour.
+- **Superseded by:** **R74b**, in how condition 2 is measured.
+
+### R74b — Condition 2 is measured by the width of the feed, not its length
+- **Decided** (by the controller, 2026-12-12), **after the first complete board failed the old
+  measure:** every +3V3 and +12V via and drilled pad on the In2 pours is reached from its
+  source through copper at least 0.5 mm wide (the `power_width` floor), and no feed grows by
+  more than 10 mm. The board without the runs must pass the same test.
+- **Why:** the old test allowed a feed path to grow by 0.36 mm, and the first complete board
+  grew one by 5.03 mm (R52, 11 %). Length does not show a cut: all 37 +3V3 items were still
+  reached, and the longer feeds serve two 4.7 kΩ pull-ups and two bypass capacitors. The final
+  board would also fail the old test (worst 5.81 mm, to C15).
+- **Cost if wrong:** slightly more supply impedance at U13's bypass capacitors.
+- **Superseded by:** —
+
+### R75 — The USB power-sense divider moves to J2, with a clamp
+- **Decided** (by the user, 2026-12-08, in the question dialog: "Both"): R21 moves beside J2
+  and a clamp (D14) is added on VBUS_HOST there. UC-002 in `hardware/carrier/review.md`
+  records it.
+- **Why:** VBUS_HOST had run 130.8 mm across the board to R21, so a strike on the USB
+  connector's power pins would have crossed most of the board before meeting 47 kΩ.
+- **Cost if wrong:** one clamp per board.
+- **Superseded by:** —
+
+### R76 — SMA jacks on the board, BNC on the box
+- **Decided** (by the user, 2026-12-12, in the question dialog: "SMA inside, BNC outside"): the
+  four BNC jacks on the carrier (J12, J6, J7, J8) become vertical SMA jacks on the same centres.
+  Four short cables, SMA male to a BNC female bulkhead, take them to the back box's wall, where
+  people plug in. The bulkheads' shells are insulated from the panel.
+- **Why:** the jacks stand 12.6 mm apart and a BNC plug is about 14.5 mm across, so neighbouring
+  plugs could not both mate. The floorplan had checked only the courtyards. The shells must be
+  insulated because they are the board's DGND, and the back box, which has mains in it, may be
+  earthed metal: a joined shell would be a ground loop, or a path for a mains fault.
+- **Not chosen:** staggering the BNCs; two BNCs on the board plus soldered pigtails. The user
+  also asked whether SMA should replace BNC across the lab. The advice was no: BNC stays for
+  anything people plug in, and SMA is used only inside tight boxes.
+- **Parts** (the controller, 2026-12-13): first choice is an insulated BNC feedthrough in the panel,
+  Neutrik NBB75FI, with a stock BNC-plug-to-SMA-plug RG-316 cable, Cinch 415-0028-012. The one-piece
+  Pasternack PE3W01634-12 is the alternative. Nothing is bought until the box's depth and panel
+  thickness are known.
+- **Cost if wrong:** four feedthroughs and four cables a kiosk (about $163; $279 with the
+  Pasternack), and two more joints in each line (one with the Pasternack).
+- **Superseded by:** —

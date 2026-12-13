@@ -51,7 +51,7 @@ is R41.
 | RS-001 | VBUS_HOST has no declared source | **Explained.** The host supplies it through J2. It feeds only the 47k/68k divider (`test_vbus_host_never_joins_plus_5v`). |
 | RS-001 | VBUS_SENSE has no declared source | **Explained (false positive).** VBUS_SENSE is a divider output into GPIO25, not a rail. The analyzer matched the name "VBUS". |
 | UC-001 | No decoupling capacitor on VBUS at J2 | **Explained.** The carrier is self-powered. VBUS_HOST powers nothing: it is a sense input drawing 46 µA (pi_mcu docstring, ruling R34). There is no load to decouple. |
-| UC-002 | No ESD/TVS on VBUS at J2 | **Fixed for the data lines (K2); VBUS explained.** A TPD2E2U06DRLR now clamps USB_DP and USB_DM at J2. VBUS_HOST feeds only the 47k/68k divider into an FT pad (`rp2350.vpin_ft_*`): a strike on it meets 47 kΩ before the pad, so it gets no clamp of its own. |
+| UC-002 | No ESD/TVS on VBUS at J2 | **Fixed (K2 for the data lines; ruling R75 for VBUS, the user's decision, Task 13).** A TPD2E2U06DRLR clamps USB_DP and USB_DM at J2. VBUS_HOST feeds only the 47k/68k divider into an FT pad (`rp2350.vpin_ft_*`). The first disposition gave it no clamp because a strike "meets 47 kΩ before the pad", but R21 sat about 80 mm away by U1, so the strike crossed the board on VBUS_HOST first. R75 takes both measures. **The clamp:** D14, a Bourns CDSOD323-T08LC (bidirectional TVS, SOD-323) from VBUS_HOST to GND at J2 (`cdsod323_t08lc`, CDSOD323-TxxLC data sheet REV. 04/25/23, p.1): VWM 8.0 V, above USB's 5.25 V VBUS (5.5 V worst case), so it does not conduct in use; VBR ≥ 8.5 V at 1 mA; ≤ 2 µA at VWM; 13.4 V max at 1 A; 18.3 V typical at 15 A (8/20 µs); ±8 kV contact (IEC 61000-4-2); 350 W. It is the part already on J6, J10.3 and J12, so the BOM gains a fifth of an existing line (D2, D8, D9, D13, D14). The ESD321 does not fit: its VRWM is 3.6 V (`esd321.vrwm_v`, §5.6), below VBUS, so it would conduct from a 5 V host. **R21 at J2:** the divider's top (47 kΩ) sits beside D14, so the long run to GPIO25 is VBUS_SENSE, behind both; R22 (68 kΩ) stays by U1. Routed as the other clamps are (R46): J2's VBUS pads meet D14's line pad first with no via, and D14's GND pad has its own via (`test_vbus_host_meets_its_clamp_d14_first_and_r21_sits_at_j2`). The clamp is added by `hardware/gen/gen_carrier_pi_mcu.py`; `test_vbus_host_reaches_only_the_receptacle_and_the_sense_divider` now admits exactly the receptacle's four pins, R21 and D14's line pin (its other pin GND). |
 
 ### Info findings worth a disposition
 
@@ -65,7 +65,7 @@ is R41.
 | VD-DET | R17/R18 (33 Ω / 10 kΩ), R31/R32 (100 Ω / 47 kΩ), R55/R54 | **Explained.** These are not dividers. Each is a series resistor followed by a pull-down, or a filter resistor behind the ch1 divider. SPICE: ratio 0.997 and 0.998. |
 | VD-DET | R21/R22, R37/R38, R53/R54 | **Explained.** These are the intended dividers: VBUS_SENSE at 0.591 (R34), PD_BIAS at 0.388 V, and ch1 at 0.211 (≈ 1/4.74 unloaded; 4.98 with the ADC's input in parallel, scales docstring). |
 | VD-004 | R22 (68k) package over-designed (0.4 mW in 0603) | **Explained.** All the 0603s are one size by choice. No action. |
-| EP-AUD | J12 (MASS IN BNC): full coverage | Expected: the CDSOD323-T08LC TVS (ruling R42). |
+| EP-AUD | J12 (MASS IN; a BNC then, SMA since R76): full coverage | Expected: the CDSOD323-T08LC TVS (ruling R42). |
 | EP-AUD | J6, J7, J8 (dose, witness and barcode BNCs): none | **Fixed (K1).** A CDSOD323-T08LC on J6, an ESD321 on J7 and J8. |
 | EP-AUD | J9 (photodiode): none; J10 (front module): partial | **Fixed (K1).** An ESD321 on PD_K, PD_BIAS and LICK_RAW; a CDSOD323-T08LC on FM_5V. |
 | EP-AUD | J2 (USB): none | **Fixed (K2).** TPD2E2U06DRLR on USB_DP and USB_DM. |
@@ -103,7 +103,8 @@ schematic that the layout must carry:
 - Cables that leave the board:
   - the M12 to the front module (shielded, Phoenix 1407285 class);
   - Belden 8761 to the photodiode (drain on carrier GND only);
-  - four BNCs;
+  - four coaxial lines (dose, witness, barcode, mass): SMA on the board, a cable each, and an
+    insulated BNC bulkhead on the box (ruling R76). Their shells are the carrier's DGND;
   - the 12 V input (PTC, series Schottky and 10 µF only: no common-mode filter);
   - the light's four leads (switched at blink rates of hundreds of ms in `plat_light.c`, no PWM);
   - the camera pair (isolated);
@@ -258,13 +259,15 @@ short (R52). Left:
    whose pins are numbered, not polarised. The ESD321's pin 1 is GND and pin 2 is IO
    (`esd321.pins_dya`, Table 4-2). Task 13 must check the SOD-523 footprint's pad 1 against it.
 
-## 9. EMC pre-compliance on the placed board (Task 13, kicad-happy `emc`)
+## 9. EMC pre-compliance (Task 13, kicad-happy `emc`)
 
-This was run on the placed, unrouted board (2026-12-07). The commands were
+### On the placed board (2026-12-07)
+
+This was run on the placed, unrouted board. The commands were
 `analyze_schematic.py carrier.kicad_sch`, then `analyze_pcb.py carrier.kicad_pcb --full`,
 then `analyze_emc.py --market us`. It found 12 findings and scored 56.5/100. An unrouted
-board has no tracks, vias or zones, so several rules cannot run yet. **Re-run after routing**
-(floorplan.md §6) and disposition again.
+board has no tracks, vias or zones, so several rules could not run. The run on the routed board
+is below; where the two differ, that one stands.
 
 | Rule | Finding | Disposition |
 |---|---|---|
@@ -278,3 +281,28 @@ board has no tracks, vias or zones, so several rules cannot run yet. **Re-run af
 | IO-001 (info) | J1, J3, J4 | **Explained.** J1 is board-to-board onto the Pi. J3 is SWD, a bench connector that is empty in service. J4 is 12 V power, with PTC, series Schottky and 10 µF only (§3). |
 | IO-002 (info) | J5 (light) has no GND pin | **Explained.** The light's return is its common +12V on pin 1: the three FETs sink R, A and G. No signal returns through GND. |
 | EE-001 (info) | Cavity resonances 741 MHz and up | **Noted** for the lab. Nothing on the board runs near them (the fastest clock is 8.192 MHz; edges on the code bus are softened by 33 Ω). |
+
+### On the routed board (2026-12-12; again 2026-12-13 with the SMA jacks)
+
+The same three commands, with `analyze_pcb.py` on `routed/carrier.kicad_pcb`. **137 findings (32
+errors, 95 warnings, 10 info), score 0/100.** The score counts findings and does not weigh them,
+so more tracks give a lower score. The run with the SMA jacks (ruling R76) gave the same count
+for every rule. GP-002 (no ground plane) and VS-001 (no stitching) no longer
+appear. Where a rule's number looked doubtful it was measured again on the board file with KiCad's
+own geometry; those figures are given as "measured".
+
+| Rule | Findings | Disposition |
+|---|---|---|
+| GP-001, camera nets (3 errors) | CAM_IN_P, CAM_IN_N and CAM_LED_A have 0 % plane cover | **By design.** The camera barrier keeps every plane 2.5 mm away from them (floorplan.md §5; rulings R26, R50). They are an optocoupler's LED loop, not a clock. |
+| GP-001, the rest (21 errors, 52 warnings) | 56–95 % plane cover | **Accepted.** Measured: the openings are pads' and vias' own holes in In1, and no single track crosses more than 2.0 mm without In1 under it. In1 has no split, no cut-out beyond the rule areas and no track. 87 % of the F.Cu signal length is over In1's GND, and 90 % of the B.Cu length is over In2's +3V3/+12V. **B.Cu's nearest plane is a power plane, not GND**, as in any build of this kind: its return current reaches GND through the bypass capacitors. |
+| RP-001 (1 error, 17 warnings, 4 info) | Layer changes with no GND via within 1 mm | **Accepted; a real weakness, not a false positive.** Measured over 174 signal vias: 8 have a GND hole within 1 mm, 39 within 2 mm, 74 within 3 mm and 132 within 5 mm; the median is 3.3 mm and the worst 10.1 mm. The floorplan asks for stitching along the edges and at the connectors, not at each via, and the code-bus area has no room for a GND via at each. The busiest net, ADC_SCLK (9 vias, 121.5 mm), runs at 9.375 MHz at most (`firmware/target/adc.c`), and the code bus has 33 Ω in series. If the board fails a scan, look here first. |
+| CK-001, CK-002, CK-003 (10 warnings) | ADC_SCLK, ADC_CLK and MCU_SWCLK on outer layers, long, or near a connector | **Accepted.** No signal may run on In1, and only R74's four may use In2. ADC_CLK is 3.8 mm long. MCU_SWCLK is idle in service. Measured copper to copper on 2026-12-13 with the SMA jacks (ruling R76): ADC_SCLK passes **0.87 mm from J12's centre pad** (MASS_BNC; 0.36 mm with the BNC) and 0.37 mm from its shell, 7.3 mm from J6's centre pad and 3.6 mm from its shell, 0.2 mm from J1 (board to board) and 8 mm from J3 (empty in service). LC_CS_N passes 0.95 mm from J12's centre pad (it was 0.20 mm) and 0.89 mm from J6's, and ADC_CS_N 0.89 mm from J6's. ADC_SCLK and LC_CS_N couple into MASS_BNC, whose cable could carry the clock out of the box. If the board fails a scan, or the mass channel shows SPI noise, look here. |
+| BE-001 (8 warnings) | Eight nets 0.01–0.18 mm from the board edge | **False positive.** Measured to Edge.Cuts, the nearest of the eight (PD_BIAS) is 6.5 mm away and the rest are 8.3 to 23.7 mm. DRC's 0.3 mm edge rule also passes. |
+| DP-001, DP-003, DP-004, USB | 3.3 mm of skew, two vias in USB_DM, outer layers | **Accepted.** The module's USB is full speed (12 Mb/s), where a bit is 83 ns and the skew is 19 ps. USB_DP has no via. |
+| DP-001, DP-003, DP-004, camera and load cell | Skew, vias, outer layers | **False positive.** Neither is a high-speed pair: one is an optocoupler's LED loop, the other a bridge read at tens of samples per second behind an 80 Hz filter. |
+| ES-002 (info) | One GND via near U2 | **Accepted.** U2's GND pin has its own via, as the clamp rule asks (R46). A second would halve about 0.5 nH. |
+| DC-001, DC-002, IO-001, IO-002 | U11, U1, J12, J13, J1, J3, J4, J5 | **As in the table above.** Routing changes none of them. |
+| EE-001 (info) | Cavity resonances from 699 MHz | **Noted**, as above. |
+
+None of these calls for a change before the board is ordered. This is an analyser's estimate, not
+a measurement: nothing here predicts that the board passes FCC Part 15.

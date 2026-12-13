@@ -25,6 +25,11 @@ source is right, and this file is the one to fix. The sources are:
   `wl_juicer/witness.py`, `wl_juicer/supervisor.py`, and
   `docs/superpowers/specs/2026-09-12-wl-juicer-design.md`.
 
+**The board's jacks are SMA (ruling R76).** J12 mass, J6 dose, J7 witness and J8 barcode each
+have a cable to a BNC on the back box. In these steps "the dose BNC (J6)" and the like mean that
+line: use the box's BNC, or put the SM-BF50+ adapter (SMA male to BNC female) on the jack itself.
+With adapters, leave an empty jack between two BNC plugs: they are wider than the 12.6 mm pitch.
+
 **How to read a step.**
 - **Cite.** Every step cites its source, either as file:line or as a ruling.
 - **Pass.** A pass line in quotation marks is quoted from its source, never paraphrased.
@@ -126,8 +131,8 @@ boot safety meanwhile.
 **Cite.** README "Recorder configuration (CM5 on the CM5 IO Board)"
 (`firmware/README.md:215-236`), rulings R47, R54 and R65.
 
-Before the carrier goes on, look at the IO Board: J6 (between J8 and the BNC row) shows four
-bare pins, and BT1 holds a CR2032 (`:233`, `:235`). Then, on the recorder:
+Before the carrier goes on, look at the IO Board: J6 (the IO Board's own, between its J8 and the
+carrier's row of SMA jacks) shows four bare pins, and BT1 holds a CR2032 (`:233`, `:235`). Then, on the recorder:
 
     grep -E "^(force_eeprom_read|dtparam=i2c_arm|dtparam=i2c_vc|gpio=16|camera_auto_detect|display_auto_detect)" /boot/firmware/config.txt
     sudo rpi-eeprom-update
@@ -640,7 +645,7 @@ session at once **[composed]**. **Pass:** the pulse that was HIGH at the close r
 10 ms, `DOSE_OE` falls on the same tick it does, and no pulse starts after it. "A started
 pulse always completes (ruling R24)" (note §4, `:362`).
 
-**Unplugged.** With a session open (`bench open`), unplug the witness BNC (J7). **Pass:**
+**Unplugged.** With a session open (`bench open`), unplug the witness cable from the box's BNC (J7's line). **Pass:**
 "Unplugging the witness BNC → Fault" (plan:985). The decoder reports a `Fault` from the
 unplugging on, and after 1.45 s `bench` shows `witness_fault=1` and `light=RED_FAST`. The
 carrier's side is designed to read HIGH, unplugged, at 3.18 V

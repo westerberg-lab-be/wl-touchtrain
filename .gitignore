@@ -5,3 +5,4 @@ __pycache__/
 firmware/host/build/
 firmware/target/build*/
 *.kicad_prl
+/build/

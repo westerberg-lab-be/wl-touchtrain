@@ -76,6 +76,13 @@ module_usb_series_ohm = 27.4     # schematic sheet 1: R1, R2 on USB_DP/USB_DM, o
 module_3v3_en_pullup_kohm = 100.0  # schematic sheet 2: R4 from VBUS to 3V3_EN (CTRL of U1 AP7366)
 module_vbus_cap_uf = 2.2         # schematic sheet 2: C3 on VBUS
 module_ldo = "AP7366EA-33SN-7"   # schematic sheet 2: U1, VIN = VBUS, VOUT = 3V3
+# Underside heights (procurement-check B5). No published Pimoroni source gives a part height;
+# there is no STEP or KiCad model (product page, github.com/pimoroni/pga). What is published:
+overall_height_mm_approx = 3.6   # product page: "approx 25.4mm x 25.4mm x 3.6mm (L x W x H)", read 2026-12-07
+rp2350b_height_max_mm = 0.90     # rp2350 datasheet s14.2 Figure 149, QFN-80 "A" max 0.900; on top (pinout diagram)
+psram_height_max_mm = 0.50       # APS6404L-3SQR-ZR: AP Memory datasheet Rev 2.3 s4.2 USON-8L 3x2 mm "A" max 0.50 (sha256 3ab26229..df45, aps6404l-3sqr.pdf)
+ldo_height_max_mm = 0.63         # AP7366EA-33SN-7: U-DFN2020-6, Diodes DS43719 Rev.1-2 p.14 "A" max 0.63
+# The flash ("16MB"), crystal X1 and the passives carry no part number in the schematic.
 feeds = ["Task 8 PGA2350 symbol and footprint", "Task 9 pi_mcu"]
 note = "GND pads read from Pimoroni's pinout diagram (see gnd_pads). GPIO47 is PSRAM CS by a cuttable trace. The module carries its own 27.4 Ohm USB series resistors, VBUS and 3V3 capacitors and 3V3_EN pull-up."
 
@@ -92,6 +99,38 @@ tail_mm = 2.54                     # lead style -07, B; DigiKey "Contact Length 
 hole_mm = 1.02                     # "Recommended hole size (1.02 mm +- 0.03 mm)"
 hole_tol_mm = 0.03
 lead_free_solderable = "HTSW: Yes; TSW: No, Lead Wave Only"   # specifications block; why HTSW (LCP), not TSW (PBT)
+
+[samtec_esq]
+part = "Samtec ESQ-120-23-G-D, J1: the elevated 2x20 socket on the carrier's underside (procurement-check B4)"
+document = "Samtec catalog page F-226 ESW/ESQ (Rev 16JUN26), and print ESQ-1XX-XX-X-X-XXX-XX-X-XX, revision CN, sheet 2 Table 1"
+retrieved = "catalog 2026-12-06; print 2026-12-07"
+url = "https://suddendocs.samtec.com/catalog_english/esq_th.pdf ; https://suddendocs.samtec.com/prints/esq-1xx-xx-x-x-xxx-xx-x-xx-mkt.pdf (both linked from samtec.com/products/esq)"
+sha256 = "a2145f4fcc571903cbcda85e4009a787f5a04f0f141c1e158b55e96267ad55b8"          # samtec-esq.pdf (catalog)
+sha256_print = "6e6d233dc09f1be08f93b03d72b480006974aa6800332dfabc74a74516f5e475"    # samtec-esq-print.pdf
+body_mm_lead_23 = 13.59          # Table 1 "C" .535 [13.59] for -23 (and -24); Fig 1: "C" +-.010 [0.25], insulator height
+body_tol_mm = 0.25
+tail_mm_lead_23 = 4.83           # Table 1 "B" .19 [4.83]; catalog "A" (4.83) .190
+insertion_depth_min_mm = 3.68    # catalog: "Insertion Depth: (3.68 mm) .145" to (6.35 mm) .250""
+insertion_depth_max_mm = 6.35
+bodies_mm = [11.05, 13.59, 16.13, 18.67]   # every "C" in Table 1: the only stack steps the series offers
+note = "Mated stack = the header's insulator + C, when the header's post is within the insertion depth so the socket face seats on the insulator. Samtec states no mated-height figure on either document; this sum is read from Fig 1's geometry."
+
+[cm5io_j8]
+part = "CM5 IO Board J8, the 40-pin HAT header J1 mates: Toby THD-20-R (Valcon THD-xx-R series)"
+document = "Toby Electronics / Valcon data sheet THD-xx-R Series (Toby document 1673.pdf, PDF created 2017-11-08)"
+retrieved = "2026-12-07"
+url = "https://www.toby.co.uk/board-to-board-pcb-connectors/254mm-headers/thd-valcon-2.54mm-pitch-dual-row-pin-header/THD-20-R (Product Data Sheet button; downloads 1673.pdf, the file RP-008099-DD-1's J8 Datasheet field names)"
+sha256 = "2ffcec53adbda15930b3aa25096d2a1139593ee839e71223098653f089a6cdf2"          # toby-thd-xx-r.pdf
+identity = "RP-008099-DD-1, CM5IO.kicad_pcb footprint J8: Value THD-20-R, fields 'Toby' and 'THD-20-R', Datasheet toby.co.uk/uploads/publications/1673.pdf; CM5IOBOM.txt line 9"
+insulator_mm = 2.50              # side view, "2.50"
+insulator_tol_mm = 0.20          # title block: .XX +- 0.20
+post_mm = 6.1                    # above the insulator, "6.1"; .X +- 0.30
+tail_mm = 3.0
+overall_mm = 11.6
+stack_mm = 16.09                 # insulator_mm + samtec_esq.body_mm_lead_23
+stack_min_mm = 15.64             # both tolerances at their low end
+stack_max_mm = 16.54
+note = "The KiCad file names the part; a production IO Board could carry another maker's 2.54 mm header. Bring-up step 2 still measures J8 before the carrier goes on."
 
 # ---------------------------------------------------------------------------
 # Scale ADCs
@@ -362,11 +401,23 @@ retrieved = "2026-12-06"
 url = "Toshiba document, fetched through DigiKey's datasheet link for TLP291(GB,SE; exact URL not recorded"
 sha256 = "8ae81223c7ef2759e3318445e6196435a8875c6171eb7149df506dabad686432"
 lcsc = "C55144 TLP291(GB-TP,SE (extended)"
+# The fitted part's current datasheet (procurement-check B1, closed 2026-12-07). Every
+# guaranteed row this file's TLP291 values feed into is unchanged in it: IF 50 mA, VF
+# 1.1/1.4 V, CTR(GB) >= 100 % at IF 5 mA, IC/IF(sat) >= 30 % and VCE(sat) <= 0.3 V at
+# IF 1 mA for (GR, GB, BL, GRL, GRH, BLL), IC(off) <= 10 uA, IDARK <= 50 uA at 85 C.
+# What changed: GB's CTR ceiling is 600 % (was 400 %), and the typical switching
+# times at RL 1.9 kOhm are ton 0.5, ts 25, toff 40 us (were 2, 30, 60; typical, unused
+# by any check).
+document_current = "Toshiba TLP291(SE datasheet, Rev.3.0 (PDF title TLP291(SE_E_20260929)"
+revised_current = "2026-09-30"
+retrieved_current = "2026-12-07"
+url_current = "https://toshiba.semicon-storage.com/info/docget.jsp?did=14152&prodName=TLP291(SE (DigiKey's datasheet link for TLP291(GB-TP,SE)"
+sha256_current = "f83be3f022db7a1226a1a964cf78aa92af18ae249e0f3ab88d3773e42f7d00a8"
 if_max_ma = 50.0
 vf_typ_v_10ma = 1.25
 vf_max_v_10ma = 1.4
 ctr_min_pct_gb_5ma = 100.0       # IF 5 mA, VCE 5 V
-ctr_max_pct_gb_5ma = 400.0
+ctr_max_pct_gb_5ma = 600.0       # Rev.3.0 2026-09-30, p.3 s8 and Table 8.1 (the 2014 copy said 400)
 ctr_min_pct_y_5ma = 50.0         # rank Y (wl-juicer's)
 ctr_sat_min_pct_gb_1ma = 30.0    # IF 1 mA, VCE 0.4 V
 vce_sat_max_v_gb = 0.3           # IC 0.2 mA, IF 1 mA
@@ -374,7 +425,7 @@ vf_min_v_10ma = 1.1              # Electrical Characteristics
 vr_max_v = 5.0                   # Absolute Maximum Ratings, LED reverse voltage
 ic_off_max_ua = 10.0             # IC(off) at VF = 0.7 V, VCE = 48 V
 ic_off_vf_v = 0.7
-toff_typ_us = 60.0               # RL 1.9 kOhm, VCC 5 V, IF 16 mA
+toff_typ_us = 40.0               # Rev.3.0 p.4 s10: RL 1.9 kOhm, VCC 5 V, IF 16 mA (2014 copy: 60)
 vce_sat_max_v_8ma = 0.3          # p.4, IC 2.4 mA, IF 8 mA, every rank, Ta 25 C
 pins = { ANODE = 1, CATHODE = 2, EMITTER = 3, COLLECTOR = 4 }   # p.1 Pin Configuration
 package = "SO4 (Toshiba 11-3C1): 4.55 x 2.6 mm body, 1.27 mm pitch, 7.0 mm span"   # p.1 drawing
@@ -388,7 +439,7 @@ iceo_dec_per_c = 0.0435          # p.6 ICEO-Ta reference curve slope (VCE 48 V l
 bvs_min_vrms_1min = 3750.0       # p.3 Absolute Maximum Ratings, BVS, Note 3: AC, 1 minute, LED pins and detector pins each shorted (p.1: "3750 Vrms (min)"); 5.3 kV peak
 bvs_typ_v_1s_oil = 10000.0       # Isolation Characteristics, BVS, AC 1 s in OIL (and DC 1 min in oil): TYPICAL, not a rating
 vtr_vpk = 6000.0                 # EN 60747 Isolation Characteristics (p.10): highest permissible overvoltage, transient, tpr 60 s. Stated for the EN 60747-5-5 Option (V4) types; the fitted (GB-TP,SE is not V4
-note = "The 2014-09-22 copy is watermarked Not Recommended for New Design; the current orderable is the (SE series (DigiKey TLP291(GB,SE Active)"
+note = "The 2014-09-22 copy is watermarked Not Recommended for New Design; the current orderable is the (SE series (DigiKey TLP291(GB-TP,SE Active). Its Rev.3.0 (2026-09-30, sha256_current) keeps rank GB, marking GB, and gives TLP291(GB-TP,SE as its own ordering example (p.13 s15.1)"
 feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-juicer's U6/U9 are TLP291(GB,E), wl-juicer efd5a27)"]
 
 [cdsod323_t08l]
@@ -679,7 +730,7 @@ ihold_a_40c = 0.12               # Thermal Derating Table
 feeds = ["Task 11 sensors (front-module +5V)"]
 
 [cdsod323_t08lc]
-part = "Bourns CDSOD323-T08LC, bidirectional TVS, SOD-323, mass-module BNC (ruling R42)"
+part = "Bourns CDSOD323-T08LC, bidirectional TVS, SOD-323, mass-module line, J12 (ruling R42)"
 document = "Bourns CDSOD323-TxxLC TVS Diode Series data sheet"   # same document and hash as [cdsod323_t08l]
 revised = "REV. 04/25/23"
 retrieved = "2026-12-06"
@@ -842,6 +893,113 @@ vrrm_v = 40.0                    # Maximum Ratings
 if_av_a = 1.0                    # Maximum Ratings, TL = 115 C
 vf_max_v_1a_25c = 0.6            # Electrical Characteristics, iF = 1.0 A, TJ = 25 C
 feeds = ["Task 9 power_light"]
+
+[sma_jack]
+part = "Wurth Elektronik 60312002114503, WR-SMA jack, 50 Ohm, vertical, through-hole; J6, J7, J8, J12 (ruling R76)"
+document = "Wurth Elektronik 60312002114503 datasheet, rev 001.000"
+revised = "2018-03-19"
+retrieved = "2026-12-13"
+url = "https://www.we-online.com/catalog/datasheet/60312002114503.pdf"
+sha256 = "988148de4bbfbc25c979f5607927ad9365d417fcc6d8145a78fbb767931e6964"
+hole_centre_mm = 1.5             # recommended hole pattern, +-0.05
+hole_shell_mm = 1.7              # four, +-0.05
+shell_square_mm = 5.08
+tail_mm = 3.94
+height_mm = 9.56                 # above the board
+flange_top_mm = 1.66             # the mating nut never goes below this
+mating_torque_nm = 0.57          # "Recommended Mating Torque 57 Ncm"
+second_source = "Cinch Connectivity 142-0701-201: 5.08 mm square, holes 1.57 and 1.70, tail 3.94 (its datasheet, sha256 1410f930df0308edd91b811a74e2a5da009fa5cb17dd574f48ec5a411c1a3ee0)"
+feeds = ["Task 13 placement: the mated-plug test"]
+
+[bnc_feedthrough]
+part = "Neutrik NBB75FI, BNC female-to-female panel feedthrough, insulated from the panel, 75 Ohm (ruling R76, first choice)"
+document = "Neutrik NBB75FI data sheet; drawing 3102 ST 2505 (sha256 0708eda8a635575df2853663cce26cc2e5313f530c8d6599cd97c46a559c4e2d)"
+revised = "2025-08-06"
+retrieved = "2026-12-13"
+url = "https://www.neutrik.com/en/product/nbb75fi"
+sha256 = "f1337197309aa7fdeaed9193750d522c2cbbe5a34bbfd3b05cd5bda7f7a5b940"
+insulation_min_gohm = 5.0        # "> 5 GOhm"; the sheet does not say between which parts
+dielectric_kvdc = 1.5            # the same
+rated_max_v = 50.0               # "<50 V"
+panel_hole_mm = 12.7             # drawing: D-hole, +0.1/-0
+panel_flat_from_centre_mm = 5.6  # drawing: +-0.05
+length_mm = 34.0                 # drawing; 11 mm of it at each end
+hex_mm = 16.0
+note = "No maximum panel thickness is given. 'Isolated panel mount (solves potential grounding problems ...)'; bring-up 2.8 measures it."
+feeds = ["part-selection.md s11", "procurement-check.md s4"]
+
+[sma_bnc_patch]
+part = "Cinch Johnson 415-0028-012, SMA straight plug to BNC straight plug, RG-316, 12 in (ruling R76, first choice)"
+document = "Cinch RF Cable Assembly Guide, p.13: the SMA plug is 142-0403-011; the plug's drawing C-142-0403-011/020 rev 1f (sha256 4ec49bac21579e631d291b6c18998f49c3197a8d8a5cdc8999c1e5f43dcca6d8)"
+retrieved = "2026-12-13"
+url = "https://www.cinch.com/media/brochures/products/rf-microwave/cable-assemblies/cable-assembly/br-ccs-john-rf-cable-assembly-guide.pdf"
+sha256 = "725dc2cac9dfd5fb6c44386152524693a464d3265035214dba033f1505b2ef8f"
+sma_nut_in = 0.312               # plug drawing: "HEX .312 REF"
+sma_plug_length_in = 0.706       # plug drawing, +-0.020, with its crimp sleeve
+sma_torque_in_lb = [7.0, 10.0]   # plug drawing, "MATING TORQUE"; the jack's 0.57 N.m governs
+feeds = ["floorplan.md s3, The mating plugs", "Task 13 placement: the mated-plug test"]
+
+[sma_bnc_cable]
+part = "Pasternack PE3W01634-12, SMA male to BNC female bulkhead, isolated ground, RG58C/U, 12 in (ruling R76, the alternative)"
+document = "Pasternack PE3W01634 datasheet, Rev 1.0"
+retrieved = "2026-12-13"
+url = "https://www.pasternack.com/images/ProductPDF/PE3W01634-12.pdf"
+sha256 = "9d0c2d9348ba277a2670a358936b098fef6cf467fa652b0ecaea76e12769bf8e"
+sma_nut_in = 0.3125              # drawing: "5/16 HEX"
+sma_torque_nm = 0.34
+panel_hole_mm = 12.83            # D-hole, +0.13/-0
+panel_flat_mm = 11.99            # +0.13/-0
+panel_max_mm = 3.30
+cable_od_mm = 4.95
+bend_radius_once_mm = 24.9
+bend_radius_repeated_mm = 49.8
+note = "Isolation is stated in the specification table only ('BNC Female Bulkhead Isolated Ground'), with no test voltage; bring-up 2.8 measures it."
+feeds = ["floorplan.md s3, The mating plugs"]
+
+[bnc_plug]
+part = "Pasternack PE3067, BNC male to BNC male cable, RG58C/U: read only for how wide a BNC plug is"
+document = "Pasternack PE3067 datasheet, Rev 1.1"
+retrieved = "2026-12-13"
+url = "https://www.pasternack.com/images/ProductPDF/PE3067.pdf"
+sha256 = "d9a68e170d60974d9ed3724a03ddbd0a27bfc83ef87a950858ad1146e23bdd17"
+plug_diameter_mm = 14.5          # "0.571 in [14.5 mm]"
+feeds = ["floorplan.md s3, The mating plugs", "Task 13 placement: the mated-plug test"]
+
+[sma_wrench]
+part = "Fairview Microwave ST-SMA-516-BO5, 5/16 in break-over torque wrench, 5 in-lb"
+document = "Fairview Microwave ST-SMA-516-BO5 data sheet"
+retrieved = "2026-12-13"
+url = "https://fairviewmicrowave.com/content/dam/infinite-electronics/product-assets/fairview-microwave/product-datasheets/ST-SMA-516-BO5.pdf"
+sha256 = "2f8f9d4a437883690cb9e1a544055ed8b671e53b79cfd873fbb5d47057478a1c"
+torque_nm = 0.57                 # "5 in-lbs [0.57 Nm]"
+head_width_mm = 15.8             # ASSUMED: scaled from the drawing, which does not dimension it
+feeds = ["floorplan.md s3, The mating plugs", "Task 13 placement: the mated-plug test"]
+
+[bnc_adapter]
+part = "Mini-Circuits SM-BF50+, SMA male to BNC female adapter, 50 Ohm; bench only (ruling R76)"
+document = "Mini-Circuits SM-BF50+ datasheet, Rev. D"
+retrieved = "2026-12-13"
+url = "https://www.minicircuits.com/pdfs/SM-BF50+.pdf"
+sha256 = "9d250fdf80d8cc41ca3075b639770724c8b15029d669460851b4067860c8b26a"
+feeds = ["bench-day.md, the adapter for the board's SMA jacks"]
+
+[pcbway_4l_1v6]
+part = "PCBWay standard stackup, 4 layers, 1.6 mm, finished outer 1 oz, inner 1 oz (procurement-check B6)"
+document = "PCBWay, 'Stackup for 4, 6, 8,..., 18 layers Multi-layer laminated structure', 4 Layers entry 1 (inner residual copper 70 %)"
+retrieved = "2026-12-07"
+url = "https://www.pcbway.com/multi-layer-laminated-structure.html"
+outer_cu_base_mm = 0.0175        # "Outer Base Copper 0.5OZ 0.0175 (Plating to 1OZ)"
+outer_cu_finished_mm = 0.035     # 1 oz finished
+prepreg = "7628 RC46%"
+prepreg_dk = 4.74
+prepreg_mm = 0.196               # before lamination
+prepreg_laminated_mm = 0.1855    # after lamination, at 70 % inner residual copper (0.1785 at 50 %, 0.1715 at 30 %)
+inner_cu_mm = 0.035              # "Inner Copper 1OZ 0.0350"
+core_mm = 1.03                   # "Core DK:4.6 1.0300"; 1.1 with its copper
+core_dk = 4.6
+laminated_mm = 1.51              # "Thickness after lamination: 1.51mm, tolerance: +-10%"
+finished_mm = 1.61               # "Finished PCB Thickness: 1.61mm, tolerance: +-10%"
+note = "All 112 published 4-layer builds were read: none at 1.6 mm has 0.5 oz inner copper; every 1.6 mm build has >= 1 oz inner. Entries 1-3 differ only in prepreg after lamination. The quote confirms the build at order time."
 
 # ---------------------------------------------------------------------------
 # Design values derived from the parameters above (not datasheet values).
