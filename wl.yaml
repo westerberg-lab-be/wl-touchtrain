@@ -30,8 +30,8 @@ status:
     HAT+ on the recorder, which ruling R65 made a CM5 on the official CM5 IO
     Board (NVMe in the IO Board's M.2), placed against the IO Board's own
     KiCad files. The
-    interface note for wl-xcon is at revision 4 (restart recovery, ruling
-    R62); the counterpart note for wl-juicer is at revision 3 (against
+    interface note for wl-xcon is at revision 5 (wl-juicer's Step 9n dose
+    rate, no byte changed; revision 4 was restart recovery, ruling R62); the counterpart note for wl-juicer is at revision 3 (against
     wl-juicer-build 134ff0a, pushed: its designators, 1 % R17/R18, ruling
     R-L71's witness floor and 43 uA leakage promise, and Step 9k's per-board
     raw record, fixture uncertainty and ruling R-L72 pass rule; our

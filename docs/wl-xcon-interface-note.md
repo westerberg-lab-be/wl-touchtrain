@@ -1,6 +1,9 @@
 # wl-touchtrain → wl-xcon interface note: the USB bridge, protocol version 1
 
-**Written 2026-12-06. Protocol version 1. Note revision 4** (2026-12-07: restart recovery. A
+**Written 2026-12-06. Protocol version 1. Note revision 5** (2026-12-14: wl-juicer's Step 9n
+pump changes its drain rate, so §4 quotes the new rate and §5 the new reason for 1.45 s, which
+is unchanged; §8 names the recorder as a CM5 (ruling R65); Status says the carrier is routed.
+No byte or behaviour changed, so the protocol version stays 1. Revision 4, 2026-12-07: restart recovery. A
 newly opened port can find the bridge's session open, even armed with a previous process's
 pulses running, so after `HelloAck` the host closes before its first open (§1, §4, ruling R62);
 §3's `BAD_ARG` row says so; Status gains the known gaps that are candidates for protocol 2. The
@@ -355,8 +358,9 @@ the record.
 
 **The queue holds 15 pulses**, counting the one in progress. That matches wl-juicer's own dose
 queue depth (wl-juicer design spec §3.1: "Dose queue depth 15. Saturates — never wraps"). The
-bridge drains its queue at up to one pulse per 60 ms. wl-juicer drains at the pump's rate: 250 ms
-per dose at one revolution and 850 ms at four (the same §3.1). **The bridge cannot see wl-juicer's
+bridge drains its queue at up to one pulse per 60 ms. wl-juicer drains at the pump's rate: one
+dose per 346.7 ms at one revolution (2.88 doses/s), and 1.56, 1.06 and 0.81 doses/s at two,
+three and four (the same §3.1, since wl-juicer's Step 9n, `3edcce1`). **The bridge cannot see wl-juicer's
 queue.** Keeping wl-juicer from saturating is wl-xcon's pacing. Keep the doses `Ack`ed but not yet
 witnessed at 15 or fewer.
 
@@ -484,8 +488,8 @@ in `State.light`. The rule, first match wins:
   sessions (spec §9.4).
 - 1.45 s is wl-juicer's own bound on its largest legal `T_fault` plus 50 ms: "the largest
   legal `T_fault` plus 50 ms (1450 ms)" (wl-juicer design spec §2.2.1). `T_fault` is the
-  nominal dose duration + 200 ms (its §2.2). The bound covers 4 revolutions at the 300 ms per
-  revolution fallback of its §5.1: 4 × 300 + 200 = 1400 ms, plus 50 ms.
+  nominal dose duration + 200 ms (its §2.2). The bound covers 4 revolutions at the published
+  300 ms revolution (its §3.1, since its Step 9n): 4 × 300 + 200 = 1400 ms, plus 50 ms.
 - A session left open but disarmed is red, not green. The bridge will refuse every `Dose` until
   wl-xcon closes and reopens the session, and the room should see that.
 - The rows are in the order of `wl_touchtrain/bridge/light.py`, which is the rule's executable
@@ -647,8 +651,8 @@ that unit, recorded in the session snapshot, as above.
 ## 8. GPIO map (the recorder's side)
 
 wl-xcon drives none of these lines. They are listed so that its records and the recorder's name
-the same things. The recorder is wl-xsync, which runs **unforked** on the kiosk's Pi 5 (spec
-§6.1–§6.2):
+the same things. The recorder is wl-xsync, which runs **unforked** on the kiosk's CM5, on its IO
+Board (spec §6.1–§6.2 and ruling R65):
 
 | Pi GPIO | Role (recorder's name) | Source |
 |---|---|---|
@@ -703,7 +707,7 @@ map, and its later steps count each line's edges by name.
 
 ## Status
 
-As of note revision 4 (2026-12-07).
+As of note revision 5 (2026-12-14).
 
 **Built and tested** (this repository, under `pytest`):
 
@@ -751,10 +755,11 @@ so each is a version 2 change, not a note revision (§1):
 `protocol-v1.json` decodes, but it is not necessarily a frame the bridge would accept in every
 state. Behaviour is in `policy-v1.json`.
 
-**Designed, not built:** the carrier board. Its parts are chosen (`hardware/part-selection.md`,
+**Designed and routed, not built:** the carrier board. Its parts are chosen (`hardware/part-selection.md`,
 which filled §7's row), its schematic is drawn, and it is placed
-(`hardware/carrier/floorplan.md`). It is not routed, ordered or fabricated: a person routes and
-orders it, and brings it up (`hardware/carrier/bringup.md`). Where the oracle, the C core and this
+(`hardware/carrier/floorplan.md`). It is routed, with its fabrication files in
+`hardware/carrier/fab/`, but not ordered or fabricated; a person orders it and brings it up
+(`hardware/carrier/bringup.md`). Where the oracle, the C core and this
 note disagree, one of them has a bug, and it is fixed before wl-xcon builds on it.
 
 **Measured: nothing.** No carrier has been fabricated or brought up, and the firmware has not run

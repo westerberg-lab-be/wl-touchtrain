@@ -120,6 +120,9 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Cost if wrong:** (no cost recorded)
 - **Since:** at R39's commit (32fb5a3) the ledger corrected the attribution: the 15 cap is
   wl-xcon's (interface note §4), while `DOSE_QUEUE` = 15 is the bridge's own queue.
+  2026-12-14: wl-juicer's Step 9n (Boxer 9QX pump, 300 ms dose) lowered its rate to ≤ 2.88
+  doses/s (wl-juicer design spec §3.1, at wl-juicer `3edcce1`). Its queue is still 15 deep and saturating, so the ruling stands; a slower
+  drain means wl-xcon waits longer for witnesses, not a new limit on the bridge.
 
 ### R13 — `WITNESS_FAULT_US` is 1.45 s
 - **Decided:** `WITNESS_FAULT_US = 1_450_000`, not 1_000_000.

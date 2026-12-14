@@ -199,7 +199,7 @@ depends on whether a session holds one animal or many.
   host/recorder boot.
 
 **Witness.**
-- An opto that sinks the line: LOW means armed and idle. A HIGH of about 200 ms is one dose,
+- An opto that sinks the line: LOW means armed and idle. A HIGH of about 300 ms (296.3 ms on wl-juicer's clock, since its Step 9n) is one dose,
   with the rise at rotor onset and the fall at completion. A HIGH ≥ T_fault means fault, off
   or unplugged.
 - **The pull-up is ours and it is required**: 10 kΩ recommended (wl-juicer §2.3 leaves the value to the recorder side; the floor is computed from its witness opto), to 3.3 V

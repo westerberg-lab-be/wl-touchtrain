@@ -520,8 +520,8 @@ wl-juicer's queue, and neither can `bench`. Each `bench` run checks only its own
 new run does not know what the last one left in the juicer. The note puts this on the host:
 "**The bridge cannot see wl-juicer's queue.** Keeping wl-juicer from saturating is wl-xcon's
 pacing. Keep the doses `Ack`ed but not yet witnessed at 15 or fewer" (note §4, `:322-325`).
-wl-juicer delivers at 250 ms per dose at one revolution and 850 ms at four (`:318-319`), so
-15 doses can take almost 13 s. So **before every dose command in Parts C and D** (`bench dose`,
+wl-juicer delivers one dose per 346.7 ms at one revolution and about one per 1.24 s at four
+(wl-juicer design spec §3.1, at wl-juicer `3edcce1`: 2.88 and 0.81 doses/s), so 15 doses can take about 19 s. So **before every dose command in Parts C and D** (`bench dose`,
 `bench heartbeat-off --dose`), wait until the witness has shown every earlier dose and is LOW
 again, on the recorder or the scope. `bench` does not refuse to run otherwise: it cannot see
 the witness **[composed]**.
