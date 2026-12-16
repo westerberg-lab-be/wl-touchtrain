@@ -101,8 +101,8 @@ the box's queue is empty:
 
 - **`owed` is 0:** nothing to do.
 - **`owed` is above 0, and a legitimate explanation came after the oldest owed request was
-  sent:** `owed` is set to 0, and `State` reports the difference (a new `lost` counter). These are
-  not doses. wl-juicer is deriving the list of legitimate explanations from its spec, each with
+  sent:** `owed` is set to 0, and `State` reports the difference (a new `unwitnessed` counter). They
+  are unwitnessed, delivered or not: a dose fault can deliver them with a dead encoder (§4.4). wl-juicer is deriving the list of legitimate explanations from its spec, each with
   its pattern on the witness: a fault, a power-up, a disarm or configuration frame, a GL refusal,
   and a drop at a full queue (its message of 2026-12-16, fixing finding I-1). The bridge
   implements that list as wl-juicer publishes it. Under our cap a drop at a full queue should
@@ -121,24 +121,39 @@ this section.
 ### 4.4 A witness that never comes [owner]
 
 Under 4.1–4.3, a dose that is owed and never witnessed is not forgotten. It stays in `owed` until
-a resync or the session ends. wl-juicer's facts decide what that means: a faulted, disarmed,
-priming or purging box **holds** its queue and **delivers it on re-arm**, and only a power cycle
-clears it. So:
+a resync or the session ends. What happens to it in the box depends on why the line is dark
+(wl-juicer's corrected queue answers of 2026-12-16, read from its sequencer's gate equations, at
+3edcce1 and 1274040):
 
-- **Holding `owed` across the fault is correct accounting.** Those requests are still in the box
-  and will be delivered.
-- **The welfare question is the late delivery itself.** Requests queued before a fault reach the
-  animal when the box is re-armed, possibly minutes later. The bridge cannot cancel them; only a
-  power cycle of wl-juicer can.
+- **A disarm** (the DIP switch, the float switch, low battery, PRIME, PURGE, the park) **holds**
+  the queue, and the box delivers it on re-arm, possibly minutes later. Only a power cycle clears
+  it.
+- **A dose fault** (a stall latched by a jammed head or a dead encoder) **does not hold it.** The
+  dose-start gate has no stall term and ARM stays up, so the queued doses keep starting and the
+  line stays dark:
+  - with a jammed head, the motor is stepped into the jam once for each request, and no juice is
+    delivered;
+  - with a dead encoder, each dose is delivered and none is witnessed.
+
+  The latch clears at PRIME.
+- **The bridge sends nothing more in either case** once the line has been dark for `T_fault`
+  (§4.2 rule 2). So what reaches the box after a fault is at most what was already owed: up to
+  15, less what was witnessed.
+- **wl-juicer has proposed a hardware hold:** the stall latch would close the ARM gate, so a dose
+  fault would hold the queue like a disarm. It is a welfare change for the PI, with wl-juicer's
+  fibre welfare review, and undecided. This design assumes today's behaviour.
 
 The owner chooses among:
 
-- **(a)** accept late delivery, and record each witnessed dose after a fault as **late**
-  (wl-xcon's records), with no further action;
-- **(b)** require a power cycle of wl-juicer after any fault with doses owed, to clear the queue
-  before re-arming. That is a staff procedure; the bridge refuses `Dose` until it sees the
-  power-up pattern;
-- **(c)** keep the strict mode of 4.2, so that at most the requests already sent can be held.
+- **(a)** accept it as it is: record the doses owed at a fault as **unwitnessed, delivered or
+  not**, and each witnessed dose after a disarm as **late** (wl-xcon's records);
+- **(b)** require staff to power-cycle wl-juicer after any fault or disarm with doses owed, so the
+  queue is cleared before re-arming. The bridge refuses `Dose` until it sees the power-up pattern;
+- **(c)** use the strict mode of §4.2. Requests are then added only while the box is idle, so the
+  number owed at a fault is at most the last reward's `k`.
+
+These combine with wl-juicer's proposed hold, which would turn every dose fault into the disarm
+case.
 
 ### 4.5 Restarts [proposal]
 
@@ -146,7 +161,7 @@ The owner chooses among:
   resync: lit for more than 200 ms with nothing sent since the reset. Requests a previous
   firmware run left in the box will have drained by then, or the line stays dark.
 - **wl-juicer power cycle:** the queue is cleared, and the line is dark for longer than `T_fault`
-  and then shows the boot-time frame. 4.3's second case zeroes `owed` and reports it as `lost`.
+  and then shows the boot-time frame. 4.3's second case zeroes `owed` and reports it as `unwitnessed`.
 - **Session close:** protocol 1 clears the bridge's own `queued`. `owed` is not cleared, because
   those requests are in wl-juicer. The next session's first `Dose` is still bounded by the cap and
   the ready rule.
@@ -159,7 +174,7 @@ Protocol 2 changes bytes, so it is a new protocol version (interface note §1).
 - `Session(open=True)` gains `revs` u8.
 - `Nack` gains the reasons `JUICER_NOT_READY` and `REVS_UNKNOWN`.
 - `State` becomes `<BBBIHQ`, 17 bytes, in this order: `flags` u8, `light` u8, `owed` u8,
-  `witnessed` u32, `lost` u16, `last_witness_us` u64. `last_witness_us` is the bridge's time of the
+  `witnessed` u32, `unwitnessed` u16, `last_witness_us` u64. `last_witness_us` is the bridge's time of the
   last completed dose's end (its light returning), on the same clock as `Ack`'s u64, so wl-xcon's
   record does not rest on when the frame arrived. It is 0 before the first. `flags` keeps bits 0–4
   and adds `juicer_ready` at bit 5 and `witness_anomaly` at bit 6. (Proposed; the interface note
