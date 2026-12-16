@@ -3,10 +3,9 @@
 **Status: a draft for the owner, not a decision.** The owner held the carrier's PCBWay order on
 2026-12-14 until wl-juicer's fibre interface was drafted. This file sets out how the carrier can
 meet it, and recommends one way. It is written against wl-juicer's
-`docs/fiber-interface-draft.md` at `dff211e` (branch `step9o`, not yet on origin). wl-juicer has
-one more review round landing. It says the senses, the parts and the pull-up rule do not change in
-that round (message of 2026-12-16), so nothing below rests on what does change. Re-check against
-the confirmed commit before anything is ordered.
+`docs/fiber-interface-draft.md` at `8750b11` (branch `step9o-a2`, not yet on origin; reviewed, and
+a draft until the PI signs its welfare review). Re-check against the commit that lands before
+anything is ordered.
 
 ## What wl-juicer's draft asks of a peer
 
@@ -75,9 +74,13 @@ the line HIGH, and the fibre board's FET pulls it LOW only when light arrives.
 | Juicer off | — | dark, so HIGH: a fault |
 
 Every loss reads as a fault, and nothing reads as "armed, idle" unless light arrives. That is the
-draft's fail-safe rule (§2.2, §4).
+draft's fail-safe rule (§2.2, §4). Its §10.1 allows exactly this adapter (fix round 4, after this
+repository's finding m-2): the receiver meets §2.2 at its own DATA node, and the output reads HIGH
+when the adapter is unpowered, unplugged or dark. **Each of those three is a bench row** the
+builder shows: unpowered, pulled and dark must each read "not ready" at the carrier.
 
-**Status.** A third HFBR-2412TZ with 2.2 kΩ to 3.3 V I/O feeds a USB-UART on the fibre board, to the
+**Status.** A third HFBR-2412TZ with 2.2 kΩ to 3.3 V I/O feeds a USB-UART on the fibre board
+(wl-sync's rig board uses an MCP2221A for the same job, per the draft's §11), to the
 kiosk host by USB. That is the receiver the draft's §11 asks wl-xcon to provide; at the kiosk this
 board would provide it. wl-sync's rev B breakout does the same on its own board (its fibre design
 amendment 2, §2 item 6).
