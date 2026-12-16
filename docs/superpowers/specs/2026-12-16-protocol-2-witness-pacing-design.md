@@ -61,6 +61,13 @@ dose. wl-xcon already has them from wl-juicer's calibration in the session snaps
 note §4). **Proposal:** `Session(open=True)` carries `revs` (1–4). The bridge refuses an open
 without a valid one, and the decoder uses it for that session.
 
+- **Whether `revs` matches the box is wl-xcon's check, not the bridge's.** With a wrong `revs`
+  the decoder runs on the wrong windows: at 1 against a box set to 4, every dose reads as a fault,
+  and the reverse counts faulted doses as completed. The bridge cannot see the box's setting.
+  wl-xcon compares its calibration against the status line's `cfg=<N>rev` at open and refuses a
+  mismatch (wl-xcon's review of 2026-12-16). At the kiosk the status fibre ends where
+  `docs/fiber-options.md` puts it: with option A, at the fibre board's USB-UART on the kiosk
+  host, which wl-xcon reads.
 - *Not chosen:* decoding the configuration frame on the bridge. The frame runs only while
   disarmed, so a bridge reset mid-session would not see it until the next disarm.
 - *Not chosen:* using the widest window (152.6 ms to 1450 ms) for every preset. At one revolution
@@ -151,8 +158,18 @@ Protocol 2 changes bytes, so it is a new protocol version (interface note §1).
 - `HelloAck.proto` is 2.
 - `Session(open=True)` gains `revs` u8.
 - `Nack` gains the reasons `JUICER_NOT_READY` and `REVS_UNKNOWN`.
-- `State` gains `owed` u8, `witnessed` u32, `lost` u16 and the flags `juicer_ready` and
-  `witness_anomaly`.
+- `State` becomes `<BBBIHQ`, 17 bytes, in this order: `flags` u8, `light` u8, `owed` u8,
+  `witnessed` u32, `lost` u16, `last_witness_us` u64. `last_witness_us` is the bridge's time of the
+  last completed dose's end (its light returning), on the same clock as `Ack`'s u64, so wl-xcon's
+  record does not rest on when the frame arrived. It is 0 before the first. `flags` keeps bits 0–4
+  and adds `juicer_ready` at bit 5 and `witness_anomaly` at bit 6. (Proposed; the interface note
+  fixes it.)
+- **`Ack` still means queued** (note §4: "An `Ack` means queued, not delivered"). The k pulses are
+  in the bridge's queue, and a close or a heartbeat loss can still clear them before they go out.
+  Delivery is shown only by `witnessed` rising.
+- **One version at a time.** There is one prototype kiosk, and its bridge is flashed with the
+  firmware that matches the wl-xcon it runs with. wl-xcon speaks only version 2 and refuses a
+  version 1 bridge.
 - `State` is sent on any change, as today, so each witnessed dose produces a `State` within a
   tick.
 
