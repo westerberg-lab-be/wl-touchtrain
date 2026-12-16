@@ -95,7 +95,10 @@ round-trip pings over USB serial.
   5. Run `vulkaninfo 2>/dev/null | grep -E "VK_KHR_display|VK_EXT_display_control|VK_EXT_present_timing|VK_EXT_acquire_drm_display"`. Expected: all four listed.
   6. Run `loginctl show-seat seat0 -p ActiveSession`. Expected: empty.
   7. Run `evtest`. Expected: the Beetronics device is listed. Record its name and whether
-     `ABS_MT_POSITION_X` is present.
+     `ABS_MT_POSITION_X` is present. Also record whether it reports `ABS_MT_TOUCH_MAJOR`
+     (and `ABS_MT_WIDTH_MAJOR`), with their ranges and resolution; touch a fingertip and a
+     thumb and record the values. wl-xcon's touch trial (its Task 13b) asked for contact size;
+     if the panel does not report it, contact size is measured by caliper at enrollment.
   8. Power-loss test: pull the plug for 30 s and restore it. Expected: the box boots unattended.
 
 - [ ] **Step 3: [human] Run the sitting and paste each output into `spike/phase0/results/bringup.txt`**

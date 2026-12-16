@@ -743,8 +743,9 @@ declaring an edge before a design exists puts a guess into the graph.
   room's power and network drops, and the facility's wash process and agents. All of these
   come from the Phase 2 survey.
 - **Beetronics 19TS7M:** glass thickness, touch report rate, touch-through, cleaning-agent
-  list, and whether its controller is plain HID multitouch under Fedora (the vendor claims
-  "all Linux distributions").
+  list, whether its controller is plain HID multitouch under Fedora (the vendor claims
+  "all Linux distributions"), and whether it reports contact size (`ABS_MT_TOUCH_MAJOR`),
+  which wl-xcon's touch trial would use (Phase 0 plan, Task 1 step 7).
 - **RADV direct display on the 780M:** the driver claims are not measured (Phase 0).
 - **USB bridge jitter in practice**, and the clock-map residual.
 - **Face-ID accuracy on these animals**, enrollment effort, and drift (LXBI retrained 3–4
