@@ -1,8 +1,9 @@
 # Protocol 2: the bridge paces wl-juicer by its witness (design draft)
 
 **Status: DRAFT for the owner. Not approved; nothing is built from it.** Written 2026-12-16
-against wl-juicer's fibre interface draft at `1274040` (branch `step9o`; itself a draft awaiting
-the PI's welfare review) and wl-juicer's queue answers of 2026-12-14. Sections marked
+against wl-juicer's fibre interface draft at `8750b11` (branch `step9o-a2`; itself a draft
+awaiting the PI's welfare review) and wl-juicer's queue answers of 2026-12-14, as corrected on
+2026-12-16. Sections marked
 **[owner]** are welfare choices only the owner makes. Sections marked **[proposal]** are this
 repository's calls, with reasons, for the owner to correct.
 
@@ -25,7 +26,7 @@ earned them (its answers of 2026-12-14; fibre draft §6).
 - wl-xcon asks, and the PI concurs, that the bridge also refuse whenever wl-juicer is not ready,
   if the witness can say so. It can: fibre draft §9, option A.
 
-## 3. What wl-juicer's witness gives a reader (fibre draft §3.1, §6, §9 at 1274040)
+## 3. What wl-juicer's witness gives a reader (fibre draft §3.1, §6, §9 at 8750b11)
 
 - **Lit is armed and idle; dark is a dose, a fault, disarmed, off, or a cut fibre.** At the
   bridge's input, as today, LOW is lit.
@@ -35,7 +36,7 @@ earned them (its answers of 2026-12-14; fibre draft §6).
 - `min_dose` and `T_fault` depend on the box's revolutions per dose: 152.6 / 448.9 / 745.2 /
   1041.5 ms and 500 / 800 / 1100 / 1400 ms at 1–4 (wl-juicer spec, Step 9n table).
 - **Ready:** lit for more than 60 ms. It is not proof that the queue is empty.
-- **Queue empty (resync):** lit for more than 200 ms since the later of the last dark and the last
+- **Queue empty (resync):** lit for more than 350 ms since the later of the last dark and the last
   request sent.
 - **The queue is cleared only by wl-juicer's power-on reset.** A fault, a disarm, PRIME and PURGE
   hold it. Requests sent while the line is dark are queued, not refused.
@@ -80,7 +81,8 @@ without a valid one, and the decoder uses it for that session.
 1. **the witness is dark and `owed` is 0, with no pulse of ours in flight.** Darkness that we did
    not ask for cannot be a dose (fibre draft §3, §6), so it is a disarm, a fault, PRIME or PURGE,
    or the box being off. This reads at once, not after 1.45 s;
-2. **the witness has been dark for `T_fault` or more** (`witness_fault`, at the session's preset
+2. **the witness has been dark for `T_fault` or more**, timed across lit pulses of 35 ms or less
+   (fibre draft §9 rule 3) (`witness_fault`, at the session's preset
    rather than the fixed 1.45 s);
 3. **since a dark interval that was not a completed dose, the line has not yet been lit for more
    than 60 ms** (draft §9: ready).
@@ -94,29 +96,29 @@ only while the line is lit for more than 60 ms, so a request is never added whil
 way. Strict means fewer requests are left in the box when a dose ends in a fault (§4.4), at the
 cost of bursts: a burst must be sent at once, while the box is idle.
 
-### 4.3 Resync, and when the count disagrees [proposal, following this repository's finding I-1 to wl-juicer]
+### 4.3 Resync, and when the count disagrees [proposal: fibre draft §9 rule 4 at 8750b11]
 
-On **lit for more than 200 ms since the later of the last dark and the last leading edge sent**,
-the box's queue is empty:
+wl-juicer's rule 4 was rewritten after this repository's finding I-1. The bridge implements it as
+written:
+
+On **lit for more than 350 ms since the later of the end of the last dark and the leading lit
+edge of the last pulse sent** (the timer restarts at every pulse), the box's queue is empty:
 
 - **`owed` is 0:** nothing to do.
-- **`owed` is above 0, and a legitimate explanation came after the oldest owed request was
-  sent:** `owed` is set to 0, and `State` reports the difference (a new `unwitnessed` counter). They
-  are unwitnessed, delivered or not: a dose fault can deliver them with a dead encoder (§4.4). wl-juicer is deriving the list of legitimate explanations from its spec, each with
-  its pattern on the witness: a fault, a power-up, a disarm or configuration frame, a GL refusal,
-  and a drop at a full queue (its message of 2026-12-16, fixing finding I-1). The bridge
-  implements that list as wl-juicer publishes it. Under our cap a drop at a full queue should
-  never happen, so the bridge may treat one as an anomaly as well; that is checked when the list
-  lands.
-- **`owed` is above 0 with no legitimate explanation:** the witness has contradicted the requests.
-  The likely cause is the witness LED stuck lit (fibre draft §4), or a miswired or swapped fibre.
-  The bridge **latches `witness_anomaly`, refuses every `Dose` (`Nack(JUICER_NOT_READY)`) until
-  the session is closed and reopened**, and shows it on the light.
+- **`owed` is above 0, and no higher than the lowest it has been since the end of the last dark
+  interval that was not a dose and lasted at least `min_dose`:** that dark explains the difference.
+  Such a dark is a fault, a disarm (an MCU reset, the IWDG or the boot loader included), a
+  power-up, a bridged run, or the dark the session began in (draft §6). `owed` is set to 0 and
+  added to `State`'s `unwitnessed` counter: delivered or not, never doses and never "lost".
+- **Otherwise** (no such dark since the last resync, or `owed` above that lowest value): the
+  witness has lost doses silently, for example a stuck-lit witness, a far end that reads lit, a
+  dead reward link, or a drop at the full queue. The bridge **latches `witness_anomaly`, refuses
+  every `Dose` (`Nack(JUICER_NOT_READY)`) until the session is closed and reopened**, and shows it
+  on the light.
 
-Without the third case, a stuck-lit witness would reset the count every 200 ms and the cap would
-never act. This repository raised that with wl-juicer as finding I-1 on 1274040. Their draft's
-reader rule, and the fail-safe row the PI is asked to sign, should end up stating the same rule as
-this section.
+**Why 350 ms:** a re-arm with doses held can stay lit for up to about 320 ms before its first dose
+goes dark (draft §6). **What it guarantees** (draft §4): a stuck-on witness stops the bridge within
+15 pulses of the failure, or after the first if pulses are more than 350 ms apart.
 
 ### 4.4 A witness that never comes [owner]
 
@@ -158,7 +160,7 @@ case.
 ### 4.5 Restarts [proposal]
 
 - **Bridge reset:** `owed` is unknown, so the bridge refuses `Dose` (`JUICER_NOT_READY`) until a
-  resync: lit for more than 200 ms with nothing sent since the reset. Requests a previous
+  resync: lit for more than 350 ms with nothing sent since the reset. Requests a previous
   firmware run left in the box will have drained by then, or the line stays dark.
 - **wl-juicer power cycle:** the queue is cleared, and the line is dark for longer than `T_fault`
   and then shows the boot-time frame. 4.3's second case zeroes `owed` and reports it as `unwitnessed`.
