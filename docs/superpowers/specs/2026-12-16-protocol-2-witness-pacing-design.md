@@ -1,0 +1,181 @@
+# Protocol 2: the bridge paces wl-juicer by its witness (design draft)
+
+**Status: DRAFT for the owner. Not approved; nothing is built from it.** Written 2026-12-16
+against wl-juicer's fibre interface draft at `1274040` (branch `step9o`; itself a draft awaiting
+the PI's welfare review) and wl-juicer's queue answers of 2026-12-14. Sections marked
+**[owner]** are welfare choices only the owner makes. Sections marked **[proposal]** are this
+repository's calls, with reasons, for the owner to correct.
+
+## 1. Why
+
+wl-juicer's queue holds 15 requests and drops any past that with no trace on the witness (its
+spec §3.1; fibre draft §6). Under protocol 1 the bridge `Ack`s every `Dose` it pulses, so a request
+that wl-juicer drops is recorded by wl-xcon as given. wl-xcon paced by a timer, and wl-juicer's
+Step 9n pump made that timer wrong. wl-juicer also queues requests while it is faulted, disarmed,
+priming or purging, and delivers them when ARM returns, late and with no link to the trial that
+earned them (its answers of 2026-12-14; fibre draft §6).
+
+## 2. Decided (the PI's decisions, as wl-xcon relayed them on 2026-12-14)
+
+- The kiosk paces wl-juicer by witnesses, not by a timer. The bridge keeps the count of requests
+  sent but not yet witnessed, and refuses with `Nack(QUEUE_FULL)` a `Dose(k)` that would take it
+  past 15.
+- The kiosk sends no `Dose` while `State.witness_fault` is set. It warns and records the reward as
+  not given. That lands with the switch to protocol 2.
+- wl-xcon asks, and the PI concurs, that the bridge also refuse whenever wl-juicer is not ready,
+  if the witness can say so. It can: fibre draft §9, option A.
+
+## 3. What wl-juicer's witness gives a reader (fibre draft §3.1, §6, §9 at 1274040)
+
+- **Lit is armed and idle; dark is a dose, a fault, disarmed, off, or a cut fibre.** At the
+  bridge's input, as today, LOW is lit.
+- **A completed dose** is dark for at least `min_dose` and less than `T_fault`, after more than
+  35 ms lit. Lit pulses of 35 ms or less inside dark (the configuration announcement) never end a
+  dark interval.
+- `min_dose` and `T_fault` depend on the box's revolutions per dose: 152.6 / 448.9 / 745.2 /
+  1041.5 ms and 500 / 800 / 1100 / 1400 ms at 1–4 (wl-juicer spec, Step 9n table).
+- **Ready:** lit for more than 60 ms. It is not proof that the queue is empty.
+- **Queue empty (resync):** lit for more than 200 ms since the later of the last dark and the last
+  request sent.
+- **The queue is cleared only by wl-juicer's power-on reset.** A fault, a disarm, PRIME and PURGE
+  hold it. Requests sent while the line is dark are queued, not refused.
+
+## 4. The design
+
+### 4.1 The count [proposal]
+
+The bridge keeps three numbers:
+
+- **`queued`:** pulses it has accepted and not yet started (protocol 1's queue);
+- **`owed`:** pulses whose lit edge has gone out, less completed doses witnessed (fibre draft §9
+  rule 1). "Sent" is the pulse's leading edge, which is what wl-juicer's timing bounds count from.
+  This repository has asked wl-juicer to say so in its §9 (finding m-1);
+- **`witnessed`:** a running total of completed doses this session, which `State` reports so
+  that wl-xcon can log it.
+
+**The cap.** `Dose(k)` is `Nack(QUEUE_FULL)` when `queued + owed + k > 15`. The bridge's own
+queue is then bounded by the same 15.
+
+**Revolutions.** The decoder needs `min_dose` and `T_fault`, so it needs the box's revolutions per
+dose. wl-xcon already has them from wl-juicer's calibration in the session snapshot (interface
+note §4). **Proposal:** `Session(open=True)` carries `revs` (1–4). The bridge refuses an open
+without a valid one, and the decoder uses it for that session.
+
+- *Not chosen:* decoding the configuration frame on the bridge. The frame runs only while
+  disarmed, so a bridge reset mid-session would not see it until the next disarm.
+- *Not chosen:* using the widest window (152.6 ms to 1450 ms) for every preset. At one revolution
+  that would count a 600 ms faulted dose as a completed one.
+
+### 4.2 Not ready [proposal]
+
+`Dose` is answered with a new **`Nack(JUICER_NOT_READY)`** whenever any of these holds:
+
+1. **the witness is dark and `owed` is 0, with no pulse of ours in flight.** Darkness that we did
+   not ask for cannot be a dose (fibre draft §3, §6), so it is a disarm, a fault, PRIME or PURGE,
+   or the box being off. This reads at once, not after 1.45 s;
+2. **the witness has been dark for `T_fault` or more** (`witness_fault`, at the session's preset
+   rather than the fixed 1.45 s);
+3. **since a dark interval that was not a completed dose, the line has not yet been lit for more
+   than 60 ms** (draft §9: ready).
+
+While doses we asked for are being delivered (dark with `owed > 0`, shorter than `T_fault`), the
+bridge keeps accepting up to the cap. Each such request is held by wl-juicer and starts within its
+re-trigger gap.
+
+**[owner] Strict or lenient.** Option 4.2 above is lenient. A strict bridge would accept a `Dose`
+only while the line is lit for more than 60 ms, so a request is never added while a dose is under
+way. Strict means fewer requests are left in the box when a dose ends in a fault (§4.4), at the
+cost of bursts: a burst must be sent at once, while the box is idle.
+
+### 4.3 Resync, and when the count disagrees [proposal, following this repository's finding I-1 to wl-juicer]
+
+On **lit for more than 200 ms since the later of the last dark and the last leading edge sent**,
+the box's queue is empty:
+
+- **`owed` is 0:** nothing to do.
+- **`owed` is above 0, and a legitimate explanation came after the oldest owed request was
+  sent:** `owed` is set to 0, and `State` reports the difference (a new `lost` counter). These are
+  not doses. wl-juicer is deriving the list of legitimate explanations from its spec, each with
+  its pattern on the witness: a fault, a power-up, a disarm or configuration frame, a GL refusal,
+  and a drop at a full queue (its message of 2026-12-16, fixing finding I-1). The bridge
+  implements that list as wl-juicer publishes it. Under our cap a drop at a full queue should
+  never happen, so the bridge may treat one as an anomaly as well; that is checked when the list
+  lands.
+- **`owed` is above 0 with no legitimate explanation:** the witness has contradicted the requests.
+  The likely cause is the witness LED stuck lit (fibre draft §4), or a miswired or swapped fibre.
+  The bridge **latches `witness_anomaly`, refuses every `Dose` (`Nack(JUICER_NOT_READY)`) until
+  the session is closed and reopened**, and shows it on the light.
+
+Without the third case, a stuck-lit witness would reset the count every 200 ms and the cap would
+never act. This repository raised that with wl-juicer as finding I-1 on 1274040. Their draft's
+reader rule, and the fail-safe row the PI is asked to sign, should end up stating the same rule as
+this section.
+
+### 4.4 A witness that never comes [owner]
+
+Under 4.1–4.3, a dose that is owed and never witnessed is not forgotten. It stays in `owed` until
+a resync or the session ends. wl-juicer's facts decide what that means: a faulted, disarmed,
+priming or purging box **holds** its queue and **delivers it on re-arm**, and only a power cycle
+clears it. So:
+
+- **Holding `owed` across the fault is correct accounting.** Those requests are still in the box
+  and will be delivered.
+- **The welfare question is the late delivery itself.** Requests queued before a fault reach the
+  animal when the box is re-armed, possibly minutes later. The bridge cannot cancel them; only a
+  power cycle of wl-juicer can.
+
+The owner chooses among:
+
+- **(a)** accept late delivery, and record each witnessed dose after a fault as **late**
+  (wl-xcon's records), with no further action;
+- **(b)** require a power cycle of wl-juicer after any fault with doses owed, to clear the queue
+  before re-arming. That is a staff procedure; the bridge refuses `Dose` until it sees the
+  power-up pattern;
+- **(c)** keep the strict mode of 4.2, so that at most the requests already sent can be held.
+
+### 4.5 Restarts [proposal]
+
+- **Bridge reset:** `owed` is unknown, so the bridge refuses `Dose` (`JUICER_NOT_READY`) until a
+  resync: lit for more than 200 ms with nothing sent since the reset. Requests a previous
+  firmware run left in the box will have drained by then, or the line stays dark.
+- **wl-juicer power cycle:** the queue is cleared, and the line is dark for longer than `T_fault`
+  and then shows the boot-time frame. 4.3's second case zeroes `owed` and reports it as `lost`.
+- **Session close:** protocol 1 clears the bridge's own `queued`. `owed` is not cleared, because
+  those requests are in wl-juicer. The next session's first `Dose` is still bounded by the cap and
+  the ready rule.
+
+### 4.6 What goes over the link [proposal]
+
+Protocol 2 changes bytes, so it is a new protocol version (interface note §1).
+
+- `HelloAck.proto` is 2.
+- `Session(open=True)` gains `revs` u8.
+- `Nack` gains the reasons `JUICER_NOT_READY` and `REVS_UNKNOWN`.
+- `State` gains `owed` u8, `witnessed` u32, `lost` u16 and the flags `juicer_ready` and
+  `witness_anomaly`.
+- `State` is sent on any change, as today, so each witnessed dose produces a `State` within a
+  tick.
+
+New vector files (`protocol-v2.json`, `policy-v2.json`) are generated from the oracle, as for
+version 1. The C core is held to them by the same tests.
+
+### 4.7 Hardware
+
+Nothing changes for the count. The bridge already reads the witness at GPIO19 through its Schmitt
+buffer (`firmware/target/pins.h`). The fibre link is set by the choice in `docs/fiber-options.md`.
+With option A (a fibre board at the box wall), the bridge's input keeps its present levels: LOW is
+lit.
+
+## 5. Not in this design
+
+- Status serial `why` and `armed` (fibre draft §9 option B) are read by wl-xcon, not the bridge.
+- wl-xcon's own pacing code, and its welfare-listed changes, are wl-xcon's to make and the PI's to
+  approve.
+
+## 6. Open, for the owner
+
+1. §4.2: lenient (accept while owed doses are delivering) or strict (only while ready).
+2. §4.4: late delivery after a fault: (a), (b) or (c).
+3. Approve the design, after which a plan follows.
+
+wl-xcon also reviews §4.6, the bytes it must implement.
