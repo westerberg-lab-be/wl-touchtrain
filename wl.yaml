@@ -39,8 +39,12 @@ status:
     R71 made that pull-up 0.1 %, so the budget is 44.00 uA and 43 uA a hard
     ceiling). The design rulings are recorded in docs/rulings.md.
   next: >-
-    Review the routed carrier (hardware/carrier/floorplan.md §4-§6,
-    review.md §9), then order it from PCBWay and bring it up
+    The carrier's PCBWay order is held (owner, 2026-12-14): wl-juicer moves
+    its reward, witness and status links to fibre (its Step 9o). Choose how
+    the carrier meets the fibre (docs/fiber-options.md: a fibre board at the
+    box wall, or fibre on the carrier), then design protocol 2's
+    witness-counted pacing with it; wl-xcon's kiosk merge waits on that.
+    Then order the carrier from PCBWay and bring it up
     (hardware/carrier/bringup.md, with R65's checks: J8's height, the jack
     row's support, R76's isolated BNC bulkheads, tails over the IO Board's parts). Then bench day (docs/bench-day.md),
     with results in docs/next-session.md. B8 is closed: wl-juicer's ruling
