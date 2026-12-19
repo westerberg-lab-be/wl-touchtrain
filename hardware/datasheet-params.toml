@@ -1081,6 +1081,18 @@ idd_max_ma_3v0 = 12.0            # p.58, D004, VDD = 3.0 V, FOSC 12 MHz
 theta_ja_soic_c_w = 95.3         # p.60, TH01
 # Table 1-1 (p.3), SOIC column: the pin numbers
 pins_sl = { VDD = 1, GP0 = 2, GP1 = 3, RST = 4, URX = 5, UTX = 6, GP2 = 7, GP3 = 8, SDA = 9, SCL = 10, VUSB = 11, D_N = 12, D_P = 13, VSS = 14 }
+# Factory-default GP settings, GPSETTING0-3 (Registers 1-12 to 1-15, pp.12-15): GPIODIR = 0 (output)
+# in all four, and the default designation is an output function: GP0 LED_URX, GP1 LED_UTX, GP2 USBCFG,
+# GP3 LED_I2C (Table 1-1, p.3, "factory default"). So no GP pin is an input out of the box.
+gp_factory_default_dir = { GP0 = "output", GP1 = "output", GP2 = "output", GP3 = "output" }
+gp_factory_default_function = { GP0 = "LED_URX", GP1 = "LED_UTX", GP2 = "USBCFG", GP3 = "LED_I2C" }
+# 3.3 V self-powered decoupling: VDD and VUSB tied to the 3.3 V rail (s1.6.2.3, p.18, Figure 1-5 draws
+# one capacitor to ground on that node, no value). The VUSB bypass: "a value between 0.22 and 0.47 uF
+# (ceramic cap)" (s1.6.2.1, p.17); "locally bypassed with a high-quality ceramic capacitor" (s1.6, p.16).
+vusb_bypass_uf_min = 0.22        # p.17
+vusb_bypass_uf_max = 0.47        # p.17
+rst_pullup_kohm_min = 1.0        # s1.11.2, p.21: "tie the RST pin to VDD through a resistor (1 - 10 k)"
+rst_pullup_kohm_max = 10.0       # p.21
 feeds = ["fibre budget: status pull-up", "R79"]
 note = "Self-powered at +3V3 with VDD and VUSB both on +3V3 and VBUS unconnected (design s2.3; wl-sync's arrangement)"
 

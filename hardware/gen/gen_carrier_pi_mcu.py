@@ -140,6 +140,8 @@ R_VS_BOT = f'{D["vbus_sense_bottom_kohm"]:g}k'         # "68k"
 
 FP_R = "Resistor_SMD:R_0603_1608Metric"
 FP_PI = "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical"
+SYM_USB = ("Connector", "USB_C_Receptacle_USB2.0_16P", "USB4105-GF-A")   # J2; the status port reuses it
+SYM_ESD = ("Power_Protection", "TPD2E2U06DRL", "TPD2E2U06DRLR")          # U2; and the status port's
 FP_USB = "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"
 FP_SW = "Button_Switch_SMD:SW_SPST_PTS645Sx43SMTR92"
 FP_SWD = "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
@@ -200,7 +202,7 @@ def build() -> tuple[Sheet, dict]:
                                   "STROBE", "GND", FP_R)
 
     # -- USB-C: data to the module, Rd on each CC, VBUS to nothing -------------------
-    jusb, pins = s.place("Connector", "USB_C_Receptacle_USB2.0_16P", "J", "USB4105-GF-A",
+    jusb, pins = s.place(SYM_USB[0], SYM_USB[1], "J", SYM_USB[2],
                          X_USB, Y_USB, FP_USB)
     refs["USB"] = jusb
     s.wire(jusb, X_USB, Y_USB, pins, {
@@ -212,7 +214,7 @@ def build() -> tuple[Sheet, dict]:
     })
     # USB ESD at the receptacle (R46).
     tp = {k: str(v) for k, v in PARAMS["tpd2e2u06"]["pins_drl"].items()}
-    esd, pins = s.place("Power_Protection", "TPD2E2U06DRL", "U", "TPD2E2U06DRLR",
+    esd, pins = s.place(SYM_ESD[0], SYM_ESD[1], "U", SYM_ESD[2],
                         162.56, Y_USB, FP_ESD_USB)
     s.wire(esd, 162.56, Y_USB, pins, {tp["IO1"]: "USB_DP", tp["IO2"]: "USB_DM",
                                       tp["GND"]: "GND", tp["NC1"]: None, tp["NC2"]: None})

@@ -165,14 +165,17 @@ def test_power_the_module_from_the_pi_5v_and_never_tie_the_pi_3v3(nl, u, pi):
 
 @pytest.fixture(scope="module")
 def usb(nl):
-    refs = nl.refs("Connector:USB_C_Receptacle_USB2.0_16P")
+    # The fibre sheet's status port (carrier-fibre Task 4) is a second receptacle: this sheet's one.
+    refs = [r for r in nl.refs("Connector:USB_C_Receptacle_USB2.0_16P")
+            if nl.sheet_of[r] == "pi_mcu.kicad_sch"]
     assert len(refs) == 1
     return refs[0]
 
 
 @pytest.fixture(scope="module")
 def usb_esd(nl):
-    (e,) = nl.refs("Power_Protection:TPD2E2U06DRL")
+    (e,) = [r for r in nl.refs("Power_Protection:TPD2E2U06DRL")
+            if nl.sheet_of[r] == "pi_mcu.kicad_sch"]
     return e
 
 

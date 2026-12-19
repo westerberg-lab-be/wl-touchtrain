@@ -32,6 +32,9 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
                                    "1210, 50 V X7R. Murata GRM32ER71H106KA12L is discontinued"),
     ("Device:C", "1uF X7R"): ("CL10B105KA8NNNC", "Samsung Electro-Mechanics", "0603, 25 V"),
     ("Device:C", "100nF X7R"): ("CL10B104KB8NNNC", "Samsung Electro-Mechanics", "0603, 50 V"),
+    ("Device:C", "470nF X7R"): ("CL10B474KO8NNNC", "Samsung Electro-Mechanics",
+                                "0603, 16 V: the MCP2221A's VUSB bypass, 0.22-0.47 uF (DS20005565C p.17); "
+                                "the top of the range keeps 0.22 uF after X7R derating"),
     ("Device:C", "220nF X7R"): ("CL10B224KO8NNNC", "Samsung Electro-Mechanics", "0603, 16 V"),
     ("Device:C", "22pF C0G 1%"): ("CC0603FRNPO9BN220", "YAGEO",
                                   "TIA Cf: C0G and 1 % are the design, do not substitute X7R"),
@@ -50,6 +53,8 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
                        ("100k", "100K"), ("200k", "200K"), ("220k", "220K")]},
     # The witness receiver's pull-up (contract s2.2, part-selection s17.3): its Value carries the
     # contract's 1 %, as the plan names it. The same 1 % RC0603 as every plain value above.
+    # The status receiver's pull-up to the MCP2221A's URx (spec s2.3, part-selection s17.4).
+    ("Device:R", "1.8k 1%"): ("RC0603FR-071K8L", "YAGEO", "0603, 1 %"),
     ("Device:R", "680 1%"): ("RC0603FR-07680RL", "YAGEO", "0603, 1 %"),
     ("Device:R", "100 0.1%"): ("RT0603BRD07100RL", "YAGEO", "0603 thin film, 0.1 %"),
     ("Device:R", "10k 0.1%"): ("RT0603BRB0710KL", "YAGEO",
@@ -95,7 +100,7 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
         "HFBR-2412TZ", "Broadcom Limited",
         "5 MBd TTL receiver, threaded ST, plastic T option. Open-collector DATA, no internal "
         "pull-up (contract s2.2)"),
-    ("Interface_USB:MCP2221A-I-SL", "MCP2221A-I/SL"): (
+    ("Interface_USB:MCP2221AxSL", "MCP2221A-I/SL"): (
         "MCP2221A-I/SL", "Microchip Technology",
         "14-SOIC USB-UART for wl-juicer's status (R79); self-powered, VDD and VUSB on +3V3"),
     ("wl-touchtrain:TPS7B8150DRV", "TPS7B8150QDRVRQ1"): (
