@@ -113,16 +113,18 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
 
   | Carrier tail | IO Board part | Plan gap |
   |---|---|---|
-  | J11 pin 2 (camera, 140.08, 158) | J10, HDMI1 receptacle | 1.21 mm |
   | U1 pad J10 (PGA2350, 100.93, 73.57) | J5, CAM/DISP0 FPC connector | 1.46 mm |
   | J8 shell leg (barcode SMA, 156.26, 78.96) | R8, a 2.2 kΩ 0402 | 2.10 mm |
   | J12 shell leg (mass SMA, 118.46, 78.96) | H7, the IO Board's corner hole (its DIN965 courtyard) | 3.96 mm |
-  | J7 shell leg | J16, CAM/DISP1 FPC connector | 4.06 mm |
-  | J6 shell leg | SW1, the power button | 4.71 mm |
-  | J10 pin 8, J9 pin 2 | J22 HDMI0, J10 HDMI1 | 3.31 mm |
+  | J3 pin 1 (SWD, 105.8, 85.5) | H7 | 4.12 mm |
+  | U16 pin 3 (reward port, 84.89, 154.78) | H2, the IO Board's HAT hole | 15.41 mm |
 
   Before R65 moved them, the BNC row's shell pins stood on J5, J16, SW1 and H7, and J11's
-  pins on the IO Board's D1/D2 LEDs and HDMI1.
+  pins on the IO Board's D1/D2 LEDs and HDMI1. Until R77 the table also had J7's shell leg
+  (J16, 4.06 mm) and J6's (SW1, 4.71 mm); until R84 it had the bottom row, J11 pin 2 on HDMI1
+  at 1.21 mm and J10 pin 8 and J9 pin 2 at 3.31 mm. Since R84 the bottom row (y 194.7–205.5)
+  is 38 mm past the IO Board's bottom edge, and the three fibre ports (x 76–89.2) are 10.8 mm
+  left of its left edge (§8).
 - **The stack, bottom to top (R65).** IO Board on the back box's floor on its own standoffs;
   CM5 and SSD on the IO Board; the carrier on 16 mm standoffs in the IO Board's HAT holes.
 
@@ -147,10 +149,10 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
 
   The R55 stack (PIM699 1.6 + 7 mm under a 1.4 mm Pi 5) totalled 27.6 mm to the carrier's
   top; this one is 19.2 mm, because the storage is on the IO Board, not under it.
-- **The back box's plan footprint.** Carrier x 76–165 × y 70–168.5; IO Board x 100–260 ×
+- **The back box's plan footprint.** Carrier x 76–165 × y 70–205.5 (R84); IO Board x 100–260 ×
   y 66–156; the IO Board's power button SW1 sticks out to y 63 (its footprint, Pi frame), and
-  its RJ45, USB 3 and USB-C bodies to y 157.8. Together: **x 76–260 × y 63–168.5, about
-  184 × 105.5 mm**, before plugs, cables and their bend radii: the carrier's left-edge and
+  its RJ45, USB 3 and USB-C bodies to y 157.8. Together: **x 76–260 × y 63–205.5, about
+  184 × 142.5 mm**, with the box's wall on the left at x 76 below y 149 (the fibre ports, §8), before plugs, cables and their bend radii: the carrier's left-edge and
   bottom-edge plugs (−x, +y), the IO Board's USB-C and RJ45 (+y, at Pi x 208 and 174). The
   R55 stack was about 109 × 96.5 mm. The back box is a CadQuery model not yet written (design
   spec §12), so this is an input to it, not a rework.
@@ -182,7 +184,9 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
   B5). The 2.54 mm tails pass through U1's 1.02 mm holes and stand 0.94 mm below the
   1.6 mm carrier. U1 is mostly off the IO Board (x < 100); its right column (x 100.93) is
   over the IO Board, 1.46 mm in plan from J5 (above).
-- **Tails over the IO Board's plugs (fix round 1, revised for R65).** The bottom extension
+- **Tails over the IO Board's plugs (fix round 1, revised for R65; resolved by R84).** *Since
+  ruling R84 the bottom row stands at y 194.7–205.5, 38 mm below the IO Board's bottom edge,
+  so no carrier tail is over the HDMI receptacles. Kept as the record of the problem.* The bottom extension
   (y 156–168.5) overhangs the IO Board's bottom edge (y 156), as it overhung the Pi 5's. Under
   it now are the IO Board's two **full-size HDMI** receptacles (J22 at Pi x 123, J10 at
   x 148; IO-DS Figure 2, 23 mm and 48 mm from the left edge), not a power plug: the IO
@@ -201,28 +205,35 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
 
 ## 3. The outline
 
-x 76–165, y 70–168.5 (89 × 98.5 mm), in the Pi frame. This is the HAT+'s 65 × 56.5,
-extended 24 mm to the left, 30 mm up and 12 mm down. It never goes right: x = 165 is the HAT+'s
+x 76–165, y 70–205.5 (89 × 135.5 mm), in the Pi frame. This is the HAT+'s 65 × 56.5,
+extended 24 mm to the left, 30 mm up and 49 mm down. It never goes right: x = 165 is the HAT+'s
 own right edge. R65 added 2 mm at the bottom, so the bottom-edge connectors could move down off
-the IO Board's LEDs and HDMI1 (§2), with their mating faces still at the edge.
+the IO Board's LEDs and HDMI1 (§2), with their mating faces still at the edge. **R84 (the
+owner's decision, 2026-12-19) added 37 mm more**, the least whole-millimetre growth that lets
+the three fibre ports stand on the left edge below J5 with the bottom row under them (§8);
+before it the board was 89 × 98.5 (y 70–168.5).
 
 The extension exists because the board's through-hole parts have to go somewhere:
 
 - the PGA2350;
-- four SMA jacks (BNCs until ruling R76);
+- two SMA jacks (four, BNCs until ruling R76, until R77 retired J6 and J7);
 - six MC/MSTB headers;
-- USB-C.
+- two USB-Cs (J14, the status port's, since R79);
+- three fibre ports (R77, placed by R84, §8).
 
 None of them may sit over `COOLER_ZONE`, and none within 1 mm, in plan, of an IO Board part
 (§2).
 
-There are seven holes, all NPTH:
+There are nine holes, all NPTH:
 
 - the four HAT holes, on the IO Board's own HAT holes (`test_the_pi_mounting_holes_are_on_the_pi_5_grid`);
 - **H5 at (111, 79), which carries the jack row's left end**, on the IO Board's corner hole H7
   (below);
-- H6 at (80, 164.5), which carries the bottom-left corner. It is off the IO Board (x < 100,
+- H6 at (93.0, 187.63), the status port's post. Until R84 it was at (80, 164.5), the old
+  bottom-left corner, where the reward port now stands. It is off the IO Board (x < 100,
   y > 156) and stands on a post from the back box's floor;
+- **H8 at (93.0, 153.05) and H9 at (93.0, 170.34), the reward and witness ports' posts** (R84,
+  §8), on posts from the back box's floor like H6;
 - **H7 at (161.5, 91), the jack row's compression support** (ruling R66, below). It bears on
   bare IO Board PCB, not in a hole.
 
@@ -282,14 +293,15 @@ carrier and mated over 48 mm on J8, between the two upper HAT standoffs):
 | Jack | R55 (Pi 5) | R65 (IO Board) | R66/R67 (now) |
 |---|---|---|---|
 | J12, mass | 25.2 mm (J1) | 9.2 mm (H5's post) | 10.3 mm (H5's post) |
-| J6, dose | 25.2 mm (J1) | 20.7 mm (J1) | 20.7 mm (J1) |
-| J7, witness | 25.2 mm (J1) | 20.7 mm (J1) | 18.0 mm (the R66 support) |
+| J6, dose (retired, R77) | 25.2 mm (J1) | 20.7 mm (J1) | 20.7 mm (J1) |
+| J7, witness (retired, R77) | 25.2 mm (J1) | 20.7 mm (J1) | 18.0 mm (the R66 support) |
 | J8, barcode | 9.6 mm (old H5) | 20.8 mm (J1) | **9.9 mm** (the R66 support) |
 
 Distance alone hid the problem (the review, fix round 1): under R65 alone the row's right end
 was a true cantilever, J8 18.6 mm and J7 12.9 mm outside the line from H5 to the upper-right
 HAT standoff (161.5, 103.5). With the R66 support they are 8.6 mm and 5.7 mm outside the line
-from H5 to it. `test_every_bnc_is_near_a_support` holds every jack within 22 mm.
+from H5 to it. `test_every_bnc_is_near_a_support` holds every jack within 22 mm (J12 and J8
+since R77).
 
 ### The compression support (ruling R66)
 
@@ -372,14 +384,17 @@ about them. For the rest,
 
 | Edge or area | Parts |
 |---|---|
-| Top edge (y 81.5) | the four SMA jacks, left to right: J12 mass, J6 dose, J7 witness, J8 barcode, at x 121, 133.6, 146.2, 158.8 (`test_the_bncs_are_on_one_edge`); their clamps above them, and H5's post at (111, 79) left of J12 |
-| Bottom edge (pins at y 158–165) | J2 USB-C, J10 front module (M12), J11 camera, J9 photodiode (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`) |
-| Left edge (mating faces to −x) | J13 load cell, J4 12 V in, J5 light |
+| Top edge (y 81.5) | the two SMA jacks, J12 mass at x 121 and J8 barcode at x 158.8 (`test_the_bncs_are_on_one_edge`; J6 and J7, at 133.6 and 146.2, retired with R77); their clamps above them, and H5's post at (111, 79) left of J12 |
+| Bottom edge (pins at y 195–202, R84) | left to right: J14 status USB-C (x 86), J2 USB-C (x 96.8), J10 front module (M12), J11 camera, J9 photodiode (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`, `test_the_status_usb_c_is_on_the_bottom_edge_beside_j2`) |
+| Left edge (mating faces to −x) | J13 load cell, J4 12 V in, J5 light; below J5, the three fibre ports U16 (reward Tx), U17 (witness Rx), U18 (status Rx), noses through the box wall (§8) |
+| Right of the ports (x 89–96) | their posts H8, H9, H6; the LED's resistor R60, C29, C30; the receivers' 100 nF C31, C32 |
+| Between the ports and the bottom row | U19 MCP2221A at (104, 183) and its parts; U20 (the status USB-C's TPD2E2U06) at (91.5, 196.3); U15, the `+5V_FIB` regulator, at (110, 163) in its copper room with C27 and C28 |
 | Top left | U1 PGA2350 (rot 90: columns 1–2, the code bus, face down toward J1; rows G–I, columns 9–10, the SPI pads, face up and right) |
 | Between U1 and the jacks | J3 SWD, U13 ADS131M02 and X1, the reward buffers U4–U7 |
 | Left extension | the load cell's input filter (R58, R59, C23–C26), the code-bus 33 Ω resistors under U1, the 12 V entry and U3, the light FETs |
 | Under J1's west end | U14 ADS1220 at (107.5, 111.0), unturned; C22 across REFN0/REFP0 below it; its bypass caps C20/C21 east of it (moved at routing, below) |
-| Over the IO Board's HAT area (SMD only) | SW1/SW2, the photodiode front end (U8, U9, RV1), the lick buffer U10, the camera opto U11 and U12 |
+| Over the IO Board's HAT area (SMD only) | SW1/SW2 |
+| Above the bottom row, off the IO Board (R84) | moved down with their connectors: the photodiode front end (U8, U9, RV1), the lick buffer U10, the camera opto U11 and U12 |
 
 **U14 moved at routing (Task 13, 2026-12-07).** U14 was at (96, 112), unturned, beside J13.
 Routed there, its SCLK, MOSI and LC_DRDY found no way out to U1 and U13: the code bus's 33 Ω
@@ -586,6 +601,10 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
   via, and D14's GND pad has its own via. The divider's top R21 (47 kΩ) sits beside D14, so
   the long run to U1's GPIO25 pad is VBUS_SENSE, behind both.
 - Ground the shell pads to GND at the receptacle (the schematic ties SH to GND).
+- **J14, the status USB-C (R79, placed by R84):** USB_STAT_DP/USB_STAT_DM run J14 → U20 (the
+  TPD2E2U06, north-east of J14, past the status port's courtyard) → U19's D+/D− (pins 13, 12),
+  a full-speed pair like J2's. J14's VBUS pads are no-connects. Its Rd pair (R66, R67) sits at
+  its CC pins.
 
 ### Power
 
@@ -601,8 +620,8 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 - PCBWay's four-layer minimums are 0.09 mm track and space and a 0.15 mm drill (kicad-happy
   `pcbway` skill). The board default of 0.2 mm clearance is used everywhere except two stock
   footprints:
-  - U2's SOT-553 (0.125 mm, rule `sot553_pitch`);
-  - J2's shell pads to their locating holes (0.19 mm, rule `usb4105_shell`).
+  - U2's and U20's SOT-553 (0.125 mm, rule `sot553_pitch`);
+  - J2's and J14's shell pads to their locating holes (0.19 mm, rule `usb4105_shell`).
 
 ## 6. After routing
 
@@ -653,3 +672,106 @@ Task 13: `gen_carrier_pcb.py` `STACKUP`, held by `tests/test_stackup.py`
 (`procurement-check.md` B6). Nothing here is impedance-controlled, so the only effect is the
 board's nominal thickness. The order must say **inner copper 1 oz**; confirm the build on the
 quote.
+
+## 8. Fibre ports and the box wall (ruling R84)
+
+**Where.** The three HFBR ports (R77) stand on the **left edge, below J5**, with their housing
+faces on the edge (`hfbr_housing_face_x()` = 8.89 mm from the pin column, at x 76.0) and their
+threaded noses pointing out (−x) through the back box's wall. The owner chose this edge and
+the outline growth on 2026-12-19 (R84). The brief preferred the top edge, but no edge of the
+89 × 98.5 board could take them (see "Why not the top edge", below).
+
+| Port | Part | Pin column (footprint origin) | Port axis, in plan | Its post |
+|---|---|---|---|---|
+| reward transmitter | U16, HFBR-1414TZ | (84.89, 156.05), rot 180 | y 156.05 | H8 (93.0, 153.05), 8.65 mm |
+| witness receiver | U17, HFBR-2412TZ | (84.89, 173.34), rot 180 | y 173.34 | H9 (93.0, 170.34), 8.65 mm |
+| status receiver | U18, HFBR-2412TZ | (84.89, 190.63), rot 180 | y 190.63 | H6 (93.0, 187.63), 8.65 mm |
+
+- **The order, top to bottom: reward, witness, status.** The transmitter, the heaviest
+  `+5V_FIB` load (up to 84 mA), is nearest the 12 V entry and the regulator. The status
+  receiver is nearest its MCP2221A and its USB-C at the bottom-left, so the status path stays
+  in one corner. `test_the_ports_run_reward_witness_status_from_the_top`.
+- **The pitch** is 17.29 mm: the C&K 472706201 nut's 14.29 mm across its corners
+  (`[ck_472706201]`) plus 3 mm, so a nut turns past its tightened neighbour with a finger
+  between them (`test_the_st_ports_are_spaced_for_the_nut_and_a_finger`).
+- **The faces.** `test_the_st_ports_share_one_edge_with_their_housing_faces_flush` carries
+  each face's two ends through its footprint's position and rotation. They lie on x 76.0
+  within 0.2 mm, and each nose points along −x, the left edge's outward normal. It also checks
+  that the CM5 IO Board and all its parts lie on the board's side of that line (the IO Board
+  starts at x 100). A negative control turns a port a quarter turn and sets one 0.5 mm in, and
+  both fail.
+
+**The wall the box must provide** (carrier-fibre spec §4; R76's "buy nothing until the box is
+known" carries over):
+
+- **Its inner face is the plane x = 76.0**, the carrier's left edge, at least from y 149.2 to
+  y 197.5 (the ports' bodies, 12.7 mm wide, ±6.35 about each axis) and from the carrier's top
+  surface up past the housings (10.2 mm). Each housing seats on it.
+- **Three keyed cut-outs** (Broadcom's ST panel cut-out: Ø 9.80 mm with flats 8.0 mm apart).
+  Their centres, in the carrier's frame: **y 156.05, 173.34 and 190.63**, each **5.1 mm above
+  the carrier's top surface** (`[hfbr_st_port].port_axis_height_mm`, half the 10.2 mm
+  housing). In height the carrier is set by the HAT stack: its underside 16.09 mm above the IO
+  Board's top (§2). The ports' corner is off the IO Board, so the posts under H6, H8 and H9
+  must be cut to that same height from the box floor, and the cut-outs' height follows from
+  them.
+- **Wall thickness ≤ 2.81 mm** at the cut-outs, with the C&K 472706201 nut and no washer
+  (5.1 mm of thread less the nut's 2.29 mm: `[ck_472706201].max_wall_mm`). With a washer the
+  limit is 5.1 mm for wall + nut + washer (AV02-3593EN; contract §12).
+- **Label each cut-out on the box** (REWARD, WITNESS, STATUS). The wall covers the ports, so
+  the carrier carries no silk for them. A transmitter on a receiver's fibre, or the reverse,
+  fails dark: no command, and the witness reads a fault.
+- **The rest of the left edge.** J13, J4 and J5 (y 98.8–149.0) face the same plane. Their plugs
+  pass through the wall in cut-outs, or the wall steps out above y 149. That is the box's
+  choice; only the ports need the wall on the edge.
+- **The bottom wall.** The bottom row's mating faces are at y 205.5, 37 mm lower than before
+  R84. J14 (status USB) and J2 (bridge USB) both go to the kiosk PC.
+
+**Supports.** A port takes a nut's torque at assembly and a plug's push and twist in service.
+The ports' corner of the board is off the IO Board, so each port has its own M2.5 post to the
+box floor, 8.65 mm from its pin column (`test_every_st_port_is_near_a_support`, ≤ 10 mm, as
+`test_every_bnc_is_near_a_support` counts supports). The posts stand beside each port's
+courtyard, 3 mm above its axis, and keep 4.1 mm or more off the IO Board
+(`test_every_post_needs_no_io_board_hole_it_does_not_have`).
+
+**The receivers' bypass.** Each 100 nF (C31, C32) sits right of its port, 5.4 mm from VCC
+(pin 2) and 5.7 mm from COMMON (pin 3)
+(`test_each_receivers_bypass_capacitor_is_within_10_mm_of_its_vcc_pin`, ≤ 10 mm). The
+contract's limit is 20 mm of lead, which Task 7 checks on the tracks.
+
+**The transmitter's parts.** R60, the 43 Ω 2512, is 6.5 mm from the anode pins, with C29
+(10 µF) and C30 (100 nF) at its `+5V_FIB` end. Q4 (AO3400A) is about 10 mm from the cathode
+pin, and R32 (47 kΩ, R81) is at Q4's gate. The gate node `DOSE_5V` comes from U4, which stays
+by the MCU at (128, 89), so that run is about 70 mm in a straight line. It is a buffered 5 V logic line held low
+by R32 at the gate, which is where R81 needs it.
+
+**The regulator (R82).** U15 sits at (110, 163), off the IO Board and 41 mm or more from
+every scale-ADC part (U13, U14, X1, C22–C26, R58, R59:
+`test_the_regulator_has_its_copper_and_is_clear_of_the_scale_adcs`, ≥ 20 mm).
+- **Its copper room.** A 10 × 10 mm square about it holds only U15 and its two 10 µF
+  capacitors, C27 (IN, +12V) and C28 (OUT). R82's 72.8 °C/W is TI's JEDEC high-K figure: the
+  thermal pad soldered to GND copper with vias into a buried plane. Task 7 pours GND on F.Cu
+  across the room and puts thermal vias from the pad into In1, the solid GND plane.
+- **Its feeds.** +12V comes down from the 12 V entry (F1, D1 at y 118–127, ≥ 0.5 mm wide,
+  rule `power_width`). `+5V_FIB` runs to R60 and to the two receivers' VCC pins.
+
+**The status path.** U18's DATA has R62 (1.8 kΩ) beside it and runs to U19's URx (pin 5).
+U19 (MCP2221A) is at (104, 183). Its 470 nF (C33) and the three 10 kΩ pull-ups are at its
+pins. U20 clamps D+/D− 5.4 mm from J14's A6, and J14 sits at the left of J2 in the bottom row.
+
+### Why not the top edge
+
+The brief preferred the top edge, where J6 and J7 stood. Three ports need 2 × 17.29 + 13.7 =
+48.3 mm of one edge.
+
+- **On the top edge,** H5's post (111, 79) and the IO Board's R8 (153.2–155.2 × 75.2–76.2,
+  under the ports' second pin column, which keeps 1 mm in plan: §2) leave port centres only in
+  x 120.95–147.88. That is 26.9 mm, against 34.6 mm needed at this pitch, and 27.4 mm even with
+  the bodies touching.
+- **The kept jacks J12 and J8** stay in that band (`test_the_bncs_are_on_one_edge`, R67, the
+  R66 support), and the R76 wrench check keeps tall parts 7.9 mm from their centres.
+- **No wall can stand at y 70:** the IO Board's top edge (y 66) and its power button (to y 63)
+  are beyond it.
+- **The right edge** is over the IO Board along its whole length.
+- **On the 98.5 mm board,** the left and bottom edges gave about 151 mm of usable edge. Their
+  connectors and the ports need 179 mm.
+

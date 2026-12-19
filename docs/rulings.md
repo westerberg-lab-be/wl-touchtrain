@@ -935,3 +935,51 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Cost if wrong:** none electrically. KiCad no longer checks that something drives the
   regulator's input; `test_netlist.py` pins what is on +12V instead.
 - **Superseded by:** —
+
+### R84 — The carrier grows 37 mm down; the three fibre ports go on its left edge, below J5
+- **Decided** (by the owner, 2026-12-19, on the controller's question after the Task 6 placement
+  reported BLOCKED: "grow the outline down, and put the three ports on the left edge below J5"):
+  - **The outline** grows from 89 × 98.5 to **89 × 135.5 mm, x 76–165, y 70–205.5**. That is
+    37 mm, the least whole-millimetre growth that passes the placement tests with the board's
+    0.15 mm courtyard gap. The reward port's courtyard starts 0.17 mm under J5's, and the status
+    port's ends 0.16 mm above J14's and J2's. At 36 mm the ports would overlap J5 by 0.8 mm.
+  - **The ports.** The three HFBR ports' housing faces sit on the left edge (x 76.0), noses
+    to −x through the back box's wall. Top to bottom: reward Tx U16, witness Rx U17, status
+    Rx U18, at y 156.05, 173.34 and 190.63. The pitch is 17.29 mm: the C&K 472706201 nut's
+    14.29 mm across its corners plus 3 mm.
+  - **The order.** The transmitter, the heaviest `+5V_FIB` load, is nearest the 12 V entry and
+    the regulator. The status receiver is nearest its MCP2221A and USB-C at the bottom-left.
+  - **The bottom row** (J2, J10, J11, J9) moves down 37 mm with its front ends (U8–U12), clamps
+    and spark gaps. It also shifts 2–7.8 mm right to make room for **J14, the status USB-C,
+    at the left of J2**: J14's pads must stay nearer the bottom edge than the left.
+  - **Posts.** Each port gets an M2.5 post to the box floor within 10 mm (8.65 mm): H8 and H9
+    are new, and **H6 moves** from the old bottom-left corner (80, 164.5), where the reward
+    port stands, to the status port's post (93.0, 187.63).
+  - **The regulator** U15 (R82) sits at (110, 163). It has a 10 × 10 mm copper room that holds
+    only it and its two 10 µF capacitors, for the GND pour and thermal vias to In1 that its
+    JEDEC 72.8 °C/W assumes. It is ≥ 41 mm from the scale ADCs and their filter.
+  - `hardware/carrier/floorplan.md` §8 gives the wall the box must provide: the plane x = 76,
+    the three cut-out centres 5.1 mm above the carrier's top surface, a wall ≤ 2.81 mm with the
+    nut alone, and each cut-out labelled.
+- **Why:** the edge budget. Three ports at that pitch need 48.3 mm of one edge.
+  - **The top edge,** the brief's preference where J6 and J7 stood, offers 26.9 mm between
+    H5's post and the IO Board's R8 under the ports' pin columns (the 1 mm tail rule). That is
+    too little even with the bodies touching (27.4 mm). The kept jacks J12 and J8 and their
+    wrench reach shrink it to 22 mm. No wall can stand at y 70, because the IO Board and its
+    power button reach y 63–66.
+  - **The right edge** is over the IO Board.
+  - **The left and bottom edges** of the 98.5 mm board gave about 151 mm of usable edge, and
+    their connectors plus the ports need 179 mm.
+- **Replaces:** the Task 6 brief's top-edge preference.
+- **Tests changed for it** (approved by the owner):
+  `test_the_outline_is_the_hat_plus_footprint_extended_left_up_and_down` asserts 89 × 135.5,
+  not 89 × 98.5. Its other assertions stand.
+- **Not chosen:**
+  - growing the board 50–60 mm left, with the ports on the bottom edge;
+  - a stepped box wall at the top edge, with J12, J8 and H5 moved;
+  - a separate fibre board at the wall (`docs/fiber-options.md` option A, which R77 declined);
+  - fewer ports on the carrier.
+- **Cost if wrong:** a 37 mm larger carrier (89 × 135.5 mm) and back box. The bottom row's
+  connections to the MCU and the recorder header run 37 mm further, through the board area
+  the move cleared.
+- **Superseded by:** —

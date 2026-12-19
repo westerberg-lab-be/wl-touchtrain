@@ -24,6 +24,23 @@ box (R76).
 **Lesson:** for every connector people plug into, check the mated plug and the hand or tool
 that turns it, not the connector's own footprint.
 
+### Count an edge's millimetres before choosing it
+
+The fibre revision's placement brief put three threaded-ST ports "on the top edge, where J6 and
+J7 stood". That space was two 12.6 mm jack pitches. The ports need 48.3 mm of edge: 12.7 mm
+bodies at a 17.29 mm pitch, so a nut can turn past its neighbour. No edge of the board had that
+much free edge, and the left and bottom edges together were about 28 mm short of everything
+that needed them. The brief, the spec and the plan each assumed some edge would do. The
+placement task found the shortfall only when it tried to place the parts, and it stopped
+(BLOCKED). The owner then grew the board 37 mm (R84).
+
+**Now:** `hardware/carrier/floorplan.md` §8 ("Why not the top edge") records each edge's
+budget. `tests/test_placement.py` holds the ports' faces, their pitch and their posts.
+
+**Lesson:** before a plan assigns connectors to an edge, add up their widths along it, the
+spacing their mated plugs and nuts need, and what already stands there, then compare the
+total with the edge's free length. Do it for every edge that might take them.
+
 ### A proxy that looks strict can be the wrong measure
 
 The first test for "no inner-layer run cuts a power feed" (R74a) allowed each feed's path

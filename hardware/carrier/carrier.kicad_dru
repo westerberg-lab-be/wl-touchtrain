@@ -23,10 +23,10 @@
 # shell pads beside its locating holes (GCT's land pattern).
 (rule "sot553_pitch"
 	(constraint clearance (min 0.125mm))
-	(condition "A.memberOfFootprint('U2') && B.memberOfFootprint('U2')"))
+	(condition "(A.memberOfFootprint('U2') && B.memberOfFootprint('U2')) || (A.memberOfFootprint('U20') && B.memberOfFootprint('U20'))"))
 (rule "usb4105_shell"
 	(constraint hole_clearance (min 0.19mm))
-	(condition "A.memberOfFootprint('J2') && B.memberOfFootprint('J2')"))
+	(condition "(A.memberOfFootprint('J2') && B.memberOfFootprint('J2')) || (A.memberOfFootprint('J14') && B.memberOfFootprint('J14'))"))
 
 # K11, ruling R31: MISO flight time <= 10 ns. 150 mm is under 1.1 ns at 7 ps/mm.
 (rule "adc_miso_length"
