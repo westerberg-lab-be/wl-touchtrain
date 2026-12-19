@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -65,6 +66,8 @@ ROUTED_PCB = CARRIER / "routed" / "carrier.kicad_pcb"
 BOM = CARRIER / "carrier-bom.csv"
 PCBWAY_BOM = CARRIER / "carrier-bom-pcbway.csv"
 FAB = CARRIER / "fab"
+KICAD_FOOTPRINTS = Path(os.environ.get("KICAD10_FOOTPRINT_DIR",
+                                       "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints"))
 
 KICAD_CLI = shutil.which("kicad-cli") or "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
 BOM_FIELDS = "Reference,Value,Footprint,MPN,Manufacturer,${QUANTITY},BOM Comments"
@@ -130,6 +133,19 @@ def footprint_types(pcb_text: str) -> dict[str, str]:
     return types
 
 
+def library_type(footprint: str) -> str:
+    """"SMD" or "THT" from the library footprint's own (attr ...), for a part the board has not
+    placed yet. The placed footprint is a copy of the library's, so the two agree; a placed
+    part is always read from the board."""
+    lib, name = footprint.split(":", 1)
+    if lib == "wl-touchtrain":
+        path = HERE.parent / "lib" / "wl-touchtrain.pretty" / f"{name}.kicad_mod"
+    else:
+        path = KICAD_FOOTPRINTS / f"{lib}.pretty" / f"{name}.kicad_mod"
+    attr = re.search(r"\(attr ([a-z_]+)", path.read_text())
+    return {"smd": "SMD", "through_hole": "THT"}.get(attr.group(1), "") if attr else ""
+
+
 def pcbway_rows(bom_rows: list[dict[str, str]], types: dict[str, str]) -> list[dict[str, str]]:
     rows = []
     for n, r in enumerate(bom_rows, 1):
@@ -148,7 +164,12 @@ def pcbway_rows(bom_rows: list[dict[str, str]], types: dict[str, str]) -> list[d
 def write_pcbway_bom(out: Path = PCBWAY_BOM) -> Path:
     with BOM.open(newline="") as fh:
         bom_rows = list(csv.DictReader(fh))
-    rows = pcbway_rows(bom_rows, footprint_types(PCB.read_text()))
+    types = footprint_types(PCB.read_text())
+    for r in bom_rows:      # a part not yet placed on the board: its library footprint's type
+        for ref in _expand(r["Reference"]):
+            if ref not in types:
+                types[ref] = library_type(r["Footprint"])
+    rows = pcbway_rows(bom_rows, types)
     with out.open("w", newline="") as fh:
         w = csv.DictWriter(fh, PCBWAY_COLUMNS, quoting=csv.QUOTE_ALL, lineterminator="\n")
         w.writeheader()

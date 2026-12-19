@@ -75,6 +75,9 @@ OFF_BOARD_CODES = {
     # R76: the box's insulated BNC feedthroughs, the cables from the board's SMA jacks to them
     # (the one-piece PE3W01634-12 is the alternative, off the order), and the bench's adapter
     "NBB75FI", "415-0028-012", "SM-BF50+",
+    # R77/R79 (carrier-fibre): the receivers' opaque ST dust caps, the threaded ports' nuts, the
+    # fibre cords (duplex: reward and witness; simplex: status) and the status port's cable
+    "DSTCP-ST", "472706201", "FODSTC50-03", "FCA-M2SR-STST-03M", "USB2AC1M",
 }
 
 
@@ -242,6 +245,12 @@ def test_the_pcbway_bom_marks_mount_type_and_the_consigned_module():
     assert "PRE-PINNED" in rows["U1"]["Description"] and "HTSW" in rows["U1"]["Description"]
     assert rows["J1"]["Type"] == "THT" and "BOTTOM SIDE" in rows["J1"]["Description"]
     assert rows["U13"]["Type"] == "SMD"
+    # carrier-fibre: the three HFBR parts are through-hole and PCBWay assembles them (only U1 is
+    # consigned); the second USB-C is surface-mount like J2
+    for d in ("U16", "U17,U18"):
+        assert rows[d]["Type"] == "THT" and "SUPPLIED BY THE LAB" not in rows[d]["Description"], d
+        assert rows[d]["MPN"] in ("HFBR-1414TZ", "HFBR-2412TZ"), d
+    assert rows["J2,J14"]["Type"] == "SMD"
     assert not [d for d, r in rows.items() if r["MPN"] == "NONE (BLOCKED)"]
     for d, r in rows.items():
         assert r["Type"] in ("SMD", "THT"), d
@@ -306,13 +315,26 @@ def test_the_off_board_items_are_in_the_order():
     assert "25 m" in note["8761 06010000"]
     assert "pin 1" in note["NC3MXX"] and "shell" in note["NC3MXX"]
     qty = {r["Order Code"]: int(r["Qty"]) for r in off}
+    off_value = {r["Order Code"]: r["Value"] for r in off}
     assert qty["HTSW-110-07-G-D"] * 20 + qty["HTSW-106-07-G-D"] * 12 == 64  # R57
     assert "PIM722" in note["HTSW-110-07-G-D"]
     # R76: one feedthrough and one cable for each of J12, J6, J7, J8; the feedthrough's shell is
     # off the panel, and neither is bought before the box is measured. Never the alternative too
-    assert qty["NBB75FI"] == 4 and "insulated from the panel" in note["NBB75FI"]
-    assert qty["415-0028-012"] == 4 and "PE3W01634-12" not in codes
+    assert qty["NBB75FI"] == 2 and "insulated from the panel" in note["NBB75FI"]
+    assert qty["415-0028-012"] == 2 and "PE3W01634-12" not in codes
     assert all("BUY NOTHING until the box's depth" in note[c] for c in ("NBB75FI", "415-0028-012"))
+    # R77: J6 and J7 are fibre now, so two feedthroughs and two cables (J12, J8), not four.
+    # Fibre parts: opaque caps on the receivers' ports (a clear cap lets room light read as
+    # "armed, idle", contract s4), one nut a port, a duplex cord and a simplex cord, both
+    # 50/125 OM2 ST-ST, and a USB-A to USB-C cable (the IO Board's host ports are Type-A)
+    assert qty["DSTCP-ST"] == 2 and "opaque (metal or black)" in note["DSTCP-ST"]
+    assert "never clear" in note["DSTCP-ST"]
+    assert qty["472706201"] == 3 and "2.81" in note["472706201"]
+    assert qty["FODSTC50-03"] == 1 and "duplex" in off_value["FODSTC50-03"]
+    assert "50/125" in off_value["FODSTC50-03"] and "ST-ST" in off_value["FODSTC50-03"]
+    assert qty["FCA-M2SR-STST-03M"] == 1 and "simplex" in off_value["FCA-M2SR-STST-03M"]
+    assert "50/125" in off_value["FCA-M2SR-STST-03M"] and "ST-ST" in off_value["FCA-M2SR-STST-03M"]
+    assert qty["USB2AC1M"] == 1 and "A male to C male" in off_value["USB2AC1M"]
     # R65/R67: four metal 16 mm standoffs at the HAT holes; H5 (on the IO Board's H7) and
     # the R66 support are nylon, Wurth 970160155, female-female, 16 mm, 5 mm hex
     assert qty["GENERIC M2.5 x 16 mm standoff"] == 4

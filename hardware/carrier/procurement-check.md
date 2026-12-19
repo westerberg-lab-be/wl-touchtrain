@@ -91,7 +91,7 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | HTSW-103-07-G-S | Samtec | J3 (R58) | 8 380 |
 | 1803277, 1803293, 1803280, 1803332, 1803303 | Phoenix Contact | J4, J5, J9, J10, J13 | 49 984, 19 080, 12 210, 2 385, 2 106 |
 | 1757242 | Phoenix Contact | J11 (MSTBA 5.08) | 51 171 |
-| 60312002114503 | Würth Elektronik | J6–J8, J12 (R76) | 2 000 (2026-12-13) |
+| 60312002114503 | Würth Elektronik | J8, J12 (R76; R77 took J6 and J7 off the board) | 2 000 (2026-12-13) |
 | PTS645SM43SMTR92 LFS | C&K | SW1, SW2 | 119 371 |
 
 ## 4. Off-board items (in `carrier-bom-order.csv`, Reference "--")
@@ -102,9 +102,14 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | 1757019 | MSTB 2,5/2-ST-5,08 plug for J11 | Active, 50 008. Its pitch differs from J4's plug, so the two cannot be swapped (K6). |
 | 1407285 | M12 A-coded 8-pos cable, shielded, 2 m | the front-module cable (R40). Active, stock not shown. |
 | 1556854 | M12 8-pos female panel feed-through | Active, stock not shown |
-| NBB75FI × 4 | Neutrik insulated BNC female-to-female feedthrough, panel mount | **R76, first choice**, with the cable below: J12, J6, J7 and J8 to the back box's wall. **Buy nothing until the box's depth and panel thickness are known.** **The shell must be insulated from the panel** (it is DGND; the box may be earthed). Neutrik: "Isolated panel mount (solves potential grounding problems …)", "Insulation resistance > 5 GΩ", "Dielectric strength 1,5 kVdc", rated < 50 V; it does not say between which parts the two figures hold, so bring-up 2.8 measures it. 75 Ω, harmless at these lines' speeds. Panel hole Ø12.7 +0.1/0 with a flat 5.6 ± 0.05 from the centre; 34 mm long, 11 mm of it each end; 16 mm hex, so 18.5 mm across the corners. **The drawing gives no maximum panel thickness.** DigiKey Active, $13.35, 165 in stock (2026-12-13) |
-| 415-0028-012 × 4 | Cinch Johnson cable, SMA straight plug to BNC straight plug, RG-316, 12 in | **R76, first choice.** The BNC plug mates the feedthrough's inside end, the SMA plug the board's jack. Its SMA plug is Cinch's 142-0403-011 (the maker's cable guide): 5/16 in nut, 17.9 mm long. That drawing says 7–10 in-lb, the jack's datasheet 0.57 N·m (5 in-lb): use the jack's. DigiKey Active, $27.33, 282 in stock (2026-12-13). Same series: 6 in ($26.66, 140), 500 mm ($28.80, 29) |
+| NBB75FI × 2 | Neutrik insulated BNC female-to-female feedthrough, panel mount | **R76, first choice**, with the cable below: J12 and J8 to the back box's wall (two, not four: R77). **Buy nothing until the box's depth and panel thickness are known.** **The shell must be insulated from the panel** (it is DGND; the box may be earthed). Neutrik: "Isolated panel mount (solves potential grounding problems …)", "Insulation resistance > 5 GΩ", "Dielectric strength 1,5 kVdc", rated < 50 V; it does not say between which parts the two figures hold, so bring-up 2.8 measures it. 75 Ω, harmless at these lines' speeds. Panel hole Ø12.7 +0.1/0 with a flat 5.6 ± 0.05 from the centre; 34 mm long, 11 mm of it each end; 16 mm hex, so 18.5 mm across the corners. **The drawing gives no maximum panel thickness.** DigiKey Active, $13.35, 165 in stock (2026-12-13) |
+| 415-0028-012 × 2 | Cinch Johnson cable, SMA straight plug to BNC straight plug, RG-316, 12 in | **R76, first choice.** The BNC plug mates the feedthrough's inside end, the SMA plug the board's jack. Its SMA plug is Cinch's 142-0403-011 (the maker's cable guide): 5/16 in nut, 17.9 mm long. That drawing says 7–10 in-lb, the jack's datasheet 0.57 N·m (5 in-lb): use the jack's. DigiKey Active, $27.33, 282 in stock (2026-12-13). Same series: 6 in ($26.66, 140), 500 mm ($28.80, 29) |
 | SM-BF50+ | Mini-Circuits adapter, SMA male to BNC female | **R76,** bench only. DigiKey Active, 1 414 in stock (2026-12-13). Not on two neighbouring jacks at once |
+| DSTCP-ST × 2 | L-com ST dust cap, for the two HFBR-2412TZ ports (U17, U18) | **Opaque (metal or black), never clear:** room light through a clear cap can make the witness receiver read "armed and idle" (wl-juicer contract s4). DigiKey 5073-DSTCP-ST-ND: black rubber, Active, 652 in stock, $7.62 (2026-12-19). L-com's page says only "plastic" and gives no colour, so check the cap is black and opaque on arrival. If it is not, L-com FOC-STMSC (metal cap and chain, $11.39) replaces it. |
+| 472706201 × 3 | C&K hex nut, 3/8-32 UNEF-2B, 2.29 mm thick | One per HFBR port (U16-U18), no washer: the box wall must be <= 2.81 mm. DigiKey CKN1828-ND, Active, 2 195 in stock, $0.82 (2026-12-19). |
+| FODSTC50-03 | L-com ST-ST duplex cord, 50/125 OM2, 3 m | Reward (U16) and witness (U17). OM2 to OM4 all work. Length assumed until the box is known. l-com.com, 2026-12-19; price and stock not read. |
+| FCA-M2SR-STST-03M | L-com ST-ST simplex cord, 50/125 OM2, 3 m | Status (U18). l-com.com 2026-12-19: $10.09, 2 to ship. Length assumed. |
+| USB2AC1M | StarTech USB 2.0 cable, A male to C male, 1 m, shielded | J14 (the status USB-C, R79) to a Type-A host port on the CM5 IO Board (two USB 3 Type-A, both unused; its USB-C is power only). DigiKey 5214-USB2AC1M-ND, Active, 46 in stock, $17.13 (2026-12-19). |
 | NC3FD-LX-BAG | XLR 3-pole female panel receptacle | Active, 271. Do not fit its optional pin-1-to-shell link. |
 | NC3MXX | XLR 3-pole male cable plug | Active, 643. **Its shell must not be linked to pin 1** (review K7). Neutrik's datasheet (17.06.2025) gives a zinc die-cast shell and no shell contact, so nothing in the plug links them. The cable builder must not add one. |
 | 8761 06010000 | Belden 8761, cut to length | the photodiode cable (R44). It runs **≤ 25 m**, pigtail included (part-selection §16.4). 8 ft per kiosk at the assumed 2.3 m. The bare number 8761 is not a DigiKey MPN; this cut-to-length listing is (Active, 1 891 ft). |
@@ -133,7 +138,7 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | Amphenol RF 245101-01-12.00 | the 415-0028-012 | $22.92, 214 in stock; BNC plug to SMA plug, RG-316, 12 in. Drawing not opened, for the same reason |
 | Mueller BU-4150028012 | the 415-0028-012 | $15.90, 130 in stock; BNC plug to SMA plug, RG-316, 12 in. The datasheet was opened; it has no dimensions |
 
-First choice: 4 × ($13.35 + $27.33) = **$163** a kiosk. Pasternack: 4 × $69.84 = $279.
+First choice: 2 × ($13.35 + $27.33) = **$81** a kiosk. Pasternack: 2 × $69.84 = $140.
 
 ## 5. Tools
 
@@ -152,7 +157,7 @@ Send these with the order, besides U1's and J1's notes in §2.
   relief (`connect_pads yes` in the routed board; only the inner planes have reliefs). Preheat the
   board, or use a hot iron with a large tip, and check that the solder fills the hole. U1 and
   every connector except J5 and J11 have such pads.
-- **No substitute for the SMA jacks** (J6, J7, J8, J12; Würth 60312002114503) except Cinch
+- **No substitute for the SMA jacks** (J8, J12; Würth 60312002114503) except Cinch
   142-0701-201, which has the same hole pattern.
 - **Send a photo of U1, from above, before shipping**, with the silkscreen's corner mark in view.
 
@@ -165,3 +170,11 @@ Send these with the order, besides U1's and J1's notes in §2.
 3. J1 is on the **bottom** in PCBWay's preview.
 4. D1, U11, the clamps and other diodes (D2–D14) and the ICs are turned as on the board in PCBWay's preview.
 5. Stock on the day: R49 (349 on 2026-12-07), J1 (165) and the SMA jacks (2 000 on 2026-12-13).
+6. The fibre parts (R77, R79): U16, U17 and U18 (HFBR-1414TZ, HFBR-2412TZ ×2) are **through-hole**,
+   marked THT on PCBWay's BOM and **assembled by PCBWay**; only U1 is consigned. U15 (TPS7B8150),
+   U19 (MCP2221A) and J14 (the second USB-C) are surface-mount. The quote still says 5 boards,
+   1 assembled.
+7. Off the board, for the fibre ports: **ST dust caps for U17 and U18, opaque (metal or black),
+   never clear** (DSTCP-ST ×2; a clear cap lets room light read as "armed, idle"), three C&K
+   472706201 nuts, a duplex and a simplex 50/125 ST-ST cord, and the USB cable for J14 (USB-A end to
+   the IO Board). Two BNC feedthroughs and two cables, not four.
