@@ -78,7 +78,7 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | MF-MSMF050/24X-2 / MF-MSMF014-2 | Bourns | F1 / F2 (NRND) | 879 / 82 773 |
 | AO3400A | AOS | Q1–Q3 | 66 945 |
 | PIM722 | Pimoroni | U1 (consigned, pre-pinned: B5) | not shown |
-| TPD2E2U06DRLR | TI | U2 | 62 122 |
+| TPD2E2U06DRLR | TI | U2, U20 | 62 122 (2026-12-07, for U2) |
 | AP2112K-3.3TRG1 | Diodes Inc. | U3 | 395 444 |
 | SN74AHCT1G126DBVR | TI | U4 | 30 508 |
 | SN74LVC1G17DBVR | TI | U5–U7, U10, U12 | (see §2) |
@@ -87,12 +87,16 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | ADS131M02IPWR / ADS1220IPWR | TI | U13 / U14 | 3 485 / not shown |
 | CDC6CE008192ADLER | TI | X1 | 2 598 |
 | ESQ-120-23-G-D | Samtec | J1 | 165 |
-| USB4105-GF-A | GCT | J2 | 296 283 |
+| USB4105-GF-A | GCT | J2, J14 | 296 283 (2026-12-07, for J2) |
 | HTSW-103-07-G-S | Samtec | J3 (R58) | 8 380 |
 | 1803277, 1803293, 1803280, 1803332, 1803303 | Phoenix Contact | J4, J5, J9, J10, J13 | 49 984, 19 080, 12 210, 2 385, 2 106 |
 | 1757242 | Phoenix Contact | J11 (MSTBA 5.08) | 51 171 |
 | 60312002114503 | Würth Elektronik | J8, J12 (R76; R77 took J6 and J7 off the board) | 2 000 (2026-12-13) |
 | PTS645SM43SMTR92 LFS | C&K | SW1, SW2 | 119 371 |
+| TPS7B8150QDRVRQ1 | TI | U15 (+5V_FIB regulator, R82) | status and stock UNVERIFIED (no product page read) |
+| HFBR-1414TZ | Broadcom | U16 (reward transmitter) | status and stock UNVERIFIED (no product page read) |
+| HFBR-2412TZ | Broadcom | U17, U18 (witness and status receivers) | status and stock UNVERIFIED (no product page read) |
+| MCP2221A-I/SL | Microchip | U19 (status USB-UART, R79) | status and stock UNVERIFIED (no product page read) |
 
 ## 4. Off-board items (in `carrier-bom-order.csv`, Reference "--")
 
@@ -107,7 +111,7 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | SM-BF50+ | Mini-Circuits adapter, SMA male to BNC female | **R76,** bench only. DigiKey Active, 1 414 in stock (2026-12-13). Not on two neighbouring jacks at once |
 | DSTCP-ST × 2 | L-com ST dust cap, for the two HFBR-2412TZ ports (U17, U18) | **Opaque (metal or black), never clear:** room light through a clear cap can make the witness receiver read "armed and idle" (wl-juicer contract s4). DigiKey 5073-DSTCP-ST-ND: black rubber, Active, 652 in stock, $7.62 (2026-12-19). L-com's page says only "plastic" and gives no colour, so check the cap is black and opaque on arrival. If it is not, L-com FOC-STMSC (metal cap and chain, $11.39) replaces it. |
 | 472706201 × 3 | C&K hex nut, 3/8-32 UNEF-2B, 2.29 mm thick | One per HFBR port (U16-U18), no washer: the box wall must be <= 2.81 mm. DigiKey CKN1828-ND, Active, 2 195 in stock, $0.82 (2026-12-19). |
-| FODSTC50-03 | L-com ST-ST duplex cord, 50/125 OM2, 3 m | Reward (U16) and witness (U17). OM2 to OM4 all work. Length assumed until the box is known. l-com.com, 2026-12-19; price and stock not read. |
+| FODSTC50-03 | L-com ST-ST duplex cord, 50/125 OM2, 3 m | Reward (U16) and witness (U17). OM2 to OM4 all work. Length assumed until the box is known. l-com.com, 2026-12-19; price, stock and status UNVERIFIED. |
 | FCA-M2SR-STST-03M | L-com ST-ST simplex cord, 50/125 OM2, 3 m | Status (U18). l-com.com 2026-12-19: $10.09, 2 to ship. Length assumed. |
 | USB2AC1M | StarTech USB 2.0 cable, A male to C male, 1 m, shielded | J14 (the status USB-C, R79) to a Type-A host port on the CM5 IO Board (two USB 3 Type-A, both unused; its USB-C is power only). DigiKey 5214-USB2AC1M-ND, Active, 46 in stock, $17.13 (2026-12-19). |
 | NC3FD-LX-BAG | XLR 3-pole female panel receptacle | Active, 271. Do not fit its optional pin-1-to-shell link. |
@@ -168,7 +172,7 @@ Send these with the order, besides U1's and J1's notes in §2.
 2. The PGA2350's headers are on its underside, the short 2.54 mm tails pointing down, away from
    the module. Pad A1, the corner next to GP0/GP1/GP2, is marked on the module before it is sent.
 3. J1 is on the **bottom** in PCBWay's preview.
-4. D1, U11, the clamps and other diodes (D2–D14) and the ICs are turned as on the board in PCBWay's preview.
+4. D1, U11, the clamps and other diodes (D5–D14) and the ICs are turned as on the board in PCBWay's preview.
 5. Stock on the day: R49 (349 on 2026-12-07), J1 (165) and the SMA jacks (2 000 on 2026-12-13).
 6. The fibre parts (R77, R79): U16, U17 and U18 (HFBR-1414TZ, HFBR-2412TZ ×2) are **through-hole**,
    marked THT on PCBWay's BOM and **assembled by PCBWay**; only U1 is consigned. U15 (TPS7B8150),

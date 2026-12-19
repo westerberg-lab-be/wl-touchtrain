@@ -318,7 +318,7 @@ def test_the_off_board_items_are_in_the_order():
     off_value = {r["Order Code"]: r["Value"] for r in off}
     assert qty["HTSW-110-07-G-D"] * 20 + qty["HTSW-106-07-G-D"] * 12 == 64  # R57
     assert "PIM722" in note["HTSW-110-07-G-D"]
-    # R76: one feedthrough and one cable for each of J12, J6, J7, J8; the feedthrough's shell is
+    # R76: one feedthrough and one cable for each of J12 and J8 (J6 and J7 are fibre since R77); the feedthrough's shell is
     # off the panel, and neither is bought before the box is measured. Never the alternative too
     assert qty["NBB75FI"] == 2 and "insulated from the panel" in note["NBB75FI"]
     assert qty["415-0028-012"] == 2 and "PE3W01634-12" not in codes
