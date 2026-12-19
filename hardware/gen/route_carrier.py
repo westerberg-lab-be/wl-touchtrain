@@ -70,6 +70,8 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import gen_carrier_pcb as gen  # noqa: E402
 import kicad_pcb  # noqa: E402
+import kicad_pcb as _kicad_pcb_lib  # noqa: E402
+_kicad_pcb_lib.LOCAL_FPROOT = Path(__file__).resolve().parents[1] / "lib"  # ruling R80: our library folder
 
 CARRIER = ROOT / "hardware" / "carrier"
 ROUTED = CARRIER / "routed"

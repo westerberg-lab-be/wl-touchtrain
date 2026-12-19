@@ -45,6 +45,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kicad_sch import unit_pins  # noqa: E402 -- the self-check reuses the placement parser
+import kicad_sch as _kicad_sch_lib  # noqa: E402
+_kicad_sch_lib.LOCAL_SYMDIR = Path(__file__).resolve().parents[1] / "lib"  # ruling R80: our library folder
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "hardware" / "lib" / "wl-touchtrain.kicad_sym"

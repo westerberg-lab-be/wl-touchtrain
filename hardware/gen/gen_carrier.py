@@ -10,6 +10,8 @@ nets across sheets by name, so this root needs no hierarchical sheet pins.
 from pathlib import Path
 
 from kicad_sch import Sch, write_project_stub
+import kicad_sch as _kicad_sch_lib  # noqa: E402
+_kicad_sch_lib.LOCAL_SYMDIR = Path(__file__).resolve().parents[1] / "lib"  # ruling R80: our library folder
 
 OUT = Path(__file__).resolve().parent.parent / "carrier"
 

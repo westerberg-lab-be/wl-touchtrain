@@ -35,6 +35,8 @@ from carrier_parts import props as part_props
 from kicad_sch import (
     Pin, Sch, find_max_refs, find_root_uuid, find_sheet_instance_path, merge_max_refs, pin_pos,
 )
+import kicad_sch as _kicad_sch_lib  # noqa: E402
+_kicad_sch_lib.LOCAL_SYMDIR = Path(__file__).resolve().parents[1] / "lib"  # ruling R80: our library folder
 
 CARRIER = Path(__file__).resolve().parent.parent / "carrier"
 ROOT_SCH = CARRIER / "carrier.kicad_sch"

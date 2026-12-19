@@ -40,6 +40,8 @@ CAMERA = ("CAM_IN_P", "CAM_IN_N", "CAM_LED_A")
 sys.path.insert(0, str(GEN))
 
 import kicad_pcb  # noqa: E402
+import kicad_pcb as _kicad_pcb_lib  # noqa: E402
+_kicad_pcb_lib.LOCAL_FPROOT = Path(__file__).resolve().parents[1] / "hardware" / "lib"  # ruling R80: our library folder
 
 pytestmark = pytest.mark.skipif(not Path(KICAD_PY).exists(), reason="KiCad's Python not found")
 
@@ -118,6 +120,8 @@ def test_the_routed_board_is_what_the_build_writes_from_the_route_file(built):
 
 def _project_stub(tmp_path: Path) -> str:
     from kicad_sch import write_project_stub
+    import kicad_sch as _kicad_sch_lib  # noqa: E402
+    _kicad_sch_lib.LOCAL_SYMDIR = Path(__file__).resolve().parents[1] / "hardware" / "lib"  # ruling R80: our library folder
     write_project_stub(tmp_path / "stub.kicad_pro")
     return (tmp_path / "stub.kicad_pro").read_text()
 

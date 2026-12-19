@@ -20,6 +20,8 @@ sys.path.insert(0, str(REPO / "tests"))
 import gen_carrier_pi_mcu as g  # noqa: E402
 from carrier_netlist import erc_violations, netlist  # noqa: E402
 from kicad_sch import extract_symbol, unit_pins  # noqa: E402
+import kicad_sch as _kicad_sch_lib  # noqa: E402
+_kicad_sch_lib.LOCAL_SYMDIR = Path(__file__).resolve().parents[1] / "hardware" / "lib"  # ruling R80: our library folder
 
 P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
 SHEET = "pi_mcu.kicad_sch"
@@ -294,6 +296,8 @@ def test_pga2350_footprint_is_the_generated_pad_ring_and_every_pin_has_a_pad(u):
     """Task 13 item 8: the stand-in was no footprint at all. Every symbol pin number (A1..J10)
     must name a pad of wl-touchtrain:PGA2350, and the pad count is the module's 64."""
     import kicad_pcb
+    import kicad_pcb as _kicad_pcb_lib  # noqa: E402
+    _kicad_pcb_lib.LOCAL_FPROOT = Path(__file__).resolve().parents[1] / "hardware" / "lib"  # ruling R80: our library folder
     assert g.FP_PGA2350 == "wl-touchtrain:PGA2350"
     pads = kicad_pcb.footprint_pads("wl-touchtrain", "PGA2350")
     assert len(pads) == 64

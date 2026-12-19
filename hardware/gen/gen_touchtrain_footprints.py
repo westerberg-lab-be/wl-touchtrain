@@ -63,6 +63,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kicad_pcb  # noqa: E402
+import kicad_pcb as _kicad_pcb_lib  # noqa: E402
+_kicad_pcb_lib.LOCAL_FPROOT = Path(__file__).resolve().parents[1] / "lib"  # ruling R80: our library folder
 
 OUT_DIR = Path(__file__).resolve().parent.parent / "lib" / "wl-touchtrain.pretty"
 LIB = "wl-touchtrain"

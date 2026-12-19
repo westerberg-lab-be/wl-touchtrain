@@ -32,6 +32,8 @@ sys.path.insert(0, str(REPO / "hardware" / "gen"))
 sys.path.insert(0, str(REPO / "tests"))
 
 import kicad_pcb  # noqa: E402
+import kicad_pcb as _kicad_pcb_lib  # noqa: E402
+_kicad_pcb_lib.LOCAL_FPROOT = Path(__file__).resolve().parents[1] / "hardware" / "lib"  # ruling R80: our library folder
 from carrier_netlist import netlist  # noqa: E402
 
 PCB = REPO / "hardware" / "carrier" / "carrier.kicad_pcb"

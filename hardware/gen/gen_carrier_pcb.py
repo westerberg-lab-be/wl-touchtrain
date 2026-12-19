@@ -51,6 +51,8 @@ from kicad_pcb import (  # noqa: E402
     Board, _child_at, _child_tag, _find_balanced, _split_children, extract_footprint,
     footprint_courtyard_bbox, four_layer_stackup, place_point, seed_uuids,
 )
+import kicad_pcb as _kicad_pcb_lib  # noqa: E402
+_kicad_pcb_lib.LOCAL_FPROOT = Path(__file__).resolve().parents[1] / "lib"  # ruling R80: our library folder
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "hardware" / "carrier"

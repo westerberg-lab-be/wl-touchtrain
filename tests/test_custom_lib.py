@@ -20,6 +20,8 @@ sys.path.insert(0, str(GEN))
 
 import gen_touchtrain_lib as lib  # noqa: E402
 from kicad_sch import extract_symbol, unit_pins  # noqa: E402
+import kicad_sch as _kicad_sch_lib  # noqa: E402
+_kicad_sch_lib.LOCAL_SYMDIR = Path(__file__).resolve().parents[1] / "hardware" / "lib"  # ruling R80: our library folder
 
 SYM_LIB = REPO / "hardware" / "lib" / "wl-touchtrain.kicad_sym"
 P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
