@@ -227,7 +227,7 @@ third_party:
 # because 2a2df15 is on its main and wl-juicer's commit is not.
 learnings:
   - at: docs/learnings.md
-    topics: [pcb, kicad, checks, testing, tools]
+    topics: [pcb, kicad, checks, testing]
     what: >-
       What routing the carrier cost: a courtyard check is not a mating check
       (the BNC row could not take four plugs); a strict test on the wrong
@@ -283,7 +283,7 @@ tools:
       commit: a49ee29aa32b450192996dac60505ea4941e5253
   - name: count_drc
     at: hardware/gen/count_drc.py
-    topics: [kicad, drc, routing, bakeoff]
+    topics: [kicad, drc, routing]
     what: >-
       Counts that compare routed boards: tracks and length per layer, vias, inner-layer
       signal length, rule areas, and a staged kicad-cli DRC counted by class and by the rule
