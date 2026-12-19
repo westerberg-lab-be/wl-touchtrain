@@ -33,6 +33,7 @@ GEN = Path(__file__).resolve().parent
 REPO = GEN.parents[1]
 sys.path.insert(0, str(GEN))
 
+import gen_carrier_fibre  # noqa: E402
 import gen_carrier_pi_mcu  # noqa: E402
 import gen_carrier_power_light  # noqa: E402
 import gen_carrier_reward  # noqa: E402
@@ -44,7 +45,7 @@ PINS_H = REPO / "firmware" / "target" / "pins.h"
 PLAN = REPO / "docs" / "superpowers" / "plans" / "2026-12-06-carrier-and-bridge.md"
 SHEET_MODULES = {m.NAME: m for m in (gen_carrier_pi_mcu, gen_carrier_power_light,
                                      gen_carrier_reward, gen_carrier_sensors,
-                                     gen_carrier_scales)}
+                                     gen_carrier_scales, gen_carrier_fibre)}
 
 PASSIVE_TYPES = frozenset({"passive", "unspecified", "no_connect", "free"})
 DRIVER_TYPES = frozenset({"output", "tri_state", "open_collector", "open_emitter",

@@ -12,7 +12,7 @@ THE WALK (check_carrier_netlist.reachable), adapted from wl-juicer's tests/test_
     1-2, transistor side 3-4: no path between them) and the AO3400A (drain-source is a
     channel, crossed in both modes).
   * mode "passive": an IC is never crossed, nor a gate. That is "a copper-and-passives
-    path", the question for rails, isolation and the dose BNC.
+    path", the question for rails, isolation and the reward LED (the dose BNC until R77).
   * mode "signal": an IC is crossed from an input pin to the output pins of the same unit
     (wl-juicer's model), and also to the passive pins of that unit, which is how a gate
     steers a channel (Task 12 fix round 1: a FET with its gate on an MCU net and its channel
@@ -107,63 +107,83 @@ def test_committed_carrier_net_names_its_kicad_and_no_local_path():
 
 
 # --- the dose path ------------------------------------------------------------------
+#
+# The fibre revision (R77, R81): the dose line no longer leaves the board on J6. The buffer's
+# Y drives DOSE_5V, the gate of the AO3400A that sinks the HFBR-1414TZ's cathode (FIB_LED_K),
+# so the LED's switched node is what an MCU pin must not reach except through the buffer.
+
+_TX = {k: [str(v)] if isinstance(v, int) else [str(n) for n in v]
+       for k, v in chk.PARAMS["hfbr_1414tz"]["pins"].items()}
+_FET_PIN = {k: str(v) for k, v in chk.PARAMS["ao3400a"]["pins"].items()}
+_REG_PIN = {k: str(v) for k, v in chk.PARAMS["tps7b8150"]["pins_drv"].items()
+            if isinstance(v, int)}
+
 
 @pytest.fixture(scope="module")
 def dose(nl):
     buf = one(nl, "74xGxx:74AHCT1G126")
-    bnc = one(nl, "Connector:Conn_Coaxial", "DOSE OUT")
+    tx = one(nl, "wl-touchtrain:HFBR-1414TZ")
     pins = {k: str(v) for k, v in chk.PARAMS["sn74ahct1g126"]["pins_dbv"].items()}
-    centre = nl.net_of(bnc, "1")
-    assert centre == "DOSE_BNC"
-    return buf, pins, centre
+    (cathode,) = _TX["cathode"]
+    led = nl.net_of(tx, cathode)
+    assert led == "FIB_LED_K"
+    return buf, pins, led
 
 
-def test_no_path_from_mcu_to_dose_bnc_bypassing_buffer(nl, mcu_nets, dose):
-    """Spec s6.5, ruling R19: the dose drive is off by default, and only the 74AHCT1G126
-    can put a level on the dose BNC. Walk from every MCU net, crossing ICs input-to-output:
-    with the buffer in the graph the BNC is reached THROUGH it (so the walk is not
-    vacuous); with the buffer removed, nothing else reaches it."""
-    buf, pins, centre = dose
+def test_no_path_from_mcu_to_the_reward_led_bypassing_buffer(nl, mcu_nets, dose):
+    """Spec s6.5, rulings R19, R81: the dose drive is off by default, and only the
+    74AHCT1G126 can turn the reward LED on. Walk from every MCU net, crossing ICs input-to-
+    output and gates to channels: with the buffer in the graph the LED's switched node is
+    reached THROUGH it (so the walk is not vacuous); with the buffer removed, nothing else
+    reaches it."""
+    buf, pins, led = dose
     seen, trace = chk.reachable(nl, mcu_nets, cuts=RAILS, mode="signal")
-    assert centre in seen, "the walk no longer reaches the dose BNC at all: graph broken?"
-    hops = chk.path(trace, centre)
-    assert any(ref == buf for _, ref, _, _ in hops), chk.format_path(trace, centre)
+    assert led in seen, "the walk no longer reaches the reward LED at all: graph broken?"
+    hops = chk.path(trace, led)
+    assert any(ref == buf for _, ref, _, _ in hops), chk.format_path(trace, led)
     seen, trace = chk.reachable(nl, mcu_nets, cuts=RAILS, mode="signal", exclude={buf})
-    assert centre not in seen, (
-        "an MCU pin reaches the dose BNC without the 74AHCT1G126:\n"
-        + chk.format_path(trace, centre))
+    assert led not in seen, (
+        "an MCU pin reaches the reward LED without the 74AHCT1G126:\n"
+        + chk.format_path(trace, led))
 
 
-def test_no_copper_and_passives_path_from_any_mcu_pin_to_dose_bnc(nl, mcu_nets, dose):
-    _, _, centre = dose
+def test_no_copper_and_passives_path_from_any_mcu_pin_to_the_reward_led(nl, mcu_nets, dose):
+    _, _, led = dose
     seen, trace = chk.reachable(nl, mcu_nets, cuts=RAILS, mode="passive")
-    assert centre not in seen, chk.format_path(trace, centre)
+    assert led not in seen, chk.format_path(trace, led)
 
 
-def test_the_only_route_to_dose_bnc_is_the_buffers_y_and_the_100_ohm(nl, dose):
-    """Back from the BNC centre through passives (rails cut): the 100 Ohm to DOSE_5V and
-    nowhere else, and the one thing that drives either net is the buffer's Y."""
-    buf, pins, centre = dose
-    seen, _ = chk.reachable(nl, [centre], cuts=RAILS, mode="passive")
-    assert seen == {centre, "DOSE_5V"}
-    (series,) = [r for r, _ in nl.nets[centre] if (r, "1") in nl.nets["DOSE_5V"]
-                 or (r, "2") in nl.nets["DOSE_5V"]]
-    assert nl.comps[series] == ("100", "Device:R")
+def test_the_led_is_switched_only_by_the_fet_whose_gate_only_the_buffer_drives(nl, dose):
+    """Back from the LED's switched node through passives (rails cut): the LED, its 43 Ohm
+    and +5V_FIB, whose one driver is the regulator. The FET on the node has its gate on
+    DOSE_5V, and the one thing that drives DOSE_5V is the buffer's Y."""
+    buf, pins, led = dose
+    seen, _ = chk.reachable(nl, [led], cuts=RAILS, mode="passive")
+    assert seen == {led, "FIB_LED_A", "+5V_FIB"}
+    reg = one(nl, "wl-touchtrain:TPS7B8150DRV")
     drivers = {(r, p) for n in seen for r, p in nl.nets[n]
                if chk.base_type(nl.pintype[(r, p)]) in chk.DRIVER_TYPES}
-    assert drivers == {(buf, pins["Y"])}
+    assert drivers == {(reg, _REG_PIN["OUT"])}
+    (q,) = [r for r, _ in nl.nets[led] if nl.comps[r][1] == "wl-touchtrain:AO3400A"]
+    assert nl.net_of(q, _FET_PIN["D"]) == led and nl.net_of(q, _FET_PIN["S"]) == "GND"
+    assert nl.net_of(q, _FET_PIN["G"]) == "DOSE_5V"
+    gate_drivers = {(r, p) for r, p in nl.nets["DOSE_5V"]
+                    if chk.base_type(nl.pintype[(r, p)]) in chk.DRIVER_TYPES}
+    assert gate_drivers == {(buf, pins["Y"])}
     assert nl.net_of(buf, pins["Y"]) == "DOSE_5V"
 
 
-# The dose path's two nets, every node by role. Any part added to either (a FET channel, a
-# resistor from another sheet, a test point) fails here whatever the walk makes of it.
+# The dose path's nets, every node by role. Any part added to one (a FET channel, a resistor
+# from another sheet, a test point) fails here whatever the walk makes of it.
+_TX_PART = ("wl-touchtrain:HFBR-1414TZ", "HFBR-1414TZ")
+_Q = ("wl-touchtrain:AO3400A", "AO3400A")
 DOSE_NETS = {
     "DOSE_5V": [("74xGxx:74AHCT1G126", "SN74AHCT1G126DBVR", "4"),        # Y
                 ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2"),            # RWD_CMD tap, A
-                ("Device:R", "100", "*")],
-    "DOSE_BNC": [("Connector:Conn_Coaxial", "DOSE OUT SMA Wurth 60312002114503", "1"),
-                 ("Device:R", "100", "*"), ("Device:R", "47k", "*"),
-                 ("Device:D_TVS", "CDSOD323-T08LC", "1")],           # R46, its other pin GND
+                ("Device:R", "47k", "*"),                                # R32, the gate pull-down (R81)
+                (*_Q, _FET_PIN["G"])],                                   # the reward LED's FET
+    "FIB_LED_K": [*[(*_TX_PART, n) for n in _TX["cathode"]], (*_Q, _FET_PIN["D"])],
+    "FIB_LED_A": [*[(*_TX_PART, n) for n in _TX["anode"]], ("Device:R", "43 1% 1W", "*")],
 }
 
 
@@ -172,28 +192,28 @@ def test_dose_path_nets_hold_exactly_these_parts(nl, net):
     assert chk.net_roles(nl, net) == sorted(DOSE_NETS[net])
 
 
-def test_the_walk_refuses_a_fet_gated_from_an_mcu_pin_onto_the_dose_bnc(nl, mcu_nets, dose):
+def test_the_walk_refuses_a_fet_gated_from_an_mcu_pin_onto_the_reward_led(nl, mcu_nets, dose):
     """NEGATIVE CONTROL (Task 12 fix round 1): a FET with its gate on LIGHT_A and its
-    channel between +5V and DOSE_BNC drives the BNC without the buffer. The signal walk
-    crosses gate to channel, so it sees it."""
-    buf, _, centre = dose
-    extra = {"Q_INJECTED": {"1": ("LIGHT_A", "input"), "2": ("+5V", "passive"),
-                            "3": (centre, "passive")}}
+    channel between the LED's switched node and GND lights the LED without the buffer. The
+    signal walk crosses gate to channel, so it sees it."""
+    buf, _, led = dose
+    extra = {"Q_INJECTED": {"1": ("LIGHT_A", "input"), "2": ("GND", "passive"),
+                            "3": (led, "passive")}}
     seen, _ = chk.reachable(nl, mcu_nets, cuts=RAILS, mode="signal", exclude={buf},
                             extra=extra)
-    assert centre in seen
+    assert led in seen
 
 
-def test_the_walk_refuses_a_resistor_from_an_mcu_pin_to_the_dose_bnc(nl, mcu_nets, dose):
-    """NEGATIVE CONTROL, committed: put a resistor from an MCU net (LIGHT_A) onto the dose
-    BNC and confirm the bypass check sees it."""
-    buf, _, centre = dose
-    extra = {"R_INJECTED": {"1": "LIGHT_A", "2": centre}}
+def test_the_walk_refuses_a_resistor_from_an_mcu_pin_to_the_reward_led(nl, mcu_nets, dose):
+    """NEGATIVE CONTROL, committed: put a resistor from an MCU net (LIGHT_A) onto the LED's
+    switched node and confirm the bypass check sees it."""
+    buf, _, led = dose
+    extra = {"R_INJECTED": {"1": "LIGHT_A", "2": led}}
     seen, _ = chk.reachable(nl, mcu_nets, cuts=RAILS, mode="signal", exclude={buf},
                             extra=extra)
-    assert centre in seen
+    assert led in seen
     seen, _ = chk.reachable(nl, mcu_nets, cuts=RAILS, mode="passive", extra=extra)
-    assert centre in seen
+    assert led in seen
 
 
 # --- default-state pulls ------------------------------------------------------------
@@ -215,6 +235,8 @@ PULLS = {
     "LIGHT_G_GATE": (["10k"], []),
     "LIGHT_A_GATE": (["10k"], []),
     "VBUS_SENSE": (["68k"], ["47k"]),   # the divider: 68k to GND, 47k to VBUS_HOST
+    "DOSE_5V": (["47k"], []),           # R32, the reward LED's gate (R81)
+    "WITNESS_IN": ([], ["680 1%"]),     # the witness receiver's pull-up (contract s2.2)
 }
 
 _MCU_PAD = {int(g): p for g, p in chk.PARAMS["pga2350"]["gpio_pads"].items()}
@@ -250,6 +272,10 @@ PULLED_NODES = {
     **{f"LIGHT_{c}_GATE": {f"LIGHT_{c}_GATE": [_R("100"), _R("10k"), _GATE],
                            f"LIGHT_{c}": [_R("100"), _mcu(f"LIGHT_{c}")]} for c in "RGA"},
     "VBUS_SENSE": {"VBUS_SENSE": [_R("47k"), _R("68k"), _mcu("VBUS_SENSE")]},
+    "DOSE_5V": {"DOSE_5V": DOSE_NETS["DOSE_5V"]},
+    "WITNESS_IN": {"WITNESS_IN": [
+        ("wl-touchtrain:HFBR-2412TZ", "HFBR-2412TZ", str(chk.PARAMS["hfbr_2412tz"]["pins"]["data"])),
+        _R("680 1%"), ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2")]},
 }
 assert set(PULLED_NODES) == set(PULLS)
 
@@ -321,18 +347,32 @@ def high_voltage_nets(nl):
     return v12 | {"CAM_IN_P", "CAM_IN_N", "CAM_LED_A"}
 
 
+def fibre_regulator_on_12v(nl):
+    """The fibre revision's one consumer of +12V (owner-approved, carrier-fibre spec s2.4,
+    R82): the +5V_FIB regulator's IN and EN, and its input capacitor, as {(ref, pin)}."""
+    reg = one(nl, "wl-touchtrain:TPS7B8150DRV")
+    (cin,) = [r for r, _ in nl.nets["+12V"]
+              if nl.sheet_of[r] == "fibre.kicad_sch" and nl.comps[r][1] == "Device:C"]
+    (cin_pin,) = [p for r, p in nl.nets["+12V"] if r == cin]
+    return {(reg, _REG_PIN["IN"]), (reg, _REG_PIN["EN"]), (cin, cin_pin)}
+
+
 def test_plus_12v_reaches_only_the_input_chain_and_the_light(nl):
     seen, _ = chk.reachable(nl, ["+12V"], cuts={"GND"}, mode="passive")
     assert seen == {"VIN_12V_RAW", "VIN_12V_FUSED", "+12V",
                     "LIGHT_R_SINK", "LIGHT_G_SINK", "LIGHT_A_SINK"}
-    parts = {r for n in seen for r, _ in nl.nets[n]}
+    fib = fibre_regulator_on_12v(nl)
+    assert {rp for rp in nl.nets["+12V"] if nl.sheet_of[rp[0]] == "fibre.kicad_sch"} == fib
+    fib_refs = {r for r, _ in fib}
+    parts = {r for n in seen for r, _ in nl.nets[n]} - fib_refs
     assert {nl.sheet_of[r] for r in parts} == {"power_light.kicad_sch"}
     kinds = {nl.comps[r][1] for r in parts}
     assert kinds == {"Connector_Generic:Conn_01x02", "Device:Polyfuse", "Device:D_Schottky",
                      "Device:C", "Connector_Generic:Conn_01x04", "wl-touchtrain:AO3400A"}
-    # No IC is powered from it, so nothing can carry it on as a logic level.
+    # No other IC is powered from it, so nothing else can carry it on as a logic level; the
+    # regulator turns it into +5V_FIB.
     assert not any(chk.base_type(nl.pintype[(r, p)]) == "power_in"
-                   for n in seen for r, p in nl.nets[n])
+                   for n in seen for r, p in nl.nets[n] if r not in fib_refs)
 
 
 @pytest.mark.parametrize("value_prefix", ["FRONT MODULE", "PHOTODIODE"])
@@ -387,9 +427,12 @@ def test_no_power_flags_or_power_symbols_anywhere():
 
 def test_every_power_out_on_the_board_is_one_of_those_three(nl):
     """No other rail has a driver: +12V comes from a connector (passive), and the Pi's and
-    the module's own 3V3 outputs are left open."""
+    the module's own 3V3 outputs are left open. The fibre revision adds +5V_FIB (R82), whose
+    one driver is its regulator."""
     driven = {n for n in nl.nets if power_outs(nl, n) and not chk.unconnected(n)}
-    assert driven == {"+5V", "GND", "+3V3"}
+    assert driven == {"+5V", "GND", "+3V3", "+5V_FIB"}
+    ((ref, _),) = power_outs(nl, "+5V_FIB")
+    assert nl.comps[ref][1] == "wl-touchtrain:TPS7B8150DRV"
 
 
 # --- isolation ----------------------------------------------------------------------

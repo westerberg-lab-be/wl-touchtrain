@@ -25,6 +25,9 @@ What this module adds to kicad_sch.py (vendored, not edited here):
   carrier_parts.PARTS, and a thin wrapper that refuses to put two different labels, or a label and a
   no-connect, on one coordinate. A coincident point silently shorts two nets in this idiom,
   so the generator checks it rather than trusting the layout.
+- ``Sheet.retire``: (carrier-fibre Task 3) burns a removed part's reference in place, so every
+  part placed after it on the sheet keeps its number. The generator calls it where the part
+  used to be placed, with the reference the part had; it fails if that is not the next number.
 """
 from __future__ import annotations
 
@@ -107,6 +110,7 @@ class Sheet:
         self.sch = sch
         self.points: dict[tuple[float, float], str] = {}
         self.unwired: set[tuple[str, str]] = set()  # (ref, pin number) placed, not yet wired
+        self.retired: list[str] = []                # references burnt by retire(), in order
 
     def _claim(self, x: float, y: float, what: str) -> bool:
         """True if the point is new; False if it already carries `what` (stacked pins)."""
@@ -124,6 +128,16 @@ class Sheet:
     def nc(self, x: float, y: float) -> None:
         if self._claim(x, y, "<NC>"):
             self.sch.no_connect(x, y)
+
+    def retire(self, ref: str) -> None:
+        """Burn `ref`, a removed part's reference, at the place the part used to take its
+        number: it must be the next number for its prefix, and taking it advances the counter,
+        so the parts after it keep theirs."""
+        m = re.fullmatch(r"([A-Z]+)(\d+)", ref)
+        assert m, f"{ref!r} is not a reference"
+        got = self.sch.next_ref(m.group(1))
+        assert got == ref, f"retiring {ref}, but the next {m.group(1)} reference is {got}"
+        self.retired.append(ref)
 
     def place(self, lib: str, sym: str, prefix: str, value: str, x: float, y: float,
               footprint: str = "", ref: str | None = None) -> tuple[str, dict[str, Pin]]:

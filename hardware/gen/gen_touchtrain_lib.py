@@ -19,6 +19,12 @@ WHICH PARTS, AND WHY (checked against the installed libraries, KiCad 10.0.5):
   SBAS501D s8.5.1.5 says DOUT/DRDY "goes to a high-impedance state when CS is high", so the
   custom symbol types it tri_state (Task 11). Every other pin keeps the stock type; pin
   numbers and names come from datasheet_params.ads1220.pins_tssop.
+- TPS7B8150DRV (R83): a copy of the stock Regulator_Linear:TPS7B8150DRV, its parent
+  TPS7B8133DRV resolved so it stands alone, with ONE change: pin 1 (IN) is typed passive,
+  not power_in. +12V has no on-board driver (it enters through J4, the PTC and the Schottky,
+  all passive), so a power_in on it is an ERC error, and the house allows no PWR_FLAG
+  (tests/test_netlist.py::test_no_power_flags_or_power_symbols_anywhere). Pins, names,
+  graphics and the default footprint are KiCad's; tests/test_custom_lib.py compares them.
 - AO3400A: present in Transistor_FET but it is a derived symbol, and the vendored
   kicad_sch.extract_symbol() refuses it (it cannot flatten a child that overrides
   ki_fp_filters). Sch.place() therefore cannot place the stock one. The pin order is the
@@ -350,6 +356,39 @@ def sym_hfbr_2412tz(p: dict) -> tuple[str, list[Pin], list[Pin]]:
     return sym, left, right
 
 
+# ---------------------------------------------------------------------------
+# 7. TPS7B8150DRV, the +5V_FIB regulator (ruling R83): KiCad's stock symbol, flattened, with
+#    pin 1 (IN) typed passive. Read from the installed library at generation time, so the
+#    copy carries KiCad's own pins, graphics and footprint.
+# ---------------------------------------------------------------------------
+TPS7B8150_STOCK = ("Regulator_Linear", "TPS7B8150DRV")
+TPS7B8150_DESCRIPTION = (
+    "IN typed passive: +12V has no on-board driver (it enters through J4, the PTC and the "
+    "Schottky, all passive), and the house allows no PWR_FLAG "
+    "(test_no_power_flags_or_power_symbols_anywhere). Otherwise KiCad's stock symbol.")
+
+
+def sym_tps7b8150drv(p: dict) -> tuple[str, list[Pin], list[Pin]]:
+    import re
+    lib, name = TPS7B8150_STOCK
+    block = _kicad_sch_lib.extract_symbol(lib, name)
+    head = f'(symbol "{lib}:{name}"'
+    assert block.startswith(head) and "(extends" not in block
+    block = "\t" + block.replace(head, f'(symbol "{name}"', 1)
+    # pin 1, IN: the only change
+    at = block.index('(name "IN"')
+    pin = block.rindex("(pin ", 0, at)
+    assert block.startswith("(pin power_in line", pin), block[pin:pin + 40]
+    assert re.match(r'\(name "IN"(?:.|\n)*?\(number "1"', block[at:]), "IN is not pin 1"
+    block = block[:pin] + "(pin passive line" + block[pin + len("(pin power_in line"):]
+    block, n = re.subn(r'(\(property "Description" )"[^"]*"',
+                       lambda m: f'{m.group(1)}"{_esc(TPS7B8150_DESCRIPTION)}"', block, count=1)
+    assert n == 1
+    pins = unit_pins(block, name, 1)
+    left = [(q.number, q.name, q.etype) for q in pins.values()]
+    return block, left, []
+
+
 _BUILDERS = {
     "PGA2350": sym_pga2350,
     "ADS131M02": sym_ads131m02,
@@ -359,6 +398,7 @@ _BUILDERS = {
     "AO3400A": sym_ao3400a,
     "HFBR-1414TZ": sym_hfbr_1414tz,
     "HFBR-2412TZ": sym_hfbr_2412tz,
+    "TPS7B8150DRV": sym_tps7b8150drv,
 }
 _SYMBOL_NAMES = list(_BUILDERS)
 
@@ -370,7 +410,7 @@ def build_all() -> dict[str, tuple[str, list[Pin], list[Pin]]]:
 
 # Pin count each symbol must carry.
 _EXPECTED_PIN_COUNTS = {"PGA2350": 64, "ADS131M02": 20, "ADS1220": 16, "TLV3201": 5, "CDC6CE008192": 4, "AO3400A": 3,
-                        "HFBR-1414TZ": 8, "HFBR-2412TZ": 8}
+                        "HFBR-1414TZ": 8, "HFBR-2412TZ": 8, "TPS7B8150DRV": 7}
 
 
 def self_check(built: dict | None = None) -> None:

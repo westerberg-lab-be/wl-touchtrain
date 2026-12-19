@@ -22,7 +22,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
-(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R82).
+(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R83).
 
 ---
 
@@ -877,8 +877,8 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   47 kΩ it is 0.36 V, 0.29 V under the threshold (and under the 0.40 V the test keeps) and 0.38 V
   under the tap's LVC1G17 VT− minimum of 0.89 V less the 0.15 V guard, so the tap still reads LOW.
   `tests/test_fibre_budget.py::test_gate_stays_off_with_the_buffer_released`.
-- **Key:** `design.fib_gate_pulldown_kohm` (47.0). `design.dose_bnc_pulldown_kohm` stays until the
-  copper analysis that reads it retires (plan Task 3).
+- **Key:** `design.fib_gate_pulldown_kohm` (47.0). `design.dose_bnc_pulldown_kohm` stayed until the
+  copper analysis that read it retired (plan Task 3), and was removed there.
 - **Not chosen:** 100 kΩ; a separate extra resistor.
 - **Cost if wrong:** a leaky gate lights the LED at power edges, which the receiver reads as a
   command, a dose.
@@ -910,4 +910,28 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   fallback is a small buck, a new ruling.
 - **Not chosen:** the board's `+5V` (4.5 V at the buffer, below the receivers' 4.75 V); a buck.
 - **Cost if wrong:** a hot regulator at the box's ceiling, or a PTC that trips with the light on.
+- **Superseded by:** —
+
+### R83 — The regulator is a local copy of KiCad's stock symbol with IN typed passive, so +12V needs no PWR_FLAG
+- **Decided** (by the controller, 2026-12-19, in the carrier-fibre plan's Task 3): the `+5V_FIB`
+  regulator (R82) is placed as `wl-touchtrain:TPS7B8150DRV`, which `gen_touchtrain_lib.py`
+  writes from KiCad's stock `Regulator_Linear:TPS7B8150DRV` at generation time, with its parent
+  TPS7B8133DRV resolved so it stands alone. The only change is that pin 1 (IN) is typed
+  `passive`, not `power_in`. Pins, names, graphics and the default footprint
+  (`Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm`) are KiCad's.
+  `tests/test_custom_lib.py::test_tps7b8150drv_is_the_stock_symbol_but_for_in_typed_passive`
+  compares the two pin by pin, and the rest of the text as well, so the copy cannot drift.
+- **Why:** +12V has no on-board driver. It enters through J4, the PTC and the Schottky, all
+  passive, so a `power_in` pin on it is KiCad's `power_pin_not_driven` ERC error. The usual fix,
+  a PWR_FLAG, is what the house rule forbids
+  (`tests/test_netlist.py::test_no_power_flags_or_power_symbols_anywhere`: rails are driven by
+  real pins, and no flag may hide a missing driver). That test is not loosened.
+- **Reverses:** the controller's earlier Task 3 ruling (progress ledger) that the stock symbol
+  be placed as it is.
+- **Not chosen:**
+  - a PWR_FLAG on +12V (it narrows the house test);
+  - an ERC exclusion in `carrier.kicad_pro`, or downgrading the rule (both switch the checker
+    off from the file it checks: `docs/learnings.md`).
+- **Cost if wrong:** none electrically. KiCad no longer checks that something drives the
+  regulator's input; `test_netlist.py` pins what is on +12V instead.
 - **Superseded by:** —

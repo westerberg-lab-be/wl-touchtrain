@@ -80,7 +80,14 @@ def test_fuse_and_diode_ratings_cover_the_light():
 def test_12v_is_only_the_diode_cathode_the_bulk_cap_and_the_light_common(nl, refs):
     """Nothing but the series diode drives +12V, so it never exceeds the input; and it goes
     only to the bulk capacitor and the light's common wire, never toward the front module."""
-    assert nl.nets["+12V"] == {(refs["DREV"], "1"), (refs["C12V"], "1"), (refs["JLIGHT"], "1")}
+    # The fibre revision's one new consumer (owner-approved, carrier-fibre spec s2.4, R82):
+    # the +5V_FIB regulator's IN and EN (tied to IN) and its input capacitor, on the fibre sheet.
+    import gen_carrier_fibre as fibre
+    frefs = fibre.build()[1]
+    reg = {k: str(v) for k, v in P["tps7b8150"]["pins_drv"].items() if k in ("IN", "EN")}
+    (cin_pin,) = [p for r, p in nl.nets["+12V"] if r == frefs["REG5_CIN"]]
+    fib = {(frefs["REG5"], reg["IN"]), (frefs["REG5"], reg["EN"]), (frefs["REG5_CIN"], cin_pin)}
+    assert nl.nets["+12V"] == {(refs["DREV"], "1"), (refs["C12V"], "1"), (refs["JLIGHT"], "1")} | fib
 
 
 # --- +3V3 from +5V through an LDO ----------------------------------------------

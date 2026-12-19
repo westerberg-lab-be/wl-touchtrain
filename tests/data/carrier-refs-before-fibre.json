@@ -1,0 +1,1165 @@
+{
+ "what": "Every component of hardware/carrier/carrier.net at commit 4e3acd1, the last before the fibre revision (carrier-fibre Task 3): reference -> value and pin -> net. tests/test_sheet_fibre.py checks that every part the revision keeps still has them.",
+ "parts": {
+  "C1": {
+   "value": "10uF 50V X7R",
+   "pins": {
+    "1": "+12V",
+    "2": "GND"
+   }
+  },
+  "C2": {
+   "value": "1uF X7R",
+   "pins": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C3": {
+   "value": "1uF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C4": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "+5V",
+    "2": "GND"
+   }
+  },
+  "C5": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C6": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C7": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C8": {
+   "value": "1uF X7R",
+   "pins": {
+    "1": "PD_BIAS",
+    "2": "GND"
+   }
+  },
+  "C9": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C10": {
+   "value": "22pF C0G 1%",
+   "pins": {
+    "1": "PD_TIA",
+    "2": "PD_INN"
+   }
+  },
+  "C11": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C12": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "PD_VTH",
+    "2": "GND"
+   }
+  },
+  "C13": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C14": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C15": {
+   "value": "1uF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C16": {
+   "value": "1uF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C17": {
+   "value": "220nF X7R",
+   "pins": {
+    "1": "ADC_CAP",
+    "2": "GND"
+   }
+  },
+  "C18": {
+   "value": "1uF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C19": {
+   "value": "10nF C0G",
+   "pins": {
+    "1": "MASS_AINP",
+    "2": "MASS_AINN"
+   }
+  },
+  "C20": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C21": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND"
+   }
+  },
+  "C22": {
+   "value": "100nF X7R",
+   "pins": {
+    "1": "LC_REFP",
+    "2": "LC_REFN"
+   }
+  },
+  "C23": {
+   "value": "470nF C0G",
+   "pins": {
+    "1": "LC_AINP",
+    "2": "LC_AINN"
+   }
+  },
+  "C24": {
+   "value": "470nF C0G",
+   "pins": {
+    "1": "LC_AINP",
+    "2": "LC_AINN"
+   }
+  },
+  "C25": {
+   "value": "100nF C0G",
+   "pins": {
+    "1": "LC_AINP",
+    "2": "GND"
+   }
+  },
+  "C26": {
+   "value": "100nF C0G",
+   "pins": {
+    "1": "LC_AINN",
+    "2": "GND"
+   }
+  },
+  "D1": {
+   "value": "MBRS140T3G",
+   "pins": {
+    "1": "+12V",
+    "2": "VIN_12V_FUSED"
+   }
+  },
+  "D2": {
+   "value": "CDSOD323-T08LC",
+   "pins": {
+    "1": "DOSE_BNC",
+    "2": "GND"
+   }
+  },
+  "D3": {
+   "value": "ESD321DYAR",
+   "pins": {
+    "1": "GND",
+    "2": "WITNESS_BNC"
+   }
+  },
+  "D4": {
+   "value": "BAT54S-7-F",
+   "pins": {
+    "1": "GND",
+    "2": "+3V3",
+    "3": "WITNESS_IN"
+   }
+  },
+  "D5": {
+   "value": "ESD321DYAR",
+   "pins": {
+    "1": "GND",
+    "2": "BARCODE_BNC"
+   }
+  },
+  "D6": {
+   "value": "ESD321DYAR",
+   "pins": {
+    "1": "GND",
+    "2": "PD_K"
+   }
+  },
+  "D7": {
+   "value": "ESD321DYAR",
+   "pins": {
+    "1": "GND",
+    "2": "PD_BIAS"
+   }
+  },
+  "D8": {
+   "value": "CDSOD323-T08LC",
+   "pins": {
+    "1": "LICK_RAW",
+    "2": "GND"
+   }
+  },
+  "D9": {
+   "value": "CDSOD323-T08LC",
+   "pins": {
+    "1": "FM_5V",
+    "2": "GND"
+   }
+  },
+  "D10": {
+   "value": "BAT54S-7-F",
+   "pins": {
+    "1": "GND",
+    "2": "+3V3",
+    "3": "LICK_IN"
+   }
+  },
+  "D11": {
+   "value": "CDSOD323-T24LC",
+   "pins": {
+    "1": "CAM_IN_P",
+    "2": "CAM_IN_N"
+   }
+  },
+  "D12": {
+   "value": "BAT54-7-F",
+   "pins": {
+    "1": "CAM_IN_N",
+    "2": "unconnected-(D12-NC-Pad2)",
+    "3": "CAM_LED_A"
+   }
+  },
+  "D13": {
+   "value": "CDSOD323-T08LC",
+   "pins": {
+    "1": "MASS_BNC",
+    "2": "GND"
+   }
+  },
+  "D14": {
+   "value": "CDSOD323-T08LC",
+   "pins": {
+    "1": "VBUS_HOST",
+    "2": "GND"
+   }
+  },
+  "F1": {
+   "value": "MF-MSMF050/24X",
+   "pins": {
+    "1": "VIN_12V_RAW",
+    "2": "VIN_12V_FUSED"
+   }
+  },
+  "F2": {
+   "value": "MF-MSMF014",
+   "pins": {
+    "1": "+5V",
+    "2": "FM_5V"
+   }
+  },
+  "J1": {
+   "value": "RPi5_GPIO_2x20",
+   "pins": {
+    "1": "unconnected-(J1-3V3-Pad1)",
+    "2": "+5V",
+    "3": "CODE2",
+    "4": "+5V",
+    "5": "CODE3",
+    "6": "GND",
+    "7": "CODE4",
+    "8": "CODE14",
+    "9": "GND",
+    "10": "CODE15",
+    "11": "BARCODE",
+    "12": "unconnected-(J1-GPIO18{slash}SPI1_~{CE0}{slash}PCM_CLK{slash}PWM0-Pad12)",
+    "13": "CAM_FRAME",
+    "14": "GND",
+    "15": "RWD_CMD",
+    "16": "WITNESS",
+    "17": "unconnected-(J1-3V3-Pad1)",
+    "18": "LICK",
+    "19": "CODE10",
+    "20": "GND",
+    "21": "CODE9",
+    "22": "ADC_DRDY",
+    "23": "CODE11",
+    "24": "CODE8",
+    "25": "GND",
+    "26": "CODE7",
+    "27": "CODE0",
+    "28": "CODE1",
+    "29": "CODE5",
+    "30": "GND",
+    "31": "CODE6",
+    "32": "CODE12",
+    "33": "CODE13",
+    "34": "GND",
+    "35": "unconnected-(J1-GPIO19{slash}SPI1_MISO{slash}PCM_FS-Pad35)",
+    "36": "STROBE",
+    "37": "unconnected-(J1-GPIO26{slash}SDIO_DAT2-Pad37)",
+    "38": "PD_COMP",
+    "39": "GND",
+    "40": "unconnected-(J1-GPIO21{slash}SPI1_SCLK{slash}PCM_DOUT-Pad40)"
+   }
+  },
+  "J2": {
+   "value": "USB4105-GF-A",
+   "pins": {
+    "A1": "GND",
+    "A4": "VBUS_HOST",
+    "A5": "USB_CC1",
+    "A6": "USB_DP",
+    "A7": "USB_DM",
+    "A8": "unconnected-(J2-SBU1-PadA8)",
+    "A9": "VBUS_HOST",
+    "B1": "GND",
+    "B4": "VBUS_HOST",
+    "B5": "USB_CC2",
+    "B6": "USB_DP",
+    "B7": "USB_DM",
+    "B8": "unconnected-(J2-SBU2-PadB8)",
+    "B9": "VBUS_HOST",
+    "SH": "GND",
+    "A12": "GND",
+    "B12": "GND"
+   }
+  },
+  "J3": {
+   "value": "SWD",
+   "pins": {
+    "1": "MCU_SWCLK",
+    "2": "GND",
+    "3": "MCU_SWDIO"
+   }
+  },
+  "J4": {
+   "value": "12V_IN MC1,5/2-G-3,81",
+   "pins": {
+    "1": "VIN_12V_RAW",
+    "2": "GND"
+   }
+  },
+  "J5": {
+   "value": "LIGHT MC1,5/4-G-3,81",
+   "pins": {
+    "1": "+12V",
+    "2": "LIGHT_R_SINK",
+    "3": "LIGHT_A_SINK",
+    "4": "LIGHT_G_SINK"
+   }
+  },
+  "J6": {
+   "value": "DOSE OUT SMA Wurth 60312002114503",
+   "pins": {
+    "1": "DOSE_BNC",
+    "2": "GND"
+   }
+  },
+  "J7": {
+   "value": "WITNESS IN SMA Wurth 60312002114503",
+   "pins": {
+    "1": "WITNESS_BNC",
+    "2": "GND"
+   }
+  },
+  "J8": {
+   "value": "BARCODE OUT SMA Wurth 60312002114503",
+   "pins": {
+    "1": "BARCODE_BNC",
+    "2": "GND"
+   }
+  },
+  "J9": {
+   "value": "PHOTODIODE (to NC3FD-LX-BAG)",
+   "pins": {
+    "1": "GND",
+    "2": "PD_K",
+    "3": "PD_BIAS"
+   }
+  },
+  "J10": {
+   "value": "FRONT MODULE (to 1556854)",
+   "pins": {
+    "1": "unconnected-(J10-Pin_1-Pad1)",
+    "2": "unconnected-(J10-Pin_2-Pad2)",
+    "3": "FM_5V",
+    "4": "unconnected-(J10-Pin_4-Pad4)",
+    "5": "LICK_RAW",
+    "6": "unconnected-(J10-Pin_6-Pad6)",
+    "7": "GND",
+    "8": "GND"
+   }
+  },
+  "J11": {
+   "value": "CAMERA EXPOSURE IN (LED only)",
+   "pins": {
+    "1": "CAM_IN_P",
+    "2": "CAM_IN_N"
+   }
+  },
+  "J12": {
+   "value": "MASS IN SMA Wurth 60312002114503",
+   "pins": {
+    "1": "MASS_BNC",
+    "2": "GND"
+   }
+  },
+  "J13": {
+   "value": "LOAD CELL (Tedea 1004)",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND",
+    "3": "LC_SIG_P",
+    "4": "LC_SIG_N",
+    "5": "GND"
+   }
+  },
+  "NT1": {
+   "value": "NetTie_2",
+   "pins": {
+    "1": "+3V3",
+    "2": "LC_REFP"
+   }
+  },
+  "NT2": {
+   "value": "NetTie_2",
+   "pins": {
+    "1": "GND",
+    "2": "LC_REFN"
+   }
+  },
+  "Q1": {
+   "value": "AO3400A",
+   "pins": {
+    "1": "LIGHT_R_GATE",
+    "2": "GND",
+    "3": "LIGHT_R_SINK"
+   }
+  },
+  "Q2": {
+   "value": "AO3400A",
+   "pins": {
+    "1": "LIGHT_G_GATE",
+    "2": "GND",
+    "3": "LIGHT_G_SINK"
+   }
+  },
+  "Q3": {
+   "value": "AO3400A",
+   "pins": {
+    "1": "LIGHT_A_GATE",
+    "2": "GND",
+    "3": "LIGHT_A_SINK"
+   }
+  },
+  "R1": {
+   "value": "33",
+   "pins": {
+    "1": "CODE0_MCU",
+    "2": "CODE0"
+   }
+  },
+  "R2": {
+   "value": "33",
+   "pins": {
+    "1": "CODE1_MCU",
+    "2": "CODE1"
+   }
+  },
+  "R3": {
+   "value": "33",
+   "pins": {
+    "1": "CODE2_MCU",
+    "2": "CODE2"
+   }
+  },
+  "R4": {
+   "value": "33",
+   "pins": {
+    "1": "CODE3_MCU",
+    "2": "CODE3"
+   }
+  },
+  "R5": {
+   "value": "33",
+   "pins": {
+    "1": "CODE4_MCU",
+    "2": "CODE4"
+   }
+  },
+  "R6": {
+   "value": "33",
+   "pins": {
+    "1": "CODE5_MCU",
+    "2": "CODE5"
+   }
+  },
+  "R7": {
+   "value": "33",
+   "pins": {
+    "1": "CODE6_MCU",
+    "2": "CODE6"
+   }
+  },
+  "R8": {
+   "value": "33",
+   "pins": {
+    "1": "CODE7_MCU",
+    "2": "CODE7"
+   }
+  },
+  "R9": {
+   "value": "33",
+   "pins": {
+    "1": "CODE8_MCU",
+    "2": "CODE8"
+   }
+  },
+  "R10": {
+   "value": "33",
+   "pins": {
+    "1": "CODE9_MCU",
+    "2": "CODE9"
+   }
+  },
+  "R11": {
+   "value": "33",
+   "pins": {
+    "1": "CODE10_MCU",
+    "2": "CODE10"
+   }
+  },
+  "R12": {
+   "value": "33",
+   "pins": {
+    "1": "CODE11_MCU",
+    "2": "CODE11"
+   }
+  },
+  "R13": {
+   "value": "33",
+   "pins": {
+    "1": "CODE12_MCU",
+    "2": "CODE12"
+   }
+  },
+  "R14": {
+   "value": "33",
+   "pins": {
+    "1": "CODE13_MCU",
+    "2": "CODE13"
+   }
+  },
+  "R15": {
+   "value": "33",
+   "pins": {
+    "1": "CODE14_MCU",
+    "2": "CODE14"
+   }
+  },
+  "R16": {
+   "value": "33",
+   "pins": {
+    "1": "CODE15_MCU",
+    "2": "CODE15"
+   }
+  },
+  "R17": {
+   "value": "33",
+   "pins": {
+    "1": "STROBE_MCU",
+    "2": "STROBE"
+   }
+  },
+  "R18": {
+   "value": "10k",
+   "pins": {
+    "1": "STROBE",
+    "2": "GND"
+   }
+  },
+  "R19": {
+   "value": "5.1k",
+   "pins": {
+    "1": "USB_CC1",
+    "2": "GND"
+   }
+  },
+  "R20": {
+   "value": "5.1k",
+   "pins": {
+    "1": "USB_CC2",
+    "2": "GND"
+   }
+  },
+  "R21": {
+   "value": "47k",
+   "pins": {
+    "1": "VBUS_HOST",
+    "2": "VBUS_SENSE"
+   }
+  },
+  "R22": {
+   "value": "68k",
+   "pins": {
+    "1": "VBUS_SENSE",
+    "2": "GND"
+   }
+  },
+  "R23": {
+   "value": "100",
+   "pins": {
+    "1": "LIGHT_R",
+    "2": "LIGHT_R_GATE"
+   }
+  },
+  "R24": {
+   "value": "10k",
+   "pins": {
+    "1": "LIGHT_R_GATE",
+    "2": "GND"
+   }
+  },
+  "R25": {
+   "value": "100",
+   "pins": {
+    "1": "LIGHT_G",
+    "2": "LIGHT_G_GATE"
+   }
+  },
+  "R26": {
+   "value": "10k",
+   "pins": {
+    "1": "LIGHT_G_GATE",
+    "2": "GND"
+   }
+  },
+  "R27": {
+   "value": "100",
+   "pins": {
+    "1": "LIGHT_A",
+    "2": "LIGHT_A_GATE"
+   }
+  },
+  "R28": {
+   "value": "10k",
+   "pins": {
+    "1": "LIGHT_A_GATE",
+    "2": "GND"
+   }
+  },
+  "R29": {
+   "value": "10k",
+   "pins": {
+    "1": "DOSE_MCU",
+    "2": "GND"
+   }
+  },
+  "R30": {
+   "value": "10k",
+   "pins": {
+    "1": "DOSE_OE",
+    "2": "GND"
+   }
+  },
+  "R31": {
+   "value": "100",
+   "pins": {
+    "1": "DOSE_5V",
+    "2": "DOSE_BNC"
+   }
+  },
+  "R32": {
+   "value": "47k",
+   "pins": {
+    "1": "DOSE_BNC",
+    "2": "GND"
+   }
+  },
+  "R33": {
+   "value": "100",
+   "pins": {
+    "1": "WITNESS_BNC",
+    "2": "WITNESS_IN"
+   }
+  },
+  "R34": {
+   "value": "10k 0.1%",
+   "pins": {
+    "1": "+3V3",
+    "2": "WITNESS_IN"
+   }
+  },
+  "R35": {
+   "value": "100k",
+   "pins": {
+    "1": "BARCODE",
+    "2": "GND"
+   }
+  },
+  "R36": {
+   "value": "100",
+   "pins": {
+    "1": "BARCODE_DRV",
+    "2": "BARCODE_BNC"
+   }
+  },
+  "R37": {
+   "value": "7.5k",
+   "pins": {
+    "1": "+3V3",
+    "2": "PD_BIAS"
+   }
+  },
+  "R38": {
+   "value": "1k",
+   "pins": {
+    "1": "PD_BIAS",
+    "2": "GND"
+   }
+  },
+  "R39": {
+   "value": "200k",
+   "pins": {
+    "1": "PD_TIA",
+    "2": "PD_INN"
+   }
+  },
+  "R40": {
+   "value": "1k",
+   "pins": {
+    "1": "PD_K",
+    "2": "PD_INN"
+   }
+  },
+  "R41": {
+   "value": "10k",
+   "pins": {
+    "1": "PD_TIA",
+    "2": "PD_HYS"
+   }
+  },
+  "R42": {
+   "value": "220k",
+   "pins": {
+    "1": "PD_COMP",
+    "2": "PD_HYS"
+   }
+  },
+  "R43": {
+   "value": "8.2k",
+   "pins": {
+    "1": "+3V3",
+    "2": "PD_VTH_TOP"
+   }
+  },
+  "R44": {
+   "value": "3.3k",
+   "pins": {
+    "1": "PD_VTH_BOT",
+    "2": "GND"
+   }
+  },
+  "R45": {
+   "value": "10k",
+   "pins": {
+    "1": "+3V3",
+    "2": "LICK_RAW"
+   }
+  },
+  "R46": {
+   "value": "1k",
+   "pins": {
+    "1": "LICK_RAW",
+    "2": "LICK_IN"
+   }
+  },
+  "R47": {
+   "value": "1k 1% 1W",
+   "pins": {
+    "1": "CAM_IN_P",
+    "2": "CAM_LED_A"
+   }
+  },
+  "R48": {
+   "value": "4.7k",
+   "pins": {
+    "1": "CAM_LED_A",
+    "2": "CAM_IN_N"
+   }
+  },
+  "R49": {
+   "value": "22k",
+   "pins": {
+    "1": "+3V3",
+    "2": "CAM_C"
+   }
+  },
+  "R50": {
+   "value": "10k",
+   "pins": {
+    "1": "ADC_SYNC_RST_N",
+    "2": "GND"
+   }
+  },
+  "R51": {
+   "value": "4.7k",
+   "pins": {
+    "1": "+3V3",
+    "2": "ADC_CS_N"
+   }
+  },
+  "R52": {
+   "value": "4.7k",
+   "pins": {
+    "1": "+3V3",
+    "2": "LC_CS_N"
+   }
+  },
+  "R53": {
+   "value": "100 0.1%",
+   "pins": {
+    "1": "MASS_BNC",
+    "2": "MASS_R"
+   }
+  },
+  "R54": {
+   "value": "82.5k 0.1%",
+   "pins": {
+    "1": "MASS_R",
+    "2": "MASS_DIV"
+   }
+  },
+  "R55": {
+   "value": "22.1k 0.1%",
+   "pins": {
+    "1": "MASS_DIV",
+    "2": "GND"
+   }
+  },
+  "R56": {
+   "value": "1k",
+   "pins": {
+    "1": "MASS_DIV",
+    "2": "MASS_AINP"
+   }
+  },
+  "R57": {
+   "value": "1k",
+   "pins": {
+    "1": "GND",
+    "2": "MASS_AINN"
+   }
+  },
+  "R58": {
+   "value": "1k",
+   "pins": {
+    "1": "LC_SIG_P",
+    "2": "LC_AINP"
+   }
+  },
+  "R59": {
+   "value": "1k",
+   "pins": {
+    "1": "LC_SIG_N",
+    "2": "LC_AINN"
+   }
+  },
+  "RV1": {
+   "value": "10k",
+   "pins": {
+    "1": "PD_VTH_TOP",
+    "2": "PD_VTH",
+    "3": "PD_VTH_BOT"
+   }
+  },
+  "SW1": {
+   "value": "BOOTSEL",
+   "pins": {
+    "1": "MCU_BOOTSEL",
+    "2": "GND"
+   }
+  },
+  "SW2": {
+   "value": "RUN",
+   "pins": {
+    "1": "MCU_RUN",
+    "2": "GND"
+   }
+  },
+  "U1": {
+   "value": "PGA2350",
+   "pins": {
+    "A1": "GND",
+    "A2": "CODE1_MCU",
+    "A3": "+5V",
+    "A4": "unconnected-(U1-3V3_EN-PadA4)",
+    "A5": "MCU_RUN",
+    "A6": "USB_DP",
+    "A7": "USB_DM",
+    "A8": "MCU_BOOTSEL",
+    "A9": "unconnected-(U1-GP46-PadA9)",
+    "B1": "CODE2_MCU",
+    "B2": "GND",
+    "B3": "CODE0_MCU",
+    "B4": "unconnected-(U1-3V3-PadB4)",
+    "B5": "unconnected-(U1-ADC_VREF-PadB5)",
+    "B6": "MCU_SWCLK",
+    "B7": "MCU_SWDIO",
+    "B8": "unconnected-(U1-GP47-PadB8)",
+    "B9": "GND",
+    "C1": "CODE4_MCU",
+    "C2": "CODE3_MCU",
+    "C9": "unconnected-(U1-GP43-PadC9)",
+    "D1": "CODE6_MCU",
+    "D2": "CODE5_MCU",
+    "D9": "unconnected-(U1-GP41-PadD9)",
+    "E1": "CODE8_MCU",
+    "E2": "CODE7_MCU",
+    "E9": "unconnected-(U1-GP39-PadE9)",
+    "F1": "CODE10_MCU",
+    "F2": "CODE9_MCU",
+    "F9": "LIGHT_G",
+    "G1": "CODE12_MCU",
+    "G2": "CODE11_MCU",
+    "G9": "ADC_MOSI",
+    "H1": "CODE14_MCU",
+    "H2": "CODE13_MCU",
+    "H9": "ADC_CS_N",
+    "I1": "STROBE_MCU",
+    "I2": "CODE15_MCU",
+    "I3": "WITNESS",
+    "I4": "ADC_DRDY",
+    "I5": "LC_CS_N",
+    "I6": "VBUS_SENSE",
+    "I7": "unconnected-(U1-GP27-PadI7)",
+    "I8": "unconnected-(U1-GP29-PadI8)",
+    "I9": "unconnected-(U1-GP31-PadI9)",
+    "J1": "GND",
+    "J2": "DOSE_MCU",
+    "J3": "DOSE_OE",
+    "J4": "BARCODE",
+    "J5": "ADC_SYNC_RST_N",
+    "J6": "LC_DRDY",
+    "J7": "unconnected-(U1-GP26-PadJ7)",
+    "J8": "unconnected-(U1-GP28-PadJ8)",
+    "J9": "unconnected-(U1-GP30-PadJ9)",
+    "A10": "GND",
+    "B10": "unconnected-(U1-GP45-PadB10)",
+    "C10": "unconnected-(U1-GP44-PadC10)",
+    "D10": "unconnected-(U1-GP42-PadD10)",
+    "E10": "unconnected-(U1-GP40-PadE10)",
+    "F10": "LIGHT_A",
+    "G10": "LIGHT_R",
+    "H10": "ADC_SCLK",
+    "I10": "ADC_MISO",
+    "J10": "GND"
+   }
+  },
+  "U2": {
+   "value": "TPD2E2U06DRLR",
+   "pins": {
+    "1": "unconnected-(U2-NC-Pad1)",
+    "2": "unconnected-(U2-NC-Pad2)",
+    "3": "USB_DP",
+    "4": "GND",
+    "5": "USB_DM"
+   }
+  },
+  "U3": {
+   "value": "AP2112K-3.3TRG1",
+   "pins": {
+    "1": "+5V",
+    "2": "GND",
+    "3": "+5V",
+    "4": "unconnected-(U3-NC-Pad4)",
+    "5": "+3V3"
+   }
+  },
+  "U4": {
+   "value": "SN74AHCT1G126DBVR",
+   "pins": {
+    "1": "DOSE_OE",
+    "2": "DOSE_MCU",
+    "3": "GND",
+    "4": "DOSE_5V",
+    "5": "+5V"
+   }
+  },
+  "U5": {
+   "value": "SN74LVC1G17DBVR",
+   "pins": {
+    "1": "unconnected-(U5-NC-Pad1)",
+    "2": "DOSE_5V",
+    "3": "GND",
+    "4": "RWD_CMD",
+    "5": "+3V3"
+   }
+  },
+  "U6": {
+   "value": "SN74LVC1G17DBVR",
+   "pins": {
+    "1": "unconnected-(U6-NC-Pad1)",
+    "2": "WITNESS_IN",
+    "3": "GND",
+    "4": "WITNESS",
+    "5": "+3V3"
+   }
+  },
+  "U7": {
+   "value": "SN74LVC1G17DBVR",
+   "pins": {
+    "1": "unconnected-(U7-NC-Pad1)",
+    "2": "BARCODE",
+    "3": "GND",
+    "4": "BARCODE_DRV",
+    "5": "+3V3"
+   }
+  },
+  "U8": {
+   "value": "OPA376AIDBVR",
+   "pins": {
+    "1": "PD_TIA",
+    "2": "GND",
+    "3": "PD_BIAS",
+    "4": "PD_INN",
+    "5": "+3V3"
+   }
+  },
+  "U9": {
+   "value": "TLV3201AIDBVR",
+   "pins": {
+    "1": "PD_COMP",
+    "2": "GND",
+    "3": "PD_HYS",
+    "4": "PD_VTH",
+    "5": "+3V3"
+   }
+  },
+  "U10": {
+   "value": "SN74LVC1G17DBVR",
+   "pins": {
+    "1": "unconnected-(U10-NC-Pad1)",
+    "2": "LICK_IN",
+    "3": "GND",
+    "4": "LICK",
+    "5": "+3V3"
+   }
+  },
+  "U11": {
+   "value": "TLP291(GB-TP,SE",
+   "pins": {
+    "1": "CAM_LED_A",
+    "2": "CAM_IN_N",
+    "3": "GND",
+    "4": "CAM_C"
+   }
+  },
+  "U12": {
+   "value": "SN74LVC1G17DBVR",
+   "pins": {
+    "1": "unconnected-(U12-NC-Pad1)",
+    "2": "CAM_C",
+    "3": "GND",
+    "4": "CAM_FRAME",
+    "5": "+3V3"
+   }
+  },
+  "U13": {
+   "value": "ADS131M02IPWR",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND",
+    "3": "GND",
+    "4": "GND",
+    "5": "MASS_AINN",
+    "6": "MASS_AINP",
+    "7": "unconnected-(U13-NC-Pad7)",
+    "8": "unconnected-(U13-NC-Pad8)",
+    "9": "unconnected-(U13-NC-Pad9)",
+    "10": "unconnected-(U13-NC-Pad10)",
+    "11": "ADC_SYNC_RST_N",
+    "12": "ADC_CS_N",
+    "13": "ADC_DRDY",
+    "14": "ADC_SCLK",
+    "15": "ADC_MISO",
+    "16": "ADC_MOSI",
+    "17": "ADC_CLK",
+    "18": "ADC_CAP",
+    "19": "GND",
+    "20": "+3V3"
+   }
+  },
+  "U14": {
+   "value": "ADS1220IPWR",
+   "pins": {
+    "1": "ADC_SCLK",
+    "2": "LC_CS_N",
+    "3": "GND",
+    "4": "GND",
+    "5": "GND",
+    "6": "unconnected-(U14-AIN3_REFN1-Pad6)",
+    "7": "LC_AINN",
+    "8": "LC_REFN",
+    "9": "LC_REFP",
+    "10": "LC_AINP",
+    "11": "unconnected-(U14-AIN0_REFP1-Pad11)",
+    "12": "+3V3",
+    "13": "+3V3",
+    "14": "LC_DRDY",
+    "15": "ADC_MISO",
+    "16": "ADC_MOSI"
+   }
+  },
+  "X1": {
+   "value": "CDC6CE008192ADLER",
+   "pins": {
+    "1": "+3V3",
+    "2": "GND",
+    "3": "ADC_CLK",
+    "4": "+3V3"
+   }
+  }
+ }
+}

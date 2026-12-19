@@ -39,7 +39,10 @@ PLAN_NETS = ({"+12V", "+5V", "+3V3", "GND"} | {f"CODE{n}" for n in range(16)} | 
              | {"PD_COMP", "LICK", "CAM_FRAME"}
              | {"ADC_DRDY", "ADC_SCLK", "ADC_MOSI", "ADC_MISO", "ADC_CS_N", "ADC_SYNC_RST_N",
                 "LC_CS_N", "LC_DRDY"}
-             | {"LIGHT_R", "LIGHT_G", "LIGHT_A"} | {"USB_DP", "USB_DM", "VBUS_HOST", "VBUS_SENSE"})
+             | {"LIGHT_R", "LIGHT_G", "LIGHT_A"} | {"USB_DP", "USB_DM", "VBUS_HOST", "VBUS_SENSE"}
+             # The fibre revision (carrier-fibre plan Task 3; R77, R82): WITNESS_IN now joins the
+             # reward sheet to the fibre sheet, which owns +5V_FIB.
+             | {"WITNESS_IN", "+5V_FIB"})
 
 
 @pytest.fixture(scope="module")

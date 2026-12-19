@@ -1183,8 +1183,7 @@ light_gate_pulldown_kohm = 10.0    # s14.4 [call]: gate node = 2.62 V x 10k/10.1
 light_12v_bulk_uf = 10.0           # s14.4 [call]
 dose_series_ohm = 100.0            # Task 10: spec s6.5 / wl-juicer spec s2.1 "through 100 Ohm"
 dose_in_pulldown_kohm = 10.0       # Task 10 [call]: DOSE_MCU (buffer A) pull-down
-dose_bnc_pulldown_kohm = 47.0      # Task 10 [call]: weak pull-down at the BNC side (part-selection s15)
-fib_gate_pulldown_kohm = 47.0      # R81: supersedes dose_bnc_pulldown_kohm for reference R32 (the gate pull-down, re-netted DOSE_BNC -> DOSE_5V). The old key stays until the copper analysis that reads it retires (carrier-fibre Task 3)
+fib_gate_pulldown_kohm = 47.0      # R81: R32, the gate pull-down, re-netted DOSE_BNC -> DOSE_5V (part-selection s17.5). It replaced dose_bnc_pulldown_kohm, retired with J6 and its copper analysis (carrier-fibre Task 3)
 # Fibre revision (R77, R79, R81, R82; part-selection s17).
 fib_led_ohm = 43.0                 # contract s2.1: RC2512FK-0743RL, 1 %, from +5V_FIB to the HFBR-1414TZ anode
 fib_led_r_tol_pct = 1.0

@@ -157,8 +157,7 @@ third_party:
     where: dws
     why: >-
       Hand-written testbenches in hardware/spice/ answer circuit questions on
-      the carrier before a board is ordered: dose_out.cir and witness_in.cir
-      (tests/test_spice_reward.py), pd_comp.cir and pd_loop.cir
+      the carrier before a board is ordered: pd_comp.cir and pd_loop.cir
       (tests/test_spice_pd.py) and ch1_esd.cir (tests/test_spice_ch1_esd.py),
       run in batch mode and skipped where it is missing. ngspice-47 here.
   - name: arm-none-eabi-gcc
@@ -232,8 +231,10 @@ learnings:
       What routing the carrier cost: a courtyard check is not a mating check
       (the BNC row could not take four plugs); a strict test on the wrong
       measure (feed path length, not copper width); a gate that read its own
-      settings from the board's project file; and never stopping a process by
-      name on a shared machine.
+      settings from the board's project file; a rail fed through passive parts
+      has no driver ERC can see (a retyped copy of a stock symbol, pinned to the
+      original by a test); and never stopping a process by name on a shared
+      machine.
 
 tools:
   - name: kicad_sch

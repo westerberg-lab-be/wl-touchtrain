@@ -1,4 +1,5 @@
-"""The root sheet carries exactly the five hierarchical sheets and nothing else."""
+"""The root sheet carries exactly the six hierarchical sheets and nothing else (five until the
+fibre revision added `fibre`)."""
 import re
 import sys
 from pathlib import Path
@@ -11,7 +12,7 @@ import gen_carrier  # noqa: E402
 def test_root_sheet_has_the_five_named_sheets_and_no_components():
     text = gen_carrier.build().render(paper="A2")
     names = re.findall(r'\(property "Sheetname" "([^"]+)"', text)
-    assert names == ["pi_mcu", "reward", "sensors", "scales", "power_light"]
+    assert names == ["pi_mcu", "reward", "sensors", "scales", "power_light", "fibre"]
     assert re.findall(r'\(property "Sheetfile" "([^"]+)"', text) == [
         f"sheets/{n}.kicad_sch" for n in names]
     assert "(lib_id" not in text and "(global_label" not in text
@@ -70,3 +71,40 @@ def test_a_reworded_note_keeps_the_sheets_ids_and_a_new_part_does_not():
                  ('(global_label "CODE0"', '(global_label "CODE99"')):
         other = new.replace(a, b, 1)
         assert other != new and keep_ids(other, old) == other, a
+
+
+# The root's own id and its five sheets' ids at 4e3acd1, the base of the fibre revision
+# (carrier-fibre Task 3). Every child sheet's instance paths and the board's footprint links
+# carry them, so a regenerated root must keep them.
+BASE_ROOT_UUID = "0249d05f-c095-4244-a4e0-c2fe4ac2d544"
+BASE_SHEET_UUIDS = {
+    "pi_mcu": "3f57de7c-768d-40bf-9e4d-330f4c4a2a51",
+    "reward": "3f0da633-6c58-490c-9efa-fdfd19883bf8",
+    "sensors": "43a333d1-6b03-46db-8fa2-855fcdb022d0",
+    "scales": "d3da831b-8c0f-436d-b9fd-115cbc5119be",
+    "power_light": "deb58dc9-a9c7-4b98-a834-74336c381412",
+}
+
+
+def _sheet_uuids(text: str) -> dict[str, str]:
+    return dict((n, u) for u, n in re.findall(
+        r'\(uuid "([0-9a-f-]{36})"\)\n\t\t\(property "Sheetname" "([^"]+)"', text))
+
+
+def test_regenerating_the_root_keeps_the_existing_sheets_ids():
+    first = gen_carrier.build().render(paper="A2")
+    second = gen_carrier.build().render(paper="A2")
+    assert first == second
+    assert re.search(r'\(uuid "([0-9a-f-]{36})"\)', first).group(1) == BASE_ROOT_UUID
+    ids = _sheet_uuids(first)
+    assert {n: ids[n] for n in BASE_SHEET_UUIDS} == BASE_SHEET_UUIDS
+    assert set(ids) == set(BASE_SHEET_UUIDS) | {"fibre"}
+    assert ids["fibre"] not in BASE_SHEET_UUIDS.values()
+    # The committed root is what build() reproduces.
+    assert (REPO / "hardware" / "carrier" / "carrier.kicad_sch").read_text() == first
+
+
+def test_the_fibre_sheet_is_the_sixth_and_last():
+    assert gen_carrier.SHEET_NAMES == ["pi_mcu", "reward", "sensors", "scales", "power_light",
+                                       "fibre"]
+    assert "Package_SON" in gen_carrier.FOOTPRINT_LIBS     # the TPS7B8150's WSON-6

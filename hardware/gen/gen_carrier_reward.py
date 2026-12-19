@@ -1,14 +1,19 @@
-"""Generator for hardware/carrier/sheets/reward.kicad_sch (plan Task 10): the dose drive to
-wl-juicer, its copy to the recorder, the witness front end, and the barcode output.
+"""Generator for hardware/carrier/sheets/reward.kicad_sch (plan Task 10; carrier-fibre Task 3):
+the dose drive, which is now the gate of the fibre transmitter's FET, its copy to the recorder,
+the witness buffer, and the barcode output.
 
 House idiom (carrier_sheet.py; wl-juicer's gen_juicer_interface.py): a global label at every
 pin, no wires. pi_mcu already labels DOSE_MCU, DOSE_OE, WITNESS and BARCODE at the MCU's pads
 and RWD_CMD, WITNESS and BARCODE at the Pi's header pins; this sheet labels the same names
 at its own parts, and the nets join.
 
-EVERY LEVEL IS REFERENCED TO THE BNC SHELL, WHICH IS OUR DGND. Each BNC's shell (pin 2) is on
-GND. wl-juicer returns both of its loops to its own BNC shells (Step 9f; read at
-wl-juicer-build a7c1132, its spec s4.1 and s2.3), so through the braid each loop closes on our GND.
+THE FIBRE REVISION (rulings R77, R81; carrier-fibre spec s2.1, s2.2). wl-juicer's links are
+fibre, and their parts are on the fibre sheet (gen_carrier_fibre.py): the HFBR-1414TZ
+transmitter with its 43 Ohm and AO3400A, the HFBR-2412TZ witness receiver with its 680 Ohm
+pull-up, and +5V_FIB. The copper they replace is gone: J6 and J7, their 100 Ohm (R31, R33), their
+ESD parts (D2, D3), the witness BAT54S (D4) and R34. Each of those references is burnt where the
+part used to be placed (Sheet.retire), so every later part keeps its number. Two nets cross to
+the fibre sheet: DOSE_5V, the FET's gate, and WITNESS_IN, the receiver's DATA.
 
 THE DOSE DRIVE (spec s6.5; rulings R19, R25, R35). A dose that fires while the MCU resets,
 or before it is flashed, is an unrequested reward to an animal, so the drive is off by
@@ -23,51 +28,34 @@ default, and nothing the MCU's pads do while not running firmware can turn it on
     The MCU drives it at VOH >= 2.62 V (rp2350.voh_min_v), above VIH 2.0 V (vih_min_v).
   - DOSE_MCU (buffer A): 10 kOhm to GND (design.dose_in_pulldown_kohm [call]; spec s6.5:
     "the buffer input has a pull-down").
-  - Output: Y -> DOSE_5V -> 100 Ohm (design.dose_series_ohm; spec s6.5, wl-juicer s2.1) ->
-    DOSE_BNC -> the dose BNC's centre pin.
-  - A weak pull-down at the BNC side: 47 kOhm (design.dose_bnc_pulldown_kohm [call]). With
-    the buffer Hi-Z and wl-juicer unplugged it holds the line, and the RWD_CMD tap, LOW
-    against the worst leakage sourced in (IOZ 2.5 uA, sn74ahct1g126.ioz_max_ua, plus the
-    tap's II 5 uA, sn74lvc1g17.ii_max_ua): 7.5 uA x 47k = 0.35 V, under the tap's VT- min
-    0.89 V (sn74lvc1g17.vt_neg_min_v_3v). It costs the LED about 2 uA: 0.682 mA, not 0.684,
-    in the nominal-VF case (dose_out.cir). 100 kOhm would leave the tap 0.14 V of margin; 47 kOhm leaves 0.54 V.
-  - The LED current this drives at wl-juicer (dose_out.cir, tests/test_spice_reward.py),
-    all at the buffer's guaranteed VOH 3.8 V (s5.5, IOH -8 mA, VCC 4.5 V, -40 to 125 C;
-    sn74ahct1g126.voh_min_v_vcc4v5_ioh8ma). The requirement is wl-juicer s12's "switches at
-    <= 0.5 mA" (a7c1132). Bounded worst case (ruling R37): 0.613 mA, 23 % over it, with
-    the LED at TLP291 VF max 1.4 V plus the 10 C cold corner (tlp291.vf_max_v_10ma,
-    tlp291.vf_dvdt_mv_c_06ma), 1 % resistors (design.dose_r_tol_pct) and the 47k's draw.
-    Nominal VF (wl-juicer s4.1 arithmetic, VF 1.2 V): 0.682 mA (R25's 0.68 mA). About
-    1.02 mA at 5 V. VCC >= 4.5 V at the buffer (design.dose_vcc_min_v, the VOH row's
-    VCC). R65: the header's +5V is the CM5 IO Board's 5 V net, the CM5's own input, and the
-    CM5 datasheet s3.1 requires it: "The 5 V rail should rise monotonically to at least
-    4.75 V and remain above this level during operation." That leaves 0.25 V for the J8/J1
-    contacts and the carrier's trace; measured on the bench (docs/bench-day.md step 13).
-    With DOSE_OE released: under 1 nA.
+  - Output: Y -> DOSE_5V, the gate of the reward transmitter's AO3400A on the fibre sheet. The
+    FET sinks the HFBR-1414TZ's cathode; its anode is fed through 43 Ohm from +5V_FIB, so the
+    LED current is set there (R82), not by this buffer's VOH. Lit is a command.
+  - R32, 47 kOhm from DOSE_5V to GND (design.fib_gate_pulldown_kohm, ruling R81: the old
+    BNC-side pull-down, re-netted to the gate with its reference and value). With the buffer
+    Hi-Z, the worst leakage into the gate, IOZ 2.5 uA (sn74ahct1g126.ioz_max_ua) plus the
+    RWD_CMD tap's II 5 uA (sn74lvc1g17.ii_max_ua) plus the FET's IGSS 0.1 uA
+    (ao3400a.igss_max_na), is 7.6 uA: 0.36 V, under the AO3400A's VGS(th) min 0.65 V and the
+    tap's VT- min 0.89 V, so the LED stays dark and the recorder sees no command. The contract
+    allows <= 100 kOhm; 100 kOhm would put the gate at 0.76 V, over the threshold
+    (tests/test_fibre_budget.py::test_gate_stays_off_with_the_buffer_released).
   - Firmware (firmware/target/dose.c) drives both pins LOW, latch first, before the clocks
     run, and again after the SDK's early resets; it never enters a core power-down, whose
     pad isolation latches would hold a HIGH (part-selection s5's caveat).
 
 RWD_CMD (plan Global Constraints: "tapped after the dose buffer, so the recorder sees the line
 as driven"). DOSE_5V -> SN74LVC1G17 on +3V3 -> RWD_CMD -> Pi GPIO22. The LVC1G17 input takes
-5.5 V at any VCC (sn74lvc1g17.vi_max_v), so the 5 V line goes straight in and only 3.3 V
+5.5 V at any VCC (sn74lvc1g17.vi_max_v), so the 5 V gate drive goes straight in and only 3.3 V
 reaches the Pi (part-selection s2's rule). A disabled enable shows LOW.
 
-THE WITNESS (spec s6.3; rulings R21, R35, R36). Witness BNC -> 100 Ohm
-(design.witness_series_ohm) -> WITNESS_IN: BAT54S-7-F (Diodes DS11005, SOT23 series pair:
-pin 1 anode to GND, pin 2 cathode to +3V3, pin 3 common on the node), 10 kOhm to +3V3
-(design.witness_pullup_kohm), SN74LVC1G17 input. Its output is WITNESS, which pi_mcu fans to
-Pi GPIO23 and MCU GPIO19. Unplugged, the pull-up reads HIGH: a fault, as wl-juicer's decoder
-wants. The fitted pull-up (10 kOhm 1 %, design.witness_pullup_tol_pct) must clear max(our
-derived floor, wl-juicer's floor) (ruling R38(a)). wl-juicer's floor is a requirement, 10 kOhm
-nominal with +-1 % allowed, so >= 9.90 kOhm actual (its spec s2.3, rulings R-L65 and R-L71,
-a7c1132; 4.7 kOhm under R-L64). Our derived floor, from its sink at the x0.25 ageing design
-case (design.witness_k_age, R38(b)) and 66 C in tests/test_spice_reward.py, is ~8.2 kOhm (set
-by keeping U9 in saturation); wl-juicer's is the larger, so it binds, and 10 kOhm 1 % meets
-it. (At x0.5 ours would be ~4.0 kOhm, reported only.) LOW at our pin at x0.25 (witness_in.cir): 0.365 V at
-25 C, 0.425 V at 66 C, against VT- min 0.89 V. Released HIGH at 66 C: 2.99 V against VT+
-max 2.74 V with the leakages interpolated to 66 C; on the unscaled 85 C rows it would be
-2.35 V (part-selection s15.4).
+THE WITNESS (spec s6.3; carrier-fibre spec s2.2; R77). The fibre sheet's HFBR-2412TZ drives
+WITNESS_IN open-collector, with 680 Ohm 1 % to +3V3 there (design.fib_witness_pullup_ohm;
+part-selection s17.3: <= 1.38 kOhm for our Schmitt's VT+ 2.74 V with 260 uA of leakage,
+>= 419 Ohm for its 8 mA sink). Here WITNESS_IN goes into an SN74LVC1G17 (U6) on +3V3, whose
+output is WITNESS, which pi_mcu fans to Pi GPIO23 and MCU GPIO19. Lit reads LOW (armed and
+idle); dark, unpowered or pulled reads HIGH, a fault, as wl-juicer's decoder wants. The copper
+front end's analysis, which rested on wl-juicer's old opto (R34's 0.1 % part, rulings R36,
+R71 and R72, witness_in.cir), is retired with it.
 
 THE BARCODE (spec s3.2, s6.2: "keep barcode_out on a connector as insurance"; also the MCU's
 "recorder alive" input, s10). Pi GPIO17 (BARCODE) -> SN74LVC1G17 on +3V3 -> BARCODE_DRV ->
@@ -79,36 +67,28 @@ an input at boot (SCES351Y s8.4.1: "verify that inputs do not ever float").
     to its +3V3. A 5 V drive would push (5 - 3.3 - 0.3) V / 200 Ohm ~ 7 mA into that rail.
     3.3 V cannot, and VOH >= 2.4 V at -16 mA (voh_min_v_3v_16ma) still clears a TTL VIH of
     2.0 V. [call]
+  - Its level is referenced to the jack's shell (pin 2), which is our GND.
 
 BYPASS. 100 nF X7R on each IC's VCC (SCLS380L s8.3, SCES351Y s8.3: "0.1 uF";
 sn74ahct1g126.bypass_uf, sn74lvc1g17.bypass_uf).
 
-JACKS (ruling R76): the board carries SMA jacks, Wurth 60312002114503 on
-Connector_Coaxial:SMA_Wurth_60312002114503_Vertical, and a short cable takes each to an insulated
-BNC bulkhead on the back box, where people plug in. The nets keep the name of the line they
-carry, *_BNC, and "BNC" below means that line's connector at the box.
+THE JACK (ruling R76): the board carries an SMA jack, Wurth 60312002114503 on
+Connector_Coaxial:SMA_Wurth_60312002114503_Vertical, and a short cable takes it to an insulated
+BNC bulkhead on the back box, where people plug in. The net keeps the name of the line it
+carries, BARCODE_BNC, and "BNC" below means that line's connector at the box.
 
-ESD AT EACH BNC (ruling R46; Task 12 review). wl-juicer's own TVS at its end (R35) protects
-its board, not ours, and nothing at all while the cable is unplugged. Each centre gets a clamp
-to the shell (GND), at the connector:
-  - DOSE_BNC (0-5 V): Bourns CDSOD323-T08LC, bidirectional, VWM 8 V (cdsod323_t08lc.vwm_v),
-    the part already on the ch1 BNC (R42). >= 2.75 V above the 5.25 V the buffer can reach.
-    Leakage <= 2 uA at 8 V (id_max_ua_vwm), drawn from the line: it costs the LED nothing
-    measurable (dose_out.cir; tests/test_spice_reward.py), and it helps the OE-released LOW.
-  - WITNESS_BNC, BARCODE_BNC (0-3.3 V): TI ESD321DYAR, unidirectional snapback, SOD-523
-    (esd321; SLVSEN8C). VRWM 3.6 V with <= 50 nA across temperature (ileak_max_na_vrwm_temp),
-    above the 3.35 V the +3V3 rail can reach (AP2112K +1.5 %); its holding voltage 5.1 V
-    (vhold_typ_v) is above anything on the line, so a strike cannot latch it on. Clamp 6.8 V
-    at 16 A TLP (vclamp_typ_v_16a_tlp). Behind it the 100 Ohm limits what reaches the
-    BAT54S (witness) or the LVC1G17's output (barcode): (6.8 - 3.6) V / 100 Ohm = 32 mA at
-    16 A, inside the BAT54S's 300 mA IFRM (bat54s.ifrm_ma). Its <= 50 nA costs the witness
-    pull-up 0.5 mV (witness_in.cir).
-  Pin numbers: ESD321 DYA 1 GND, 2 IO (esd321.pins_dya, Table 4-2). Both are drawn with
-  KiCad's two-pin Device:D_TVS, whose pins are numbered, not polarised; the footprint's
-  pad 1 against the ESD321's GND pin is Task 13's check.
+ESD AT THE BNC (ruling R46; Task 12 review). The centre gets a clamp to the shell (GND), at
+the connector: TI ESD321DYAR, unidirectional snapback, SOD-523 (esd321; SLVSEN8C). VRWM 3.6 V
+with <= 50 nA across temperature (ileak_max_na_vrwm_temp), above the 3.35 V the +3V3 rail can
+reach (AP2112K +1.5 %); its holding voltage 5.1 V (vhold_typ_v) is above anything on the line,
+so a strike cannot latch it on. Clamp 6.8 V at 16 A TLP (vclamp_typ_v_16a_tlp). Behind it the
+100 Ohm limits what reaches the LVC1G17's output: (6.8 - 3.6) V / 100 Ohm = 32 mA at 16 A.
+  Pin numbers: ESD321 DYA 1 GND, 2 IO (esd321.pins_dya, Table 4-2). It is drawn with KiCad's
+  two-pin Device:D_TVS, whose pins are numbered, not polarised; the footprint's pad 1 against
+  the ESD321's GND pin is Task 13's check.
 
 Run: `python3 hardware/gen/gen_carrier_reward.py`, after gen_carrier_pi_mcu.py and
-gen_carrier_power_light.py (SEED_FROM).
+gen_carrier_power_light.py (SEED_FROM), and before sensors, scales and fibre, which seed past it.
 """
 from __future__ import annotations
 
@@ -123,9 +103,10 @@ NAME = "reward"
 SEED_FROM = ["pi_mcu", "power_light"]   # generation order: pi_mcu, power_light, reward, ...
 PARAMS = tomllib.load(open(Path(__file__).resolve().parents[1] / "datasheet-params.toml", "rb"))
 
-CONTRACT_NETS = {"DOSE_MCU", "DOSE_OE", "DOSE_5V", "RWD_CMD", "WITNESS", "BARCODE"}
+# WITNESS_IN: U6's input here, the fibre sheet's receiver DATA and pull-up there (R77).
+CONTRACT_NETS = {"DOSE_MCU", "DOSE_OE", "DOSE_5V", "RWD_CMD", "WITNESS", "BARCODE", "WITNESS_IN"}
 CONSUMED_NETS = {"+5V", "+3V3", "GND"}
-LOCAL_NETS = {"DOSE_BNC", "WITNESS_BNC", "WITNESS_IN", "BARCODE_DRV", "BARCODE_BNC"}
+LOCAL_NETS = {"BARCODE_DRV", "BARCODE_BNC"}
 
 D = PARAMS["design"]
 AHCT = {k: str(v) for k, v in PARAMS["sn74ahct1g126"]["pins_dbv"].items()}
@@ -137,13 +118,9 @@ def ohm(v: float) -> str:
     return f"{v / 1e3:g}k" if v >= 1e3 else f"{v:g}"
 
 
-R_DOSE_SER = ohm(D["dose_series_ohm"])
 R_DOSE_IN_PD = ohm(D["dose_in_pulldown_kohm"] * 1e3)
 R_DOSE_OE_PD = ohm(D["dose_oe_pulldown_kohm"] * 1e3)
-R_DOSE_BNC_PD = ohm(D["dose_bnc_pulldown_kohm"] * 1e3)
-R_WIT_SER = ohm(D["witness_series_ohm"])
-# Ruling R71: R34 is 0.1 %, and its Value says so ("10k 0.1%"), so it has its own BOM line.
-R_WIT_PU = f'{ohm(D["witness_pullup_kohm"] * 1e3)} {D["witness_pullup_tol_pct"]:g}%'
+R_DOSE_GATE_PD = ohm(D["fib_gate_pulldown_kohm"] * 1e3)       # R32 (R81)
 R_BAR_SER = ohm(D["barcode_series_ohm"])
 R_BAR_PD = ohm(D["barcode_pulldown_kohm"] * 1e3)
 C_BYPASS = f'{PARAMS["sn74lvc1g17"]["bypass_uf"] * 1e3:g}nF X7R'
@@ -152,9 +129,7 @@ assert PARAMS["sn74ahct1g126"]["bypass_uf"] == PARAMS["sn74lvc1g17"]["bypass_uf"
 FP_R = "Resistor_SMD:R_0603_1608Metric"
 FP_C = "Capacitor_SMD:C_0603_1608Metric"
 FP_SOT23_5 = "Package_TO_SOT_SMD:SOT-23-5"     # TI DBV
-FP_SOT23 = "Package_TO_SOT_SMD:SOT-23"         # BAT54S-7-F
 FP_SMA = "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical"   # ruling R76
-FP_SOD323 = "Diode_SMD:D_SOD-323"              # Bourns CDSOD323-T08LC
 FP_SOD523 = "Diode_SMD:D_SOD-523"              # TI ESD321DYAR (DYA)
 ESD321 = {k: str(v) for k, v in PARAMS["esd321"]["pins_dya"].items()}
 
@@ -198,13 +173,11 @@ def build() -> tuple[Sheet, dict]:
         s, "74AHCT1G126", "SN74AHCT1G126DBVR", 88.9, Y_DOSE, AHCT,
         {"OE": "DOSE_OE", "A": "DOSE_MCU", "Y": "DOSE_5V", "VCC": "+5V", "GND": "GND"},
         (66.04, Y_DOSE - 25.4))
-    refs["DOSE_SER"] = s.two_pin("Device", "R", "R", R_DOSE_SER, 116.84, Y_DOSE,
-                                 "DOSE_5V", "DOSE_BNC", FP_R)
-    refs["DOSE_BNC_PD"] = s.two_pin("Device", "R", "R", R_DOSE_BNC_PD, 132.08, Y_DOSE + 25.4,
-                                    "DOSE_BNC", "GND", FP_R)
-    refs["DOSE_BNC"] = jack(s, "DOSE OUT", 160.02, Y_DOSE, "DOSE_BNC")
-    refs["DOSE_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", 160.02,
-                                 Y_DOSE + 25.4, "DOSE_BNC", "GND", FP_SOD323)   # R46
+    s.retire("R31")                 # was the 100 Ohm to J6 (R77: J6 is now fibre's transmitter)
+    refs["DOSE_GATE_PD"] = s.two_pin("Device", "R", "R", R_DOSE_GATE_PD, 132.08, Y_DOSE + 25.4,
+                                     "DOSE_5V", "GND", FP_R)                  # R32, R81
+    s.retire("J6")                  # was the dose jack
+    s.retire("D2")                  # was its CDSOD323-T08LC (R46)
 
     # -- RWD_CMD: the tap after the buffer -------------------------------------------
     refs["RWD_BUF"], refs["BYPASS"]["RWD_BUF"] = logic(
@@ -213,15 +186,13 @@ def build() -> tuple[Sheet, dict]:
         (66.04, Y_RWD - 25.4))
 
     # -- the witness front end ---------------------------------------------------------
-    refs["WITNESS_BNC"] = jack(s, "WITNESS IN", 33.02, Y_WIT, "WITNESS_BNC")
-    refs["WITNESS_ESD"] = esd321(s, 33.02, Y_WIT + 25.4, "WITNESS_BNC")           # R46
-    refs["WITNESS_SER"] = s.two_pin("Device", "R", "R", R_WIT_SER, 53.34, Y_WIT,
-                                    "WITNESS_BNC", "WITNESS_IN", FP_R)
-    d, pins = s.place("Diode", "BAT54S", "D", "BAT54S-7-F", 78.74, Y_WIT + 17.78, FP_SOT23)
-    s.wire(d, 78.74, Y_WIT + 17.78, pins, {"1": "GND", "2": "+3V3", "3": "WITNESS_IN"})
-    refs["WITNESS_CLAMP"] = d
-    refs["WITNESS_PU"] = s.two_pin("Device", "R", "R", R_WIT_PU, 101.6, Y_WIT - 17.78,
-                                   "+3V3", "WITNESS_IN", FP_R)
+    # WITNESS_IN's receiver and its 680 Ohm pull-up are on the fibre sheet (R77); the copper
+    # front end's references are burnt where they were placed, so U6 and after keep theirs.
+    s.retire("J7")                  # was the witness jack
+    s.retire("D3")                  # was its ESD321 (R46)
+    s.retire("R33")                 # was the 100 Ohm
+    s.retire("D4")                  # was the BAT54S
+    s.retire("R34")                 # was the 10k 0.1 % pull-up (R71)
     refs["WITNESS_BUF"], refs["BYPASS"]["WITNESS_BUF"] = logic(
         s, "74LVC1G17", "SN74LVC1G17DBVR", 139.7, Y_WIT, LVC,
         {"NC": None, "A": "WITNESS_IN", "Y": "WITNESS", "VCC": "+3V3", "GND": "GND"},
@@ -241,16 +212,15 @@ def build() -> tuple[Sheet, dict]:
 
     s.check_all_wired()
     note_block(s.sch, [
-        "reward (plan Task 10). Values and their sources: gen_carrier_reward.py docstring.",
-        "Every level is referenced to the BNC shell, which is our GND (wl-juicer returns each loop to its own shell).",
+        "reward (plan Task 10; carrier-fibre Task 3). Values and their sources: gen_carrier_reward.py docstring.",
+        "Fibre (R77): the transmitter, its FET and the witness receiver are on the fibre sheet. J6, J7, R31, R33, R34, D2-D4 retired.",
         "Dose: DOSE_MCU (10k down) -> SN74AHCT1G126 A; DOSE_OE (10k down: OE active high, R19) -> OE; +5V.",
-        "Dose: Y = DOSE_5V -> 100R -> BNC, 47k down at the BNC side. OE released: LED < 1 nA. On: >= 0.61 mA bounded (R37).",
+        "Dose: Y = DOSE_5V -> the AO3400A gate on the fibre sheet, R32 47k down (R81). Buffer released: gate <= 0.36 V, LED dark.",
         "RWD_CMD: DOSE_5V -> SN74LVC1G17 (+3V3, 5 V-tolerant input) -> Pi GPIO22. A disabled enable reads LOW.",
-        "Witness: BNC -> 100R -> BAT54S (GND, +3V3) + 10k to +3V3 -> SN74LVC1G17 -> WITNESS (Pi GPIO23, MCU GPIO19).",
-        "Witness: 10k 0.1 % fitted >= max(ours 8.2k at x0.25 ageing, wl-juicer 10k nom. +-1 %) (R38, R-L71, R71). LOW 0.43 V at 66 C.",
+        "Witness: HFBR-2412TZ DATA (fibre sheet, 680R 1 % to +3V3) = WITNESS_IN -> SN74LVC1G17 -> WITNESS (Pi GPIO23, MCU GPIO19).",
         "Barcode: Pi GPIO17 (BARCODE, 100k down; MCU GPIO20 on it) -> SN74LVC1G17 (+3V3) -> 100R -> BNC.",
-        "Jacks (R76): SMA, Wurth 60312002114503; a short cable takes each to a BNC on the box. 100 nF on every IC.",
-        "ESD at each BNC (R46): dose CDSOD323-T08LC (VWM 8 V); witness, barcode ESD321 (VRWM 3.6 V, <= 50 nA).",
+        "Jack (R76): SMA, Wurth 60312002114503; a short cable takes it to a BNC on the box. 100 nF on every IC.",
+        "ESD at the BNC (R46): ESD321 (VRWM 3.6 V, <= 50 nA). The barcode level is referenced to the jack's shell, our GND.",
     ], X_NOTE, Y_NOTE)
     return s, refs
 

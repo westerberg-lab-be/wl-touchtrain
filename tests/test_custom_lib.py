@@ -269,3 +269,40 @@ def test_hfbr_footprints_match_the_drawing_literals(modname):
                   r'\s*\(stroke \(width [\d.]+\) \(type solid\)\)\s*\(layer "F\.Fab"\)', text)
     x1, y1, x2, y2 = map(float, m.groups())
     assert x1 == x2 == P10_HOUSING_FACE_X and abs(y2 - y1) == pytest.approx(P10_BODY_MM)
+
+
+# --- TPS7B8150DRV: a local copy of the stock symbol (ruling R83) ---------------------------
+
+def _prop(block: str, name: str) -> str:
+    return re.search(rf'\(property "{name}" "([^"]*)"', block).group(1)
+
+
+def test_tps7b8150drv_is_the_stock_symbol_but_for_in_typed_passive():
+    """+12V has no on-board driver and the house allows no PWR_FLAG, so pin 1 (IN) is typed
+    passive. Everything else must stay KiCad's: every pin's number, name, position, rotation
+    and type, and the default footprint, so the copy cannot drift from the stock symbol."""
+    ours, theirs = custom("TPS7B8150DRV"), stock("Regulator_Linear", "TPS7B8150DRV")
+    assert set(ours) == set(theirs) == {"1", "2", "3", "4", "5", "6", "7"}
+    for n, s in theirs.items():
+        c = ours[n]
+        assert (c.name, c.x, c.y, c.rot) == (s.name, s.x, s.y, s.rot), n
+        if n == "1":
+            assert (s.name, s.etype, c.etype) == ("IN", "power_in", "passive")
+        else:
+            assert c.etype == s.etype, n
+    mine = extract_symbol("wl-touchtrain", "TPS7B8150DRV")
+    kicad = extract_symbol("Regulator_Linear", "TPS7B8150DRV")
+    assert _prop(mine, "Footprint") == _prop(kicad, "Footprint") == \
+        "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm"
+    assert _prop(mine, "Description") == lib.TPS7B8150_DESCRIPTION
+    # The pins the toml records (SBVS370F Table 4-1) are the symbol's.
+    pd = P["tps7b8150"]["pins_drv"]
+    assert {ours[str(pd[k])].name for k in ("IN", "EN", "OUT")} == {"IN", "EN", "OUT"}
+    assert {ours[str(n)].name for n in pd["GND"]} == {"GND"}
+    assert ours[str(pd["DNC"])].name == "NC"
+    # Apart from pin 1's type and the description, the two blocks are the same text.
+    norm = lambda b: re.sub(r'\(property "Description" "[^"]*"', "", b.split("\n", 1)[1])  # noqa: E731
+    i = mine.index('(name "IN"')
+    p1 = mine.rindex("(pin ", 0, i)
+    assert norm(mine[:p1] + mine[p1:].replace("(pin passive line", "(pin power_in line", 1)) \
+        == norm(kicad)

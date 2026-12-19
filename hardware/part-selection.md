@@ -995,7 +995,7 @@ designators from its `hardware/gen/bnc_designators.py`).
 | `DOSE_OE` pull-down | 10 kΩ [call] | `design.dose_oe_pulldown_kohm`; TI §7.1's rule |
 | `DOSE_MCU` pull-down | 10 kΩ [call] | `design.dose_in_pulldown_kohm`; spec §6.5 |
 | Dose series | 100 Ω | `design.dose_series_ohm`; spec §6.5, wl-juicer §2.1 |
-| BNC-side pull-down | **47 kΩ** [call] | `design.dose_bnc_pulldown_kohm`, below |
+| Gate pull-down (R32; the BNC-side pull-down until R81) | **47 kΩ** | `design.fib_gate_pulldown_kohm`, §17.5 |
 | `RWD_CMD`, witness, barcode buffers | SN74LVC1G17DBVR on +3V3 (§6) | SCES351Y |
 | Witness clamp | BAT54S-7-F, pin 1 to GND, pin 2 to +3V3, pin 3 on the node (§7) | DS11005 p.1, SOT23 BAT54S drawing |
 | Witness series, pull-up | 100 Ω; 10 kΩ to +3V3 | spec §6.3; `design.witness_pullup_kohm` |
@@ -1006,7 +1006,7 @@ designators from its `hardware/gen/bnc_designators.py`).
 | wl-juicer's TVS (modelled, not fitted here) | Bourns CDSOD323-T08L: VWM 8.0 V, VBR ≥ 8.5 V, ID ≤ 2 µA at VWM, 1.0 pF typ | Bourns CDSOD323-TxxLC data sheet REV. 04/25/23, p.1 (`[cdsod323_t08l]`) |
 | wl-juicer's D5 clamp (D3 before its Step 9g; modelled, not fitted here) | Nexperia BAT54,215: IR ≤ 2 µA at VR 25 V, 25 °C (Table 7, a maximum only); Fig 2 typical IR at 25/85/125 °C | Nexperia BAT54 series product data sheet Rev. 5, 2012-10-05 (`[nexperia_bat54]`); nexperia.com refused the download (403), copy from a distributor mirror, hashed |
 
-**The 47 kΩ.** With the buffer Hi-Z and the juicer unplugged, the line and the `RWD_CMD` tap
+**The 47 kΩ (retired with J6, R77; R32 is now the gate pull-down, §17.5 and R81).** With the buffer Hi-Z and the juicer unplugged, the line and the `RWD_CMD` tap
 are held only by this resistor, against IOZ 2.5 µA plus the tap's II 5 µA: 0.35 V, under the
 LVC1G17's VT− minimum of 0.89 V. 100 kΩ would give 0.75 V, 0.14 V from the threshold. It costs
 the LED about 2 µA (0.682 mA in SPICE, not 0.684 mA, in the nominal-VF case).

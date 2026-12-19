@@ -162,6 +162,37 @@
 			)
 		)
 	)
+	(sheet
+		(at 464.82 20.32)
+		(size 76.2 38.1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce")
+		(property "Sheetname" "fibre"
+			(at 464.82 19.05 0)
+			(effects (font (size 1.27 1.27)) (justify left bottom))
+		)
+		(property "Sheetfile" "sheets/fibre.kicad_sch"
+			(at 464.82 59.690000000000005 0)
+			(effects (font (size 1.27 1.27)) (justify left top))
+		)
+		(instances
+			(project "carrier"
+				(path "/0249d05f-c095-4244-a4e0-c2fe4ac2d544"
+					(page "7")
+				)
+			)
+		)
+	)
 	(sheet_instances
 		(path "/" (page "1"))
 	)

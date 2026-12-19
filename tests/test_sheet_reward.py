@@ -1,13 +1,13 @@
-"""The reward sheet (hardware/gen/gen_carrier_reward.py): the dose drive to wl-juicer, its
-tap to the recorder, the witness front end, and the barcode output.
+"""The reward sheet (hardware/gen/gen_carrier_reward.py): the dose drive (now the fibre
+transmitter's gate), its tap to the recorder, the witness buffer, and the barcode output.
 
 Connectivity is KiCad's own netlist of the whole carrier (carrier_netlist.py), so a label one
 grid step off its pin fails here. The MCU and Pi pins are found from datasheet-params.toml
 (the PGA2350 pad table and the Pi header table), not from this sheet's generator, so these
 tests also check that this sheet's labels meet pi_mcu's at the right pins.
 
-The electrical arithmetic (dose current, witness LOW, pull-up floor) is in
-tests/test_spice_reward.py.
+The fibre parts that replaced J6 and J7 (R77), and the gate node's exact membership, are in
+tests/test_sheet_fibre.py; their arithmetic is in tests/test_fibre_budget.py.
 """
 import sys
 import tomllib
@@ -30,6 +30,8 @@ JACK_FP = "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical"   # ruling R76 (
 AHCT = {k: str(v) for k, v in P["sn74ahct1g126"]["pins_dbv"].items()}
 LVC = {k: str(v) for k, v in P["sn74lvc1g17"]["pins_dbv"].items()}
 REWARD_NETS = {"DOSE_MCU", "DOSE_OE", "DOSE_5V", "RWD_CMD", "WITNESS", "BARCODE"}
+# The fibre revision (R77): WITNESS_IN joins U6 here to the fibre sheet's receiver.
+REWARD_NETS_FIBRE = REWARD_NETS | {"WITNESS_IN"}
 
 
 @pytest.fixture(scope="module")
@@ -119,30 +121,18 @@ def test_dose_oe_is_pulled_to_its_disabled_level(nl, refs, mcu):
         assert resistor_to(nl, "DOSE_OE", rail) == []
 
 
-def test_buffer_output_goes_through_100_ohm_to_the_bnc_centre(nl, refs):
-    j = refs["DOSE_BNC"]
-    assert nl.comps[j][1] == "Connector:Conn_Coaxial"
-    centre = nl.net_of(j, "1")
-    assert nl.net_of(j, "2") == "GND"                       # the shell is our DGND
-    (rs,) = resistor_to(nl, "DOSE_5V", centre)
-    assert ohms(nl.comps[rs][0]) == D["dose_series_ohm"]
-    # DOSE_5V: the buffer output, the series resistor, and the RWD_CMD tap. Nothing else.
-    assert {r for r, _ in nl.nets["DOSE_5V"]} == {refs["DOSE_BUF"], rs, refs["RWD_BUF"]}
+def test_the_gate_pulldown_r32_holds_dose_5v_low(nl, refs):
+    """R81: R32 keeps its reference and value and moves from J6's centre to the gate node.
+    (test_sheet_fibre.py pins DOSE_5V's exact membership.)"""
+    rpd = refs["DOSE_GATE_PD"]
+    assert rpd == "R32"
+    assert resistor_to(nl, "DOSE_5V", "GND") == [rpd]
+    assert ohms(nl.comps[rpd][0]) == D["fib_gate_pulldown_kohm"] * 1e3
 
 
-def test_a_weak_pulldown_sits_at_the_bnc_side(nl, refs):
-    centre = nl.net_of(refs["DOSE_BNC"], "1")
-    (rpd,) = resistor_to(nl, centre, "GND")
-    assert ohms(nl.comps[rpd][0]) == D["dose_bnc_pulldown_kohm"] * 1e3
-    # The centre pin: the connector, the series resistor, the pull-down and the TVS (R46).
-    (rs,) = resistor_to(nl, "DOSE_5V", centre)
-    assert {r for r, _ in nl.nets[centre]} == {refs["DOSE_BNC"], rs, rpd, refs["DOSE_TVS"]}
-
-
-def test_no_path_from_the_mcu_to_the_dose_bnc_bypasses_the_buffer(nl, refs):
+def test_no_path_from_the_mcu_to_the_gate_bypasses_the_buffer(nl, refs):
     """Walk from DOSE_MCU and DOSE_OE through two-pin parts only (resistors, capacitors):
-    the BNC centre is reachable only through the buffer, never around it."""
-    centre = nl.net_of(refs["DOSE_BNC"], "1")
+    the gate node is reachable only through the buffer, never around it."""
     seen, todo = set(), ["DOSE_MCU", "DOSE_OE"]
     while todo:
         net = todo.pop()
@@ -152,7 +142,7 @@ def test_no_path_from_the_mcu_to_the_dose_bnc_bypasses_the_buffer(nl, refs):
         for r, p in nl.nets[net]:
             if nl.comps[r][1] in ("Device:R", "Device:C"):
                 todo.append(nl.net_of(r, "2" if p == "1" else "1"))
-    assert centre not in seen and "DOSE_5V" not in seen
+    assert "DOSE_5V" not in seen
 
 
 def test_rwd_cmd_is_tapped_after_the_buffer_through_a_3v3_schmitt_to_pi_gpio22(nl, refs, pi):
@@ -166,33 +156,14 @@ def test_rwd_cmd_is_tapped_after_the_buffer_through_a_3v3_schmitt_to_pi_gpio22(n
 
 # --- the witness ---------------------------------------------------------------
 
-def test_witness_front_end_bnc_100_ohm_bat54s_pullup_schmitt(nl, refs):
-    j = refs["WITNESS_BNC"]
-    assert nl.comps[j][1] == "Connector:Conn_Coaxial"
-    assert nl.net_of(j, "2") == "GND"
-    centre = nl.net_of(j, "1")
-    (rs,) = [r for r, _ in nl.nets[centre] if r not in (j, refs["WITNESS_ESD"])]
-    assert nl.comps[rs] == ("100", "Device:R")
-    assert {r for r, _ in nl.nets[centre]} == {j, rs, refs["WITNESS_ESD"]}
-    node = other_end(nl, rs, centre)
-    d = refs["WITNESS_CLAMP"]
-    assert nl.comps[d] == ("BAT54S-7-F", "Diode:BAT54S")
-    # BAT54S (DS11005 p.1, SOT23 series pair; KiCad pins 1 A, 2 K, 3 COM): the common pin
-    # on the node, the lower diode's anode on GND, the upper diode's cathode on +3V3.
-    assert nl.net_of(d, "3") == node
-    assert nl.net_of(d, "1") == "GND"
-    assert nl.net_of(d, "2") == "+3V3"
-    (rpu,) = resistor_to(nl, node, "+3V3")
-    assert ohms(nl.comps[rpu][0]) == D["witness_pullup_kohm"] * 1e3
-    # Ruling R71: R34 is a 0.1 % thin-film part, and its Value says so, so that it gets its
-    # own BOM line instead of joining the 1 % 10k ones.
-    assert nl.comps[rpu][0] == f'{D["witness_pullup_kohm"]:g}k {D["witness_pullup_tol_pct"]:g}%'
-    assert nl.comps[rpu][0] == "10k 0.1%"
+def test_witness_schmitt_reads_witness_in_on_3v3(nl, refs):
+    """U6 stays: the fibre receiver's DATA and its 680 Ohm pull-up drive WITNESS_IN
+    (test_sheet_fibre.py pins the net's exact membership)."""
     u = refs["WITNESS_BUF"]
     assert nl.comps[u] == ("SN74LVC1G17DBVR", "74xGxx:74LVC1G17")
-    assert nl.net_of(u, LVC["A"]) == node
+    assert nl.net_of(u, LVC["A"]) == "WITNESS_IN"
     assert nl.net_of(u, LVC["VCC"]) == "+3V3"
-    assert {r for r, _ in nl.nets[node]} == {rs, d, rpu, u}
+    assert nl.net_of(u, LVC["GND"]) == "GND"
 
 
 def test_witness_is_fanned_to_pi_gpio23_and_mcu_gpio19(nl, refs, mcu, pi):
@@ -223,8 +194,7 @@ def test_barcode_pi_gpio17_to_buffer_to_100_ohm_to_bnc_and_to_mcu_gpio20(nl, ref
 ESD321 = {k: str(v) for k, v in P["esd321"]["pins_dya"].items()}
 
 
-@pytest.mark.parametrize("bnc,clamp", [("WITNESS_BNC", "WITNESS_ESD"),
-                                       ("BARCODE_BNC", "BARCODE_ESD")])
+@pytest.mark.parametrize("bnc,clamp", [("BARCODE_BNC", "BARCODE_ESD")])
 def test_each_3v3_bnc_has_an_esd321_from_its_centre_to_the_shell(nl, refs, bnc, clamp):
     """VRWM 3.6 V >= the 3.35 V the line reaches; <= 50 nA across temperature."""
     d, j = refs[clamp], refs[bnc]
@@ -235,15 +205,6 @@ def test_each_3v3_bnc_has_an_esd321_from_its_centre_to_the_shell(nl, refs, bnc, 
     assert s.sch.footprints[d] == "Diode_SMD:D_SOD-523"
     assert P["esd321"]["vrwm_v"] >= 3.3 * 1.015
     assert P["esd321"]["vhold_typ_v"] > 3.3 * 1.015     # a strike cannot latch it on
-
-
-def test_the_dose_bnc_has_a_cdsod323_t08lc_from_its_centre_to_the_shell(nl, refs):
-    """Bidirectional, VWM 8 V: above the 5.25 V the AHCT buffer can drive (dose_out.cir)."""
-    d, j = refs["DOSE_TVS"], refs["DOSE_BNC"]
-    assert nl.comps[d] == ("CDSOD323-T08LC", "Device:D_TVS")
-    assert {nl.net_of(d, "1"), nl.net_of(d, "2")} == {nl.net_of(j, "1"), "GND"}
-    assert g.build()[0].sch.footprints[d] == "Diode_SMD:D_SOD-323"
-    assert P["cdsod323_t08lc"]["vwm_v"] > 5.25
 
 
 def test_barcode_bnc_centre_is_the_connector_the_100_ohm_and_the_clamp(nl, refs):
@@ -257,7 +218,7 @@ def test_barcode_bnc_centre_is_the_connector_the_100_ohm_and_the_clamp(nl, refs)
 
 def test_every_bnc_is_the_pcb_mount_footprint(refs):
     s, _ = g.build()
-    for key in ("DOSE_BNC", "WITNESS_BNC", "BARCODE_BNC"):
+    for key in ("BARCODE_BNC",):
         assert s.sch.footprints[refs[key]] == JACK_FP, key
 
 
@@ -283,7 +244,7 @@ def test_unused_pins_carry_no_connect(nl, refs):
 # --- the sheet's nets ------------------------------------------------------------
 
 def test_contract_nets_are_the_plans_reward_class():
-    assert g.CONTRACT_NETS == REWARD_NETS
+    assert g.CONTRACT_NETS == REWARD_NETS_FIBRE
 
 
 def test_label_set_is_exactly_contract_plus_consumed_plus_local():
@@ -312,5 +273,5 @@ def test_no_reward_net_is_an_isolated_label():
     sheet completes them, so none of the reward nets may still be isolated."""
     isolated = [it["description"] for v in erc_violations("warning")
                 if v["type"] == "isolated_pin_label" for it in v["items"]]
-    for net in REWARD_NETS:
+    for net in REWARD_NETS_FIBRE:
         assert not any(f"'{net}'" in d for d in isolated), (net, isolated)

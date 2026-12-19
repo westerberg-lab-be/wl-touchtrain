@@ -55,6 +55,20 @@ that mutates a copy and must fail.
 **Lesson:** a gate that reads settings from the thing it grades must pin those settings.
 Try to make your own gate pass a bad board before you trust it.
 
+### A rail that enters through passive parts has no driver ERC can see
+
+The carrier's +12V comes in on a connector, through a PTC and a series Schottky, all typed
+passive. Nothing on it was a `power_in` pin until the fibre revision put a stock LDO's IN there.
+KiCad then reported `power_pin_not_driven` as an error, and the usual fix, a PWR_FLAG, is the
+very thing this repository forbids, because a flag hides a missing driver.
+
+**Now:** the regulator is a local copy of KiCad's stock symbol with IN typed passive (R83). A
+test compares the copy with the stock symbol pin by pin, and as text otherwise, so it cannot
+drift, and `test_netlist.py` pins exactly what sits on +12V.
+
+**Lesson:** before putting an IC on an off-board-fed rail, check what ERC will count as its
+driver. If you change a stock symbol, pin the copy to the original with a test.
+
 ## Shared machines
 
 ### Never stop a process by name

@@ -45,9 +45,12 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     # -- resistors ------------------------------------------------------------------------
     **{("Device:R", v): (YAGEO_RC.format(code), "YAGEO", "0603, 1 %")
        for v, code in [("33", "33R"), ("100", "100R"), ("1k", "1K"), ("3.3k", "3K3"),
-                       ("4.7k", "4K7"), ("5.1k", "5K1"), ("7.5k", "7K5"), ("680", "680R"), ("1.8k", "1K8"), ("8.2k", "8K2"),
+                       ("4.7k", "4K7"), ("5.1k", "5K1"), ("7.5k", "7K5"), ("1.8k", "1K8"), ("8.2k", "8K2"),
                        ("10k", "10K"), ("22k", "22K"), ("47k", "47K"), ("68k", "68K"),
                        ("100k", "100K"), ("200k", "200K"), ("220k", "220K")]},
+    # The witness receiver's pull-up (contract s2.2, part-selection s17.3): its Value carries the
+    # contract's 1 %, as the plan names it. The same 1 % RC0603 as every plain value above.
+    ("Device:R", "680 1%"): ("RC0603FR-07680RL", "YAGEO", "0603, 1 %"),
     ("Device:R", "100 0.1%"): ("RT0603BRD07100RL", "YAGEO", "0603 thin film, 0.1 %"),
     ("Device:R", "10k 0.1%"): ("RT0603BRB0710KL", "YAGEO",
                            "0603 thin film, 0.1 %, 10 ppm/K: the witness pull-up (ruling R71). "
@@ -95,7 +98,7 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("Interface_USB:MCP2221A-I-SL", "MCP2221A-I/SL"): (
         "MCP2221A-I/SL", "Microchip Technology",
         "14-SOIC USB-UART for wl-juicer's status (R79); self-powered, VDD and VUSB on +3V3"),
-    ("wl-touchtrain:TPS7B8150-DRV", "TPS7B8150QDRVRQ1"): (
+    ("wl-touchtrain:TPS7B8150DRV", "TPS7B8150QDRVRQ1"): (
         "TPS7B8150QDRVRQ1", "Texas Instruments",
         "+12V to +5V_FIB LDO, WSON-6 2x2 with thermal pad (R82). Solder the pad to GND copper; "
         "tie EN to IN"),

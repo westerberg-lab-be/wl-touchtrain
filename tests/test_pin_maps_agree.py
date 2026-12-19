@@ -50,8 +50,12 @@ def test_contract_union_is_exactly_the_table(nl):
     on the board with at least two nodes."""
     table = chk.plan_net_table()
     assert len(table) == 45, sorted(table)          # 4 + 17 + 6 + 3 + 8 + 3 + 4
+    # The fibre revision (carrier-fibre plan Task 3): WITNESS_IN (reward's, now shared with the
+    # fibre sheet's receiver) and +5V_FIB (the fibre sheet's). The 2026-12-06 plan's table is a
+    # record of that plan, so the two are added here rather than to it.
+    table = table | {"WITNESS_IN", "+5V_FIB"}
     owned = chk.contract_nets_by_sheet()
-    assert sorted(owned) == ["pi_mcu", "power_light", "reward", "scales", "sensors"]
+    assert sorted(owned) == ["fibre", "pi_mcu", "power_light", "reward", "scales", "sensors"]
     union: set[str] = set()
     for sheet, names in owned.items():
         assert not (union & names), f"{sheet} owns names another sheet owns: {union & names}"
