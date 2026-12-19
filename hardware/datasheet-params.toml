@@ -1017,7 +1017,7 @@ vf_min_v = 1.48                  # p.20, Electrical/Optical Specifications, VF a
 vf_typ_v = 1.70
 vf_max_v = 2.09
 if_launch_ma = 60.0              # pp.14, 21-22: the IF at which the guaranteed output-power and OPB rows are given
-pins = { anode = [2, 6, 7], cathode = 3, nc = [1, 4, 5, 8] }   # as wl-juicer's contract s2.1 and wl-sync's [hfbr_1414tz] state them; the pinout figure is in the same data sheet (not page-checked here)
+pins = { anode = [2, 6, 7], cathode = 3, nc = [1, 4, 5, 8] }   # p.19, Housed Product: the pin table and bottom view (pins 1, 4, 5, 8 NC and electrically connected; 2, 6, 7 anode; 3 cathode); checked against the rendered page, 2026-12-19
 feeds = ["fibre budget: LED current", "R82"]
 note = "Same file and sha256 as wl-sync's [hfbr_1414tz] (read by wl-sync independently); values agree"
 
@@ -1034,9 +1034,37 @@ ioh_max_ua = 250.0               # p.26, high-level output current: VO = 18 V, P
 vol_max_v = 0.5                  # p.26, IO = 8 mA, PR > -24 dBm
 iol_ma = 8.0                     # p.26, the IO at which VOL is stated
 io_abs_max_ma = 25.0             # p.26 Absolute Maximum Ratings
-pins = { vcc = 2, data = 6, common = [3, 7], nc = [1, 4, 5, 8] }
+pins = { vcc = 2, data = 6, common = [3, 7], nc = [1, 4, 5, 8] }   # p.25, Housed Product: the pin table and bottom view (2 VCC, 6 DATA, 3 and 7 COMMON, 1, 4, 5, 8 NC); checked against the rendered page, 2026-12-19
 bypass_nf = 100.0                # contract s2.2: 100 nF pin 2 to pin 3, leads <= 20 mm
 feeds = ["fibre budget: pull-ups, regulator load", "R82"]
+
+# The threaded-ST housing, one drawing for both parts (read from the rendered page, not only
+# its text layer). Page numbers are the PDF's own. Used by hardware/gen/gen_touchtrain_footprints.py
+# and tests/test_custom_lib.py; a port of wl-sync's [hfbr_st_nut] at 0567003 whose geometry
+# agrees with the drawing.
+[hfbr_st_port]
+part = "Broadcom HFBR-x41xTZ threaded ST port, mechanical drawing (both the transmitter and the receiver)"
+document = "Broadcom AV02-0176EN, HFBR-14xxZ and HFBR-24xxZ Series Data Sheet (2025-06-23)"
+retrieved = "2026-12-19"
+sha256 = "c835e8dc8297f8c34af26f1a6eb9630bbb84c1fd0a8daa109892c0ced6c9158a"
+pin_pitch_mm = 2.54              # p.10, front view: pins 2.54 apart, rows 1.27 either side of the port axis
+row_spacing_mm = 2.54            # p.10, side view: 2.54 DIA. between the two pin columns; p.25 bottom view: columns 4-3-2-1 and 5-6-7-8
+back_face_to_column_a_mm = 3.81  # p.10: back face to pins 1-4
+body_depth_mm = 12.7             # p.10: back face to the body's front face (the thread's root)
+body_width_mm = 12.7             # p.10, top view
+column_a_to_body_front_mm = 8.89 # 12.7 - 3.81: the housing face that seats on the wall
+thread = "3/8-32 UNEF-2A"        # p.10
+thread_length_mm = 5.1           # p.10, top view: body front face to the end of the thread
+overall_length_mm = 27.2         # p.10: back face to the nose's tip
+nose_beyond_datum_mm = 14.5      # 27.2 - 12.7
+port_axis_height_mm = 5.1        # p.10, front view (half of the 10.2 housing height)
+port_diameter_mm = 7.1           # p.10, "7.1 DIA."
+lead_rect_mm = [0.51, 0.38]      # p.10: pins 1, 4, 5 and 8
+lead_round_dia_mm = 0.46         # p.10: pins 2, 3, 6 and 7
+finished_hole_min_mm = 1.02      # p.10 note: recommended finished hole, all eight
+board_drill_mm = 1.1             # the board's own: one size for all eight, over 1.02
+board_pad_mm = 1.8
+square_pad = "1"                 # pin 1, the p.10 "PIN NO. 1 INDICATOR"
 
 [mcp2221a]
 part = "Microchip MCP2221A-I/SL, USB-to-UART/I2C bridge, 14-pin SOIC"

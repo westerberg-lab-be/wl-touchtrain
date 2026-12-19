@@ -59,6 +59,7 @@ THREE FOOTPRINTS
 from __future__ import annotations
 
 import sys
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -86,6 +87,8 @@ SPARK_GAP = 0.20
 # is 3.2 - 0.1 + 0.1 - 0.25 = 2.95 mm from it.
 SPARK_NECK_END = 3.2
 SPARK_NECK_W = 0.5
+
+PARAMS = Path(__file__).resolve().parents[1] / "datasheet-params.toml"
 
 
 def _fmt(v: float) -> str:
@@ -212,10 +215,88 @@ def build_spark_gap() -> str:
         els)
 
 
+# ---------------------------------------------------------------------------
+# HFBR_ST_Tx / HFBR_ST_Rx -- Broadcom HFBR-1414TZ / HFBR-2412TZ, threaded ST port.
+# Ported from wl-sync, hardware/gen/gen_wl_sync_footprints.py lines 708-770 at sha
+# 0567003ec5b5712f661c455a0b927e596c1f1f91. Geometry unchanged; the numbers are read from
+# datasheet-params.toml [hfbr_st_port] (AV02-0176EN p.10) and each was checked against the
+# rendered drawing. Differences from wl-sync: the descriptive text names the C&K 472706201 nut
+# ([ck_472706201]) where wl-sync's names the HFBR-4411Z washer and nut, and one F.Fab line is
+# added on the housing face so the face is a line, not only the edge of the body rectangle.
+#
+# Two rows of four pins, 2.54 mm pitch, symmetric about the port axis; column A (pins 1-4)
+# 3.81 mm from the body's back face, column B (pins 8-5) 2.54 mm nearer the port (p.10; p.25
+# bottom view for the numbering). Origin: pin column A on the port axis; +X toward the port.
+# The body's front face (the thread's root, 8.89 mm from column A) is the board's EDGE DATUM:
+# the board edge and the box wall's inner face sit there, and the 5.1 mm thread passes the wall
+# and the nut. Pins 1, 4, 5 and 8 are the data sheet's NC pins; the transmitter and receiver
+# share the drawing, so one builder serves both. Every hole is the board's 1.1 mm (p.10 asks
+# for 1.02 mm minimum).
+# ---------------------------------------------------------------------------
+def _hfbr_params() -> dict:
+    with open(PARAMS, "rb") as f:
+        return tomllib.load(f)["hfbr_st_port"]
+
+
+def hfbr_st_pad_positions(p: dict | None = None) -> dict[str, tuple[float, float]]:
+    p = p or _hfbr_params()
+    pitch, col_b = p["pin_pitch_mm"], p["row_spacing_mm"]
+    ys = [-1.5 * pitch, -0.5 * pitch, 0.5 * pitch, 1.5 * pitch]
+    pos = {str(i + 1): (0.0, y) for i, y in enumerate(ys)}            # 1..4, column A
+    pos.update({str(8 - i): (col_b, y) for i, y in enumerate(ys)})    # 8..5, column B
+    return pos
+
+
+def hfbr_nose_tip_y() -> float:
+    """Distance from the footprint origin to the housing face that seats on the wall.
+
+    The footprint's port axis is +X (wl-sync's orientation, kept), so this distance is the face's
+    X coordinate in the footprint; the housing face is the line x = this value, spanning
+    +-body_width/2 in Y. The name is the plan's interface name.
+    """
+    return _hfbr_params()["column_a_to_body_front_mm"]
+
+
+def build_hfbr_st(kind: str) -> str:
+    assert kind in ("tx", "rx"), kind
+    p = _hfbr_params()
+    nut = tomllib.load(open(PARAMS, "rb"))["ck_472706201"]
+    modname = "HFBR_ST_Tx" if kind == "tx" else "HFBR_ST_Rx"
+    part = "HFBR-1414TZ transmitter" if kind == "tx" else "HFBR-2412TZ receiver"
+    drill, pad = p["board_drill_mm"], p["board_pad_mm"]
+    back = -p["back_face_to_column_a_mm"]
+    datum = hfbr_nose_tip_y()
+    half_w = p["body_width_mm"] / 2
+    thread_end = datum + p["thread_length_mm"]
+    nose_end = datum + p["nose_beyond_datum_mm"]
+    port_r = p["port_diameter_mm"] / 2
+    els = [fp_text("reference", "REF**", datum / 2, -half_w - 1.5, "F.SilkS"),
+           fp_text("value", modname, datum / 2, half_w + 1.5, "F.Fab")]
+    for num, (x, y) in hfbr_st_pad_positions(p).items():
+        els.append(th_pad(num, x, y, pad, drill, "rect" if num == p["square_pad"] else "circle"))
+    els += [
+        fp_rect(back, -half_w, datum, half_w, "F.Fab", 0.1),                 # body
+        fp_line(datum, -half_w, datum, half_w, "F.Fab", 0.1),                # housing face (the wall's seat)
+        fp_rect(datum, -port_r, thread_end, port_r, "F.Fab", 0.1),           # thread
+        fp_rect(thread_end, -port_r * 0.7, nose_end, port_r * 0.7, "F.Fab", 0.1),  # nose
+        fp_line(datum, -half_w - 2.0, datum, half_w + 2.0, "Dwgs.User", 0.15),     # edge datum
+        fp_text("user", "ST datum: board edge", datum + 0.8, -half_w - 2.5, "Dwgs.User"),
+        fp_rect(back - 0.5, -half_w - 0.5, datum, half_w + 0.5, "F.CrtYd", 0.05),
+        fp_rect(back - 0.12, -half_w - 0.12, datum, half_w + 0.12, "F.SilkS", 0.12),
+    ]
+    descr = (f"Broadcom {part}, threaded ST port (3/8-32 UNEF), 8 pins 2.54 mm, "
+             f"AV02-0176EN p.10; body front face = board edge datum at x = {datum:g} mm; "
+             f"thread {p['thread_length_mm']:g} mm passes a wall up to {nut['max_wall_mm']:g} mm "
+             f"with the C&K 472706201 nut")
+    return assemble(modname, descr, "fiber optic ST HFBR Broadcom", "through_hole", els)
+
+
 FOOTPRINTS = {
     "PGA2350": (build_pga2350, 64),
     "TI_DLE0004A_VSON-4_2.5x3.2mm": (build_dle, 4),
     "SparkGap_0.2mm": (build_spark_gap, 2),
+    "HFBR_ST_Tx": (lambda: build_hfbr_st("tx"), 8),
+    "HFBR_ST_Rx": (lambda: build_hfbr_st("rx"), 8),
 }
 
 

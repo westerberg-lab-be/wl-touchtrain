@@ -306,6 +306,50 @@ def sym_ao3400a(p: dict) -> tuple[str, list[Pin], list[Pin]]:
     return sym, left, right
 
 
+# ---------------------------------------------------------------------------
+# 6. HFBR-1414TZ / HFBR-2412TZ, threaded-ST 820 nm transmitter and 5 MBd receiver.
+#    Ported from wl-sync, hardware/gen/gen_wl_sync_lib.py lines 1105-1135 at
+#    sha 0567003ec5b5712f661c455a0b927e596c1f1f91. Pin numbers and names are read from
+#    datasheet-params.toml [hfbr_1414tz].pins / [hfbr_2412tz].pins (Broadcom AV02-0176EN p.19 and
+#    p.25) instead of retyped; pins 1, 4, 5 and 8 are the data sheet's NC pins, electrically
+#    connected to each other (and to the port on the C and M options), so they carry the data
+#    sheet's name NC where wl-sync called them PORT. The footprints are
+#    gen_touchtrain_footprints.build_hfbr_st.
+# ---------------------------------------------------------------------------
+def _hfbr_pins(pins: dict, types: dict) -> tuple[list[Pin], list[Pin]]:
+    """Left: the signal pins in data-sheet order of `types`; right: the NC pins 1, 4, 5, 8."""
+    num = lambda v: [v] if isinstance(v, int) else list(v)  # noqa: E731
+    left = [(str(n), key.upper(), types[key]) for key, v in pins.items() if key != "nc" for n in num(v)]
+    order = sorted(left, key=lambda t: list(types).index(t[1].lower()) * 10 + int(t[0]))
+    right = [(str(n), "NC", "passive") for n in pins["nc"]]
+    return order, right
+
+
+def sym_hfbr_1414tz(p: dict) -> tuple[str, list[Pin], list[Pin]]:
+    g = p["hfbr_1414tz"]
+    left, right = _hfbr_pins(g["pins"], {"anode": "passive", "cathode": "passive"})
+    sym = build_ic(
+        "HFBR-1414TZ", "U", "HFBR-1414TZ",
+        "Broadcom HFBR-1414TZ 820 nm LED transmitter, threaded ST port. Anode 2/6/7, cathode 3; "
+        "1/4/5/8 NC (connected to each other). AV02-0176EN p.19.",
+        "fiber optic transmitter ST Broadcom", g["url"], left, right,
+    )
+    return sym, left, right
+
+
+def sym_hfbr_2412tz(p: dict) -> tuple[str, list[Pin], list[Pin]]:
+    g = p["hfbr_2412tz"]
+    left, right = _hfbr_pins(g["pins"], {"vcc": "power_in", "common": "power_in", "data": "open_collector"})
+    sym = build_ic(
+        "HFBR-2412TZ", "U", "HFBR-2412TZ",
+        "Broadcom HFBR-2412TZ 5 MBd TTL receiver, open-collector DATA (6), threaded ST port. VCC 2, "
+        "COMMON 3/7, 100 nF from pin 2 to pin 3; 1/4/5/8 NC (connected to each other). "
+        "AV02-0176EN p.25.",
+        "fiber optic receiver ST Broadcom", g["url"], left, right,
+    )
+    return sym, left, right
+
+
 _BUILDERS = {
     "PGA2350": sym_pga2350,
     "ADS131M02": sym_ads131m02,
@@ -313,6 +357,8 @@ _BUILDERS = {
     "TLV3201": sym_tlv3201,
     "CDC6CE008192": sym_cdc6c,
     "AO3400A": sym_ao3400a,
+    "HFBR-1414TZ": sym_hfbr_1414tz,
+    "HFBR-2412TZ": sym_hfbr_2412tz,
 }
 _SYMBOL_NAMES = list(_BUILDERS)
 
@@ -323,7 +369,8 @@ def build_all() -> dict[str, tuple[str, list[Pin], list[Pin]]]:
 
 
 # Pin count each symbol must carry.
-_EXPECTED_PIN_COUNTS = {"PGA2350": 64, "ADS131M02": 20, "ADS1220": 16, "TLV3201": 5, "CDC6CE008192": 4, "AO3400A": 3}
+_EXPECTED_PIN_COUNTS = {"PGA2350": 64, "ADS131M02": 20, "ADS1220": 16, "TLV3201": 5, "CDC6CE008192": 4, "AO3400A": 3,
+                        "HFBR-1414TZ": 8, "HFBR-2412TZ": 8}
 
 
 def self_check(built: dict | None = None) -> None:

@@ -168,3 +168,71 @@ def test_stock_ao3400a_cannot_be_placed_which_is_why_it_is_custom():
     unnecessary and this test says so by failing."""
     with pytest.raises(Exception):
         extract_symbol("Transistor_FET", "AO3400A")
+
+
+# --- HFBR-1414TZ / HFBR-2412TZ and their ST footprints (carrier fibre revision, Task 2) ----------
+
+def _expected_hfbr_pins(part: str) -> dict:
+    """{pin number: name} from [hfbr_*].pins: the key is the name, upper-cased; a list is several pins."""
+    out = {}
+    for key, nums in P[part]["pins"].items():
+        for n in ([nums] if isinstance(nums, int) else nums):
+            out[str(n)] = key.upper()
+    return out
+
+
+@pytest.mark.parametrize("sym,part", [("HFBR-1414TZ", "hfbr_1414tz"), ("HFBR-2412TZ", "hfbr_2412tz")])
+def test_hfbr_symbols_have_the_data_sheet_pins(sym, part):
+    pins = custom(sym)
+    want = _expected_hfbr_pins(part)
+    assert len(want) == 8
+    assert {num: p.name for num, p in pins.items()} == want
+
+
+import gen_touchtrain_footprints as fps  # noqa: E402
+
+PRETTY = REPO / "hardware" / "lib" / "wl-touchtrain.pretty"
+
+
+def _fp_pads(modname: str) -> dict:
+    text = (PRETTY / f"{modname}.kicad_mod").read_text()
+    pads = {}
+    for m in re.finditer(r'\(pad "(\d+)" thru_hole (\w+)\s*\(at ([-\d.]+) ([-\d.]+)\)\s*'
+                         r'\(size ([\d.]+) ([\d.]+)\)\s*\(drill ([\d.]+)\)', text):
+        pads[m.group(1)] = dict(shape=m.group(2), xy=(float(m.group(3)), float(m.group(4))),
+                                size=float(m.group(5)), drill=float(m.group(7)))
+    return pads
+
+
+@pytest.mark.parametrize("modname", ["HFBR_ST_Tx", "HFBR_ST_Rx"])
+def test_hfbr_footprints_have_the_drawings_pads_and_posts(modname):
+    d = P["hfbr_st_port"]
+    pads = _fp_pads(modname)
+    assert sorted(pads) == [str(i) for i in range(1, 9)]
+    assert {n: p["xy"] for n, p in pads.items()} == fps.hfbr_st_pad_positions()
+    pos = fps.hfbr_st_pad_positions()
+    # p.10: two columns 2.54 apart, four pins at 2.54 pitch about the port axis, column A (1-4)
+    # 3.81 from the back face; p.25 bottom view: column A reads 1-2-3-4, column B 8-7-6-5.
+    assert {pos[str(i)][0] for i in (1, 2, 3, 4)} == {0.0}
+    assert {pos[str(i)][0] for i in (5, 6, 7, 8)} == {d["row_spacing_mm"]}
+    assert [pos[str(i)][1] for i in (1, 2, 3, 4)] == [pytest.approx(-1.5 * d["pin_pitch_mm"] + k * d["pin_pitch_mm"]) for k in range(4)]
+    assert [pos[str(8 - k)][1] for k in range(4)] == [pos[str(k + 1)][1] for k in range(4)]
+    for p in pads.values():
+        assert p["drill"] == d["board_drill_mm"] >= d["finished_hole_min_mm"]
+        assert p["size"] == d["board_pad_mm"]
+    assert pads["1"]["shape"] == "rect" and all(p["shape"] == "circle" for n, p in pads.items() if n != "1")
+
+
+@pytest.mark.parametrize("modname", ["HFBR_ST_Tx", "HFBR_ST_Rx"])
+def test_hfbr_footprint_marks_the_housing_face(modname):
+    d = P["hfbr_st_port"]
+    face = fps.hfbr_nose_tip_y()
+    assert face == pytest.approx(d["body_depth_mm"] - d["back_face_to_column_a_mm"])
+    text = (PRETTY / f"{modname}.kicad_mod").read_text()
+    half = d["body_width_mm"] / 2
+    lines = re.findall(r'\(fp_line\s*\(start ([-\d.]+) ([-\d.]+)\)\s*\(end ([-\d.]+) ([-\d.]+)\)'
+                       r'\s*\(stroke \(width [\d.]+\) \(type solid\)\)\s*\(layer "F\.Fab"\)', text)
+    spans = [(float(a), float(b), float(c), float(e)) for a, b, c, e in lines]
+    # The port's axis is +X in this footprint, so the face is the line x = face, spanning the body.
+    assert any(x1 == x2 == pytest.approx(face) and sorted((y1, y2)) == pytest.approx([-half, half])
+               for x1, y1, x2, y2 in spans), spans
