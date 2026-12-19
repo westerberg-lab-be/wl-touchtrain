@@ -131,6 +131,19 @@ def test_fib_supply_is_the_regulator_from_12v_with_its_data_sheet_capacitors(nl,
     assert built[0].sch.footprints[u] == "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm"
 
 
+def test_fib_supply_holds_exactly_the_regulator_the_receiver_and_their_capacitors(nl, refs):
+    """+5V_FIB: U15 OUT, the witness receiver's VCC, the LED resistor, and C28-C31 (the
+    regulator's output capacitor, the transmitter's 10 uF and 100 nF, the receiver's 100 nF).
+    Task 4 adds the status receiver and its capacitor."""
+    def pin_on(ref):
+        (p,) = [p for r, p in nl.nets["+5V_FIB"] if r == ref]
+        return (ref, p)
+    want = {(refs["REG5"], str(REG["pins_drv"]["OUT"])), (refs["WIT_RX"], str(RX_PINS["vcc"])),
+            *(pin_on(refs[k]) for k in ("TX_R", "REG5_COUT", "TX_C_BULK", "TX_C_HF", "WIT_RX_C"))}
+    assert nl.nets["+5V_FIB"] == want
+    assert {r for r, _ in want} == {"U15", "U17", "R60", "C28", "C29", "C30", "C31"}
+
+
 def test_fib_supply_has_one_driver_the_regulator(nl, refs):
     drivers = [(r, p) for r, p in nl.nets["+5V_FIB"] if nl.pintype[(r, p)].startswith("power_out")]
     assert drivers == [(refs["REG5"], str(REG["pins_drv"]["OUT"]))]
@@ -159,7 +172,7 @@ def test_the_led_is_43_ohm_from_fib_supply_to_the_anode_and_the_fet_switches_the
     assert nl.net_of(q, str(FET["G"])) == "DOSE_5V"
     # 10 uF + 100 nF at the resistor (contract s2.1), each from +5V_FIB to GND.
     assert nl.comps[refs["TX_C_BULK"]][0].startswith(f'{D["fib_tx_bulk_uf"]:g}uF')
-    assert nl.comps[refs["TX_C_HF"]][0].startswith(f'{D["fib_rx_bypass_nf"]:g}nF')
+    assert nl.comps[refs["TX_C_HF"]][0].startswith(f'{D["fib_tx_hf_nf"]:g}nF')
     for key in ("TX_C_BULK", "TX_C_HF"):
         assert nl.comps[refs[key]][1] == "Device:C"
         assert across(nl, refs[key]) == {"+5V_FIB", "GND"}, key

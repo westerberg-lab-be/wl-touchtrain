@@ -95,7 +95,12 @@ def build() -> Sch:
     sheet_ids: dict[str, str] = {}
     root = OUT / "carrier.kicad_sch"
     if root.exists():
-        sch.root_uuid, sheet_ids = committed_ids(root.read_text())
+        text = root.read_text()
+        sch.root_uuid, sheet_ids = committed_ids(text)
+        # Fail loudly rather than mint fresh ids: every sheet the root names must be recovered.
+        named = re.findall(r'\(property "Sheetname" "([^"]+)"', text)
+        assert named and sorted(sheet_ids) == sorted(named), (
+            f"committed_ids recovered {sorted(sheet_ids)} of the root's sheets {named}")
         sch.instance_path_prefix = f"/{sch.root_uuid}"
     for i, name in enumerate(SHEET_NAMES):
         new = sch.sheet(name, f"sheets/{name}.kicad_sch", X0 + i * COL_PITCH, Y0, BOX_W, BOX_H)

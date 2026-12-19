@@ -25,7 +25,7 @@ drain, source to GND. Its gate is DOSE_5V, the reward sheet's dose buffer output
 R32 47 kOhm to GND there (R81) and the RWD_CMD tap (U5). Lit is a command; with the buffer
 released the gate sits at <= 0.36 V, under VGS(th) min 0.65 V, so the LED stays dark through
 every power edge. 10 uF + 100 nF from +5V_FIB to GND at the resistor (design.fib_tx_bulk_uf,
-fib_rx_bypass_nf). The LED runs 65.2-84.4 mA (part-selection s17.2).
+fib_tx_hf_nf). The LED runs 65.2-84.4 mA (part-selection s17.2).
 
 THE WITNESS RECEIVER (spec s2.2; contract s2.2). An HFBR-2412TZ: VCC (2) on +5V_FIB with 100 nF
 to GND (design.fib_rx_bypass_nf; "pin 2 to pin 3, leads <= 20 mm", which placement keeps),
@@ -83,7 +83,8 @@ def ohm(v: float) -> str:
 R_LED = f'{ohm(D["fib_led_ohm"])} {D["fib_led_r_tol_pct"]:g}% 1W'            # "43 1% 1W"
 R_WIT_PU = f'{ohm(D["fib_witness_pullup_ohm"])} 1%'                           # "680 1%"
 C_BULK_50V = "{:g}uF 50V X7R"                                                 # the 1210 part
-C_HF = f'{D["fib_rx_bypass_nf"]:g}nF X7R'
+C_HF = f'{D["fib_rx_bypass_nf"]:g}nF X7R'                     # the receivers' bypass
+C_TX_HF = f'{D["fib_tx_hf_nf"]:g}nF X7R'                       # the 100 nF at the LED resistor
 assert REG["cin_uf"] == REG["cout_uf"] == D["fib_tx_bulk_uf"] == 10.0          # one 10 uF part
 
 FP_R = "Resistor_SMD:R_0603_1608Metric"
@@ -136,7 +137,7 @@ def build() -> tuple[Sheet, dict]:
                              "+5V_FIB", "FIB_LED_A", FP_R2512)
     refs["TX_C_BULK"] = s.two_pin("Device", "C", "C", C_BULK_50V.format(D["fib_tx_bulk_uf"]),
                                   40.64, Y_TX - 25.4, "+5V_FIB", "GND", FP_C10U)
-    refs["TX_C_HF"] = s.two_pin("Device", "C", "C", C_HF, 55.88, Y_TX - 25.4,
+    refs["TX_C_HF"] = s.two_pin("Device", "C", "C", C_TX_HF, 55.88, Y_TX - 25.4,
                                 "+5V_FIB", "GND", FP_C)
     refs["TX"] = hfbr(s, "HFBR-1414TZ", 116.84, Y_TX, FP_TX,
                       {"anode": "FIB_LED_A", "cathode": "FIB_LED_K"})

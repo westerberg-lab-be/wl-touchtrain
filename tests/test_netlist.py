@@ -369,10 +369,11 @@ def test_plus_12v_reaches_only_the_input_chain_and_the_light(nl):
     kinds = {nl.comps[r][1] for r in parts}
     assert kinds == {"Connector_Generic:Conn_01x02", "Device:Polyfuse", "Device:D_Schottky",
                      "Device:C", "Connector_Generic:Conn_01x04", "wl-touchtrain:AO3400A"}
-    # No other IC is powered from it, so nothing else can carry it on as a logic level; the
-    # regulator turns it into +5V_FIB.
+    # No IC is powered from it, so nothing can carry it on as a logic level. That holds for
+    # the regulator too: its IN is typed passive (R83) and EN is an input, so this also pins
+    # R83's retype.
     assert not any(chk.base_type(nl.pintype[(r, p)]) == "power_in"
-                   for n in seen for r, p in nl.nets[n] if r not in fib_refs)
+                   for n in seen for r, p in nl.nets[n])
 
 
 @pytest.mark.parametrize("value_prefix", ["FRONT MODULE", "PHOTODIODE"])

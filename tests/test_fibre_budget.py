@@ -77,6 +77,10 @@ def test_gate_stays_off_with_the_buffer_released():
          + FET["igss_max_na"] / 1e3) * 1e-6 * D["fib_gate_pulldown_kohm"] * 1e3
     assert v <= FET["vgs_th_min_v"] - 0.25
     assert v <= P["sn74lvc1g17"]["vt_neg_min_v_3v"] - GUARD_V      # the tap still reads LOW
+    # The margin the copper design held at the tap (test_spice_reward's deleted
+    # test_dose_line_reads_low_with_the_juicer_unplugged: VT- min less 0.5 V). U4, U5 and R32
+    # all survive, so the bound stays: 0.357 V against 0.39 V.
+    assert v <= P["sn74lvc1g17"]["vt_neg_min_v_3v"] - 0.5
     # and the spec's first figure, 100 kOhm, would not have: R81
     v100 = v * 100.0 / D["fib_gate_pulldown_kohm"]
     assert v100 > FET["vgs_th_min_v"]
