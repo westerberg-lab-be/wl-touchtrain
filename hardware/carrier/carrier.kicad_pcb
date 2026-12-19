@@ -32049,10 +32049,10 @@
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
 	(gr_text "LIGHT"
-		(at 87.65 146.16 90)
+		(at 88.65 141.91 0)
 		(layer "F.SilkS")
 		(uuid "98764b13-96b3-5da9-b127-f22485e71101")
-		(effects (font (size 1.0 1.0) (thickness 0.150)))
+		(effects (font (size 0.8 0.8) (thickness 0.150)))
 	)
 	(gr_text "LOAD CELL"
 		(at 90.9 115.4 0)
@@ -32061,10 +32061,10 @@
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
 	(gr_text "PHOTODIODE"
-		(at 152.0 189.5 90)
+		(at 154.25 189.5 90)
 		(layer "F.SilkS")
 		(uuid "864c8c97-8d93-5380-a179-841d0d8edd45")
-		(effects (font (size 1.0 1.0) (thickness 0.150)))
+		(effects (font (size 0.8 0.8) (thickness 0.150)))
 	)
 	(gr_text "FRONT MODULE"
 		(at 128.5 188.9 90)
@@ -32079,7 +32079,7 @@
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
 	(gr_text "MASS"
-		(at 115.4 76.45 0)
+		(at 114.65 75.95 90)
 		(layer "F.SilkS")
 		(uuid "268fe588-eada-5c1a-845f-92f1d3c49473")
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
@@ -32091,13 +32091,13 @@
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
 	(gr_text "BARCODE"
-		(at 160.0 86.9 0)
+		(at 157.75 89.4 90)
 		(layer "F.SilkS")
 		(uuid "d208b563-58b1-5b2c-9a86-8795094ea61a")
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
 	(gr_text "SWD"
-		(at 109.6 94.3 0)
+		(at 109.6 95.3 90)
 		(layer "F.SilkS")
 		(uuid "e5786e53-e1d4-546c-bd91-9ec63953a34d")
 		(effects (font (size 1.0 1.0) (thickness 0.150)))

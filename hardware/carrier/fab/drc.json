@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-12-13T01:00:35",
+    "date": "2026-12-19T13:55:01",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -33,5 +33,52 @@
     "schematic_parity": [],
     "source": "carrier.kicad_pcb",
     "unconnected_items": [],
-    "violations": []
+    "violations": [
+        {
+            "description": "Silkscreen clipped by solder mask",
+            "items": [
+                {
+                    "description": "PCB text 'USB' on F.Silkscreen",
+                    "pos": {
+                        "x": 97.05,
+                        "y": 195.11
+                    },
+                    "uuid": "6aa5ba0c-6a0a-58f2-b833-dffce7eee197"
+                },
+                {
+                    "description": "Pad 1 [USB_CC2] of R20 on F.Cu",
+                    "pos": {
+                        "x": 98.725,
+                        "y": 194.97
+                    },
+                    "uuid": "d7424d28-04be-5dd8-9607-11f09e89419d"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_over_copper"
+        },
+        {
+            "description": "Silkscreen clipped by solder mask",
+            "items": [
+                {
+                    "description": "PCB text 'USB' on F.Silkscreen",
+                    "pos": {
+                        "x": 97.05,
+                        "y": 195.11
+                    },
+                    "uuid": "6aa5ba0c-6a0a-58f2-b833-dffce7eee197"
+                },
+                {
+                    "description": "Pad 2 [GND] of R67 on F.Cu",
+                    "pos": {
+                        "x": 96.25,
+                        "y": 195.145
+                    },
+                    "uuid": "ff49e606-8299-5c8a-bbe1-4a947d4b6ff5"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_over_copper"
+        }
+    ]
 }

@@ -702,16 +702,18 @@ def ref_to_fab(block: str) -> str:
 # (https://www.pcbway.com/capabilities.html, read 2026-12-12). R84 moved LIGHT (the reward port
 # stands where it was), USB and the bottom row's labels with their connectors, retired DOSE and
 # WITNESS with J6 and J7, and added STATUS for J14; the fibre ports' names belong on the box
-# wall, which covers them (floorplan.md s8).
+# wall, which covers them (floorplan.md s8). Task 7 moved LIGHT, PHOTODIODE, MASS, BARCODE and SWD
+# off what the fibre revision's parts and routing put under them (LIGHT and PHOTODIODE at PCBWay's
+# 0.8 mm, the largest that fits clear).
 # Moving a label does not make the route files stale (route_carrier.without_silk_text).
 LABELS = [
     ("12V IN", "J4", 89.5, 128.7, 0, 1.0), ("CAMERA", "J11", 143.2, 152.7 + DY, 0, 1.0),
-    ("LIGHT", "J5", 87.65, 146.16, 90, 1.0), ("LOAD CELL", "J13", 90.9, 115.4, 0, 1.0),
-    ("PHOTODIODE", "J9", 152.0, 152.5 + DY, 90, 1.0),
+    ("LIGHT", "J5", 88.65, 141.91, 0, 0.8), ("LOAD CELL", "J13", 90.9, 115.4, 0, 1.0),
+    ("PHOTODIODE", "J9", 154.25, 152.5 + DY, 90, 0.8),
     ("FRONT MODULE", "J10", 128.5, 151.9 + DY, 90, 1.0),
-    ("USB", "J2", 97.05, 195.11, 0, 1.0), ("MASS", "J12", 115.4, 76.45, 0, 1.0),
+    ("USB", "J2", 97.05, 195.11, 0, 1.0), ("MASS", "J12", 114.65, 75.95, 90, 1.0),
     ("STATUS", FIB["JUSB_STAT"], 78.25, 201.36, 90, 1.0),     # R79's USB-C (R84)
-    ("BARCODE", "J8", 160.0, 86.9, 0, 1.0), ("SWD", "J3", 109.6, 94.3, 0, 1.0),
+    ("BARCODE", "J8", 157.75, 89.4, 90, 1.0), ("SWD", "J3", 109.6, 95.3, 90, 1.0),
 ]
 
 # The board's name and revision (the bridge's `board_rev`, 1), and which pin is which on the

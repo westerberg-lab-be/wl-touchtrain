@@ -22,15 +22,28 @@ from pathlib import Path
 import pcbnew
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import tomllib  # noqa: F401
+except ModuleNotFoundError:     # KiCad 10's Python is 3.9: pip's vendored tomli reads the TOML
+    import types
+    from pip._vendor import tomli as _tomli
+    sys.modules["tomllib"] = types.SimpleNamespace(
+        load=lambda fp, **kw: _tomli.loads(fp.read().decode(), **kw), loads=_tomli.loads)
+import gen_carrier_fibre  # noqa: E402  (the fibre parts' designators, by role)
+
+FIB = gen_carrier_fibre.build()[1]
 BOARD = ROOT / "hardware" / "carrier" / "routed" / "carrier.kicad_pcb"
 NM = 1_000_000
 POWER_NETS = ("+12V", "VIN_12V_RAW", "VIN_12V_FUSED", "+5V",
-              "LIGHT_R_SINK", "LIGHT_G_SINK", "LIGHT_A_SINK")
+              "LIGHT_R_SINK", "LIGHT_G_SINK", "LIGHT_A_SINK", "+5V_FIB", "FIB_LED_A", "FIB_LED_K")
 # the nets s5 (and the task) want over unbroken In1
 OVER_IN1 = ("ADC_MISO", "ADC_MOSI", "ADC_SCLK", "ADC_CS_N", "LC_CS_N", "ADC_CLK", "LC_REFP",
             "LC_REFN", "PD_K", "PD_INN", "WITNESS", "WITNESS_BNC", "WITNESS_IN", "USB_DP",
-            "USB_DM", "MASS_AINP", "MASS_AINN", "LC_AINP", "LC_AINN")
-CLAMPS = [("J12", "1", "D13", "1", "2"), ("J6", "1", "D2", "1", "2"), ("J7", "1", "D3", "2", "1"),
+            "USB_DM", "MASS_AINP", "MASS_AINN", "LC_AINP", "LC_AINN",
+            # the fibre revision: the reward line to the LED's switch, and the status USB
+            "DOSE_5V", "USB_STAT_DP", "USB_STAT_DM")
+CLAMPS = [("J12", "1", "D13", "1", "2"),
           ("J8", "1", "D5", "2", "1"), ("J9", "2", "D6", "2", "1"), ("J9", "3", "D7", "2", "1"),
           ("J10", "5", "D8", "1", "2"), ("J10", "3", "D9", "1", "2")]
 
@@ -132,6 +145,28 @@ class Net:
                     continue
                 stack.append(m)
         return sorted(met), len(vias)
+
+    def _dijkstra(self, src):
+        import heapq
+        dist = {src: 0.0}
+        todo = [(0.0, src)]
+        while todo:
+            d, n = heapq.heappop(todo)
+            if d > dist[n]:
+                continue
+            for m in self.adj[n]:
+                nd = d + self.length.get((n, m), 0.0)
+                if nd < dist.get(m, 1e18):
+                    dist[m] = nd
+                    heapq.heappush(todo, (nd, m))
+        return dist
+
+    def path_mm(self, a, bs):
+        """The shortest track path (mm) from pad `a` to the nearest of pads `bs` through this
+        net's tracks and vias, or None if no track path joins them (a plane does not count)."""
+        d = self._dijkstra(("pad", a))
+        got = [d[("pad", b)] for b in bs if ("pad", b) in d]
+        return round(min(got), 3) if got else None
 
     def tree_arms(self, pads):
         """For a net of three pads routed as a tree: the length of copper from each pad to
@@ -252,6 +287,56 @@ def judge(path: Path) -> dict:
                 met, nv = g.first_pads_from(f"J2.{pad.GetNumber()}", transparent=("J2",))
                 usb[f"J2.{pad.GetNumber()}"] = {"net": net, "first_pads": met}
     facts["usb"] = usb
+    # the status USB-C (R79): each of its data pads meets its TPD2E2U06 first
+    usb_stat = {}
+    j = FIB["JUSB_STAT"]
+    for net in ("USB_STAT_DP", "USB_STAT_DM"):
+        g = Net(b, net)
+        for pad in g.pads:
+            if pad.GetParentFootprint().GetReference() == j:
+                met, nv = g.first_pads_from(f"{j}.{pad.GetNumber()}", transparent=(j,))
+                usb_stat[f"{j}.{pad.GetNumber()}"] = {"net": net, "first_pads": met}
+    facts["usb_stat"] = usb_stat
+
+    # each receiver's 100 nF (the contract: leads <= 20 mm): the track path from the receiver's
+    # VCC pin to the capacitor's +5V_FIB pad, and from its GND pad to the receiver's GND pins
+    vcc, gnd = Net(b, "+5V_FIB"), Net(b, "GND")
+    byp = {}
+    for rx, cap in (("WIT_RX", "WIT_RX_C"), ("STAT_RX", "STAT_RX_C")):
+        r, c = FIB[rx], FIB[cap]
+        if not (b.FindFootprintByReference(c) and b.FindFootprintByReference(r)):
+            byp[r] = {"cap": c, "vcc_mm": None, "gnd_mm": None}     # a board without them
+            continue
+        cp = {p.GetNetname(): p.GetNumber() for p in b.FindFootprintByReference(c).Pads()}
+        rg = [p.GetNumber() for p in b.FindFootprintByReference(r).Pads() if p.GetNetname() == "GND"]
+        byp[r] = {"cap": c, "vcc_mm": vcc.path_mm(f"{r}.2", [f"{c}.{cp['+5V_FIB']}"]),
+                  "gnd_mm": gnd.path_mm(f"{c}.{cp['GND']}", [f"{r}.{n}" for n in rg])}
+    facts["rx_bypass"] = byp
+
+    # the reward LED's switched loop (a routing note, not a rule): each leg's track path
+    tx, res, q = FIB["TX"], FIB["TX_R"], FIB["TX_Q"]
+    led = Net(b, "FIB_LED_A"), Net(b, "FIB_LED_K")
+    facts["led_loop"] = {
+        "C_HF-R": vcc.path_mm(f"{FIB['TX_C_HF']}.1", [f"{res}.1"]),
+        "R-anode": led[0].path_mm(f"{res}.2", [f"{tx}.2"]),
+        "cathode-Q": led[1].path_mm(f"{tx}.3", [f"{q}.3"])}
+
+    # DOSE_5V (a routing note): its length, layers, vias and nearest LIGHT_* or +12V copper on
+    # its own layer
+    dt = [t for t in tracks if t.GetNetname() == "DOSE_5V"]
+    far = [t for t in tracks + vias if t.GetNetname() in ("+12V", "LIGHT_R_SINK", "LIGHT_G_SINK",
+                                                          "LIGHT_A_SINK", "LIGHT_R", "LIGHT_G",
+                                                          "LIGHT_A")]
+    near_mm = None
+    for t in dt:
+        for o in far:
+            if o.Type() != pcbnew.PCB_VIA_T and o.GetLayer() != t.GetLayer():
+                continue
+            gap = _track_gap(t, o)
+            near_mm = gap if near_mm is None or gap < near_mm else near_mm
+    facts["dose_5v"] = {"length": length("DOSE_5V"), "layers": layers_of("DOSE_5V"),
+                        "vias": nvias("DOSE_5V"),
+                        "nearest_light_or_12v_mm": None if near_mm is None else round(near_mm, 3)}
     # VBUS_HOST's clamp (R75): from each of J2's VBUS pads (through J2's own VBUS pads) the
     # copper meets D14's line pad first, with no via, and D14's GND pad has its own via
     vb = Net(b, "VBUS_HOST")
@@ -380,7 +465,12 @@ def judge(path: Path) -> dict:
     facts["in2_planes"] = _in2_planes(path)
 
     # GND stitching along the edges: the longest stretch of each edge without a GND via
-    x0, y0, x1, y1 = (76.0, 70.0, 165.0, 168.5)
+    # the outline as the board draws it on Edge.Cuts (R84 grew it): its stroke's centre line
+    ec = [q for d in b.GetDrawings() if d.GetLayer() == pcbnew.Edge_Cuts
+          for q in (d.GetStart(), d.GetEnd())]
+    x0, y0 = round(mm(min(q.x for q in ec)), 4), round(mm(min(q.y for q in ec)), 4)
+    x1, y1 = round(mm(max(q.x for q in ec)), 4), round(mm(max(q.y for q in ec)), 4)
+    facts["outline"] = [x0, y0, x1, y1]
     # a GND via, or a plated GND hole (a connector's pin or shell), ties every layer to In1
     gv = [pt(v.GetPosition()) for v in vias if v.GetNetname() == "GND"]
     gv += [pt(p.GetPosition()) for p in pads_all if p.GetNetname() == "GND"
@@ -736,6 +826,9 @@ def _in2_planes(path: Path) -> dict:
 
 
 LABEL_GAP = 0.2      # mm from a label's text box to anything on the top side
+# The status USB-C (R79) is the same part as J2 (USB4105-GF-A), so no value tells the two apart:
+# its label names its role, and the fibre sheet's role names the part
+NAMED_LABELS = {"STATUS": FIB["JUSB_STAT"]}
 
 
 def _labels(b, at: dict | None = None) -> dict:
@@ -825,12 +918,14 @@ def _labels(b, at: dict | None = None) -> dict:
         out[t] = {"hits": sorted(map(list, hits)), "size_mm": mm(d.GetTextSize().y),
                   "line_mm": mm(d.GetTextThickness()),
                   "to": {r: to(c) for r, (c, _) in sorted(conns.items())}}
-    # a connector's label is the start of its value in the schematic; the rest is the key
-    key = [t for t in out
-           if not any(v.replace("_", " ").startswith(t) for _, v in conns.values())]
+    # a connector's label is the start of its value in the schematic, or names its role
+    # (NAMED_LABELS); the rest is the key
+    key = [t for t in out if t not in NAMED_LABELS
+           and not any(v.replace("_", " ").startswith(t) for _, v in conns.values())]
     return {"labels": {t: e for t, e in out.items() if t not in key},
             "key": {t: out[t] for t in key},
-            "connectors": {r: v for r, (_, v) in sorted(conns.items())}}
+            "connectors": {r: v for r, (_, v) in sorted(conns.items())},
+            "named": {t: r for t, r in NAMED_LABELS.items() if t in out}}
 
 
 def _in_outline(fs, p) -> bool:

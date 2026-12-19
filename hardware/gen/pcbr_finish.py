@@ -19,7 +19,8 @@ The stage:
 - In2 tracks, at their full width, only under In1's filled GND (ruling R74a): every opening
   in the filled base board's In1 is a keep-out for them, and IN2_VIA_CLEARANCE keeps In1
   whole between the vias laid here. A run's own via holes are the only exception. After the
-  search, IN2_EXITS redraws one exit that clipped a cusp neither of those can see;
+  search, IN2_EXITS can redraw an exit that clipped a cusp neither of those can see (the
+  first board's search had one; the fibre revision's, Task 7, has none);
 - rules: carrier.kicad_dru less the four rules wl-pcbr cannot apply (NOT_FOR_THE_ROUTER,
   each stricter without it or graded after), and a project file holding the net class and the
   board rules KiCad applies (carrier.kicad_pro holds none, so KiCad's defaults:
@@ -132,8 +133,9 @@ IN2_VIA_CLEARANCE = 0.23
 # found one, ADC_MOSI's via beside CODE6's, by 0.02 mm. The run's exit is redrawn after the
 # search: the same net, layer and ends, the same length, straight up 0.3 mm before the diagonal.
 # (net, the search's corners, the corners laid.) A search that gives other copper stops here.
-IN2_EXITS = [("ADC_MOSI", [(110.85, 107.9), (109.7, 106.75), (109.7, 103.95)],
-              [(110.85, 107.9), (110.85, 107.6), (109.7, 106.45), (109.7, 103.95)])]
+# The first board's entry, ADC_MOSI's exit from (110.85, 107.9), went with that board's search:
+# the fibre revision (Task 7) searched again, and the judge grades the new exits.
+IN2_EXITS: list = []
 
 
 def redraw_exits(tracks: list) -> list:

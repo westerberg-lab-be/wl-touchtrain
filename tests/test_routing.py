@@ -19,7 +19,6 @@ import re
 import shutil
 import subprocess
 import sys
-import uuid
 from pathlib import Path
 
 import pytest
@@ -169,16 +168,18 @@ def test_the_routed_board_has_the_placements_footprints_where_the_placement_put_
     assert _footprints(PCB.read_text()) == _footprints(PLACED.read_text())
 
 
-# The labels as they were until 2026-12-12, when the route files were made and their stamps
-# hashed the whole placement text (x, y, turn, size). Parts covered seven of them.
+# The labels' positions before 2026-12-12, which parts covered (the negative check below). DOSE
+# and WITNESS went with J6 and J7 (R77, the fibre revision); STATUS came with J14 (R79). R84 moved
+# the bottom row down 37 mm and J2, J9, J10 and J11 across (gen_carrier_pcb.PLACEMENT): their four
+# old labels moved with them, so each stays where it was against its own connector.
 OLD_LABELS = {
-    "12V IN": (89.0, 119.5, 0, 1.0), "CAMERA": (137.5, 150.4, 0, 1.0),
+    "12V IN": (89.0, 119.5, 0, 1.0), "CAMERA": (137.5 + 5.5, 150.4 + 37, 0, 1.0),
     "LIGHT": (89.0, 151.2, 0, 1.0), "LOAD CELL": (92.0, 99.5, 0, 1.0),
-    "PHOTODIODE": (153.0, 155.2, 0, 1.0), "FRONT MODULE": (112.0, 156.3, 0, 1.0),
-    "USB": (89.0, 159.0, 0, 1.0), "MASS": (121.0, 73.5, 0, 1.0), "DOSE": (133.6, 73.5, 0, 1.0),
-    "WITNESS": (146.2, 73.5, 0, 1.0), "BARCODE": (158.8, 73.5, 0, 1.0),
-    "SWD": (105.8, 94.2, 0, 1.0)}
-OLD_PLACEMENT_SHA256 = "20fcef6a932f48047204aac6b4bd8bc09146df4174c0011bfc8dc982d208649e"
+    "PHOTODIODE": (153.0 + 3.0, 155.2 + 37, 0, 1.0),
+    "FRONT MODULE": (112.0 + 7.5, 156.3 + 37, 0, 1.0),
+    "USB": (89.0 + 8.8, 159.0 + 37, 0, 1.0), "MASS": (121.0, 73.5, 0, 1.0),
+    "BARCODE": (158.8, 73.5, 0, 1.0), "SWD": (105.8, 94.2, 0, 1.0)}
+LABELS = sorted(OLD_LABELS) + ["STATUS"]
 
 
 def _without_labels(text: str) -> str:
@@ -187,35 +188,19 @@ def _without_labels(text: str) -> str:
                   r'\t\t\(layer "[FB]\.SilkS"\)\n(?:\t\t[^\n]*\n)*\t\)\n', "", text)
 
 
-# The notes to the assembler that were corrected on 2026-12-13, as they were.
-OLD_NOTES = {
-    "J1": "BOTTOM SIDE. Elevated socket, body 13.59 mm: 16.1 mm board to board on the Pi's "
-          "header (HAT+ spec ch.7: 16 mm spacers). Hand-solder after reflow",
-    "U1": "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and "
-          "2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its "
-          "top; its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts "
-          "the 2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced",
-    "U11": "rank GB required. BLOCKED until the Sep 2026 (SE datasheet's p.4 is read: "
-           "procurement-check.md B1"}
-
-
 def _without_notes(text: str) -> str:
     """The other half of route_carrier.routing_text: what each BOM note says, not that it is
     there."""
     return re.sub(r'(?m)^(\t\t\(property "BOM Comments" )"(?:[^"\\\n]|\\.)*"$', r'\1""', text)
 
 
-# Ruling R76: the four BNC jacks became SMA jacks on the same centres, and the pin key went on.
-JACKS = ("J12", "J6", "J7", "J8")
+# The pin key (R76) on the three terminal blocks a person wires.
 KEY = {"WL-TOUCHTRAIN CARRIER REV 1": (None, []),        # the board's name, then each block's pins
        "12V IN: 1 +12V, 2 GND": ("J4", ["VIN_12V_RAW", "GND"]),
        "LIGHT: 1 +12V, 2 RED, 3 AMBER, 4 GREEN":
            ("J5", ["+12V", "LIGHT_R_SINK", "LIGHT_A_SINK", "LIGHT_G_SINK"]),
        "LOAD CELL: 1 E+, 2 E-, 3 S+, 4 S-, 5 SHIELD":
            ("J13", ["+3V3", "GND", "LC_SIG_P", "LC_SIG_N", "GND"])}
-BNC_JACKS = json.loads((REPO / "tests" / "data" / "bnc_jacks_before_r76.json").read_text())["blocks"]
-
-
 def _footprint_blocks(text: str) -> dict:
     out = {}
     for m in re.finditer(r'(?m)^\t\(footprint "', text):
@@ -224,111 +209,29 @@ def _footprint_blocks(text: str) -> dict:
     return out
 
 
-def _with_the_bnc_jacks(text: str) -> str:
-    """The placement as it stood before ruling R76: the key off, the four old footprints back.
-    The generator numbers its ids in sequence (kicad_pcb.seed_uuids), and an SMA footprint has
-    three more than a BNC, so each id after a jack goes back by as many."""
-    seed = uuid.uuid5(uuid.NAMESPACE_URL, "wl-sync:kicad_pcb:carrier")
-    by_n = {n: str(uuid.uuid5(seed, str(n))) for n in range(1, 20000)}
-    n_of = {u: n for n, u in by_n.items()}
-
-    def last(block):
-        return max(n_of[u] for u in re.findall(r'\(uuid "([^"]+)"\)', block) if u in n_of)
-    now = {r: b for r, b in _footprint_blocks(text).items() if r in JACKS}
-    shift = sorted((last(now[r]), last(BNC_JACKS[r]) - last(now[r])) for r in JACKS)
-
-    def back(m):
-        n = n_of.get(m.group(1))
-        by = [d for end, d in shift if n and end < n]
-        return f'(uuid "{by_n[n + by[-1]]}")' if by else m.group(0)
-    for r in JACKS:
-        text = text.replace(now[r], f"@{r}@")
-    text = re.sub(r'\(uuid "([^"]+)"\)', back, text)
-    for r in JACKS:
-        text = text.replace(f"@{r}@", BNC_JACKS[r])
-    for t in KEY:
-        text, n = re.subn(rf'\t\(gr_text "{re.escape(t)}"\n(?:\t\t[^\n]*\n)*\t\)\n', "", text)
-        assert n == 1, t
-    return text
-
-
-def test_the_placement_the_route_files_were_made_for_differs_only_in_its_labels():
-    """Why the route files could be stamped again with no new search: put the twelve labels
-    back where they were, and the three BOM notes back to what they said, and today's
-    placement is, to the byte, the one whose whole-text hash the route files carried. So
-    nothing but those labels and notes has changed since the search. Ruling R76 changed four
-    footprints and added the pin key; _with_the_bnc_jacks takes exactly those back first, so
-    the hash is still the searched board's."""
-    text = before = _with_the_bnc_jacks(PLACED.read_text())
-    for ref, note in OLD_NOTES.items():
-        i = text.index(f'(property "Reference" "{ref}"')
-        j = text.index('(property "BOM Comments" "', i)
-        assert text.find('(property "Reference" "', i + 1) > j, ref
-        end = text.index("\n", j)
-        assert text[j:end] != f'(property "BOM Comments" "{note}"', ref
-        text = text[:j] + f'(property "BOM Comments" "{note}"' + text[end:]
-    for t, (x, y, turn, size) in OLD_LABELS.items():
-        text, n = re.subn(rf'(\t\(gr_text "{t}"\n\t\t)\(at [^)]*\)(\n\t\t\(layer "F\.SilkS"\)\n'
-                          r'\t\t\(uuid [^\n]*\n\t\t\(effects \(font )\(size [^)]*\)',
-                          rf'\g<1>(at {x} {y} {turn})\g<2>(size {size} {size})', text)
-        assert n == 1, t
-    assert hashlib.sha256(text.encode()).hexdigest() == OLD_PLACEMENT_SHA256
-    assert text != before and (
-        _without_notes(_without_labels(text)) == _without_notes(_without_labels(before)))
-
-
-def test_the_route_was_carried_to_the_sma_jacks_from_the_searched_board():
-    """Ruling R76. freerouting.json's stamp is today's placement; its one "carried" entry says
-    which placement it was searched on, and that is the one with the BNC jacks. Today's jacks
-    stand where those stood, with the same pads on the same nets, each pad inside the old one's
-    reach, so the only copper that could conflict is what passed between the old pads."""
-    import gen_carrier_pcb as gen
+def test_the_route_was_searched_on_this_board_and_carries_nothing():
+    """The fibre revision's route (Task 7) was searched on today's placement, with the SMA jacks
+    in place: freerouting.json records no `carry` (ruling R76 carried the route searched on the
+    BNC board; R77 retired two of those jacks and R84 moved the bottom row), and build redraws no
+    run beside a jack."""
+    import ast
     doc = json.loads((CARRIER / "routes" / "freerouting.json").read_text())
-    sha = [hashlib.sha256(_without_notes(_without_labels(t)).encode()).hexdigest()
-           for t in (_with_the_bnc_jacks(PLACED.read_text()), PLACED.read_text())]
-    key = "placement_less_labels_and_notes_sha256"
-    (carried,) = doc["carried"]
-    assert [carried["from"][key], doc["stamp"][key]] == sha and sha[0] != sha[1]
-    # the whole of what it was carried from: the same rules, and the special copper of the last
-    # commit with the BNC jacks (cd9b350), which no file in the tree holds any more
-    assert carried["from"] == {
-        key: sha[0], "rules_sha256": hashlib.sha256(gen.rules_text().encode()).hexdigest(),
-        "special_sha256": "a4e9ce4f78604e312d72d8c126fd6d35359e892c6f572c3ffb72d692e84a3f6c"}
-    assert doc["stamp"]["rules_sha256"] == carried["from"]["rules_sha256"]
-    assert doc["stamp"]["special_sha256"] != carried["from"]["special_sha256"]
-    assert carried["footprints"] == sorted(JACKS) and "R76" in carried["why"]
-    assert carried["special_tags"] == sorted(
-        f"{kind}-{d}" for kind in ("clamp", "gndvia") for d in ("D13", "D2", "D3", "D5"))
-    assert [k for k in gen.KEY] == list(KEY)
-
-    def pads(block):
-        out = []
-        for c in (c for c in kicad_pcb._split_children(block) if kicad_pcb._child_tag(c) == "pad"):
-            x, y = map(float, re.search(r"\(at (-?[\d.]+) (-?[\d.]+)", c).groups())
-            out.append((re.match(r'\(pad "(\d)" thru_hole', c).group(1), x, y,
-                        float(re.search(r"\(size ([\d.]+)", c).group(1)),
-                        re.search(r'\(net (?:\d+ )?"([^"]+)"\)', c).group(1)))
-        return sorted(out)
-
-    def reach(p):
-        return max(max(abs(x), abs(y)) + d / 2 for _n, x, y, d, _net in p)
-    now = _footprint_blocks(PLACED.read_text())
-    for r in JACKS:
-        was, new = pads(BNC_JACKS[r]), pads(now[r])
-        assert len(was) == len(new) == 5 and [(p[0], p[4]) for p in was] == [(p[0], p[4]) for p in new]
-        at = [re.search(r"\n\t\t\(at ([^)]*)\)", b).group(1) for b in (BNC_JACKS[r], now[r])]
-        assert at[0] == at[1], r
-        assert reach(new) < reach(was), r
+    assert "carried" not in doc
+    src = (GEN / "route_carrier.py").read_text()
+    (node,) = [n for n in ast.parse(src).body if isinstance(n, ast.AnnAssign)
+               and getattr(n.target, "id", "") == "JACK_REDRAWS"]
+    assert ast.literal_eval(node.value) == []
 
 
 def test_the_stamp_leaves_out_what_the_bom_notes_say_and_nothing_else():
     """Rewording a note keeps the stamp. Losing the property, renaming it, or changing any
     other property (an MPN, a value) does not. Every part has a note, and all are found; the
-    nine footprints with none (seven mounting holes, two spark gaps) are on no BOM."""
+    fourteen footprints with none (twelve mounting holes since R84's bottom-row posts, two spark
+    gaps) are on no BOM."""
     text = PLACED.read_text()
     bare = _without_notes(text)
     assert bare.count('(property "BOM Comments" ""\n') == text.count('(property "BOM Comments"')
-    assert len(re.findall(r'\n\t\(footprint "', text)) - text.count('(property "BOM Comments"') == 9
+    assert len(re.findall(r'\n\t\(footprint "', text)) - text.count('(property "BOM Comments"') == 14
     for old, new, same in (("ORIENTATION: module pad A1", "ORIENTATION: pad A1", True),
                            ('(property "BOM Comments" "0603', '(property "Comments" "0603', False),
                            ('(property "MPN" "ESQ-120-23-G-D"', '(property "MPN" "X"', False),
@@ -342,10 +245,10 @@ def test_the_stamp_leaves_out_the_boards_labels_and_nothing_else():
     footprint's own silk does not."""
     text = PLACED.read_text()
     bare = _without_labels(text)
-    assert text.count('\t(gr_text "') - bare.count('\t(gr_text "') == len(OLD_LABELS) + len(KEY)
+    assert text.count('\t(gr_text "') - bare.count('\t(gr_text "') == len(LABELS) + len(KEY)
     assert len(re.findall(r'(?m)^\t\(gr_text ', bare)) == 2       # Cmts.User and Dwgs.User
     for old, new, same in (("(at 89.5 128.7 0)", "(at 89.6 128.7 0)", True),
-                           ("(end 165.0 168.5)", "(end 165.1 168.5)", False),
+                           ("(end 165.0 205.5)", "(end 165.1 205.5)", False),     # R84
                            ('(gr_text "CM5 IO Board', '(gr_text "The CM5 IO Board', False),
                            ('(footprint "', '(footprint "x', False),
                            ('(layer "F.SilkS")', '(layer "B.SilkS")', False)):
@@ -422,13 +325,12 @@ def test_the_route_files_name_the_pinned_wl_pcbr_and_freerouting():
     assert re.search(r'- name: freerouting\n    constraint: "==2\.6\.0"', manifest)
 
 
-def test_the_route_file_says_the_jars_hash_came_after_the_search():
-    """The search that routed this board wrote the jar's name only. Its sha256 was added later
-    by `record-jar`, and the file has to say so; a new `route` writes both and no such note."""
-    what = json.loads((CARRIER / "routes" / "freerouting.json").read_text())["what"]
-    for said in ("added after the search, which recorded only the jar's name", "record-jar",
-                 "no search was re-run"):
-        assert said in what, said
+def test_the_route_file_was_written_by_the_search_with_the_jars_hash():
+    """The fibre revision's search (Task 7) recorded the jar's name and sha256 itself, so its
+    route file says nothing of `record-jar`, which added a hash to the first search's file."""
+    doc = json.loads((CARRIER / "routes" / "freerouting.json").read_text())
+    assert "record-jar" not in doc["what"] and "added after the search" not in doc["what"]
+    assert doc["freerouting"]["sha256"] and doc["max_passes"] >= 1
 
 
 def test_record_jar_refuses_a_jar_that_only_has_the_right_name(tmp_path):
@@ -499,7 +401,7 @@ def test_the_spark_gap_stubs_are_as_floorplan_prescribes(facts):
     from test_placement import _attach_local_x, _board_point
     import gen_carrier_pcb as gen
     rot = {"SG1": 180.0, "SG2": 0.0}
-    j11 = {"SG1": (135.0, 158.0), "SG2": (140.08, 158.0)}
+    j11 = {"SG1": (140.5, 195.0), "SG2": (145.58, 195.0)}     # R84: J11 moved with the bottom row
     for ref, sg in facts["spark_gaps"].items():
         at = (*sg["pos"], rot[ref])
         line = _board_point(at, _attach_local_x("1"))
@@ -556,15 +458,69 @@ def test_usb_data_pads_reach_u2_before_u1(facts):
         assert u["first_pads"] == want[u["net"]], (pad, u)
 
 
+def _fibre_refs() -> dict:
+    """The fibre parts' designators by role, from the fibre sheet's generator."""
+    import gen_carrier_fibre
+    return gen_carrier_fibre.build()[1]
+
+
+def test_status_usb_data_pads_reach_their_esd_before_the_mcp2221a(facts):
+    """R79, as K2 for J2: each of the status USB-C's data pads (through its own pad of the same
+    net) meets the TPD2E2U06's IO pad first, not the MCP2221A."""
+    f = _fibre_refs()
+    j, esd = f["JUSB_STAT"], f["USB_STAT_ESD"]
+    want = {"USB_STAT_DP": [f"{esd}.3"], "USB_STAT_DM": [f"{esd}.5"]}
+    assert sorted(facts["usb_stat"]) == sorted(f"{j}.{p}" for p in ("A6", "A7", "B6", "B7"))
+    for pad, u in facts["usb_stat"].items():
+        assert u["first_pads"] == want[u["net"]], (pad, u)
+
+
+BYPASS_LEAD_MAX = 20.0      # mm: the contract (spec s2), "100 nF to pin 3, leads <= 20 mm"
+
+
+def test_each_receivers_bypass_track_is_at_most_20_mm(facts):
+    """Each receiver's 100 nF: the track from its VCC pin to the capacitor, and from the
+    capacitor's GND pad to the receiver's GND pin, each at most 20 mm of copper (a plane does not
+    count: both legs are tracks)."""
+    f = _fibre_refs()
+    assert sorted(facts["rx_bypass"]) == sorted((f["WIT_RX"], f["STAT_RX"]))
+    for rx in ("WIT_RX", "STAT_RX"):
+        b = facts["rx_bypass"][f[rx]]
+        assert b["cap"] == f[f"{rx}_C"], b
+        for leg in ("vcc_mm", "gnd_mm"):
+            assert b[leg] is not None and b[leg] <= BYPASS_LEAD_MAX, (rx, leg, b)
+
+
+def test_the_judge_measures_the_outline_the_placement_draws(facts):
+    """R84 grew the board 37 mm down: the judge reads the outline (for the edge stitching) from
+    the board, not from a copy of the old one."""
+    import gen_carrier_pcb as gen
+    assert tuple(facts["outline"]) == tuple(gen.OUTLINE)
+
+
 def test_pd_inn_is_short_on_f_cu_with_no_other_routing_within_1_mm(facts):
     p = facts["pd_inn"]
     assert p["layers"] == ["F.Cu"] and p["vias"] == 0 and p["length"] <= 10.0, p
     assert p["other_routing_within_1mm"] == [], p
 
 
+POWER_NETS = ("+12V", "VIN_12V_RAW", "VIN_12V_FUSED", "+5V", "LIGHT_R_SINK", "LIGHT_G_SINK",
+              "LIGHT_A_SINK",
+              # the fibre revision: the regulator's output and the reward LED's switched loop
+              "+5V_FIB", "FIB_LED_A", "FIB_LED_K")
+
+
 def test_power_nets_are_at_least_0_5_mm_wide(facts):
+    import ast
+    src = (GEN / "route_carrier.py").read_text()
+    (node,) = [n for n in ast.parse(src).body if isinstance(n, ast.Assign)
+               and any(getattr(t, "id", "") == "POWER_NETS" for t in n.targets)]
+    assert ast.literal_eval(node.value) == POWER_NETS      # Freerouting's power class
+    assert set(POWER_NETS) <= set(facts["power_min_width"]), facts["power_min_width"]
     for net, w in facts["power_min_width"].items():
         assert w is None or w >= 0.5 - 1e-9, (net, w)
+    for net in ("+5V_FIB", "FIB_LED_A", "FIB_LED_K"):     # routed, so measured
+        assert facts["power_min_width"][net] is not None, net
 
 
 def test_the_critical_nets_run_over_unbroken_in1(facts):
@@ -736,7 +692,9 @@ def test_no_in2_run_cuts_a_feed_below_the_power_width(facts):
     and four smaller. R74b replaced it, because path length does not measure a cut: those five
     feeds serve two 4.7 k pull-ups and two bypass capacitors. Growth is still bounded, at 10 mm."""
     pl = facts["in2_planes"]
-    for net, n_items in (("+3V3", 37), ("+12V", 3)):
+    # +3V3: 37 on the first board; 43 since the fibre revision (Task 7's search, with U19, R61 to
+    # R65 and the regulator room's vias on the pour)
+    for net, n_items in (("+3V3", 43), ("+12V", 3)):
         for which in ("feed_wide_without_in2_tracks", "feed_wide"):
             f = pl[which][net]
             assert f["width_mm"] == 0.5 and f["items"] == n_items and f["source_pieces"] >= 1, f
@@ -775,16 +733,17 @@ def test_unbroken_in1_lies_over_every_in2_run(facts):
 
 def test_the_in1_measure_catches_a_run_that_clips_a_neighbours_antipad():
     """The negative check for condition 3: ADC_MOSI's first exit from its via at (110.85,
-    107.9), as the search drew it, clipped the cusp In1 leaves open between that via's hole and
-    CODE6's, 0.86 mm away, by 0.02 mm. pcbr_finish.IN2_EXITS redraws it. Laid back on the
-    board, the old exit must fail."""
+    107.9), as the first board's search drew it, clipped the cusp In1 leaves open between that
+    via's hole and CODE6's, 0.86 mm away, by 0.02 mm. pcbr_finish.IN2_EXITS redrew it. Laid on
+    this board, whose search drew no such exit, it must still fail. LC_DRDY, the other In2 run
+    here (ADC_SCLK's went with the first search), is covered."""
     r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(PCB), "--in1-over",
                         "ADC_MOSI", "110.85,107.9", "109.7,106.75"],
                        check=True, capture_output=True, text=True)
     d = json.loads(r.stdout[r.stdout.index("{"):])
     assert d["ADC_MOSI"]["uncovered_mm2"] > 0, d["ADC_MOSI"]
     assert d["ADC_MOSI"]["at"] == [[[110.85, 107.9], [109.7, 106.75]]], d["ADC_MOSI"]
-    assert d["LC_DRDY"]["uncovered_mm2"] == d["ADC_SCLK"]["uncovered_mm2"] == 0, d
+    assert d["LC_DRDY"]["uncovered_mm2"] == 0, d
 
 
 # --- The connector labels on the assembled board ---------------------------------------------
@@ -804,9 +763,14 @@ def _label_faults(d: dict) -> dict:
     under PCBWay's smallest legend, 0.8 mm characters with a 0.15 mm line
     (https://www.pcbway.com/capabilities.html, read 2026-12-12)."""
     faults = {}
+    named = d.get("named", {})
     for t, e in d["labels"].items():
-        # its connector by the schematic's own value ("12V_IN MC1,5/2-G-3,81"), not the generator
-        (own,) = [r for r, v in d["connectors"].items() if v.replace("_", " ").startswith(t)]
+        # its connector by the schematic's own value ("12V_IN MC1,5/2-G-3,81"), not the generator;
+        # the status USB-C is J2's part, so its label names its role (judge NAMED_LABELS), and
+        # USB is then J2's
+        (own,) = [named[t]] if t in named else [
+            r for r, v in d["connectors"].items()
+            if v.replace("_", " ").startswith(t) and r not in named.values()]
         near = e["to"][own]
         other = min(v for r, v in e["to"].items() if r != own)
         why = [f"{k} {n}".strip() for k, n in e["hits"]]
@@ -821,7 +785,8 @@ def _label_faults(d: dict) -> dict:
 
 def test_every_connector_label_can_be_read_on_the_assembled_board():
     d = _labels_of()
-    assert sorted(d["labels"]) == sorted(OLD_LABELS)
+    assert sorted(d["labels"]) == sorted(LABELS)
+    assert d["named"] == {"STATUS": _fibre_refs()["JUSB_STAT"]}      # R79: J2's part, by role
     # every connector on the top side has one (J1, the recorder's socket, is underneath)
     assert len(d["labels"]) == len(d["connectors"]) and "J1" not in d["connectors"]
     assert _label_faults(d) == {}
@@ -855,8 +820,8 @@ def test_the_pin_key_is_readable_and_says_what_the_netlist_says():
 
 
 def test_the_old_label_positions_fail_the_label_test():
-    """The negative check: the positions these replaced. Each of the seven that a part covered
-    in the render fails, and for a part."""
+    """The negative check: the positions these replaced. Each of the six that a part covered
+    in the render fails, and for a part (seven until WITNESS went with J7, R77)."""
     faults = _label_faults(_labels_of(json.dumps(OLD_LABELS)))
-    for t in ("LOAD CELL", "12V IN", "LIGHT", "FRONT MODULE", "PHOTODIODE", "WITNESS", "SWD"):
+    for t in ("LOAD CELL", "12V IN", "LIGHT", "FRONT MODULE", "PHOTODIODE", "SWD"):
         assert any(w.split()[0] in ("courtyard", "body") for w in faults[t]), (t, faults.get(t))
