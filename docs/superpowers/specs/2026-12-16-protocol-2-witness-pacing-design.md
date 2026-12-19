@@ -1,6 +1,7 @@
 # Protocol 2: the bridge paces wl-juicer by its witness (design draft)
 
-**Status: DRAFT for the owner. Not approved; nothing is built from it.** Written 2026-12-16
+**Status: DRAFT. The owner settled §4.2 (strict) and §4.4 ((a)) on 2026-12-19, ruling R78; the
+design as a whole is not yet approved, and nothing is built from it.** Written 2026-12-16
 against wl-juicer's fibre interface draft at `9e935a2` (origin/wl-juicer-build, Step 9o's merge; itself a draft
 awaiting the PI's welfare review) and wl-juicer's queue answers of 2026-12-14, as corrected on
 2026-12-16. Sections marked
@@ -91,6 +92,10 @@ While doses we asked for are being delivered (dark with `owed > 0`, shorter than
 bridge keeps accepting up to the cap. Each such request is held by wl-juicer and starts within its
 re-trigger gap.
 
+**Decided: strict** (the owner, 2026-12-19, ruling R78). The bridge accepts a `Dose` only while
+the witness has been lit for more than 60 ms, so rule 3 above becomes "unless the line has been
+lit for more than 60 ms". The rest of this paragraph is the choice as it was put.
+
 **[owner] Strict or lenient.** Option 4.2 above is lenient. A strict bridge would accept a `Dose`
 only while the line is lit for more than 60 ms, so a request is never added while a dose is under
 way. Strict means fewer requests are left in the box when a dose ends in a fault (§4.4), at the
@@ -146,7 +151,8 @@ a resync or the session ends. What happens to it in the box depends on why the l
   BL-45). It is not built, and what happens to a dose part-given at the stall is still open. Until
   it ships, this design assumes today's behaviour.
 
-The owner chooses among:
+**Decided: (a)** (the owner, 2026-12-19, ruling R78), with strict acceptance (§4.2), so what a
+fault can leave in the box is at most the last reward's `k`. The choice as it was put:
 
 - **(a)** accept it as it is: record the doses owed at a fault as **unwitnessed, delivered or
   not**, and each witnessed dose after a disarm as **late** (wl-xcon's records);
@@ -209,8 +215,8 @@ lit.
 
 ## 6. Open, for the owner
 
-1. §4.2: lenient (accept while owed doses are delivering) or strict (only while ready).
-2. §4.4: late delivery after a fault: (a), (b) or (c).
+1. ~~§4.2: lenient or strict~~ Strict (R78).
+2. ~~§4.4: late delivery after a fault~~ (a), accept and mark (R78).
 3. Approve the design, after which a plan follows.
 
 wl-xcon also reviews §4.6, the bytes it must implement.

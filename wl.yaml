@@ -40,10 +40,12 @@ status:
     ceiling). The design rulings are recorded in docs/rulings.md.
   next: >-
     The carrier's PCBWay order is held (owner, 2026-12-14): wl-juicer moves
-    its reward, witness and status links to fibre (its Step 9o). Choose how
-    the carrier meets the fibre (docs/fiber-options.md: a fibre board at the
-    box wall, or fibre on the carrier), then design protocol 2's
-    witness-counted pacing with it; wl-xcon's kiosk merge waits on that.
+    its reward, witness and status links to fibre (its Step 9o). The owner
+    chose fibre parts on the carrier (ruling R77): the carrier is revised,
+    re-routed and re-reviewed. Protocol 2's witness-counted pacing
+    (docs/superpowers/specs/2026-12-16-protocol-2-witness-pacing-design.md;
+    strict acceptance, ruling R78) is designed and awaits approval;
+    wl-xcon's kiosk merge waits on it.
     Then order the carrier from PCBWay and bring it up
     (hardware/carrier/bringup.md, with R65's checks: J8's height, the jack
     row's support, R76's isolated BNC bulkheads, tails over the IO Board's parts). Then bench day (docs/bench-day.md),

@@ -22,7 +22,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
-(R74–R76).
+(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R78).
 
 ---
 
@@ -801,4 +801,43 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   thickness are known.
 - **Cost if wrong:** four feedthroughs and four cables a kiosk (about $163; $279 with the
   Pasternack), and two more joints in each line (one with the Pasternack).
+- **Superseded by:** R77 for J6 and J7 (dose and witness). J8 (barcode) and J12 (mass) are
+  unchanged.
+
+## wl-juicer's fibre
+
+### R77 — The juicer's links are fibre, with the fibre parts on the carrier
+- **Decided** (by the user, 2026-12-19, in the question dialog: "Fibre on the carrier"): the
+  carrier carries the fibre parts for wl-juicer's three links. That is an HFBR-1414TZ for the
+  reward command, an HFBR-2412TZ for the witness, and the status receiver. J6 and J7 come off. The
+  board is re-routed and re-reviewed before it is ordered.
+- **Why:** wl-juicer went fibre-only on 2026-12-14 (its Step 9o; the user's decision in that
+  session), with no electrical variant. Its contract is `docs/fiber-interface-draft.md` at
+  wl-juicer `9e935a2`. The user chose one board over a separate fibre board at the box wall.
+- **Not chosen:** option A of `docs/fiber-options.md`, a fibre board at the wall with the carrier
+  unchanged, which this repository had recommended.
+- **What it requires** (from the contract):
+  - the witness receiver's pull-up must meet its §2.2 rule at our Schmitt input (680 Ω 1 % to
+    3.3 V for a V_IH of 2.74 V), replacing R34's 10 kΩ, so rulings R36, R71 and R72, which rest on
+    wl-juicer's old opto, are reopened;
+  - the reward LED stays dark through our power edges;
+  - the threaded ST ports reach the back box's wall, with the wall + nut ≤ 5.1 mm;
+  - the status line needs a home.
+- **Cost if wrong:** a second routing and review of the carrier, and the box built around the
+  carrier's port edge.
+- **Superseded by:** —
+
+### R78 — Protocol 2 accepts a dose only while wl-juicer is ready; late or unwitnessed doses are recorded, not prevented
+- **Decided** (by the user, 2026-12-19, in the question dialog: "Strict" and "Accept and mark"):
+  under protocol 2 the bridge accepts a `Dose` only while the witness has been lit for more than
+  60 ms (`docs/superpowers/specs/2026-12-16-protocol-2-witness-pacing-design.md` §4.2, strict).
+  Doses still owed at a fault are recorded by wl-xcon as unwitnessed, delivered or not; doses
+  witnessed after a disarm are recorded as late. No staff power cycle is required (§4.4 (a)).
+- **Why:** each reward is one `Dose(k)` (wl-xcon), so strict refuses only a reward earned while
+  the last is being delivered, and then visibly. It bounds what a fault can leave in wl-juicer's
+  queue to the last reward's `k`.
+- **Not chosen:** lenient acceptance, up to 15 owed; a staff power cycle of wl-juicer after any
+  fault or disarm with doses owed.
+- **Cost if wrong:** refused rewards during delivery; up to one reward's doses arriving late or
+  unwitnessed after a fault.
 - **Superseded by:** —

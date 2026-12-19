@@ -1,6 +1,9 @@
 # The carrier and wl-juicer's fibre: options (draft, 2026-12-16)
 
-**Status: a draft for the owner, not a decision.** The owner held the carrier's PCBWay order on
+**Decided 2026-12-19: option B, fibre on the carrier (the owner; ruling R77).** The rest of this
+file is the comparison as it was put.
+
+**Status until then: a draft for the owner, not a decision.** The owner held the carrier's PCBWay order on
 2026-12-14 until wl-juicer's fibre interface was drafted. This file sets out how the carrier can
 meet it, and recommends one way. It is written against wl-juicer's
 `docs/fiber-interface-draft.md` at `9e935a2` (origin/wl-juicer-build, Step 9o's merge; reviewed, and
