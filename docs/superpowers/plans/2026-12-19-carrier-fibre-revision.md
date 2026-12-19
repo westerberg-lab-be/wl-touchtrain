@@ -98,7 +98,7 @@ Freerouting, wl-pcbr's finish, pytest, ngspice (only for the decks that stay).
 **Files:**
 - Modify: `hardware/datasheet-params.toml` (new sections; new `[design]` keys)
 - Modify: `hardware/gen/carrier_parts.py` (new MPN entries)
-- Modify: `hardware/part-selection.md` (new §16 "Fibre parts (R77, R79)")
+- Modify: `hardware/part-selection.md` (new §17 "Fibre parts (R77, R79)")
 - Modify: `docs/superpowers/specs/2026-12-19-carrier-fibre-revision-design.md` §2.1 (the gate pull-down: see Step 3)
 - Modify: `docs/rulings.md` (R81, R82)
 - Create: `tests/test_fibre_budget.py`
@@ -118,7 +118,7 @@ Freerouting, wl-pcbr's finish, pytest, ngspice (only for the decks that stay).
   - `fib_gate_pulldown_kohm = 47.0`;
   - `fib_supply_v = 5.0`;
   - `v12_in_max_v = 12.6`;
-  - `ambient_max_c = 66.0`;
+  - `fib_thermal_ambient_max_c = 66.0` (a conservative bound: wl-juicer's box interior, above this carrier's R38(c) 40 °C; renamed in review);
   - `fib_rx_bypass_nf = 100.0`, `fib_tx_bulk_uf = 10.0`.
 - Produces `carrier_parts.PARTS` entries for:
   - HFBR-1414TZ, HFBR-2412TZ;
@@ -192,7 +192,7 @@ def test_the_input_ptc_holds_the_light_and_the_fibre_load_at_66_c():
       `DOSE_BNC` to `DOSE_5V`, keeping its reference and value.
     - Correct the spec's §2.1 sentence to match, citing R81.
   - Write ruling **R82**: TPS7B8150 from `+12V`, the thermal case, the PTC check.
-- [ ] **Step 4: Add part-selection §16** with each part, its source, and each derivation above
+- [ ] **Step 4: Add part-selection §17** with each part, its source, and each derivation above
   in prose. Add the `carrier_parts.py` entries.
 - [ ] **Step 5: Run the suite.**
   - Run: `.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_fibre_budget.py tests/test_bom_matches_netlist.py`
