@@ -224,16 +224,18 @@ The extension exists because the board's through-hole parts have to go somewhere
 None of them may sit over `COOLER_ZONE`, and none within 1 mm, in plan, of an IO Board part
 (§2).
 
-There are nine holes, all NPTH:
+There are twelve holes, all NPTH:
 
 - the four HAT holes, on the IO Board's own HAT holes (`test_the_pi_mounting_holes_are_on_the_pi_5_grid`);
 - **H5 at (111, 79), which carries the jack row's left end**, on the IO Board's corner hole H7
   (below);
-- H6 at (93.0, 187.63), the status port's post. Until R84 it was at (80, 164.5), the old
-  bottom-left corner, where the reward port now stands. It is off the IO Board (x < 100,
-  y > 156) and stands on a post from the back box's floor;
-- **H8 at (93.0, 153.05) and H9 at (93.0, 170.34), the reward and witness ports' posts** (R84,
+- H6 at (92.3, 194.5), the status port's post, which also holds J14 and J2. Until R84 it was
+  at (80, 164.5), the old bottom-left corner, where the reward port now stands. It is off the
+  IO Board (x < 100, y > 156) and stands on a post from the back box's floor;
+- **H8 at (92.3, 149.78) and H9 at (93.0, 170.32), the reward and witness ports' posts** (R84,
   §8), on posts from the back box's floor like H6;
+- **H10 at (106.5, 191.0), H11 at (135.5, 187.3) and H12 at (158.0, 189.5), the bottom row's
+  posts** (R84, fix round 1; §8), on posts from the back box's floor like H6;
 - **H7 at (161.5, 91), the jack row's compression support** (ruling R66, below). It bears on
   bare IO Board PCB, not in a hole.
 
@@ -385,10 +387,10 @@ about them. For the rest,
 | Edge or area | Parts |
 |---|---|
 | Top edge (y 81.5) | the two SMA jacks, J12 mass at x 121 and J8 barcode at x 158.8 (`test_the_bncs_are_on_one_edge`; J6 and J7, at 133.6 and 146.2, retired with R77); their clamps above them, and H5's post at (111, 79) left of J12 |
-| Bottom edge (pins at y 195–202, R84) | left to right: J14 status USB-C (x 86), J2 USB-C (x 96.8), J10 front module (M12), J11 camera, J9 photodiode (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`, `test_the_status_usb_c_is_on_the_bottom_edge_beside_j2`) |
+| Bottom edge (pins at y 195–202, R84) | left to right: J14 status USB-C (x 87), J2 USB-C (x 97.8), J10 front module (M12), J11 camera, J9 photodiode; above them their posts H6, H10, H11, H12 (§8) (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`, `test_the_status_usb_c_is_on_the_bottom_edge_beside_j2`) |
 | Left edge (mating faces to −x) | J13 load cell, J4 12 V in, J5 light; below J5, the three fibre ports U16 (reward Tx), U17 (witness Rx), U18 (status Rx), noses through the box wall (§8) |
-| Right of the ports (x 89–96) | their posts H8, H9, H6; the LED's resistor R60, C29, C30; the receivers' 100 nF C31, C32 |
-| Between the ports and the bottom row | U19 MCP2221A at (104, 183) and its parts; U20 (the status USB-C's TPD2E2U06) at (91.5, 196.3); U15, the `+5V_FIB` regulator, at (110, 163) in its copper room with C27 and C28 |
+| Right of the ports (x 89–100) | their posts H8, H9, H6; the LED's switch Q4 at the cathode, its resistor R60 at the anode, R32, C29, C30; the receivers' 100 nF C31, C32 |
+| Between the ports and the bottom row | U19 MCP2221A at (104, 183) and its parts; U20 (the status USB-C's TPD2E2U06) at (80.3, 199.2, 90), between J14 and the left edge; U15, the `+5V_FIB` regulator, at (110, 163) in its copper room with C27 and C28 |
 | Top left | U1 PGA2350 (rot 90: columns 1–2, the code bus, face down toward J1; rows G–I, columns 9–10, the SPI pads, face up and right) |
 | Between U1 and the jacks | J3 SWD, U13 ADS131M02 and X1, the reward buffers U4–U7 |
 | Left extension | the load cell's input filter (R58, R59, C23–C26), the code-bus 33 Ω resistors under U1, the 12 V entry and U3, the light FETs |
@@ -683,9 +685,14 @@ the outline growth on 2026-12-19 (R84). The brief preferred the top edge, but no
 
 | Port | Part | Pin column (footprint origin) | Port axis, in plan | Its post |
 |---|---|---|---|---|
-| reward transmitter | U16, HFBR-1414TZ | (84.89, 156.05), rot 180 | y 156.05 | H8 (93.0, 153.05), 8.65 mm |
-| witness receiver | U17, HFBR-2412TZ | (84.89, 173.34), rot 180 | y 173.34 | H9 (93.0, 170.34), 8.65 mm |
-| status receiver | U18, HFBR-2412TZ | (84.89, 190.63), rot 180 | y 190.63 | H6 (93.0, 187.63), 8.65 mm |
+| reward transmitter | U16, HFBR-1414TZ | (84.89, 156.03), rot 180 | y 156.03 | H8 (92.3, 149.78), 9.69 mm |
+| witness receiver | U17, HFBR-2412TZ | (84.89, 173.32), rot 180 | y 173.32 | H9 (93.0, 170.32), 8.65 mm |
+| status receiver | U18, HFBR-2412TZ | (84.89, 190.61), rot 180 | y 190.61 | H6 (92.3, 194.5), 8.37 mm |
+
+- **Where the column starts.** The reward port's courtyard starts 0.15 mm (the board's
+  courtyard gap) under J5's. The generator reads J5's courtyard from its footprint and
+  position (`PORT_Y0`), so moving J5 moves the ports. The status port's courtyard ends 0.18 mm
+  above J14's and J2's.
 
 - **The order, top to bottom: reward, witness, status.** The transmitter, the heaviest
   `+5V_FIB` load (up to 84 mA), is nearest the 12 V entry and the regulator. The status
@@ -708,12 +715,26 @@ known" carries over):
   y 197.5 (the ports' bodies, 12.7 mm wide, ±6.35 about each axis) and from the carrier's top
   surface up past the housings (10.2 mm). Each housing seats on it.
 - **Three keyed cut-outs** (Broadcom's ST panel cut-out: Ø 9.80 mm with flats 8.0 mm apart).
-  Their centres, in the carrier's frame: **y 156.05, 173.34 and 190.63**, each **5.1 mm above
+  Their centres, in the carrier's frame: **y 156.03, 173.32 and 190.61**, each **5.1 mm above
   the carrier's top surface** (`[hfbr_st_port].port_axis_height_mm`, half the 10.2 mm
   housing). In height the carrier is set by the HAT stack: its underside 16.09 mm above the IO
-  Board's top (§2). The ports' corner is off the IO Board, so the posts under H6, H8 and H9
+  Board's top (§2). The ports' corner is off the IO Board, so the posts under H6 and H8–H12
   must be cut to that same height from the box floor, and the cut-outs' height follows from
   them.
+- **A rebate where the board meets the wall.** The housings' faces are on the board's edge
+  (x 76.0), so without one the board's edge, from its top surface down to its solder side,
+  could bear on the wall before a housing does. The contract's R-L96 requires each housing to seat on the wall
+  "at every tolerance corner". The wall's inner face therefore carries a rebate across the
+  ports' run (y 149.2–197.5). It is **≥ 1.8 mm high**, covering the board's 1.61 mm finished
+  thickness at +10 % (§7), set level with the board from just above its top surface to below
+  its underside. It is **≥ 0.6 mm deep** into the wall, covering the outline's ±0.2 mm and the
+  housing's float on its leads before soldering (about ±0.3 mm). Only the housings then bear on
+  the wall. The housing's lowest 0.1 mm or so is over the rebate; the remaining 10 mm of its
+  face seats. The wall stays ≤ 2.81 mm at the cut-outs; the rebate only thins it below them.
+- **Solder the ports against a straight edge.** At assembly, each of U16–U18 is soldered with
+  its housing face pressed against a straight-edge fixture laid along x 76.0, the board's left
+  edge. That way the three faces are in one plane, flush with the edge, and lead float does
+  not set one port back from the wall. This is in PCBWay's notes (`procurement-check.md` §6).
 - **Wall thickness ≤ 2.81 mm** at the cut-outs, with the C&K 472706201 nut and no washer
   (5.1 mm of thread less the nut's 2.29 mm: `[ck_472706201].max_wall_mm`). With a washer the
   limit is 5.1 mm for wall + nut + washer (AV02-3593EN; contract §12).
@@ -728,19 +749,47 @@ known" carries over):
 
 **Supports.** A port takes a nut's torque at assembly and a plug's push and twist in service.
 The ports' corner of the board is off the IO Board, so each port has its own M2.5 post to the
-box floor, 8.65 mm from its pin column (`test_every_st_port_is_near_a_support`, ≤ 10 mm, as
-`test_every_bnc_is_near_a_support` counts supports). The posts stand beside each port's
-courtyard, 3 mm above its axis, and keep 4.1 mm or more off the IO Board
-(`test_every_post_needs_no_io_board_hole_it_does_not_have`).
+box floor, within 10 mm of its pin column (`test_every_st_port_is_near_a_support`, ≤ 10 mm, as
+`test_every_bnc_is_near_a_support` counts supports). Each post stands just right of its port's
+courtyard, and all keep 4.1 mm or more off the IO Board
+(`test_every_post_needs_no_io_board_hole_it_does_not_have`):
+- H8, 6.25 mm above the reward port's axis (9.69 mm), leaving Q4 and R60 the space at U16's
+  cathode and anode pins;
+- H9, 3 mm above the witness port's axis (8.65 mm);
+- H6, 3.89 mm below the status port's axis (8.37 mm), which also puts it 9.51 mm from J14 and
+  9.63 mm from J2.
+
+**The bottom row's posts** (R84, fix round 1). The move took the bottom row 37 mm down, off the
+IO Board, 15–47 mm from any support. A plug is pushed in and pulled out there by hand, so each
+of J14, J2, J10, J11 and J9 has an M2.5 post within 10 mm, counted as the port test counts
+(`test_every_bottom_row_connector_is_near_a_support`). All of them are off the IO Board, on
+the box floor like H6, and clear of every courtyard:
+
+| Connector | Its post | Distance |
+|---|---|---|
+| J14 (87, 202.4) | H6 (92.3, 194.5) | 9.51 mm |
+| J2 (97.8, 202.4) | H6 | 9.63 mm |
+| J10 (106.5, 197) | H10 (106.5, 191.0), above its left end | 6.0 mm |
+| J11 (140.5, 195) | H11 (135.5, 187.3), left of R47, above SG1 | 9.18 mm |
+| J9 (153, 197) | H12 (158.0, 189.5), above D6 and D7 | 9.01 mm |
+
+The bottom row moved 1 mm further right to clear H6's square above J14 and J2, with every part
+that moves with it (U2, D14, R21, D11, SG1, SG2, U8–U12 and their labels). Two other spots
+were checked and are not used. (130, 185) is free but 14.5 mm from J11. (160, 185) overlaps
+R40 and is 13.9 mm from J9. An NPTH has no copper, so the placer's 2.5 mm camera barrier
+(R50) does not apply to the holes; H11 stands 0.27 mm from R47 and 0.45 mm from SG1.
 
 **The receivers' bypass.** Each 100 nF (C31, C32) sits right of its port, 5.4 mm from VCC
 (pin 2) and 5.7 mm from COMMON (pin 3)
 (`test_each_receivers_bypass_capacitor_is_within_10_mm_of_its_vcc_pin`, ≤ 10 mm). The
 contract's limit is 20 mm of lead, which Task 7 checks on the tracks.
 
-**The transmitter's parts.** R60, the 43 Ω 2512, is 6.5 mm from the anode pins, with C29
-(10 µF) and C30 (100 nF) at its `+5V_FIB` end. Q4 (AO3400A) is about 10 mm from the cathode
-pin, and R32 (47 kΩ, R81) is at Q4's gate. The gate node `DOSE_5V` comes from U4, which stays
+**The transmitter's parts.** The switched loop, C30 → R60 → U16 → Q4 → GND, is kept small.
+- **Q4** (AO3400A) is fixed at (91.4, 154.6), rot 180, just right of the port's courtyard. Its
+  drain (pin 3) faces U16's cathode (pin 3), 5.57 mm away; the courtyard sets that minimum.
+- **R60**, the 43 Ω 2512, is fixed below Q4 at (93.4, 158.5), rot 180. Its `FIB_LED_A` pad
+  faces the anode pins, 5.68 mm away. C29 (10 µF) and C30 (100 nF) are at its `+5V_FIB` end.
+- **R32** (47 kΩ, R81) is fixed at Q4's gate, its `DOSE_5V` pad 1.84 mm from the gate pad. The gate node `DOSE_5V` comes from U4, which stays
 by the MCU at (128, 89), so that run is about 70 mm in a straight line. It is a buffered 5 V logic line held low
 by R32 at the gate, which is where R81 needs it.
 
@@ -756,7 +805,8 @@ every scale-ADC part (U13, U14, X1, C22–C26, R58, R59:
 
 **The status path.** U18's DATA has R62 (1.8 kΩ) beside it and runs to U19's URx (pin 5).
 U19 (MCP2221A) is at (104, 183). Its 470 nF (C33) and the three 10 kΩ pull-ups are at its
-pins. U20 clamps D+/D− 5.4 mm from J14's A6, and J14 sits at the left of J2 in the bottom row.
+pins. U20 clamps D+/D− 6.1 mm from J14's A6, from the strip between J14 and the left edge (H6
+holds the space north-east of J14), and J14 sits at the left of J2 in the bottom row.
 
 ### Why not the top edge
 

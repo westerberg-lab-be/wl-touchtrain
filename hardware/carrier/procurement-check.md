@@ -117,7 +117,7 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | NC3FD-LX-BAG | XLR 3-pole female panel receptacle | Active, 271. Do not fit its optional pin-1-to-shell link. |
 | NC3MXX | XLR 3-pole male cable plug | Active, 643. **Its shell must not be linked to pin 1** (review K7). Neutrik's datasheet (17.06.2025) gives a zinc die-cast shell and no shell contact, so nothing in the plug links them. The cable builder must not add one. |
 | 8761 06010000 | Belden 8761, cut to length | the photodiode cable (R44). It runs **≤ 25 m**, pigtail included (part-selection §16.4). 8 ft per kiosk at the assumed 2.3 m. The bare number 8761 is not a DigiKey MPN; this cut-to-length listing is (Active, 1 891 ft). |
-| GENERIC M2.5 × 16 mm standoff | 4 male-female standoffs with screws | IO Board to carrier (HAT+ ch.7) at the CM5 IO Board's four HAT holes, male end down through the IO Board, a nut below. H6, H8 and H9 (the fibre ports' posts, R84) land on the back box's own posts. |
+| GENERIC M2.5 × 16 mm standoff | 4 male-female standoffs with screws | IO Board to carrier (HAT+ ch.7) at the CM5 IO Board's four HAT holes, male end down through the IO Board, a nut below. H6 and H8–H12 (the fibre ports' and the bottom row's posts, R84) land on the back box's own posts. |
 | 970160155 × 2 | Würth M2.5 × 16 mm female-female hex standoff, polyamide, 5 mm across flats | **R67:** H5, on the IO Board's H7. **R66:** the jack row's compression support at the carrier's H7, bearing on the IO Board's solder mask over live HDMI0 traces: never substitute a conductive part (floorplan.md §3). DigiKey "HEX STANDOFF M2.5 POLYAMIDE 16MM", Active, 689 in stock (2026-12-07). |
 | 971100155 | Würth M2.5 male-female hex standoff, polyamide, 5 mm hex, 10 mm body, 8 mm stud | **R68:** the back box's floor standoff under the IO Board's H7; its stud goes up through H7 into H5's 970160155, clamping the IO Board. 10 mm is provisional: the back box sets it (8 and 15 mm are Active in the same family). DigiKey Active, 1 030 in stock (2026-12-07). |
 | 50M025045P005 | Essentra nylon 6/6 M2.5 × 5 mm pan-head screw | **R70:** H5's top screw: 3.4 mm into H5's standoff, against the floor stud's 6.4 mm from below, 9.8 of 16 mm: they cannot meet. DigiKey Active, 2 905 in stock (2026-12-07). **Confirmed 2026-12-07.** DigiKey API v4: "Thread Size M2.5x0.45", "Screw Head Type Pan Head", Phillips, "Length - Below Head 0.197" (5.00mm)", "Material Nylon", head Ø 5.00 mm. Essentra's own page (en-za and en-gb): "Screw M2.5 x 0.45 5.0 mm Nylon 6/6 Natural", thread length 5.0 mm, head height 2.1 mm. Essentra's catalog p.226, which is DigiKey's datasheet for this part (Micro Plastics, Section XIII; sha256 `55476ce3…f209`): "50M025045P005 M2.5 X .45 X 5MM Pan Phil", M2.5 pan head A 4.7–5.0, H 1.9–2.1, length ±0.3. |
@@ -161,6 +161,11 @@ Send these with the order, besides U1's and J1's notes in §2.
   relief (`connect_pads yes` in the routed board; only the inner planes have reliefs). Preheat the
   board, or use a hot iron with a large tip, and check that the solder fills the hole. U1 and
   every connector except J5 and J11 have such pads.
+- **Solder the three fibre ports against a straight edge** (U16, U17, U18; R84). Before
+  soldering, press each port's housing face against a straight-edge fixture laid along the
+  board's left edge (x 76.0), so the three faces are in one plane, flush with the edge. Hold
+  them there while soldering: the leads float about ±0.3 mm in their holes, and a port set back
+  from the edge does not seat on the box wall.
 - **No substitute for the SMA jacks** (J8, J12; Würth 60312002114503) except Cinch
   142-0701-201, which has the same hole pattern.
 - **Send a photo of U1, from above, before shipping**, with the silkscreen's corner mark in view.

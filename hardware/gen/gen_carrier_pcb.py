@@ -113,21 +113,47 @@ FIB = gen_carrier_fibre.build()[1]
 # x = OUTLINE[0]. Top to bottom: the reward Tx, nearest the regulator and the +12V entry; the
 # witness Rx; the status Rx, nearest its MCP2221A and USB-C at the bottom-left. Pitch: the C&K
 # 472706201 nut across its corners plus 3 mm, a finger between two nuts. The first port's
-# courtyard starts 0.17 mm under J5's; the last ends 0.16 mm above J14's and J2's, which is what
+# courtyard starts PORT_GAP under J5's, read from J5's own footprint and position (so moving J5
+# moves the ports, never into it); the last ends 0.18 mm above J14's and J2's, which is what
 # fixes GROW_DOWN (floorplan.md s8).
+J5_AT = (84.5, 134.5, 270)
+J5_LIB = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_4-G-3.81_1x04_P3.81mm_Horizontal"
+
+
+def _courtyard_extent(lib_id: str, at: tuple[float, float, float]) -> tuple[float, ...]:
+    b = footprint_courtyard_bbox(*lib_id.split(":", 1))
+    pts = [place_point(at[0], at[1], at[2], x, y) for x in (b[0], b[2]) for y in (b[1], b[3])]
+    return (min(p[0] for p in pts), min(p[1] for p in pts),
+            max(p[0] for p in pts), max(p[1] for p in pts))
+
+
 PORT_ROT = 180
+PORT_GAP = 0.15                     # the board's courtyard gap (COURTYARD_GAP)
 PORT_X = round(OUTLINE[0] + hfbr_housing_face_x(), 4)
 PORT_PITCH = round(gen_carrier_fibre.PARAMS["ck_472706201"]["across_corners_mm"] + 3.0, 4)
-PORT_Y0 = 156.05
+_PORT_HALF = (lambda b: b[3] - b[1])(_courtyard_extent("wl-touchtrain:HFBR_ST_Tx",
+                                                       (0.0, 0.0, PORT_ROT))) / 2
+PORT_Y0 = round(_courtyard_extent(J5_LIB, J5_AT)[3] + PORT_GAP + _PORT_HALF, 4)
 PORTS = {role: (PORT_X, round(PORT_Y0 + k * PORT_PITCH, 4), PORT_ROT)
          for k, role in enumerate(("TX", "WIT_RX", "STAT_RX"))}
 # A post for each port (tests/test_placement.py: within 10 mm of its pin column), M2.5 standoffs
 # to the back box's floor like H6: the ports' corner is off the IO Board (x < 100, y > 156).
-# Beside each port's courtyard, 3 mm above its axis: 8.65 mm from its pin column. The status
-# port's is H6; the reward's and the witness's are H8 and H9.
-PORT_POST_DX, PORT_POST_DY = 8.11, -3.0
-PORT_POSTS = [(round(x + PORT_POST_DX, 4), round(y + PORT_POST_DY, 4)) for x, y, _ in PORTS.values()]
+# Each stands just clear of its port's courtyard (x 89.2 + 0.15 + the hole's 2.95):
+# - H8, the reward port's, 6.25 mm above its axis, so the LED's FET (Q4) and resistor (R60) sit
+#   at the cathode and anode pins below it (9.69 mm from the pin column);
+# - H9, the witness port's, 3 mm above its axis (8.65 mm);
+# - H6, the status port's, 3.89 mm below its axis and 0.19 mm above J14's and J2's
+#   courtyards, so it also holds both USB-Cs (8.37 mm from the port; 9.51 and 9.63 mm from
+#   J14 and J2: test_every_bottom_row_connector_is_near_a_support).
+PORT_POSTS = [(round(PORT_X + dx, 4), round(PORTS[role][1] + dy, 4))
+              for role, (dx, dy) in (("TX", (7.41, -6.25)), ("WIT_RX", (8.11, -3.0)),
+                                     ("STAT_RX", (7.41, 3.89)))]
 EXTRA_HOLES.append(PORT_POSTS[2])            # H6
+# R84, fix round 1: posts under the bottom row, which the move took 15-47 mm from any support.
+# Each is off the IO Board, clear of every courtyard, within 10 mm of its connector's position
+# (pin 1 for the headers): H10 above J10's left end, H11 between J10's right end and J11, H12
+# above J9. J14 and J2 share H6 (above).
+ROW_POSTS = [(106.5, 191.0), (135.5, 187.3), (158.0, 189.5)]     # H10, H11, H12
 # The regulator's copper (R82, R84): REG_ROOM_MM square about U15 holds only U15 and its two
 # 10 uF capacitors, so the thermal pad's GND pour and its vias to In1 (the JEDEC high-K board
 # its 72.8 C/W assumes) have room (Task 7 pours it). Off the IO Board, >= 41 mm from the scale
@@ -174,14 +200,14 @@ FIXED: dict[str, tuple[float, float, float]] = {
     # x 158.8 (floorplan.md s3). R77 retired J6 and J7 (x 133.6, 146.2): those links are fibre
     "J12": (121.0, 81.5, 0), "J8": (158.8, 81.5, 0),
     # left edge: load cell, 12 V in, light
-    "J13": (84.5, 102.0, 270), "J4": (84.5, 124.0, 270), "J5": (84.5, 134.5, 270),
+    "J13": (84.5, 102.0, 270), "J4": (84.5, 124.0, 270), "J5": J5_AT,
     # bottom edge: USB-C, front module, camera, photodiode. R65: 2 mm lower than on the Pi 5,
     # so J11's tails clear the IO Board's LEDs and HDMI1 by 1.2 mm. R84: all DY lower, under
-    # the ports, and right (J2 7.8, J10 6.5, J11 4.5, J9 2 mm) to make room for the status
+    # the ports, and right (J2 8.8, J10 7.5, J11 5.5, J9 3 mm) to make room for the status
     # USB-C (J14, below) at the left of J2, whose pads must still be nearer the bottom edge
-    # than the left; courtyards 0.15-0.2 mm apart
-    "J2": (96.8, 165.4 + DY, 0), "J10": (105.5, 160.0 + DY, 0), "J11": (139.5, 158.0 + DY, 0),
-    "J9": (152.0, 160.0 + DY, 0),
+    # than the left, and within 10 mm of H6; courtyards 0.15-0.2 mm apart
+    "J2": (97.8, 165.4 + DY, 0), "J10": (106.5, 160.0 + DY, 0), "J11": (140.5, 158.0 + DY, 0),
+    "J9": (153.0, 160.0 + DY, 0),
     "J3": (105.8, 85.5, 0),        # SWD (bench), between the MCU and the ADC
     # ICs
     "U13": (116.0, 91.5, 0),       # ADS131M02, under J12, beside the MCU's SPI corner
@@ -197,15 +223,15 @@ FIXED: dict[str, tuple[float, float, float]] = {
     "U6": (141.0, 89.0, 0), "U7": (154.0, 89.0, 0),   # witness, barcode
     # R84: the bottom row's front ends move with their connectors (DY down; J10's and J11's
     # x shifts too), so every input run from J9, J10 and J11 is as short as it was
-    "U8": (154.0, 143.0 + DY, 0), "U9": (147.0, 136.0 + DY, 0),  # PD TIA, comparator
-    "U10": (120.5, 150.0 + DY, 0),      # lick buffer
-    "U11": (142.0, 140.0 + DY, 90),     # TLP291: LED pins 1-2 down (toward J11), 3-4 up
-    "U12": (142.0, 131.0 + DY, 0),      # CAM_FRAME buffer, carrier side
+    "U8": (155.0, 143.0 + DY, 0), "U9": (148.0, 136.0 + DY, 0),  # PD TIA, comparator
+    "U10": (121.5, 150.0 + DY, 0),      # lick buffer
+    "U11": (143.0, 140.0 + DY, 90),     # TLP291: LED pins 1-2 down (toward J11), 3-4 up
+    "U12": (143.0, 131.0 + DY, 0),      # CAM_FRAME buffer, carrier side
     "SW1": (110.0, 120.0, 0), "SW2": (110.0, 129.0, 0),
     "NT1": (88.6, 102.0, 0), "NT2": (88.6, 105.81, 0),   # on J13 pins 1 (EXC+), 2 (EXC-)
     # The camera's differential clamp between J11's two pins, so each spark gap's GND tip
     # keeps the 2.5 mm barrier from it (fix round 1: the old `||` rule hid a 1.72 mm gap).
-    "D11": (142.04, 154.4 + DY, 0),
+    "D11": (143.04, 154.4 + DY, 0),
 }
 # Moves made for routing, applied after every other part is placed, so nothing else moves
 # with them. floorplan.md s5 (the Kelvin reference) puts C22 "at U14": straight across REFN0
@@ -241,20 +267,27 @@ FIXED.update(FIXED_U14)
 # U2 (TPD2E2U06, the USB data clamp) 6 mm north of J2, on the way to U1's A6/A7, so that each
 # data line runs J2 -> U2 -> U1 and none forks at J2 (Task 13). NEAR had put it against J2's
 # pins, where U1's run joined the line before the clamp.
-# R84: all three move with J2 (DY down; U2 7.8 mm right, as J2; D14 and R21 7.6, clear of J10).
+# R84: all three move with J2 (DY down; U2 8.8 mm right, as J2; D14 and R21 8.6, clear of J10).
 FIXED_J2: dict[str, tuple[float, float, float]] = {
-    "D14": (101.2, 156.4 + DY, 90), "R21": (101.2, 152.6 + DY, 90),
-    "U2": (96.55, 155.6 + DY, 0),
+    "D14": (102.2, 156.4 + DY, 90), "R21": (102.2, 152.6 + DY, 90),
+    "U2": (97.55, 155.6 + DY, 0),
 }
 FIXED.update(FIXED_J2)
 # The fibre sheet (R84): the three ports; the status USB-C (J14) at the left of J2, in its row,
-# with its TPD2E2U06 north-east of it, past the status port's courtyard and within reach of A6;
-# the MCP2221A between the status port and the USB-Cs; the regulator in its copper room with
-# its input and output capacitors across IN/EN and OUT.
+# with its TPD2E2U06 in the strip between J14 and the left edge (H6 holds the space north-east
+# of J14), 6 mm from A6; the MCP2221A between the status port and the USB-Cs; the regulator in
+# its copper room with its input and output capacitors across IN/EN and OUT. Fix round 1: the
+# LED's switched loop (C30 -> R60 -> U16 -> Q4 -> GND) kept small: Q4 turned so its drain
+# (pin 3) faces U16's cathode (pin 3), just right of the port's courtyard, and R60 below it,
+# its FIB_LED_A pad (2) toward the anode pins, under H8.
 FIXED_FIBRE: dict[str, tuple[float, float, float]] = {
     **{FIB[role]: at for role, at in PORTS.items()},
-    FIB["JUSB_STAT"]: (86.0, 165.4 + DY, 0),
-    FIB["USB_STAT_ESD"]: (91.5, 196.3, 0),
+    FIB["TX_Q"]: (91.4, 154.6, 180),
+    FIB["TX_R"]: (93.4, 158.5, 180),
+    # the gate pull-down: its DOSE_5V pad 1.84 mm from Q4's gate pad (1), clear of R60 below
+    "R32": (95.0, 155.55, 0),
+    FIB["JUSB_STAT"]: (87.0, 165.4 + DY, 0),
+    FIB["USB_STAT_ESD"]: (80.3, 199.2, 90),
     FIB["USBSER"]: (104.0, 183.0, 0),
     FIB["REG5"]: REG_AT,
     FIB["REG5_CIN"]: (REG_AT[0] - 3.1, REG_AT[1], 90),
@@ -266,9 +299,9 @@ FIXED.update(FIXED_FIBRE)
 # barrier (fix round 1).
 # Ruling R59: each line pad's neck ends 3.2 mm from the gap centre, directly above its J11
 # pin (x 135 and 140.08), so the stub to the pin runs straight down.
-# R84: with J11, 4.5 mm right and DY down.
-SPARK_GAPS = {"SG1": ("CAM_IN_P", 136.3, 154.5 + DY, 180),
-              "SG2": ("CAM_IN_N", 147.78, 154.5 + DY, 0)}
+# R84: with J11, 5.5 mm right and DY down.
+SPARK_GAPS = {"SG1": ("CAM_IN_P", 137.3, 154.5 + DY, 180),
+              "SG2": ("CAM_IN_N", 148.78, 154.5 + DY, 0)}
 
 # Parts placed beside a given pad (ref -> (owner, owner pad)), in this order, before the rest.
 NEAR: dict[str, tuple[str, str]] = {
@@ -295,9 +328,7 @@ NEAR: dict[str, tuple[str, str]] = {
     # 47 kOhm, R81) at the FET's gate, the pull-ups at each DATA pin, the MCP2221A's parts at
     # their pins and the Rd pair at J14's CC pins
     FIB["WIT_RX_C"]: (FIB["WIT_RX"], "2"), FIB["STAT_RX_C"]: (FIB["STAT_RX"], "2"),
-    FIB["TX_R"]: (FIB["TX"], "2"), FIB["TX_Q"]: (FIB["TX"], "3"),
     FIB["TX_C_BULK"]: (FIB["TX_R"], "1"), FIB["TX_C_HF"]: (FIB["TX_R"], "1"),
-    "R32": (FIB["TX_Q"], "1"),
     FIB["WIT_RX_PU"]: (FIB["WIT_RX"], "6"), FIB["STAT_RX_PU"]: (FIB["STAT_RX"], "6"),
     FIB["USBSER_C"]: (FIB["USBSER"], "1"), FIB["USBSER_RST_PU"]: (FIB["USBSER"], "4"),
     FIB["USBSER_I2C_PU"]: (FIB["USBSER"], "9"), FIB["USBSER_SCL_PU"]: (FIB["USBSER"], "10"),
@@ -467,7 +498,9 @@ class Placer:
         cam = self.is_camera(ref)
         for r, b in self.boxes.items():
             gap = COURTYARD_GAP
-            if r not in ("U11",) and not r.startswith("SG") and (r in self.camera) != cam:
+            # the barrier is between copper: not to U11 (it spans it), the spark gaps (R50)
+            # or a mounting hole (an NPTH, no copper)
+            if r not in ("U11",) and not r.startswith(("SG", "H")) and (r in self.camera) != cam:
                 gap = CAMERA_BARRIER_MM
             if _overlap(box, b, gap):
                 return None
@@ -538,6 +571,7 @@ def check_fibre_refs(comps) -> None:
 
 def place_all(comps, pin_nets) -> Placer:
     check_fibre_refs(comps)
+    assert comps["J5"]["lib_id"] == J5_LIB, "PORT_Y0 is read from J5's footprint"
     pl = Placer(comps, pin_nets)
     for (x, y) in PI_HOLES + EXTRA_HOLES:
         ref = f"H{len([r for r in pl.at if r.startswith('H')]) + 1}"
@@ -547,8 +581,9 @@ def place_all(comps, pin_nets) -> Placer:
     pl.put("H7", sx, sy, 0, lib_id=HOLE_FP)
     pl.boxes["H7"] = (sx - SUPPORT_CLEAR_MM, sy - SUPPORT_CLEAR_MM,
                       sx + SUPPORT_CLEAR_MM, sy + SUPPORT_CLEAR_MM)
-    # R84: the reward and witness ports' posts (the status port's is H6, above)
-    for k, (x, y) in enumerate(PORT_POSTS[:2]):
+    # R84: the reward and witness ports' posts (the status port's is H6, above), then the
+    # bottom row's (fix round 1)
+    for k, (x, y) in enumerate(PORT_POSTS[:2] + ROW_POSTS):
         pl.put(f"H{8 + k}", x, y, 0, lib_id=HOLE_FP)
     pl.put("J1", *J1_AT, flip=True)
     for ref, (x, y, rot) in FIXED.items():
@@ -670,11 +705,11 @@ def ref_to_fab(block: str) -> str:
 # wall, which covers them (floorplan.md s8).
 # Moving a label does not make the route files stale (route_carrier.without_silk_text).
 LABELS = [
-    ("12V IN", "J4", 89.5, 128.7, 0, 1.0), ("CAMERA", "J11", 142.2, 152.7 + DY, 0, 1.0),
+    ("12V IN", "J4", 89.5, 128.7, 0, 1.0), ("CAMERA", "J11", 143.2, 152.7 + DY, 0, 1.0),
     ("LIGHT", "J5", 87.65, 146.16, 90, 1.0), ("LOAD CELL", "J13", 90.9, 115.4, 0, 1.0),
-    ("PHOTODIODE", "J9", 151.0, 152.5 + DY, 90, 1.0),
-    ("FRONT MODULE", "J10", 127.5, 151.9 + DY, 90, 1.0),
-    ("USB", "J2", 96.05, 195.11, 0, 1.0), ("MASS", "J12", 115.4, 76.45, 0, 1.0),
+    ("PHOTODIODE", "J9", 152.0, 152.5 + DY, 90, 1.0),
+    ("FRONT MODULE", "J10", 128.5, 151.9 + DY, 90, 1.0),
+    ("USB", "J2", 97.05, 195.11, 0, 1.0), ("MASS", "J12", 115.4, 76.45, 0, 1.0),
     ("STATUS", FIB["JUSB_STAT"], 78.25, 201.36, 90, 1.0),     # R79's USB-C (R84)
     ("BARCODE", "J8", 160.0, 86.9, 0, 1.0), ("SWD", "J3", 109.6, 94.3, 0, 1.0),
 ]

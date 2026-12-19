@@ -372,6 +372,24 @@ def test_every_st_port_is_near_a_support(fps, pads):
         assert d <= PORT_SUPPORT_MM, f"{ref} is {d:.1f} mm from its nearest support"
 
 
+BOTTOM_ROW = ("J14", "J2", "J10", "J11", "J9")
+BOTTOM_ROW_SUPPORT_MM = 10.0
+
+
+def test_every_bottom_row_connector_is_near_a_support(fps, pads):
+    """R84 moved the bottom row 37 mm down, off the IO Board and away from the posts that held
+    it (9-27 mm before; 15-47 mm with none added). As the jack and port tests count supports (a
+    mounting post or a J1 pin, from each footprint's own position), each bottom-row connector
+    has one within BOTTOM_ROW_SUPPORT_MM: the plugs are pushed and pulled there by hand."""
+    assert BOTTOM_ROW[0] == FIB["JUSB_STAT"]
+    supports = [f["at"][:2] for f in fps.values() if f["lib_id"].startswith("MountingHole:")]
+    supports += [pads[("J1", str(n))] for n in range(1, 41)]
+    for ref in BOTTOM_ROW:
+        c = fps[ref]["at"][:2]
+        d = min(dist(c, s) for s in supports)
+        assert d <= BOTTOM_ROW_SUPPORT_MM, f"{ref} is {d:.1f} mm from its nearest support"
+
+
 def test_the_status_usb_c_is_on_the_bottom_edge_beside_j2(fps, pads, outline):
     """[call] Both USB cables go to the kiosk PC (the IO Board's ports face the same way), so
     the status USB-C (R79) sits on the bottom edge, in the row with J2 and next to it: its
@@ -975,8 +993,9 @@ def _plug_clashes(fps, plug_mm, wrench_mm=0.0) -> list:
 
 
 def test_a_plug_mates_on_every_jack_with_its_neighbours_mated(fps):
-    """Ruling R76. All four SMA plugs on at once, the last of them tightened with a wrench. The
-    first-choice cable's nut is no larger than the one measured here."""
+    """Ruling R76. Both SMA plugs (J12's and J8's; four until R77 retired J6 and J7) on at
+    once, the last of them tightened with a wrench. The first-choice cable's nut is no larger
+    than the one measured here."""
     assert _PARAMS["sma_bnc_patch"]["sma_nut_in"] <= _PARAMS["sma_bnc_cable"]["sma_nut_in"]
     assert _plug_clashes(fps, SMA_NUT_MM, SMA_WRENCH_MM) == []
 

@@ -941,20 +941,37 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   reported BLOCKED: "grow the outline down, and put the three ports on the left edge below J5"):
   - **The outline** grows from 89 × 98.5 to **89 × 135.5 mm, x 76–165, y 70–205.5**. That is
     37 mm, the least whole-millimetre growth that passes the placement tests with the board's
-    0.15 mm courtyard gap. The reward port's courtyard starts 0.17 mm under J5's, and the status
-    port's ends 0.16 mm above J14's and J2's. At 36 mm the ports would overlap J5 by 0.8 mm.
+    0.15 mm courtyard gap. The reward port's courtyard starts 0.15 mm under J5's (the generator
+    reads J5's courtyard), and the status port's ends 0.18 mm above J14's and J2's. At 36 mm the
+    ports would overlap J5 by 0.8 mm.
   - **The ports.** The three HFBR ports' housing faces sit on the left edge (x 76.0), noses
     to −x through the back box's wall. Top to bottom: reward Tx U16, witness Rx U17, status
-    Rx U18, at y 156.05, 173.34 and 190.63. The pitch is 17.29 mm: the C&K 472706201 nut's
+    Rx U18, at y 156.03, 173.32 and 190.61. The pitch is 17.29 mm: the C&K 472706201 nut's
     14.29 mm across its corners plus 3 mm.
+  - **The wall's rebate.** The faces stay on the board's edge, so the board's edge, from its top
+    surface down to its solder side, meets the wall in the same plane as the housings. The contract
+    (R-L96) needs each housing seated on the wall "at every tolerance corner", and the board's
+    edge would otherwise bear first. So the box wall has a rebate where the board meets it: ≥
+    1.8 mm high (1.61 mm board at +10 %) and ≥ 0.6 mm deep (the outline's ±0.2 mm plus the
+    housing's lead float of about ±0.3 mm). The ports are soldered with their faces against a
+    straight-edge fixture along the edge (`floorplan.md` §8; PCBWay's notes).
   - **The order.** The transmitter, the heaviest `+5V_FIB` load, is nearest the 12 V entry and
     the regulator. The status receiver is nearest its MCP2221A and USB-C at the bottom-left.
   - **The bottom row** (J2, J10, J11, J9) moves down 37 mm with its front ends (U8–U12), clamps
-    and spark gaps. It also shifts 2–7.8 mm right to make room for **J14, the status USB-C,
+    and spark gaps. It also shifts 3–8.8 mm right to make room for **J14, the status USB-C,
     at the left of J2**: J14's pads must stay nearer the bottom edge than the left.
-  - **Posts.** Each port gets an M2.5 post to the box floor within 10 mm (8.65 mm): H8 and H9
-    are new, and **H6 moves** from the old bottom-left corner (80, 164.5), where the reward
-    port stands, to the status port's post (93.0, 187.63).
+  - **Posts.** Each port gets an M2.5 post to the box floor within 10 mm: H8 (92.3, 149.78,
+    9.69 mm) and H9 (93.0, 170.32, 8.65 mm) are new. **H6 moves** from the old bottom-left
+    corner (80, 164.5), where the reward port stands, to (92.3, 194.5): the status port's post
+    (8.37 mm), and J14's and J2's (9.51 and 9.63 mm).
+  - **The bottom row's posts** (fix round 1). The move left J14, J2, J10, J11 and J9 15–47 mm
+    from any support. Three new M2.5 posts to the box floor bring each within 10 mm: H10
+    (106.5, 191.0) for J10 (6.0 mm), H11 (135.5, 187.3) for J11 (9.18 mm) and H12 (158.0, 189.5)
+    for J9 (9.01 mm). J14 and J2 share H6. All are off the IO Board and clear of every
+    courtyard (`test_every_bottom_row_connector_is_near_a_support`).
+  - **The transmitter's loop** (fix round 1). Q4's drain faces U16's cathode (5.57 mm), and
+    R60's LED pad faces the anode (5.68 mm), so the loop C30 → R60 → U16 → Q4 → GND is small.
+    R32's `DOSE_5V` pad is 1.84 mm from Q4's gate.
   - **The regulator** U15 (R82) sits at (110, 163). It has a 10 × 10 mm copper room that holds
     only it and its two 10 µF capacitors, for the GND pour and thermal vias to In1 that its
     JEDEC 72.8 °C/W assumes. It is ≥ 41 mm from the scale ADCs and their filter.
@@ -973,13 +990,15 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Replaces:** the Task 6 brief's top-edge preference.
 - **Tests changed for it** (approved by the owner):
   `test_the_outline_is_the_hat_plus_footprint_extended_left_up_and_down` asserts 89 × 135.5,
-  not 89 × 98.5. Its other assertions stand.
+  not 89 × 98.5. Its other assertions stand. Added: the port tests,
+  `test_every_bottom_row_connector_is_near_a_support`.
 - **Not chosen:**
   - growing the board 50–60 mm left, with the ports on the bottom edge;
   - a stepped box wall at the top edge, with J12, J8 and H5 moved;
   - a separate fibre board at the wall (`docs/fiber-options.md` option A, which R77 declined);
   - fewer ports on the carrier.
-- **Cost if wrong:** a 37 mm larger carrier (89 × 135.5 mm) and back box. The bottom row's
+- **Cost if wrong:** a 37 mm larger carrier (89 × 135.5 mm) and back box, six box-floor posts
+  (H6, H8–H12) and a rebated wall. The bottom row's
   connections to the MCU and the recorder header run 37 mm further, through the board area
   the move cleared.
 - **Superseded by:** —
