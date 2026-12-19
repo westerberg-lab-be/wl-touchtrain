@@ -30762,7 +30762,7 @@
 	)
 (fp_rect
 		(start -3.93 -6.47)
-		(end 8.89 6.47)
+		(end 8.49 6.47)
 		(stroke (width 0.15) (type solid))
 		(fill no)
 		(layer "F.SilkS")
@@ -30953,7 +30953,7 @@
 	)
 (fp_rect
 		(start -3.93 -6.47)
-		(end 8.89 6.47)
+		(end 8.49 6.47)
 		(stroke (width 0.15) (type solid))
 		(fill no)
 		(layer "F.SilkS")
@@ -31144,7 +31144,7 @@
 	)
 (fp_rect
 		(start -3.93 -6.47)
-		(end 8.89 6.47)
+		(end 8.49 6.47)
 		(stroke (width 0.15) (type solid))
 		(fill no)
 		(layer "F.SilkS")

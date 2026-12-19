@@ -281,7 +281,9 @@ def build_hfbr_st(kind: str) -> str:
         fp_line(datum, -half_w - 2.0, datum, half_w + 2.0, "Dwgs.User", 0.15),     # edge datum
         fp_text("user", "ST datum: board edge", datum + 0.8, -half_w - 2.5, "Dwgs.User"),
         fp_rect(back - 0.5, -half_w - 0.5, datum, half_w + 0.5, "F.CrtYd", 0.05),
-        fp_rect(back - 0.12, -half_w - 0.12, datum, half_w + 0.12, "F.SilkS", 0.12),
+        # the silk outline stops 0.4 mm inside the face: the face is the board edge (R84), and
+        # silk there is clipped by PCBWay and warned by DRC (0.3 mm, pcbway_edge, plus the line)
+        fp_rect(back - 0.12, -half_w - 0.12, datum - 0.4, half_w + 0.12, "F.SilkS", 0.12),
     ]
     descr = (f"Broadcom {part}, threaded ST port (3/8-32 UNEF), 8 pins 2.54 mm, "
              f"AV02-0176EN p.10; body front face = board edge datum at x = {datum:g} mm; "

@@ -271,6 +271,20 @@ def test_hfbr_footprints_match_the_drawing_literals(modname):
     assert x1 == x2 == P10_HOUSING_FACE_X and abs(y2 - y1) == pytest.approx(P10_BODY_MM)
 
 
+@pytest.mark.parametrize("modname", ["HFBR_ST_Tx", "HFBR_ST_Rx"])
+def test_hfbr_silk_stops_short_of_the_housing_face(modname):
+    """The housing face is the board edge (R84), so silk drawn to the face is silk on the edge:
+    KiCad's DRC warns (silk_edge_clearance) and PCBWay clips it. The body outline on F.SilkS ends
+    0.3 mm (PCBWay's copper-to-edge figure, pcbway_edge) inside the face, less its own line."""
+    text = (PRETTY / f"{modname}.kicad_mod").read_text()
+    rects = re.findall(r'\(fp_rect\s*\(start ([-\d.]+) [-\d.]+\)\s*\(end ([-\d.]+) [-\d.]+\)'
+                       r'\s*\(stroke \(width ([\d.]+)\) \(type solid\)\)\s*\(fill no\)\s*'
+                       r'\(layer "F\.SilkS"\)', text)
+    assert rects, text
+    for x0, x1, w in rects:
+        assert max(float(x0), float(x1)) + float(w) / 2 <= P10_HOUSING_FACE_X - 0.3 + 1e-9, (x0, x1, w)
+
+
 # --- TPS7B8150DRV: a local copy of the stock symbol (ruling R83) ---------------------------
 
 def _prop(block: str, name: str) -> str:
