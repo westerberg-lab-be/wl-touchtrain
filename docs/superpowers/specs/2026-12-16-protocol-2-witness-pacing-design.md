@@ -1,7 +1,7 @@
 # Protocol 2: the bridge paces wl-juicer by its witness (design draft)
 
 **Status: DRAFT for the owner. Not approved; nothing is built from it.** Written 2026-12-16
-against wl-juicer's fibre interface draft at `8750b11` (branch `step9o-a2`; itself a draft
+against wl-juicer's fibre interface draft at `9e935a2` (origin/wl-juicer-build, Step 9o's merge; itself a draft
 awaiting the PI's welfare review) and wl-juicer's queue answers of 2026-12-14, as corrected on
 2026-12-16. Sections marked
 **[owner]** are welfare choices only the owner makes. Sections marked **[proposal]** are this
@@ -26,7 +26,7 @@ earned them (its answers of 2026-12-14; fibre draft §6).
 - wl-xcon asks, and the PI concurs, that the bridge also refuse whenever wl-juicer is not ready,
   if the witness can say so. It can: fibre draft §9, option A.
 
-## 3. What wl-juicer's witness gives a reader (fibre draft §3.1, §6, §9 at 8750b11)
+## 3. What wl-juicer's witness gives a reader (fibre draft §3.1, §6, §9 at 9e935a2)
 
 - **Lit is armed and idle; dark is a dose, a fault, disarmed, off, or a cut fibre.** At the
   bridge's input, as today, LOW is lit.
@@ -96,7 +96,7 @@ only while the line is lit for more than 60 ms, so a request is never added whil
 way. Strict means fewer requests are left in the box when a dose ends in a fault (§4.4), at the
 cost of bursts: a burst must be sent at once, while the box is idle.
 
-### 4.3 Resync, and when the count disagrees [proposal: fibre draft §9 rule 4 at 8750b11]
+### 4.3 Resync, and when the count disagrees [proposal: fibre draft §9 rule 4 at 9e935a2]
 
 wl-juicer's rule 4 was rewritten after this repository's finding I-1. The bridge implements it as
 written:
