@@ -142,8 +142,9 @@ a resync or the session ends. What happens to it in the box depends on why the l
   (§4.2 rule 2). So what reaches the box after a fault is at most what was already owed: up to
   15, less what was witnessed.
 - **wl-juicer has proposed a hardware hold:** the stall latch would close the ARM gate, so a dose
-  fault would hold the queue like a disarm. It is a welfare change for the PI, with wl-juicer's
-  fibre welfare review, and undecided. This design assumes today's behaviour.
+  fault would hold the queue like a disarm. The owner decided on 2026-12-19 to have it designed (wl-juicer's
+  BL-45). It is not built, and what happens to a dose part-given at the stall is still open. Until
+  it ships, this design assumes today's behaviour.
 
 The owner chooses among:
 
