@@ -181,6 +181,26 @@ def _expected_hfbr_pins(part: str) -> dict:
     return out
 
 
+# Drawing literals, AV02-0176EN p.10 (threaded ST port) and p.25 (bottom view numbering); written
+# here, not read from the TOML or the generator, so the test does not share their inputs.
+P10_PIN1_XY = (0.0, -3.81)      # p.10: column A 3.81 from the back face; 1.27 and 3.81 about the axis
+P10_PIN8_XY = (2.54, -3.81)     # p.10: columns 2.54 apart; p.25: pin 8 opposite pin 1
+P10_HOUSING_FACE_X = 8.89       # p.10: 12.7 body less the 3.81 to column A
+P10_BODY_MM = 12.7              # p.10
+P10_DRILL_MM = 1.1              # the board's drill: over p.10's 1.02 mm minimum finished hole
+HFBR_ETYPES = {
+    "HFBR-1414TZ": {"2": "passive", "6": "passive", "7": "passive", "3": "passive",
+                    "1": "passive", "4": "passive", "5": "passive", "8": "passive"},
+    "HFBR-2412TZ": {"2": "power_in", "3": "power_in", "7": "power_in", "6": "open_collector",
+                    "1": "passive", "4": "passive", "5": "passive", "8": "passive"},
+}
+
+
+@pytest.mark.parametrize("sym", list(HFBR_ETYPES))
+def test_hfbr_symbols_have_the_electrical_types(sym):
+    assert {n: p.etype for n, p in custom(sym).items()} == HFBR_ETYPES[sym]
+
+
 @pytest.mark.parametrize("sym,part", [("HFBR-1414TZ", "hfbr_1414tz"), ("HFBR-2412TZ", "hfbr_2412tz")])
 def test_hfbr_symbols_have_the_data_sheet_pins(sym, part):
     pins = custom(sym)
@@ -226,7 +246,7 @@ def test_hfbr_footprints_have_the_drawings_pads_and_posts(modname):
 @pytest.mark.parametrize("modname", ["HFBR_ST_Tx", "HFBR_ST_Rx"])
 def test_hfbr_footprint_marks_the_housing_face(modname):
     d = P["hfbr_st_port"]
-    face = fps.hfbr_nose_tip_y()
+    face = fps.hfbr_housing_face_x()
     assert face == pytest.approx(d["body_depth_mm"] - d["back_face_to_column_a_mm"])
     text = (PRETTY / f"{modname}.kicad_mod").read_text()
     half = d["body_width_mm"] / 2
@@ -236,3 +256,16 @@ def test_hfbr_footprint_marks_the_housing_face(modname):
     # The port's axis is +X in this footprint, so the face is the line x = face, spanning the body.
     assert any(x1 == x2 == pytest.approx(face) and sorted((y1, y2)) == pytest.approx([-half, half])
                for x1, y1, x2, y2 in spans), spans
+
+
+@pytest.mark.parametrize("modname", ["HFBR_ST_Tx", "HFBR_ST_Rx"])
+def test_hfbr_footprints_match_the_drawing_literals(modname):
+    pads = _fp_pads(modname)
+    assert pads["1"]["xy"] == P10_PIN1_XY and pads["8"]["xy"] == P10_PIN8_XY
+    assert all(p["drill"] == P10_DRILL_MM for p in pads.values())
+    assert fps.hfbr_housing_face_x() == pytest.approx(P10_HOUSING_FACE_X)
+    text = (PRETTY / f"{modname}.kicad_mod").read_text()
+    m = re.search(r'\(fp_line\s*\(start ([-\d.]+) ([-\d.]+)\)\s*\(end ([-\d.]+) ([-\d.]+)\)'
+                  r'\s*\(stroke \(width [\d.]+\) \(type solid\)\)\s*\(layer "F\.Fab"\)', text)
+    x1, y1, x2, y2 = map(float, m.groups())
+    assert x1 == x2 == P10_HOUSING_FACE_X and abs(y2 - y1) == pytest.approx(P10_BODY_MM)

@@ -233,9 +233,13 @@ def build_spark_gap() -> str:
 # share the drawing, so one builder serves both. Every hole is the board's 1.1 mm (p.10 asks
 # for 1.02 mm minimum).
 # ---------------------------------------------------------------------------
-def _hfbr_params() -> dict:
+def _toml() -> dict:
     with open(PARAMS, "rb") as f:
-        return tomllib.load(f)["hfbr_st_port"]
+        return tomllib.load(f)
+
+
+def _hfbr_params() -> dict:
+    return _toml()["hfbr_st_port"]
 
 
 def hfbr_st_pad_positions(p: dict | None = None) -> dict[str, tuple[float, float]]:
@@ -247,25 +251,20 @@ def hfbr_st_pad_positions(p: dict | None = None) -> dict[str, tuple[float, float
     return pos
 
 
-def hfbr_nose_tip_y() -> float:
-    """Distance from the footprint origin to the housing face that seats on the wall.
-
-    The footprint's port axis is +X (wl-sync's orientation, kept), so this distance is the face's
-    X coordinate in the footprint; the housing face is the line x = this value, spanning
-    +-body_width/2 in Y. The name is the plan's interface name.
-    """
+def hfbr_housing_face_x() -> float:
+    """The footprint X (along the port axis, +X) of the housing face that seats on the wall."""
     return _hfbr_params()["column_a_to_body_front_mm"]
 
 
 def build_hfbr_st(kind: str) -> str:
     assert kind in ("tx", "rx"), kind
     p = _hfbr_params()
-    nut = tomllib.load(open(PARAMS, "rb"))["ck_472706201"]
+    nut = _toml()["ck_472706201"]
     modname = "HFBR_ST_Tx" if kind == "tx" else "HFBR_ST_Rx"
     part = "HFBR-1414TZ transmitter" if kind == "tx" else "HFBR-2412TZ receiver"
     drill, pad = p["board_drill_mm"], p["board_pad_mm"]
     back = -p["back_face_to_column_a_mm"]
-    datum = hfbr_nose_tip_y()
+    datum = hfbr_housing_face_x()
     half_w = p["body_width_mm"] / 2
     thread_end = datum + p["thread_length_mm"]
     nose_end = datum + p["nose_beyond_datum_mm"]

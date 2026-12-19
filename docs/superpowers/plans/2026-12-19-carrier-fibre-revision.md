@@ -214,15 +214,16 @@ def test_the_input_ptc_holds_the_light_and_the_fibre_load_at_66_c():
   - symbols `wl-touchtrain:HFBR-1414TZ` and `wl-touchtrain:HFBR-2412TZ`;
   - footprints `wl-touchtrain:HFBR_ST_Tx` and `wl-touchtrain:HFBR_ST_Rx`;
   - `hfbr_st_pad_positions() -> dict[str, tuple[float, float]]` and
-    `hfbr_nose_tip_y() -> float` in `gen_touchtrain_footprints.py`. The latter is the distance from
+    `hfbr_housing_face_x() -> float` in `gen_touchtrain_footprints.py`. The latter is the distance from
     the footprint origin to the housing face that seats on the wall, in footprint coordinates.
+  - Renamed in review from `hfbr_nose_tip_y()` (controller ruling R-T2): the face is at x = 8.89, along the port axis (+X), not a nose tip and not a y value.
 
 - [ ] **Step 1: Write the failing tests** in `tests/test_custom_lib.py`:
   - `test_hfbr_symbols_have_the_data_sheet_pins`: pin numbers and names equal
     `[hfbr_*].pins`, for every pin including the mounting posts' numbers.
   - `test_hfbr_footprints_have_the_drawings_pads_and_posts`: pad positions and drill sizes equal
     `hfbr_st_pad_positions()` and the TOML's drawing values.
-  - `test_hfbr_footprint_marks_the_housing_face`: an `F.Fab` line at `hfbr_nose_tip_y()` spans
+  - `test_hfbr_footprint_marks_the_housing_face`: an `F.Fab` line at `hfbr_housing_face_x()` spans
     the housing width.
 - [ ] **Step 2: Run them.** Expected FAIL: the symbols don't exist yet.
 - [ ] **Step 3: Port the definitions.**
@@ -415,11 +416,11 @@ for its answer. A finding becomes a ruling and a fix before Task 7.
 - Test: `tests/test_placement.py`
 
 **Interfaces:**
-- Consumes: Task 2's `hfbr_nose_tip_y()` and Task 3/4's refs (resolve the actual designators from the netlist by refs key, never hard-code a guess).
+- Consumes: Task 2's `hfbr_housing_face_x()` and Task 3/4's refs (resolve the actual designators from the netlist by refs key, never hard-code a guess).
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_the_st_ports_share_one_edge_with_their_housing_faces_flush`: all three HFBR parts' housing
-    faces, from `hfbr_nose_tip_y()` transformed by each footprint's position and rotation, lie on
+    faces, from `hfbr_housing_face_x()` transformed by each footprint's position and rotation, lie on
     one outline edge within ±0.2 mm, and the noses point out of the board (Review Focus 5).
   - `test_the_st_ports_are_spaced_for_the_nut_and_a_finger`: centre spacing ≥ the nut's
     across-corners width plus 3 mm, from `[ck_472706201]`.
