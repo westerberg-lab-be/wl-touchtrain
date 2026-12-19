@@ -1,6 +1,6 @@
 # Carrier revision: wl-juicer's links on fibre (design)
 
-**Status: DRAFT for the owner's approval, 2026-12-19.** It carries out rulings R77 (fibre parts on
+**Status: APPROVED by the owner on 2026-12-19, with `+5V_FIB` from the 12 V input (§2.4).** It carries out rulings R77 (fibre parts on
 the carrier) and R79 (wl-juicer's status through an MCP2221A on the carrier). The contract it meets
 is wl-juicer's `docs/fiber-interface-draft.md` at `9e935a2`, cited below as "the contract". Calls
 marked **[call]** are this repository's engineering judgment, with reasons, for the owner to
@@ -154,6 +154,5 @@ done for R76.
 
 ## 7. Open, for the owner
 
-1. Approve this design.
-2. `+5V_FIB` from 12 V (§2.4): accept, or say if the fibre links must work without the 12 V supply
-   (they would then need a boost from +5V).
+1. ~~Approve this design~~ Approved, 2026-12-19.
+2. ~~`+5V_FIB` from 12 V~~ Accepted, 2026-12-19: the fibre links need the 12 V supply.
