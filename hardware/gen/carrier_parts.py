@@ -45,7 +45,7 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     # -- resistors ------------------------------------------------------------------------
     **{("Device:R", v): (YAGEO_RC.format(code), "YAGEO", "0603, 1 %")
        for v, code in [("33", "33R"), ("100", "100R"), ("1k", "1K"), ("3.3k", "3K3"),
-                       ("4.7k", "4K7"), ("5.1k", "5K1"), ("7.5k", "7K5"), ("8.2k", "8K2"),
+                       ("4.7k", "4K7"), ("5.1k", "5K1"), ("7.5k", "7K5"), ("680", "680R"), ("1.8k", "1K8"), ("8.2k", "8K2"),
                        ("10k", "10K"), ("22k", "22K"), ("47k", "47K"), ("68k", "68K"),
                        ("100k", "100K"), ("200k", "200K"), ("220k", "220K")]},
     ("Device:R", "100 0.1%"): ("RT0603BRD07100RL", "YAGEO", "0603 thin film, 0.1 %"),
@@ -56,6 +56,9 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("Device:R", "22.1k 0.1%"): ("RT0603BRD0722K1L", "YAGEO", "0603 thin film, 0.1 %"),
     ("Device:R", "1k 1% 1W"): ("RC2512FK-071KL", "YAGEO",
                                "2512, 1 W: the camera LED's series resistor dissipates 0.53 W"),
+    ("Device:R", "43 1% 1W"): ("RC2512FK-0743RL", "YAGEO",
+                               "2512, 1 W standard power ('07' code; '7W' is the 2 W part): the HFBR-1414TZ "
+                               "LED resistor, 0.31 W lit (R82). Do not substitute a 1/4 W part"),
     ("Device:R_Potentiometer_Trim", "10k"): ("3314J-1-103E", "Bourns Inc.",
                                              "photodiode threshold trimmer"),
     # -- diodes, fuses, FETs --------------------------------------------------------------
@@ -79,6 +82,23 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
         "its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts the "
         "2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced. "
         + U1_ORIENTATION),
+    # -- fibre (R77, R79, R82). Symbols are placed by the fibre sheets; USB4105-GF-A and
+    #    TPD2E2U06DRLR above are looked up by part, so the status USB-C reuses their rows
+    ("wl-touchtrain:HFBR-1414TZ", "HFBR-1414TZ"): (
+        "HFBR-1414TZ", "Broadcom Limited",
+        "820 nm transmitter, threaded ST, plastic T option (AV02-0176EN). Horizontal THT, nose "
+        "through the box wall (design s4)"),
+    ("wl-touchtrain:HFBR-2412TZ", "HFBR-2412TZ"): (
+        "HFBR-2412TZ", "Broadcom Limited",
+        "5 MBd TTL receiver, threaded ST, plastic T option. Open-collector DATA, no internal "
+        "pull-up (contract s2.2)"),
+    ("Interface_USB:MCP2221A-I-SL", "MCP2221A-I/SL"): (
+        "MCP2221A-I/SL", "Microchip Technology",
+        "14-SOIC USB-UART for wl-juicer's status (R79); self-powered, VDD and VUSB on +3V3"),
+    ("wl-touchtrain:TPS7B8150-DRV", "TPS7B8150QDRVRQ1"): (
+        "TPS7B8150QDRVRQ1", "Texas Instruments",
+        "+12V to +5V_FIB LDO, WSON-6 2x2 with thermal pad (R82). Solder the pad to GND copper; "
+        "tie EN to IN"),
     ("Power_Protection:TPD2E2U06DRL", "TPD2E2U06DRLR"): ("TPD2E2U06DRLR", "Texas Instruments", ""),
     ("Regulator_Linear:AP2112K-3.3", "AP2112K-3.3TRG1"): ("AP2112K-3.3TRG1",
                                                           "Diodes Incorporated", ""),

@@ -1002,6 +1002,116 @@ finished_mm = 1.61               # "Finished PCB Thickness: 1.61mm, tolerance: +
 note = "All 112 published 4-layer builds were read: none at 1.6 mm has 0.5 oz inner copper; every 1.6 mm build has >= 1 oz inner. Entries 1-3 differ only in prepreg after lamination. The quote confirms the build at order time."
 
 # ---------------------------------------------------------------------------
+# Fibre parts (rulings R77, R79, R81, R82; design 2026-12-19-carrier-fibre-revision-design.md).
+# Page numbers are the PDF's own page numbers (pdftotext order) unless a printed number is given.
+# ---------------------------------------------------------------------------
+
+[hfbr_1414tz]
+part = "Broadcom HFBR-1414TZ, 820 nm fibre-optic transmitter, threaded ST port, plastic (T option)"
+document = "Broadcom AV02-0176EN, HFBR-14xxZ and HFBR-24xxZ Series Data Sheet (2025-06-23)"
+retrieved = "2026-12-19"
+url = "https://docs.broadcom.com/doc/AV02-0176EN"
+sha256 = "c835e8dc8297f8c34af26f1a6eb9630bbb84c1fd0a8daa109892c0ced6c9158a"
+if_dc_max_ma = 100.0             # p.20, Absolute Maximum Ratings, Forward Input Current dc
+vf_min_v = 1.48                  # p.20, Electrical/Optical Specifications, VF at IF = 60 mA dc, -40..85 C
+vf_typ_v = 1.70
+vf_max_v = 2.09
+if_launch_ma = 60.0              # pp.14, 21-22: the IF at which the guaranteed output-power and OPB rows are given
+pins = { anode = [2, 6, 7], cathode = 3, nc = [1, 4, 5, 8] }   # as wl-juicer's contract s2.1 and wl-sync's [hfbr_1414tz] state them; the pinout figure is in the same data sheet (not page-checked here)
+feeds = ["fibre budget: LED current", "R82"]
+note = "Same file and sha256 as wl-sync's [hfbr_1414tz] (read by wl-sync independently); values agree"
+
+[hfbr_2412tz]
+part = "Broadcom HFBR-2412TZ, 5 MBd TTL fibre-optic receiver, threaded ST port, plastic (T option)"
+document = "Broadcom AV02-0176EN, HFBR-14xxZ and HFBR-24xxZ Series Data Sheet (2025-06-23)"
+retrieved = "2026-12-19"
+url = "https://docs.broadcom.com/doc/AV02-0176EN"
+sha256 = "c835e8dc8297f8c34af26f1a6eb9630bbb84c1fd0a8daa109892c0ced6c9158a"
+vcc_min_v = 4.75                 # p.26, the conditions over which every characteristic is stated
+vcc_max_v = 5.25
+icc_max_ma = 10.0                # p.26, ICCL max (lit, VCC 5.25 V); ICCH max 6.3 mA (dark)
+ioh_max_ua = 250.0               # p.26, high-level output current: VO = 18 V, PR < -40 dBm (open collector, no internal pull-up)
+vol_max_v = 0.5                  # p.26, IO = 8 mA, PR > -24 dBm
+iol_ma = 8.0                     # p.26, the IO at which VOL is stated
+io_abs_max_ma = 25.0             # p.26 Absolute Maximum Ratings
+pins = { vcc = 2, data = 6, common = [3, 7], nc = [1, 4, 5, 8] }
+bypass_nf = 100.0                # contract s2.2: 100 nF pin 2 to pin 3, leads <= 20 mm
+feeds = ["fibre budget: pull-ups, regulator load", "R82"]
+
+[mcp2221a]
+part = "Microchip MCP2221A-I/SL, USB-to-UART/I2C bridge, 14-pin SOIC"
+document = "Microchip DS20005565C, MCP2221A (2016-2020)"
+retrieved = "2026-12-19"
+url = "https://ww1.microchip.com/downloads/en/DeviceDoc/20005565C.pdf"
+sha256 = "65b465331c8eeed9201689689fce7ec6b7b938777868dd1e816b7da4114132a2"
+vdd_min_v = 3.0                  # p.58, D001
+vdd_max_v = 5.5
+vih_urx_frac_vdd = 0.8           # p.58, D041: URx Schmitt trigger, 3.0 V <= VDD <= 5.5 V
+vil_urx_frac_vdd = 0.2           # p.58, D031
+iil_max_ua = 0.1                 # p.58, D060: GP, URX, +-100 nA max, pin at high-Z
+idd_max_ma_3v0 = 12.0            # p.58, D004, VDD = 3.0 V, FOSC 12 MHz
+theta_ja_soic_c_w = 95.3         # p.60, TH01
+# Table 1-1 (p.3), SOIC column: the pin numbers
+pins_sl = { VDD = 1, GP0 = 2, GP1 = 3, RST = 4, URX = 5, UTX = 6, GP2 = 7, GP3 = 8, SDA = 9, SCL = 10, VUSB = 11, D_N = 12, D_P = 13, VSS = 14 }
+feeds = ["fibre budget: status pull-up", "R79"]
+note = "Self-powered at +3V3 with VDD and VUSB both on +3V3 and VBUS unconnected (design s2.3; wl-sync's arrangement)"
+
+[tps7b8150]
+part = "TI TPS7B8150QDRVRQ1, 5.0 V 150 mA 40 V LDO, WSON-6 (DRV), +12V -> +5V_FIB (R82)"
+document = "TI TPS7B81-Q1 data sheet SBVS370F (revised 2025-09)"
+retrieved = "2026-12-19"
+url = "https://www.ti.com/lit/ds/symlink/tps7b81-q1.pdf"
+sha256 = "980b5c46e32187e34af207a2f1e97fc5907eb3d73f1c03964a43ef80302d7266"
+orderable = "TPS7B8150QDRVRQ1"   # Active, Production (the packaging addendum lists it; marking 1WNH)
+vin_min_v = 3.0                  # p.4, Recommended Operating Conditions (VOUT + dropout in regulation)
+vin_max_v = 40.0                 # p.4 (45 V for 200 ms, abs max p.4)
+iout_max_ma = 150.0              # p.6, Output current
+vout_tol_pct = 1.5               # p.5, VOUT -1.5 %..+1.5 %, IOUT 1..150 mA, over line, load and TJ -40..150 C
+vdropout_max_mv_150ma = 585.0    # p.6, VOUT = 5 V, DRV, IOUT = 150 mA
+theta_ja_c_w = 72.8              # p.5, 5.4 Thermal Information, DRV (WSON), JEDEC board
+theta_jc_bot_c_w = 13.8          # p.5
+tj_max_op_c = 150.0              # p.4, Recommended Operating Conditions, TJ
+ta_max_op_c = 125.0              # p.4
+cin_uf = 10.0                    # p.20, s7.2.2.1: "good analog design practice ... 10 uF to 22 uF"; rating above the max input voltage; not needed for stability
+cout_uf_min = 1.0                # p.4: COUT 1..200 uF effective, ESR 0.001..5 ohm at 10 kHz
+cout_uf_max = 200.0
+cout_uf = 10.0                   # the value the electrical characteristics are stated with (p.5, "10 uF ceramic output capacitor")
+cout_esr_min_ohm = 0.001
+cout_esr_max_ohm = 5.0
+pins_drv = { IN = 1, EN = 2, GND = [3, 4], DNC = 5, OUT = 6, thermal_pad = "GND" }   # p.3, Table 4-1: EN high (>= 2 V, tie to IN) turns it on; DNC to ground or float
+ven_high_min_v = 2.0             # p.5, VIH
+feeds = ["fibre budget: regulator thermal case", "R82"]
+note = "Thermal pad must be soldered to GND copper (s7.3, p.13); RthetaJA depends on copper (Fig. 7-1, p.14). 72.8 C/W is the JEDEC figure and is what the budget test uses"
+
+[rc2512]
+part = "YAGEO RC2512FK-0743RL, 43 ohm 1 % thick film 2512, standard power"
+document = "YAGEO Chip Resistor Surface Mount RC_L series 0075 to 2512, Product specification V.14 (2025-11-14)"
+retrieved = "2026-12-19"
+url = "https://yageogroup.com/content/datasheet/asset/file/PYU-RC_GROUP_51_ROHS_L"
+sha256 = "7b6f0ae72708ca4b38126f84b5407a3e970a94cb60bc1a0afdaeb25a23d839bb"
+power_w = 1.0                    # p.7 Power Rating: RC2512 = 1 W, 2 W; p.2 ordering code "07" = 7 inch reel and STANDARD power (1 W); "7W" would be the 2 W part
+power_ref_c = 70.0               # p.7: rated at 70 C ambient; Fig. 10-1 derates linearly to 0 at 155 C
+tcr_ppm_c = 100.0                # p.6: 1 %, 10 ohm < R <= 10 Mohm (+-100 ppm/C)
+tol_pct = 1.0
+body_mm = { l = 6.35, w = 3.10, h = 0.55 }   # p.4 Table 1
+feeds = ["fibre budget: LED resistor dissipation"]
+note = "Contract s2.1 names this part (>= 1 W)"
+
+[ck_472706201]
+part = "C&K 472706201 nut, 3/8-32 UNEF-2B, zinc with nickel plate: the threaded-ST panel nut (contract s12, R-L96)"
+document = "C&K (ITT Cannon) Miscellaneous Components, Hardware & Technical Data, 'Nuts (Mounting)', printed p. L-22 (PDF p.17), A series"
+retrieved = "2026-12-19"
+url = "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/6161/Miscellaneous_Components_Hrdw_TechData.pdf"
+sha256 = "4dada7502db5f43452a3f99b95e46f6e7825ecb16082f8bf20ea3beb3985f487"
+thread = "3/8-32 UNEF-2B"
+thickness_mm = 2.29              # drawing: .090 THK. (2.29)
+across_flats_mm = 12.37          # .487
+across_corners_mm = 14.29        # .563
+port_thread_length_mm = 5.1      # Broadcom AV02-0176EN / AV02-3593EN (via contract s12): 5.1 mm of thread on the port
+max_wall_mm = 2.81               # 5.1 - 2.29, no washer (contract s12)
+feeds = ["design s4 mechanical"]
+
+# ---------------------------------------------------------------------------
 # Design values derived from the parameters above (not datasheet values).
 # Each is computed in hardware/part-selection.md, at the section named.
 # ---------------------------------------------------------------------------
@@ -1046,6 +1156,17 @@ light_12v_bulk_uf = 10.0           # s14.4 [call]
 dose_series_ohm = 100.0            # Task 10: spec s6.5 / wl-juicer spec s2.1 "through 100 Ohm"
 dose_in_pulldown_kohm = 10.0       # Task 10 [call]: DOSE_MCU (buffer A) pull-down
 dose_bnc_pulldown_kohm = 47.0      # Task 10 [call]: weak pull-down at the BNC side (part-selection s15)
+fib_gate_pulldown_kohm = 47.0      # R81: supersedes dose_bnc_pulldown_kohm for reference R32 (the gate pull-down, re-netted DOSE_BNC -> DOSE_5V). The old key stays until the copper analysis that reads it retires (carrier-fibre Task 3)
+# Fibre revision (R77, R79, R81, R82; part-selection s17).
+fib_led_ohm = 43.0                 # contract s2.1: RC2512FK-0743RL, 1 %, from +5V_FIB to the HFBR-1414TZ anode
+fib_led_r_tol_pct = 1.0
+fib_witness_pullup_ohm = 680.0     # design s2.2: 1 % to +3V3, then the LVC1G17 (part-selection s17.3)
+fib_status_pullup_ohm = 1800.0     # design s2.3: 1 % to +3V3 at the MCP2221A's URx (part-selection s17.4)
+fib_supply_v = 5.0                 # R82: +5V_FIB, TPS7B8150, +-1.5 %
+v12_in_max_v = 12.6                # R82 [call]: the 12 V input at its high end (a 12 V supply +5 %)
+ambient_max_c = 66.0               # R82: the kiosk's interior limit, as wl_juicer.interior_max_c
+fib_rx_bypass_nf = 100.0           # contract s2.2: pin 2 to pin 3, leads <= 20 mm
+fib_tx_bulk_uf = 10.0              # contract s2.1: 10 uF + 100 nF at the LED resistor
 witness_series_ohm = 100.0         # spec s6.3 front end: 100 Ohm -> BAT54S -> buffer
 barcode_series_ohm = 100.0         # Task 10 [call]: the house panel series value
 barcode_pulldown_kohm = 100.0      # Task 10 [call]: holds the barcode buffer input while Pi GPIO17 is an input

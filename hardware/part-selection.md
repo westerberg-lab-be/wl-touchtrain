@@ -1405,3 +1405,80 @@ already fitted at the 12 V input) → `FM_5V` → J pin 3.
 `firmware/README.md` now has bench row 13, which measures the `FM_5V` current with the lick module
 connected, beam made and broken, against `design.fm_5v_load_ma` (40 mA) and the fuse's 0.12 A
 hold at 40 °C.
+
+## 17. Fibre parts (R77, R79, R81, R82)
+
+*(This is the plan's "§16"; §16 above is already the Task 11 section, so the next free number is
+used.)* Every number is in `datasheet-params.toml` under the key named, and `tests/test_fibre_budget.py`
+recomputes each derivation below from the TOML. The contract is wl-juicer's
+`docs/fiber-interface-draft.md` at `9e935a2` (§2.1, §2.2, §4, §12). Design:
+`docs/superpowers/specs/2026-12-19-carrier-fibre-revision-design.md`.
+
+### 17.1 Parts and sources
+
+| Use | Part | Source (copy read, sha256 in the TOML) |
+|---|---|---|
+| Reward and status transmitter side | HFBR-1414TZ | Broadcom AV02-0176EN, `[hfbr_1414tz]` |
+| Witness and status receivers | HFBR-2412TZ (two) | AV02-0176EN, `[hfbr_2412tz]` |
+| Status USB bridge | MCP2221A-I/SL | Microchip DS20005565C, `[mcp2221a]` |
+| `+5V_FIB` | TPS7B8150QDRVRQ1 | TI SBVS370F, `[tps7b8150]` |
+| LED resistor | YAGEO RC2512FK-0743RL | YAGEO RC_L series V.14, `[rc2512]` |
+| Port nut | C&K 472706201 | C&K hardware catalogue p. L-22, `[ck_472706201]` |
+| Pull-ups | 680 Ω and 1.8 kΩ, 1 %, 0603 | YAGEO RC0603FR-07680RL, -071K8L |
+| Gate switch | AO3400A (existing) | `[ao3400a]` |
+| Status USB-C and its ESD | USB4105-GF-A, TPD2E2U06DRLR (existing rows, a second of each) | `[usb4105]`, `[tpd2e2u06]` |
+
+Only the reward link has a transmitter on this board (the status and witness transmitters are
+wl-juicer's). Both receivers are HFBR-2412TZ; the status one feeds the MCP2221A.
+
+### 17.2 The LED current (contract §2.1)
+
+`+5V_FIB` is the TPS7B8150's 5.0 V ±1.5 % (not the contract's ±5 %). The 43 Ω resistor is 1 %.
+- Low corner: (5.0 × 0.985 − 2.09 V) / (43 × 1.01 + 0.048 Ω) = **65.2 mA**, at or above the 60 mA the
+  contract's optical budget rests on. VF max is 2.09 V at 60 mA; the AO3400A's RDS(on) is at most
+  48 mΩ at VGS 2.5 V, and the gate has at least 3.8 V (AHCT VOH).
+- High corner: (5.0 × 1.015 − 1.48 V) / (43 × 0.99) = **84.4 mA**, under the contract's 89 mA and the
+  100 mA absolute maximum.
+- The resistor dissipates 0.084² × 43.43 = 0.31 W lit continuously, under half the part's 1 W
+  (standard power, 70 °C).
+
+### 17.3 The witness pull-up (contract §2.2)
+
+The receiver's DATA leaks up to 250 µA dark, and the LVC1G17 adds Ioff 10 µA. At the rail's low end
+(3.3 V × 0.985 = 3.2505 V), with the LVC1G17's VT+ ≤ 2.74 V (the same bound the contract uses):
+R ≤ (3.2505 − 2.74 − 0.15) / 260 µA = **1.386 kΩ**. Lit, VOL is stated at 8 mA, so
+R ≥ 3.3 × 1.015 / 8 mA = **419 Ω**. 680 Ω ±1 % (673 to 687 Ω) meets both.
+
+### 17.4 The status pull-up
+
+URx is a Schmitt input, VIH = 0.8 VDD and VIL = 0.2 VDD (DS20005565C p.58, D041, D031; leakage
+D060 ±100 nA). The pull-up and VDD share +3V3, so at 3.2505 V:
+R ≤ (0.2 × 3.2505 − 0.15) / (250 µA + 0.1 µA) = **1.99 kΩ**, and R ≥ 419 Ω. 1.8 kΩ ±1 % (1.782 to
+1.818 kΩ) meets both. Lit, VOL ≤ 0.5 V is under VIL less the guard (0.5 V). That margin is thin,
+as wl-sync found for the same part: a bench item.
+
+### 17.5 The gate pull-down (R81)
+
+The gate node carries the AHCT buffer's Hi-Z leakage (2.5 µA), the LVC1G17 tap's input (5 µA) and the
+FET's IGSS (0.1 µA): 7.6 µA. Into R32 = 47 kΩ that is 0.36 V, under the AO3400A's VGS(th) minimum
+of 0.65 V by 0.29 V (0.25 V kept) and under the tap's VT− of 0.89 V less the guard. Into the
+design's first figure, 100 kΩ, it was 0.76 V, over the threshold. R32 keeps its reference and its
+value and moves from `DOSE_BNC` to the gate node (`DOSE_5V`).
+
+### 17.6 `+5V_FIB` (R82)
+
+The TPS7B8150QDRVRQ1 (DRV, WSON-6): VIN 3–40 V (45 V for 200 ms), 150 mA, ±1.5 % over line, load and
+temperature, RθJA 72.8 °C/W (JEDEC), TJ ≤ 150 °C, COUT 1–200 µF with ESR 1 mΩ–5 Ω, CIN 10–22 µF
+recommended. Pins: IN 1, EN 2 (tie to IN), GND 3 and 4, DNC 5, OUT 6, thermal pad to GND.
+- Load: 84.4 mA (LED) + 2 × 10 mA (receivers, ICCL max) = 104.4 mA.
+- Dissipation at 12.6 V in: (12.6 − 4.925) × 0.1044 = **0.80 W**. TJ = 66 + 0.80 × 72.8 = **124 °C**, under
+  150 °C, before any benefit from the pad's copper (Fig. 7-1).
+- The input PTC at 66 °C: ihold = 0.37 + (0.25 − 0.37) × 6/25 = **0.341 A**. The light draws
+  2.2 W / 12 V = 0.183 A, the regulator 0.104 A: 0.287 A.
+- A 24 V supply (the PTC's rating) would put 2 W in the part: the design's 12 V input is the case.
+
+### 17.7 The panel nut
+
+C&K 472706201: 3/8-32 UNEF-2B, 2.29 mm thick (.090), 12.37 mm across flats, zinc and nickel. With the
+port's 5.1 mm of thread (Broadcom AV02-3593EN, as the contract §12 cites it), a wall of up to
+5.1 − 2.29 = 2.81 mm takes it with no washer.

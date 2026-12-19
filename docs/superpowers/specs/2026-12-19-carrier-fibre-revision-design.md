@@ -23,9 +23,12 @@ difference.
   RC2512FK-0743RL) from **`+5V_FIB`** (§2.4). Its cathode goes to an **AO3400A** drain, with the
   source to GND. 10 µF + 100 nF sit at the resistor (contract §2.1).
 - **The gate drive.** The gate is driven by the existing dose buffer, U-AHCT1G126 at 5 V, with
-  **100 kΩ to GND at the gate**. The buffer's OE pull-down (R19) leaves its output high-impedance
-  at power-up, while the MCU is unpowered and while the pad is undriven. The gate's pull-down then
-  holds the LED dark, as the contract's §4 requires through our power edges. part-selection §5's
+  **47 kΩ to GND at the gate** (the existing R32, re-netted from `DOSE_BNC` to `DOSE_5V`; ruling
+  R81). The buffer's OE pull-down (R19) leaves its output high-impedance at power-up, while the MCU
+  is unpowered and while the pad is undriven. The gate's pull-down then holds the LED dark, as the
+  contract's §4 requires through our power edges. It is 47 kΩ, not the contract's "≤ 100 kΩ" ceiling,
+  because the `RWD_CMD` tap below puts up to 5 µA on the same node: 100 kΩ would raise the gate to
+  0.76 V, above the AO3400A's VGS(th) minimum of 0.65 V. part-selection §5's
   caveat on switched-core power-down stands.
 - **The recorder's copy of the command** (`RWD_CMD`, through the LVC1G17 to the recorder) taps the
   gate node, which carries the same 5 V logic the jack carried.

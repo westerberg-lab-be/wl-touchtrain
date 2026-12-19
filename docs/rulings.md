@@ -1,4 +1,4 @@
-# Design rulings, R1–R76
+# Design rulings, R1–R82
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
@@ -22,7 +22,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
-(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R80).
+(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R82).
 
 ---
 
@@ -863,4 +863,49 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
     Generated files stay byte-identical. wl-pcbr is not imported, because `route_carrier.py` runs
     under KiCad's own Python.
 - **Not chosen:** importing wl-pcbr; leaving the copies pointing at wl-sync.
+- **Superseded by:** —
+
+### R81 — The reward LED's gate pull-down is 47 kΩ: the existing R32, re-netted
+- **Decided** (by the controller, 2026-12-19, in the carrier-fibre plan's Task 1): the gate of the
+  reward transmitter's AO3400A is held down by **47 kΩ to GND**. It is the existing R32, re-netted
+  from `DOSE_BNC` to `DOSE_5V` (the gate node), keeping its reference and its value. The design's
+  §2.1, which said 100 kΩ, is corrected to match.
+- **Why:** the contract (`fiber-interface-draft.md` §2.1) asks for "≤ 100 kΩ". Our gate node also
+  carries the `RWD_CMD` tap into the SN74LVC1G17 (II up to 5 µA), the buffer's Hi-Z leakage
+  (IOZ 2.5 µA) and the FET's IGSS (0.1 µA): 7.6 µA. Into 100 kΩ that is 0.76 V, above the
+  AO3400A's VGS(th) minimum of 0.65 V, so the LED could turn on while the buffer is released. Into
+  47 kΩ it is 0.36 V, 0.29 V under the threshold (and under the 0.40 V the test keeps) and 0.38 V
+  under the tap's LVC1G17 VT− minimum of 0.89 V less the 0.15 V guard, so the tap still reads LOW.
+  `tests/test_fibre_budget.py::test_gate_stays_off_with_the_buffer_released`.
+- **Key:** `design.fib_gate_pulldown_kohm` (47.0). `design.dose_bnc_pulldown_kohm` stays until the
+  copper analysis that reads it retires (plan Task 3).
+- **Not chosen:** 100 kΩ; a separate extra resistor.
+- **Cost if wrong:** a leaky gate lights the LED at power edges, which the receiver reads as a
+  command, a dose.
+- **Superseded by:** —
+
+### R82 — `+5V_FIB` is a TPS7B8150 from `+12V`; the thermal and PTC checks hold
+- **Decided** (by the controller, 2026-12-19, carrying out the owner's approval of design §2.4):
+  `+5V_FIB` comes from a **TI TPS7B8150QDRVRQ1** (5.0 V, 150 mA, 40 V in, ±1.5 %, WSON-6) fed from
+  the carrier's `+12V` after J4's fuse and the reverse diode, with a 10 µF input capacitor, a 10 µF
+  ceramic output capacitor (stable 1–200 µF, ESR 1 mΩ–5 Ω), EN tied to IN and the thermal pad on
+  GND copper. The 12 V input is taken at up to 12.6 V (`design.v12_in_max_v`, a 12 V supply plus
+  5 % [call]), and the kiosk at up to 66 °C (`design.ambient_max_c`).
+- **The numbers** (all computed in `tests/test_fibre_budget.py` from the TOML):
+  - the LED runs 65.2 to 84.4 mA (60 mA required, 89 mA the contract's figure, 100 mA the data
+    sheet's maximum);
+  - the load is at most 84.4 mA + 2 × 10 mA = 104.4 mA, against the regulator's 150 mA;
+  - dissipation (12.6 − 4.925) V × 104.4 mA = 0.80 W; at the DRV package's JEDEC 72.8 °C/W that is
+    58 °C over ambient, so TJ = 124 °C at 66 °C ambient, under the 150 °C operating limit;
+  - dropout at 12.6 V in is not an issue (7.5 V of headroom against 0.585 V);
+  - the input PTC (MF-MSMF050/24X) holds 0.341 A at 66 °C (linear between its 60 °C and 85 °C
+    rows); the light's 0.183 A (2.2 W at 12 V) plus 0.104 A is 0.287 A.
+- **Why:** design §2.4. A 12 V-fed linear stage costs 0.8 W and no inductor or switching noise on a
+  board with a 10 µV load-cell front end.
+- **Limit:** the regulator's own VIN rating of 40 V covers the PTC's 24 V rating, but dissipation
+  at 24 V would be 2.0 W and TJ above 150 °C at 66 °C: a 24 V supply must not be used with the
+  fibre links lit (the 12 V input is the design's). If the 12 V supply could be higher, the
+  fallback is a small buck, a new ruling.
+- **Not chosen:** the board's `+5V` (4.5 V at the buffer, below the receivers' 4.75 V); a buck.
+- **Cost if wrong:** a hot regulator at the box's ceiling, or a PTC that trips with the light on.
 - **Superseded by:** —
