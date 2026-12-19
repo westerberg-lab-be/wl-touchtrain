@@ -22,7 +22,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
-(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R78).
+(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R80).
 
 ---
 
@@ -840,4 +840,27 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   fault or disarm with doses owed.
 - **Cost if wrong:** refused rewards during delivery; up to one reward's doses arriving late or
   unwitnessed after a fault.
+- **Superseded by:** —
+
+### R79 — wl-juicer's status reaches the kiosk PC through its own USB-serial chip on the carrier
+- **Decided** (by the user, 2026-12-19, in the question dialog: "Own USB chip"): the status fibre
+  ends at an HFBR-2412TZ on the carrier, feeding a Microchip MCP2221A USB-serial bridge with its
+  own USB-C receptacle to the kiosk PC. wl-xcon reads it as a serial port, as at the rig.
+- **Why:** it needs no firmware, so wl-juicer's status keeps flowing if the bridge firmware
+  crashes. It is the part wl-sync's rig board uses for the same line (wl-juicer's fibre draft
+  §11, at `9e935a2`).
+- **Not chosen:** the RP2350 passing the status through as a second CDC interface on the bridge's
+  USB.
+- **Cost if wrong:** one more USB-C, chip and cable.
+- **Superseded by:** —
+
+### R80 — The protocol 2 design is approved; the generators follow wl-pcbr
+- **Decided** (by the user, 2026-12-19, in the question dialog):
+  - `docs/superpowers/specs/2026-12-16-protocol-2-witness-pacing-design.md` is approved ("Approve"),
+    with R78's choices.
+  - `hardware/gen/kicad_sch.py` and `kicad_pcb.py` become copies of wl-pcbr's files, with wl-pcbr
+    recorded as their origin and the library folder set by our scripts ("Copy wl-pcbr's files").
+    Generated files stay byte-identical. wl-pcbr is not imported, because `route_carrier.py` runs
+    under KiCad's own Python.
+- **Not chosen:** importing wl-pcbr; leaving the copies pointing at wl-sync.
 - **Superseded by:** —

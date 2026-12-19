@@ -1,7 +1,7 @@
 # Protocol 2: the bridge paces wl-juicer by its witness (design draft)
 
-**Status: DRAFT. The owner settled §4.2 (strict) and §4.4 ((a)) on 2026-12-19, ruling R78; the
-design as a whole is not yet approved, and nothing is built from it.** Written 2026-12-16
+**Status: APPROVED by the owner on 2026-12-19 (ruling R80), with §4.2 strict and §4.4 (a)
+(ruling R78).** Written 2026-12-16
 against wl-juicer's fibre interface draft at `9e935a2` (origin/wl-juicer-build, Step 9o's merge; itself a draft
 awaiting the PI's welfare review) and wl-juicer's queue answers of 2026-12-14, as corrected on
 2026-12-16. Sections marked
@@ -217,6 +217,6 @@ lit.
 
 1. ~~§4.2: lenient or strict~~ Strict (R78).
 2. ~~§4.4: late delivery after a fault~~ (a), accept and mark (R78).
-3. Approve the design, after which a plan follows.
+3. ~~Approve the design~~ Approved (R80). A plan follows.
 
 wl-xcon also reviews §4.6, the bytes it must implement.
