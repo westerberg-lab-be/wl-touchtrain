@@ -890,7 +890,9 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   the carrier's `+12V` after J4's fuse and the reverse diode, with a 10 µF input capacitor, a 10 µF
   ceramic output capacitor (stable 1–200 µF, ESR 1 mΩ–5 Ω), EN tied to IN and the thermal pad on
   GND copper. The 12 V input is taken at up to 12.6 V (`design.v12_in_max_v`, a 12 V supply plus
-  5 % [call]), and the kiosk at up to 66 °C (`design.ambient_max_c`).
+  5 % [call]), and an ambient of 66 °C (`design.fib_thermal_ambient_max_c`), a conservative bound: wl-juicer's
+  box interior limit (`wl_juicer.interior_max_c`), above this carrier's R38(c) 40 °C. No document
+  gives the kiosk 66 °C.
 - **The numbers** (all computed in `tests/test_fibre_budget.py` from the TOML):
   - the LED runs 65.2 to 84.4 mA (60 mA required, 89 mA the contract's figure, 100 mA the data
     sheet's maximum);

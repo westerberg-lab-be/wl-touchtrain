@@ -1471,6 +1471,11 @@ The TPS7B8150QDRVRQ1 (DRV, WSON-6): VIN 3–40 V (45 V for 200 ms), 150 mA, ±1.
 temperature, RθJA 72.8 °C/W (JEDEC), TJ ≤ 150 °C, COUT 1–200 µF with ESR 1 mΩ–5 Ω, CIN 10–22 µF
 recommended. Pins: IN 1, EN 2 (tie to IN), GND 3 and 4, DNC 5, OUT 6, thermal pad to GND.
 - Load: 84.4 mA (LED) + 2 × 10 mA (receivers, ICCL max) = 104.4 mA.
+- The ambient, 66 °C (`design.fib_thermal_ambient_max_c`), is a conservative bound: wl-juicer's box
+  interior limit (`wl_juicer.interior_max_c`), above this carrier's R38(c) 40 °C. It is not a
+  characterised kiosk temperature.
+- Both receivers' VCC, 5.0 V ± 1.5 % (4.925 to 5.075 V), sits inside their 4.75–5.25 V range, which
+  the contract's pull-up rule requires.
 - Dissipation at 12.6 V in: (12.6 − 4.925) × 0.1044 = **0.80 W**. TJ = 66 + 0.80 × 72.8 = **124 °C**, under
   150 °C, before any benefit from the pad's copper (Fig. 7-1).
 - The input PTC at 66 °C: ihold = 0.37 + (0.25 − 0.37) × 6/25 = **0.341 A**. The light draws

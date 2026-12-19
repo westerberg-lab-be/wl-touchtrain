@@ -84,10 +84,22 @@ def test_gate_stays_off_with_the_buffer_released():
 
 def test_regulator_junction_stays_in_its_operating_range_lit_continuously():
     pd_w = (D["v12_in_max_v"] - V_FIB * (1 - V_TOL)) * LOAD_MA / 1e3
-    assert D["ambient_max_c"] + pd_w * REG["theta_ja_c_w"] <= REG["tj_max_op_c"]
+    assert D["fib_thermal_ambient_max_c"] + pd_w * REG["theta_ja_c_w"] <= REG["tj_max_op_c"]
     assert LOAD_MA <= REG["iout_max_ma"]
     assert REG["vin_max_v"] >= P["mf_msmf050_24x"]["vmax_v"]       # a 24 V supply must not kill it
     assert D["v12_in_max_v"] - V_FIB * (1 + V_TOL) >= REG["vdropout_max_mv_150ma"] / 1e3
+
+
+def test_the_thermal_ambient_is_a_conservative_bound_not_a_kiosk_figure():
+    # 66 C is wl-juicer's box interior limit, above this carrier's own R38(c) 40 C
+    assert D["fib_thermal_ambient_max_c"] == P["wl_juicer"]["interior_max_c"]
+    assert D["fib_thermal_ambient_max_c"] >= D["carrier_ambient_max_c"]
+
+
+def test_receiver_supply_stays_inside_its_characterised_range():
+    # contract s2.2: the pull-up rule holds only with VCC inside 4.75-5.25 V
+    assert RX["vcc_min_v"] <= V_FIB * (1 - V_TOL)
+    assert V_FIB * (1 + V_TOL) <= RX["vcc_max_v"]
 
 
 def test_regulator_output_capacitor_is_in_its_stable_range():
@@ -98,7 +110,7 @@ def test_regulator_output_capacitor_is_in_its_stable_range():
 def test_the_input_ptc_holds_the_light_and_the_fibre_load_at_66_c():
     ptc = P["mf_msmf050_24x"]
     a60, a85 = ptc["ihold_a_60c"], ptc["ihold_a_85c"]
-    ihold_66c = a60 + (a85 - a60) * (D["ambient_max_c"] - 60.0) / 25.0
+    ihold_66c = a60 + (a85 - a60) * (D["fib_thermal_ambient_max_c"] - 60.0) / 25.0
     light_a = P["patlite_le"]["power_w_le301"] / P["patlite_le"]["supply_v"]     # 0.183 A
     assert light_a == pytest.approx(0.183, abs=1e-3)
     assert light_a + LOAD_MA / 1e3 <= ihold_66c

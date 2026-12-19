@@ -1164,7 +1164,7 @@ fib_witness_pullup_ohm = 680.0     # design s2.2: 1 % to +3V3, then the LVC1G17 
 fib_status_pullup_ohm = 1800.0     # design s2.3: 1 % to +3V3 at the MCP2221A's URx (part-selection s17.4)
 fib_supply_v = 5.0                 # R82: +5V_FIB, TPS7B8150, +-1.5 %
 v12_in_max_v = 12.6                # R82 [call]: the 12 V input at its high end (a 12 V supply +5 %)
-ambient_max_c = 66.0               # R82: the kiosk's interior limit, as wl_juicer.interior_max_c
+fib_thermal_ambient_max_c = 66.0   # R82: a conservative bound: wl-juicer's box interior limit (wl_juicer.interior_max_c), above this carrier's R38(c) 40 C (carrier_ambient_max_c). Not a characterised kiosk temperature
 fib_rx_bypass_nf = 100.0           # contract s2.2: pin 2 to pin 3, leads <= 20 mm
 fib_tx_bulk_uf = 10.0              # contract s2.1: 10 uF + 100 nF at the LED resistor
 witness_series_ohm = 100.0         # spec s6.3 front end: 100 Ohm -> BAT54S -> buffer
