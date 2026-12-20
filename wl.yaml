@@ -16,9 +16,12 @@ summary: >-
 status:
   phase: >-
     Built and tested in this repository, not yet on hardware: the bridge frame
-    codec (wl_touchtrain/bridge/protocol.py, protocol version 1), the policy
-    oracle and both vector files, the C core held to them
-    (firmware/core/), the bridge firmware (firmware/target/: built for the
+    codec (wl_touchtrain/bridge/protocol.py, protocol version 2: the bridge
+    paces wl-juicer by its witness, counting doses owed against wl-juicer's
+    queue of 15 and accepting a Dose only while wl-juicer is ready, R78), the
+    witness decoder (wl_touchtrain/bridge/witness.py), the policy oracle and
+    the version 2 vector files (the version 1 files frozen), the C core held
+    to them (firmware/core/), the bridge firmware (firmware/target/: built for the
     RP2350, its platform C tested on the host and its code strobe in
     simulation) and the bench client (wl_touchtrain/bench.py, against a fake
     bridge). The carrier board is designed and placed in KiCad 10 in its
@@ -35,11 +38,13 @@ status:
     Its fabrication files are in hardware/carrier/fab/. It is not ordered or
     built. It is a HAT+ on the recorder, which ruling R65 made a CM5 on the
     official CM5 IO Board (NVMe in the IO Board's M.2), placed against the IO
-    Board's own KiCad files. The interface note for wl-xcon is at revision 6
-    (the juicer status port, section 9; no bridge byte changed); the
+    Board's own KiCad files. The interface note for wl-xcon is at revision 7
+    (protocol 2: the count, readiness, resync and the anomaly, and the
+    accounting a host can do from State), sent to wl-xcon for objections; the
     counterpart note for wl-juicer is at revision 4 (short, against
     wl-juicer-build d0b9144: what the carrier sends and receives, by the
-    contract's sections). The design rulings are recorded in docs/rulings.md.
+    contract's sections). The design rulings are recorded in docs/rulings.md,
+    protocol 2's as R89 to R105.
   next: >-
     The carrier's PCBWay order waits for the owner's pre-order items
     (hardware/carrier/procurement-check.md section 7): the status and stock
@@ -48,18 +53,19 @@ status:
     the B5 caliper (the PGA2350's underside against the header insulator);
     and the back box: a wall of at most 2.81 mm with the nut alone
     (otherwise HFBR-4411Z hardware), the wall rebate of floorplan.md
-    section 8, and seven floor posts (H6, H8 to H13). Protocol 2 (R78,
-    approved R80) is next to build; wl-xcon has merged the kiosk with a
-    real-pump refusal (its XC-746) that lifts when protocol 2 is built in.
-    Then order the carrier from PCBWay
+    section 8, and seven floor posts (H6, H8 to H13). Protocol 2 is built
+    here; wl-xcon answers interface note revision 7, then builds its side,
+    which lifts its real-pump refusal (its XC-746). Then order the carrier
+    from PCBWay
     and bring it up (hardware/carrier/bringup.md, with R65's checks: J8's
     height, the jack row's support, R76's isolated BNC bulkheads, tails over
     the IO Board's parts). Then bench day (docs/bench-day.md, with the fibre
-    rows 4a, 4b and 12a to 12c), with results in docs/next-session.md. B8 is
+    rows 4a, 4b and 12a to 12c, and protocol 2's count rows in 13a), with
+    results in docs/next-session.md. B8 is
     closed against the copper witness and retired with it: the fibre
     witness has no leakage floor of that kind (R77), and its pull-up is
     checked by bench rows 12a and 20.
-  describes: "3ef6b43"
+  describes: "49a93a8"
 
 # runs_on and requires are declared from the design
 # (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md); builds_on
@@ -229,7 +235,7 @@ third_party:
 # because 2a2df15 is on its main and wl-juicer's commit is not.
 learnings:
   - at: docs/learnings.md
-    topics: [pcb, kicad, checks, testing]
+    topics: [pcb, kicad, checks, testing, protocol]
     what: >-
       What routing the carrier cost: a courtyard check is not a mating check
       (the BNC row could not take four plugs); a strict test on the wrong
@@ -249,6 +255,9 @@ learnings:
       added for one connector must cover every connector (two USB-C plugs
       overlapped at a 10.8 mm pitch after the BNC row's check); and the
       build's clean-up must judge a join as KiCad does (copper overlap).
+      Protocol 2 added: a reset answered after a tick's inputs are read can
+      swallow what they changed, and two implementations that agree share the
+      ordering, so check the boundary tick on purpose.
 
 tools:
   - name: kicad_sch

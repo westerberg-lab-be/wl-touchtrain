@@ -2,7 +2,8 @@
 
 This is one ordered checklist, done by hand at the bench. It takes a carrier that has passed
 `hardware/carrier/bringup.md` and runs every bench row the board owns. *(Written 2026-12-07,
-plan Task 14 Step 2, at `c22e087`.)*
+plan Task 14 Step 2, at `c22e087`. Updated 2026-12-20 for protocol 2: every session carries
+`--revs`, and step 13a's rows count doses against a real wl-juicer.)*
 
 The sources stay the authority. This file puts their steps in order and gives each step's
 command and pass line. It changes none of them. Where a step here and its source differ, the
@@ -16,7 +17,10 @@ source is right, and this file is the one to fix. The sources are:
   rationale and all, so that one file holds the procedure. The README now points here and
   maps its old row numbers to the steps below;
 - **the design rulings** each step names (R19, R24, R31, R32, R34, R37, R39, R40, R41, R44,
-  R47, R49, R54). They are recorded in [`docs/rulings.md`](rulings.md);
+  R47, R49, R54, and protocol 2's R78, R95, R97, R99 and R101). They are recorded in
+  [`docs/rulings.md`](rulings.md);
+- **the interface note**, [`docs/wl-xcon-interface-note.md`](wl-xcon-interface-note.md), at
+  revision 7 (protocol 2), for what `bench` sends and what the bridge answers;
 - the requests for bench checks in `hardware/part-selection.md` and `hardware/carrier/review.md`,
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
@@ -52,6 +56,24 @@ wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer-build` `d
   - **The recorder:** the CM5 on the CM5 IO Board under the carrier (ruling R65; a Pi 5 until
     R65). wl-sync runs here.
   - **The scope:** a 4-channel oscilloscope, a logic analyser and a DMM, on the carrier.
+
+**`--revs N` on every session.** Under protocol 2 every open carries the box's revolutions per
+dose, 1 to 4, and the bridge refuses an open without a valid one (`Nack(REVS_UNKNOWN)`, note §3).
+So every `bench` command that opens a session (`open`, `dose`, `heartbeat-off`, `scale-dump`,
+and `code --session`) takes `--revs N`; it has no default (`wl_touchtrain/bench.py`, its
+docstring). `hello`, `close` and a `code` without `--session` take none. **With wl-juicer
+connected, N is the box's DIP preset**: its status line says it as `cfg=<N>rev` (step 12b). In
+Part B, with no wl-juicer, write `--revs 1` **[composed]**: it only sets the witness-fault time,
+500 ms (note §4's table).
+
+**What `bench` waits for before a dose.** The bridge accepts a `Dose` only while the witness has
+been lit for more than 60 ms, the count is known and no anomaly is latched (strict, R78; note §4).
+`bench dose` and `bench heartbeat-off --dose` wait up to **1.5 s** for `State.juicer_ready` before
+they send it, and fail with a message naming the witness, the count and the anomaly if it does
+not come (R101). After a bridge reset the count is known only once the witness has been lit for
+more than 350 ms. A latched `witness_anomaly` prints as a `WARN` line; **`bench --strict-witness
+...`** makes it a fault (the flag goes before the command). Use `--strict-witness` on every dose
+command in Parts C and D **[composed]**: no row there expects an anomaly.
 
 **The recorder's name.** The command today is **`wl-sync record --board kiosk`**. wl-sync's
 `kiosk` board profile is merged on wl-sync's origin/main at `72da929` (`wl_sync/pins.py:213-221`;
@@ -247,9 +269,9 @@ the Pi, so the carrier comes up with it. Then, on the host:
   `:230`) and gives no pass line. Record the two ramps and the largest difference between
   them during the ramp.
 - `bench` prints `light=AMBER_IDLE` once it has sent heartbeats and the recorder's barcode
-  has been seen (note §5, `docs/wl-xcon-interface-note.md:426-433`). Before the first
+  has been seen (note §5, `docs/wl-xcon-interface-note.md:771-782`). Before the first
   heartbeat, the light is red: "the host has never been heard, and the light is `RED_FAST`"
-  (note §5, `:404-405`).
+  (note §5, `:753`).
 - `DOSE_5V` stays LOW through the power-up and after.
 
 ### 4a. `+5V_FIB` and its regulator, with the reward LED lit (R82)
@@ -300,7 +322,7 @@ a fail, and the case of the trace says which gate-drive condition caused it.
 ### 5. USB
 
 **Cite.** README row 4 (moved here; `firmware/README.md:239-248` at `1349bd3`), ruling R34;
-the interface note's 20 ms answer deadline (note §3, `:227-233`).
+the interface note's 20 ms answer deadline (note §3, `:319-325`).
 
 > 4. **USB.** `lsusb` shows `1209:0001` and the product string; the serial is the chip ID; the
 >    udev rule makes `/dev/wl-touchtrain-bridge`. Then the host round-trip script for the note's
@@ -327,9 +349,9 @@ gives about 240 heartbeat answers.
 **Pass:**
 - `1209:0001`, product `wl-touchtrain bridge`, a serial, and the link present (README row 4).
 - **[composed]** `over 20 ms: 0`. The note's guarantee is that the answer "arrives within
-  **20 ms**, measured from the host's `write()` of the frame" (note §3, `:227-229`). Record
+  **20 ms**, measured from the host's `write()` of the frame" (note §3, `:319-320`). Record
   the median and the maximum: they are the first measurement of the USB path the note calls
-  unmeasured (`:230-232`).
+  unmeasured (`:322-323`).
 
 **D+ and VBUS (ruling R34).** The three passes are README row 4's sub-items, quoted above:
 D+ at or near 0 V with the host off and `VBUS_SENSE` LOW; `VBUS_SENSE` 2.6–3.1 V and D+ up at
@@ -369,7 +391,7 @@ Flash the Debug build (bringup.md step 6). One `bench` process holds the port, s
 and the open session run as one command. `--session` opens and arms a session, sends the
 codes inside it, and checks the session's scale stream as `scale-dump` does:
 
-    bench code 0xA5A5 0x5A5A 0x0001 0x8000 --repeat 60000 --session
+    bench code 0xA5A5 0x5A5A 0x0001 0x8000 --repeat 60000 --session --revs 1
 
 That is 240 000 codes. At one Ack per code it takes several minutes. Make it at least 10 min
 by raising `--repeat` once you know the rate **[composed]**. Meanwhile, on the host, run the
@@ -407,7 +429,7 @@ code rate.
 ### 8. Scales
 
 **Cite.** Plan row 6 (`plan:989-994`); README row 7 (`firmware/README.md:252-276` at
-`1349bd3`), rulings R31 and R32; the interface note §7 (`docs/wl-xcon-interface-note.md:526-539`).
+`1349bd3`), rulings R31 and R32; the interface note §7 (`docs/wl-xcon-interface-note.md:888-901`).
 
 Moved from `firmware/README.md`, unchanged:
 
@@ -439,7 +461,7 @@ Moved from `firmware/README.md`, unchanged:
 
 Fit the load cell to J13. Put a bench supply on the mass BNC (J12). Then:
 
-    bench scale-dump --seconds 600 --out /tmp/scale-600.csv
+    bench scale-dump --seconds 600 --out /tmp/scale-600.csv --revs 1
 
 Then run the segment summary for the `scale_drdy` count.
 
@@ -447,21 +469,21 @@ Then run the segment summary for the `scale_drdy` count.
 - "`ADC_DRDY` edge count = `Scale` count over 10 min" (plan:990). `bench` prints the `Scale`
   count, `N samples, index 0..N-1`. The edge count is the segment's `scale_drdy falling`.
   A close may add strays: "at most two per close (or MCU reset), all within 1 ms after the
-  bridge acts on it" (note §7, `:530-532`). So the falling-edge count is N, N + 1 or N + 2.
+  bridge acts on it" (note §7, `:892-893`). So the falling-edge count is N, N + 1 or N + 2.
 - `bench` ends `PASS scale-dump: N samples, index 0..N-1 with no gap`. Any index gap ends it
   with `FAULT UNALIGNABLE`, which is note §7's rule: "A skipped `index` ... marks the run
-  **unalignable**" (`:537-539`).
+  **unalignable**" (`:899-900`).
 - "one 50 µL water drop on the drip cell is resolved" (plan:991). Run `scale-dump --out` with
   the drop placed mid-run. In the CSV, ch0's mean steps by one drop's worth between the
   windows before and after it, beyond its noise **[composed]**.
 - "the mass-module input reads the band table's 0 g at +0.1 V from a bench supply"
-  (plan:992). ch1 code × 1.2 / 2^23 × r is the module voltage (note §7, `:570-571`). At
-  +0.1 V it is in the band "+0.1 V | valid, zero delivered" (`:592`).
+  (plan:992). ch1 code × 1.2 / 2^23 × r is the module voltage (note §7, `:932-933`). At
+  +0.1 V it is in the band "+0.1 V | valid, zero delivered" (`:954`).
 - Every pass of README row 7, quoted above: the SWD counters (`tt_adc_clock_readback`
   `0x031E`; `tt_adc_crc_errors`, `tt_adc_double_reads`, `tt_drdy_multi` and
   `tt_adc_drdy_low_at_start` 0; `tt_adc_uncounted` ≤ 2 per close), ch1 starting about 50 ms
   after the open, the load cell's sign, and the ch1 divider ratio, recorded against the
-  board's serial (note §7, `:575-577`).
+  board's serial (note §7, `:937-939`).
 - **R32's close-then-open on consecutive ticks.** `bench` waits for each Ack, and its opens
   wait 50 ms after their close, so it never does this. To put a close and an open on
   consecutive ticks, write both frames before reading either answer, with `bench`'s own
@@ -491,7 +513,7 @@ The negative control (a dropped edge) is step 21: it needs the stack opened.
 ### 9. Light
 
 **Cite.** Plan row 7 (`plan:995-998`); spec §16's status-light row (`spec:717`); README row 9
-(`firmware/README.md:279` at `1349bd3`); the note's light rule (§5, `:423-449`);
+(`firmware/README.md:279` at `1349bd3`); the note's light rule (§5, `:771-782`);
 part-selection §14.4 (`:937-940`).
 
 Moved from `firmware/README.md`, unchanged:
@@ -501,11 +523,11 @@ Moved from `firmware/README.md`, unchanged:
 **A stand-in for the armed juicer.** With wl-juicer disconnected, the witness reads HIGH,
 because the carrier's side reads a dark or missing fibre as a fault (3.07 V or more,
 `hardware/part-selection.md` §17.3). With a session open, that turns the light red after
-1.45 s. So for this step, light U17 continuously, which is what an armed, idle juicer does
+`T_fault` at the session's `revs`, 500 ms at `--revs 1` (note §5). So for this step, light U17 continuously, which is what an armed, idle juicer does
 (lit is "armed, idle", contract §3): a spare HFBR-1414TZ on 5 V through 43 Ω, with a fibre cord to
 U17 **[composed]**. Then:
 
-    bench open
+    bench open --revs 1
 
 It opens, arms and holds until Ctrl-C, printing every `State` change. While it holds with the
 light green, do each of these, then undo it and let the light go green again. Watch the light
@@ -514,7 +536,7 @@ and `bench`'s `State` lines:
 | Fault | Do | Its timeout (note §5) |
 |---|---|---|
 | Recorder silent | stop `wl-sync record` | no `barcode_out` edge "within **2.5 s**" |
-| Witness fault | unlight the stand-in, then cap U17 | "witness HIGH **≥ 1.45 s**, **only while a session is open**" |
+| Witness fault | unlight the stand-in, then cap U17 | "wl-juicer's witness dark (HIGH at the bridge) for **`T_fault`** at the current `revs`", 500 ms at `--revs 1`, "**only while a session is open**" |
 | Host silent | `kill -KILL $(pgrep -f wl_touchtrain.bench)` | "**≥ 1 s** since the last one" |
 
 **Pass:**
@@ -525,7 +547,7 @@ and `bench`'s `State` lines:
 - "killing `bench` while green → red within 1 s" (plan:998). Use `kill -KILL`: Ctrl-C and
   `kill -TERM` make `bench` close the session first, which is a clean exit, not a crash
   **[composed]**. The killed `bench` sent no close: the session stays open, disarmed by the
-  heartbeat timeout. **Start `bench open` again** before the next fault in the table, or
+  heartbeat timeout. **Start `bench open --revs 1` again** before the next fault in the table, or
   before step 10. Its close-then-open re-arms (note §4).
 - README row 9: "Each pattern's timing by eye or scope; dark when the MCU is held in reset."
   Hold SW2 (RUN) for the second part. The timings are the firmware's:
@@ -552,7 +574,7 @@ BNC of README row 2 is gone, R77). Trigger on any edge of it, in normal mode, so
 - 100 presses of SW2 (RUN);
 - 100 unplug-and-replug cycles of the host's USB cable.
 
-Meanwhile the recorder records `rwd_cmd`, the dose line after the buffer (note §4, `:309-310`),
+Meanwhile the recorder records `rwd_cmd`, the dose line after the buffer (note §4, `:420-421`),
 for the MCU and USB cycles. While the Pi is off, the recorder is off too.
 
 **Pass:**
@@ -579,16 +601,17 @@ cannot.
 
 ## C. With wl-juicer: witness, dose, heartbeat loss, boot safety
 
-**Keep wl-juicer's queue unsaturated across runs (the R12 cap).** The bridge cannot see
-wl-juicer's queue, and neither can `bench`. Each `bench` run checks only its own doses, and a
-new run does not know what the last one left in the juicer. The note puts this on the host:
-"**The bridge cannot see wl-juicer's queue.** Keeping wl-juicer from saturating is wl-xcon's
-pacing. Keep the doses `Ack`ed but not yet witnessed at 15 or fewer" (note §4, `:322-325`).
-wl-juicer delivers one dose per 346.7 ms at one revolution and about one per 1.24 s at four
-(wl-juicer design spec §3.1, at wl-juicer `3edcce1`: 2.88 and 0.81 doses/s), so 15 doses can take about 19 s. So **before every dose command in Parts C and D** (`bench dose`,
-`bench heartbeat-off --dose`), wait until the witness has shown every earlier dose and is LOW
-again, on the recorder or the scope. `bench` does not refuse to run otherwise: it cannot see
-the witness **[composed]**.
+**Let each run's doses finish before the next dose command.** Under protocol 2 the bridge counts
+against wl-juicer's queue itself: `Dose(k)` is `QUEUE_FULL` when "`queued + owed + k > 15`" (note
+§4, R97), and it is refused while the box is not ready (R78). The count lives in the bridge, so it
+carries from one `bench` run to the next, and each run prints it in its `State` lines (`owed=`).
+But `bench` treats any `Nack` as a fault, and it waits only 1.5 s for `juicer_ready` (R101), so a
+dose command sent while the box is still delivering the last run's doses fails. wl-juicer
+delivers one dose per 346.7 ms at one revolution and about one per 1.24 s at four (wl-juicer
+design spec §3.1, at wl-juicer `3edcce1`: 2.88 and 0.81 doses/s), so 15 doses can take about
+19 s. So **before every dose command in Parts C and D** (`bench dose`, `bench heartbeat-off
+--dose`), wait until the witness has shown every earlier dose and is LOW again, on the recorder
+or the scope **[composed]**. ("The R12 cap" below means this wait.)
 
 **Arming wl-juicer, from its own documents.** It "powers up in FAULT and stays there until it
 is explicitly armed — witness HIGH, `ARM` de-asserted, no dose possible. Arming requires the
@@ -759,7 +782,7 @@ pass, ≥ 4.5 V at the buffer, is unchanged; read the IO Board's 5 V as well, at
 Scope `DOSE_MCU` (U4 pin 2), `DOSE_OE` (U4 pin 1), `DOSE_5V` (Q4's gate), and `+5V` at the
 buffer's VCC (U4 pin 5). With the Pi under its usual load and wl-juicer armed:
 
-    bench dose 3
+    bench --strict-witness dose 3 --revs N
 
 Then decode the witness (above), and run the segment summary. Before each later dose command
 in this step, wait until the witness has shown all three doses and is LOW (the R12 cap,
@@ -774,36 +797,93 @@ above).
 
 **A close mid-pulse (R24).** README row 6 asks for "`DOSE_OE` falling with the pulse after a
 close mid-pulse". When the witness is LOW again after the last dose (the R12 cap), run
-`bench dose 15` and press Ctrl-C while the pulses run: `bench` closes the
+`bench dose 15 --revs N` and press Ctrl-C while the pulses run: `bench` closes the
 session at once **[composed]**. **Pass:** the pulse that was HIGH at the close runs its full
 10 ms, `DOSE_OE` falls on the same tick it does, and no pulse starts after it. "A started
-pulse always completes (ruling R24)" (note §4, `:362`).
+pulse always completes (ruling R24)" (note §4, `:615`).
 
-**Unplugged.** With a session open (`bench open`), pull the witness fibre out of U17. **Unplug at
+**Unplugged.** With a session open (`bench open --revs N`), pull the witness fibre out of U17. **Unplug at
 the juicer end first**, so the carrier's receiver is not left looking into a lit fibre, and **put
 the opaque cap on U17** straight after (step 12a's rule) **[composed]**. **Pass:**
 "Unplugging the witness BNC → Fault" (plan:985), read as the fibre. The decoder reports a `Fault` from the
-unplugging on, and after 1.45 s `bench` shows `witness_fault=1` and `light=RED_FAST`. The
+unplugging on, and after `T_fault` at the session's `revs` (note §4's table: 500 ms at 1, 1.4 s
+at 4) `bench` shows `witness_fault=1` and `light=RED_FAST`. The
 carrier's side is designed to read HIGH, unplugged, at 3.07 V or more
 (`hardware/part-selection.md` §17.3: 3.2505 V less 260 µA through 687 Ω).
 
 The negative control (the pull-up lifted) is step 20.
 
+### 13a. The count against a real juicer (protocol 2)
+
+**Cite.** The protocol 2 plan's Task 7 rows (`docs/superpowers/plans/2026-12-19-protocol-2.md`,
+Task 7, "Modify: `docs/bench-day.md`"); note §4 (the count, resync, the accounting); rulings R78,
+R95, R97, R99. wl-juicer's draft §6 at `d0b9144` for what a disarm does to its queue.
+
+Each row runs with wl-juicer armed and the witness recorded, after the R12 wait. `bench` prints
+every `State` change; read `owed=`, `witnessed=` and `unwitnessed=` from its last `State` line
+before the close. The rows' pass lines are the plan's; how to produce each is **[composed]**.
+
+**1. Three doses, witnessed.**
+
+    bench --strict-witness dose 3 --revs N --hold 5
+
+**Pass:** "with wl-juicer armed, `Dose(3)` gives `witnessed` +3 and `owed` 0" (the plan). The
+last `State` before the close shows `witnessed=3 owed=0 unwitnessed=0 witness_anomaly=0`, and
+`last_witness_us` is non-zero. This is step 13's run read from the bridge's side; the two may be
+the same run.
+
+**2. A disarm with two owed, then a re-arm.** Set the box to four revolutions (`--revs 4`), so
+each dose is dark for about 1.2 s. Run
+
+    bench --strict-witness dose 2 --revs 4 --hold 30
+
+Both pulses leave within 60 ms, and the box starts the first at once. As soon as it goes dark,
+disarm wl-juicer with the float switch, one of draft §6's disarms; not `PRIME`, `PURGE` or a
+park, which end the dose in flight (draft §6). **[composed:** the draft says a dose in flight is
+frozen at an `ARM_SW` disarm, and does not say which of its listed disarms those are.**]** Hold it more than 1.4 s (the
+box's `T_fault`), then let it re-arm. The box holds its queue through a disarm and delivers it at the re-arm (draft §6).
+
+**Pass:** "disarm with 2 owed, then re-arm, gives `unwitnessed` 0, `witnessed` +2, and two late
+doses seen" (the plan): the last `State` shows `witnessed=2 unwitnessed=0 owed=0` and no anomaly,
+and the decoder shows two Doses after the disarm's dark. The disarm's dark shows as
+`witness_fault=1` and `light=RED_FAST` while it lasts. **The first dose is in flight at the
+disarm**, since the bridge cannot send into a dark box (R78), and for that case the draft says
+only that a dose in flight is "frozen at an `ARM_SW` disarm, which is unmeasured" (§6). So record
+what it did: resumed (`witnessed=2`, the plan's pass), or lost (`witnessed=1 unwitnessed=1`, a
+finding to send wl-juicer). Either way `witnessed + unwitnessed` is 2 and `witness_anomaly` stays
+0; an anomaly fails the row.
+
+**3. A pulled witness fibre with a dose sent.** At four revolutions again, run
+
+    bench --strict-witness dose 1 --revs 4 --hold 30
+
+and while that dose is dark, pull the witness fibre at the juicer end and cap U17 (step 12a's
+rule). Leave it out more than 1.4 s, then plug it back (carrier end first, then the juicer end)
+with the box idle and lit.
+
+**Pass:** "a pulled witness fibre with a dose sent gives `witness_fault`, then a resync with
+`unwitnessed` +1" (the plan): `bench` shows `witness_fault=1` while the fibre is out, and about
+350 ms after the line is lit again a `State` with `unwitnessed=1 owed=0`, `witnessed=0`, no
+anomaly. The pulled fibre's dark explains the dose the bridge did not see; the box delivered it,
+and the bridge writes it off as "unwitnessed: delivered or not" (note §4). The recorder's
+`rwd_dlvr` is the same line, so it does not see that dose either.
+
 ### 14. Heartbeat loss
 
-**Cite.** Plan row 5 (`plan:987-988`); the note §4 (`:354-389`).
+**Cite.** Plan row 5 (`plan:987-988`); the note §4 (`:607-645`).
 
 First wait until the witness has shown every earlier dose and is LOW (the R12 cap, above).
 
-    bench heartbeat-off --dose 15
+    bench --strict-witness heartbeat-off --dose 15 --revs N
 
-It opens and arms a session, then stops the heartbeats. **0.5 s into the silence**, while the
+It opens and arms a session, waits up to 1.5 s for `juicer_ready` (R101), then stops the
+heartbeats. **0.5 s into the silence**, while the
 bridge is still armed, it sends `Dose(15)`, which is Acked. The bridge is idle, so the first
 pulse rises on the `Dose`'s own tick, and each next one 60 ms later (10 ms HIGH, at least 50 ms
 LOW, note §4; `policy.py:212-216`). The 15 rises would span 14 × 60 ms = 0.84 s, so the loss at
 1 s comes while some are still queued, and the bridge must discard them: at 1 s without a
 heartbeat, "the queue is cleared at once: pulses that have not started are discarded and never
-start" (note §4, `:358`). `bench` prints `at most 9 of its pulses fit before the 1 s timeout`:
+start" (note §4, `:611`). `bench` prints `at most 9 of its pulses fit before the 1 s timeout`:
 rises at 0.50, 0.56, ... 0.98 s, and none at or after 1 s, because the loss is checked before a
 pulse starts (`--dose-after` changes the 0.5 s; it must be under 1 s; the count is
 `_pulses_before` in `bench.py`). It then waits for `State.armed=0` and times it from the last
@@ -826,8 +906,9 @@ queue. Sent 0.5 s in, at most 9 can **[composed]**.
   the first (nominally 8 × 60 ms = 0.48 s) **[composed]**. Ten or more rises, or a span
   clearly over 0.5 s, fails the row: the loss did not clear the queue.
 - Count `rwd_cmd` edges, not witnessed doses: "Doses already in wl-juicer's own queue may
-  still complete. They are witnessed" (note §4, `:374-375`).
-- A pulse HIGH at the loss runs its full 10 ms (R24, note §4, `:359-360`).
+  still complete after a close, a heartbeat loss or a fault" (note §4, "Arming, host silence and
+  the session").
+- A pulse HIGH at the loss runs its full 10 ms (R24, note §4, `:612-613`).
 
 If the probe's `Dose(1)` is ever Acked, `bench` stops with a FAULT. That would be a dose the
 bridge should have refused, and the juicer delivers it.
@@ -906,9 +987,9 @@ camera at 30 fps for 60 s, with the recorder running.
 the beam, run these one after another, since one process holds the port **[composed]**:
 
     # first: the witness has shown every earlier dose and is LOW (the R12 cap, Part C)
-    bench scale-dump --seconds 20 --out /tmp/drip-before.csv
-    bench dose 1 --hold 5
-    bench scale-dump --seconds 20 --out /tmp/drip-after.csv
+    bench scale-dump --seconds 20 --out /tmp/drip-before.csv --revs N
+    bench --strict-witness dose 1 --hold 5 --revs N
+    bench scale-dump --seconds 20 --out /tmp/drip-after.csv --revs N
 
 **Pass:** `lick` has no edges from the first command's start to the last one's end, and ch0's
 mean in the second CSV is about one dose above its mean in the first. This needs wl-juicer
@@ -1063,17 +1144,17 @@ control did not reproduce its defect (a stray path holds the node up), and step 
 than it seems.
 
 Refit R61 and repeat step 12a: `WITNESS` must read HIGH in all three cases, and step 13's pulled
-fibre gives `witness_fault=1` after 1.45 s **[composed]**.
+fibre gives `witness_fault=1` after `T_fault` at the session's `revs` **[composed]**.
 
 ### 21. A dropped `ADC_DRDY` edge: the run is unalignable
 
-**Cite.** Plan row 6's control (`plan:993-994`); spec §16 (`spec:716`); note §7 (`:537-539`).
+**Cite.** Plan row 6's control (`plan:993-994`); spec §16 (`spec:716`); note §7 (`:899-900`).
 
 "lift `ADC_DRDY` at the Pi briefly" (plan:993). J1 is a socket on the Pi's header, so to lift
 one pin, fit a 2×20 stacking header between them with pin 22 (GPIO25) bent out, and bridge pin
 22 with a jumper wire **[composed]**. Run:
 
-    bench scale-dump --seconds 60
+    bench scale-dump --seconds 60 --revs N
 
 and pull the jumper for about 100 ms in the middle, then put it back.
 
@@ -1081,7 +1162,7 @@ and pull the jumper for about 100 ms in the middle, then put it back.
 The MCU's sample count is unchanged, but the segment's `scale_drdy falling` count is short by
 the edges missed (about 25 at 250 SPS for 100 ms). So the counts of step 8 differ, and by note
 §7 the run is unalignable: "a run whose edges from its first through its last index's do not
-number that index + 1, marks the run **unalignable**" (`:537-538`). `bench`'s own `PASS` here
+number that index + 1, marks the run **unalignable**" (`:899-900`). `bench`'s own `PASS` here
 is expected: it sees the MCU's indices, which are whole. The recorder's edge count is what
 fails.
 
@@ -1097,12 +1178,12 @@ Remove the stacking header before the board goes back into its enclosure.
   measured values, and "recorder" or "scope" where the step asks which.
 - **Per-board values** go with the board's serial (the USB serial, step 5). They are the ch1
   divider ratio (step 8) and the witness LOW and HIGH (step 12). wl-xcon logs the serial with
-  each session (note §1, `:75-76`).
+  each session (note §1, `:110-111`).
 - **Per-rig values:** the photodiode threshold and the two delays (step 17).
 - **What replaces an assumption:** the `PD_TIA` levels (`design.pd_iph_white_*`), the lick
   receiver's current (`receiver_ma_5v_assumed`), the `+5V` minimum under load
   (`design.dose_vcc_min_v`), and the measured answer round trip (note §3, §6). Each goes back
   into `hardware/datasheet-params.toml` or the note, marked as measured, with the date.
 - **`wl.yaml`.** Update `status` and `next`, and run `wl-check` (CLAUDE.md).
-- **The interface note's Status** says "Measured: nothing" (`docs/wl-xcon-interface-note.md:697`).
+- **The interface note's Status** says "Measured: nothing" (`docs/wl-xcon-interface-note.md:1145`).
   Revise it with what this day measured.

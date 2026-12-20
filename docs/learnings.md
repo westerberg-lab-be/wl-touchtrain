@@ -298,6 +298,27 @@ a via where `fix_vias` must move it.
 **Lesson:** a clean-up pass that decides what is connected must decide it as the checker does,
 and be tried on one case before it is widened.
 
+## Protocols
+
+### A reset answered after the inputs are read can swallow what they changed
+
+The bridge's tick reads the witness first and answers the host's frame later in the same tick.
+Protocol 2's open zeroes the session's counters. So a dose witnessed, a write-off or an anomaly
+latched on the open's own tick changed the counters and was then zeroed before any `State` showed
+it: `owed` fell with no counter raised. The oracle, the C core and 79 vector scenarios all agreed,
+and a differential run against wl-juicer's own reader matched, because each one did the same
+thing. It was found while writing the host's accounting into the interface note as an identity
+("every `Ack`ed dose ends in exactly one of …") and testing that sentence against the step order
+with a scripted open on the proof tick.
+
+**Now:** an open first sends the `State` as it stands if a field it resets has changed since the
+last `State` (R102), and three vector scenarios put an open on a dose's proof tick, a write-off's
+tick and an anomaly's tick.
+
+**Lesson:** where one step of a cycle resets state that an earlier step of the same cycle may
+have changed, check the boundary tick on purpose. Conformance between two implementations does
+not catch a shared ordering, and writing down what the receiver must be able to conclude does.
+
 ## Shared machines
 
 ### Never stop a process by name

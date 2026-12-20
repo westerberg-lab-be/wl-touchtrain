@@ -1,4 +1,4 @@
-# Design rulings, R1–R88
+# Design rulings, R1–R105
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
@@ -22,7 +22,8 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
-(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R88).
+(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R88) ·
+[Protocol 2](#protocol-2) (R89–R105).
 
 ---
 
@@ -1141,4 +1142,218 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   It would have displaced R20 as well as U2 and D14. B fitted, so A was not built.
 - **Cost if wrong:** a seventh box-floor post, and two labels at the smallest legend PCBWay
   prints.
+- **Superseded by:** —
+
+## Protocol 2
+
+Made by the controller while it ran the protocol 2 plan
+(`docs/superpowers/plans/2026-12-19-protocol-2.md`, on the design approved as R80 with R78's
+choices), 2026-12-19 to 2026-12-20. The ledger named them by letter, A to P; R89 to R104 are
+those letters in order. R105 records the calls the plan itself made, which its Task 7 asks to be
+written here. "The draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at
+`origin/wl-juicer-build` `d0b9144`; "the note" is `docs/wl-xcon-interface-note.md`.
+
+### R89 — Task 1 keeps the oracle building with placeholder `State` fields (ledger: A)
+- **Decided:** Task 1 kept `policy.py` constructing `State` with protocol-1-equivalent
+  placeholders for the new fields (`juicer_ready` and `witness_anomaly` False, `owed`,
+  `witnessed`, `unwitnessed` and `last_witness_us` 0), each marked "Task 3", and gave
+  `Session(open, revs=0)` a default so callers compiled.
+- **Why:** the tree must import between tasks.
+- **Cost if wrong:** none (Task 3 replaced them).
+- **Superseded by:** — (Task 3 replaced every placeholder.)
+
+### R90 — Between tasks, a later task's tests may be red (ledger: B)
+- **Decided:** between tasks, tests owned by a later task could be red: `test_vectors_policy`
+  until Task 4, `test_c_core` until Task 5, `test_bench`, `test_plat` and `test_target_boundary`
+  until Task 6. Each report listed every red test outside its own files with the cause; nothing
+  was skipped or loosened to hide it; the branch is fully green at Task 7.
+- **Why:** the plan orders the codec before the C core.
+- **Cost if wrong:** none.
+- **Superseded by:** —
+
+### R91 — A bridged dark is never a dose; it explains (ledger: C)
+- **Decided:** the decoder follows the draft's bridged-run row (§6): `WitnessState` gains
+  `glitched` (a lit run of 35 ms or less ended inside the current dark interval), and a glitched
+  dark is never a `dose`. It is `dark_explains` if at least `min_dose`, else `dark_other`. Held by
+  `test_a_dose_shaped_dark_with_a_short_lit_pulse_inside_is_not_a_dose` (`tests/test_witness.py`),
+  the vector scenario `bridged-dose-shaped-dark-explains-not-a-dose`, and the C core's mirror
+  field.
+- **Why:** the design implements draft §9 "as written", and the draft names this case (a queued
+  dose bridged onto a gate closure's dark, `BridgedHigh`, or two doses bridged by a late fall).
+  Counting it as a dose would leave a delivered second dose with no explaining dark and latch a
+  false anomaly.
+- **Cost if wrong:** a real dose with a lit gap of 35 ms or less is written off as unwitnessed
+  (the safe direction) instead of witnessed.
+- **Superseded by:** —
+
+### R92 — Before any `revs`, no dark is a dose (ledger: D)
+- **Decided:** with no `revs` known, no dark is a `dose`, and `dark_explains` uses the smallest
+  `min_dose` (152.6 ms), as the plan says.
+- **Why:** `revs` is unknown only before the first open, when the unknown count already refuses
+  every `Dose`.
+- **Cost if wrong:** none.
+- **Superseded by:** —
+
+### R93 — What an open resets, and what persists (ledger: E)
+- **Decided:** "counters reset at open" means `witnessed`, `unwitnessed`, `last_witness_us` and the
+  anomaly reset at a new open. `owed`, whether it is known, the lowest `owed` since the last
+  explaining dark, the decoder's state and the last pulse's time persist across a close and an
+  open.
+- **Why:** the design's §4.5: those requests are in wl-juicer.
+- **Cost if wrong:** none.
+- **Superseded by:** — (R102 adds the `State` an open's tick sends before the reset.)
+
+### R94 — The guard promised to wl-juicer is on the dose line, not `DOSE_OE` (ledger: F)
+- **Decided:** the controller's earlier words to wl-juicer, "OE high only in a commanded dose",
+  were shorthand and wrong: `DOSE_OE` is armed or a pulse HIGH, by design (R24). What is guarded
+  is that the reward line is driven HIGH only inside a pulse of an `Ack`ed `Dose`. Task 4 added
+  the invariant and `test_the_dose_line_is_high_only_inside_an_acked_pulse`
+  (`tests/test_vectors_policy.py`): on every tick the dose line implies `DOSE_OE`, and the rising
+  edges never exceed the `k` `Ack`ed (per session, less pulses cleared from the queue), with a
+  negative control. The C core inherits it through `policy-v2.json`. wl-juicer was told the
+  corrected wording and the test name, and confirmed the test guards the right property.
+- **Why:** (the corrected wording is the reason: the earlier words did not match R24.)
+- **Cost if wrong:** one message.
+- **Superseded by:** —
+
+### R95 — Write-offs are counts; the note states the accounting identity and the candidate set (ledger: G)
+- **Decided** (2026-12-20, on wl-xcon's ask that write-offs be reported per dose by id): the
+  witness carries no identity, so that is not possible. The note's §4 states the identity, per
+  session: pulses sent = Δ`witnessed` + Δ`unwitnessed` + (`owed` − `owed` at the open), and
+  `Ack`ed − sent = cleared; that `unwitnessed` rises by exactly the write-off at the resync; and
+  that which outstanding dose was uncertain is unknowable. Per-dose ids would be a bytes change
+  needing the owner, and were offered to wl-xcon. **Amended** when wl-xcon accepted counts (no
+  bytes change; on a multi-animal kiosk it marks every candidate uncertain when the set spans
+  animals): the note also states the candidate set for a write-off, every dose sent since the
+  last `State` with `owed == 0` (the clean slate; `State` goes out on every change), less those
+  `Ack`ed but cleared, and **not** "the last `owed` in `Ack` order", which a held-queue fault
+  makes wrong.
+- **Why:** the witness has no identity to report.
+- **Cost if wrong:** one note paragraph.
+- **Superseded by:** —
+
+### R96 — A witness fault is timed to the lit edge (ledger: H)
+- **Decided:** `fault()` measures the dark to the pending lit edge (to `lit_start_us` while a lit
+  run is pending, else to now). A dark that ends just under `T_fault` and is then classified a
+  dose never shows `witness_fault` or `RED_FAST` during its 35 ms proving window. It still counts
+  across lit pulses of 35 ms or less, and holds a fault through a pending lit run once `T_fault`
+  was reached. `dark_for` stays as ruled. The brief's literal "fault = `dark_for` ≥ …" is
+  superseded.
+- **Why:** the draft defines a fault by the dark's length (to its lit edge), and `State`, the light
+  and the vectors must agree with the event stream.
+- **Cost if wrong:** none (strict acceptance already refuses during the window).
+- **Superseded by:** —
+
+### R97 — The cap counts a HIGH pulse once, in `owed` (ledger: I)
+- **Decided:** the cap is exactly the design's §4.1: `Dose(k)` is `QUEUE_FULL` when `queued` (pulses
+  accepted and not yet started) + `owed` + `k` > 15. The plan's Global Constraint "`queued` counts a
+  pulse that is HIGH" double-counts the HIGH pulse, which is in `owed` from its leading edge, and is
+  a plan error; the design wins. The invariant `queued + owed` ≤ 15 is on the same quantity.
+- **Why:** wl-juicer's depth of 15 counts the dose in progress, which `owed` already holds.
+- **Cost if wrong:** one extra dose of headroom for 10 ms; never more than 15 in the box.
+- **Superseded by:** —
+
+### R98 — Task 3's smaller calls (ledger: J)
+- **Decided:** accepted as built in Task 3:
+  - no separate "last dark's end" field: it equals the lit run's start whenever the line has been
+    lit for more than 350 ms;
+  - the resync check re-arms at every pulse and every new lit run (the draft's "restart the timer
+    at every request"; "once per lit run", as the plan had it, would never re-check a stuck-lit
+    line);
+  - `REVS_UNKNOWN` is answered before the already-open `BAD_ARG`;
+  - doses witnessed while closed still lower `owed` and raise `witnessed`;
+  - the resync is not gated on a session;
+  - `witnessed` saturates at 2³²−1.
+- **Why:** (no reason recorded beyond each line's own.)
+- **Cost if wrong:** none.
+- **Superseded by:** —
+
+### R99 — A witness fault discards the bridge's queue and sends nothing more (ledger: K)
+- **Decided:** the draft's §9 rule 3 and the design's §4.4 bind the sender. While
+  `fault(wit, now, revs)` is true, the bridge discards `queued` (a pulse already HIGH completes,
+  R24) and starts no pulse. The session stays armed.
+- **Why:** discarding, as a close or a heartbeat loss does, keeps late, unpaced doses out of a
+  faulted or disarmed box. The host accounts for them as `Ack`ed but cleared, through R95's
+  identity.
+- **Cost if wrong:** `Ack`ed doses not delivered after a fault (the welfare-safe direction).
+- **Superseded by:** —
+
+### R100 — The seeded scenarios' lost breadth is parked (ledger: L)
+- **Decided:** after Task 4's fix round, the seeded scenarios are driven by a simulated wl-juicer
+  and lost their random heartbeat losses, MCU resets and `NOT_OPEN` cases; the fixed scenarios
+  still cover each. Parked, to be revisited only if the final review asks.
+- **Why:** (no reason recorded beyond the fixed scenarios' cover.)
+- **Cost if wrong:** random-timing coverage of the discard at a heartbeat loss comes only from the
+  fixed scenarios.
+- **Superseded by:** —
+
+### R101 — The bench client waits for `juicer_ready` before a `Dose` (ledger: M)
+- **Decided:** `wl_touchtrain/bench.py` waits up to 1.5 s for `State.juicer_ready`, pumping
+  heartbeats, before the `Dose` of `dose` and `heartbeat-off --dose`, and fails with a message
+  naming the witness, the count and the anomaly. It never retries a `Nack`. It prints a latched
+  `witness_anomaly` as a `WARN` line, a fault only with `--strict-witness`. The fake bridge gains
+  `witness_follows_dose` (a dose-shaped dark for each rise, at the session's `revs`), with one
+  bench test: `dose 3` ends with `witness_anomaly` 0, `owed` 0 and `witnessed` 3. Its witness is
+  lit by default.
+- **Why:** the bench-day steps open and then dose; without the wait they fault right after
+  power-up, while the count is still unknown.
+- **Cost if wrong:** one small fix round.
+- **Superseded by:** —
+
+### R102 — An open's tick reports the closing session's counts before its `Ack` (ledger: N)
+- **Decided:** the witness steps before a tick's frame is answered, and an open resets
+  `witnessed`, `unwitnessed`, `last_witness_us` and the anomaly (R93). So an open first sends the
+  `State` as it stands, then applies the open. **Amended:** that `State` goes only when one of the
+  four fields the open resets differs from the last `State` sent. The tick then sends, in order:
+  a `Code`'s `Ack`, that `State`, the open's `Ack`, and the new session's `State` (up to four
+  frames; the C core's `BC_TX_MAX` is 4). The host banks a session's counts from the last `State`
+  before the open's `Ack`. Held by the vector scenarios
+  `open-on-the-proof-tick-reports-the-old-session-first`,
+  `open-on-the-resync-tick-reports-the-write-off-first` and
+  `open-on-the-resync-tick-reports-the-anomaly-first`, and their C counterparts.
+- **Why:** the note promises a `State` on every change, and the candidate set (R95) relies on it.
+  Without this, a dose witnessed or written off on the open's own tick lowered `owed` unseen and
+  broke "every `Ack`ed dose ends in exactly one of" across an open (found while writing note
+  revision 7). The amendment: those four fields are the only values the reset destroys; the rest
+  survive into the tick's own `State`, and the literal rule changed 42 old vectors for no
+  information.
+- **Cost if wrong:** one extra `State` on rare ticks; the oracle, the C core and `policy-v2.json`
+  changed (no bytes).
+- **Superseded by:** —
+
+### R103 — The lettered rulings get numbers here, before the note goes to wl-xcon (ledger: O)
+- **Decided:** the ledger's lettered rulings get R-numbers in this file (R89 onward, in letter
+  order), and the note cites the numbers. It was done before the note was sent to wl-xcon, so the
+  hash sent is final.
+- **Why:** the letters exist only in the ledger, which is not committed.
+- **Cost if wrong:** none.
+- **Superseded by:** —
+
+### R104 — `JUICER_NOT_READY` from a race stays a `Nack` (ledger: P)
+- **Decided:** a `Dose` that reaches the bridge after the line went dark, following a `State` that
+  said ready, is still `Nack(JUICER_NOT_READY)`. The note's §3 says it can come from that race,
+  not only from a host bug, and it was put to wl-xcon for objection.
+- **Why:** strict acceptance (R78).
+- **Cost if wrong:** wl-xcon may want it non-fatal; that is its policy, not the bridge's.
+- **Superseded by:** —
+
+### R105 — The protocol 2 plan's own calls
+- **Decided** (in the plan's Global Constraints and Task 3, approved with the plan):
+  - **one version at a time:** the bridge answers `HelloAck.proto = 2` and decodes only version 2;
+    a version 1 frame is `bad_version`. `protocol-v1.json` (`e4c96e23…`) and `policy-v1.json`
+    (`e279495b…`) stay byte-identical, pinned by `test_the_v1_vector_files_are_frozen`;
+  - **the witness thresholds and comparisons:** a dark ends on a lit run longer than 35 ms;
+    a dose is dark ≥ `min_dose` and < `T_fault`; ready is lit for more than 60 ms; resync is lit
+    for more than 350 ms; 1.45 s is the fault threshold while no `revs` is known;
+  - **`revs` is kept after a close** (None only from a reset to the first open), so between
+    sessions the decoder and the fault use the last open's windows;
+  - **a dose-shaped dark with nothing owed counts nothing and explains** (`owed_floor` is what was
+    owed, 0);
+  - **the `Dose` `Nack` precedence:** `K_RANGE`, `NOT_OPEN`, `NOT_ARMED`, `JUICER_NOT_READY`,
+    `QUEUE_FULL`.
+- **Why:** one prototype kiosk, flashed to match the wl-xcon it runs with (design §4.6); the
+  thresholds are the draft's §3.1 and §9; a dark the bridge did not ask for cannot be one of its
+  doses (design §4.2), but it is a disarm, a fault or a power-up, which explains; the precedence
+  puts the argument check first and the count last, as the design's §4.2 lists them.
+- **Cost if wrong:** (no cost recorded.)
 - **Superseded by:** —

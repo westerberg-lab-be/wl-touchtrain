@@ -8,6 +8,11 @@ awaiting the PI's welfare review) and wl-juicer's queue answers of 2026-12-14, a
 **[owner]** are welfare choices only the owner makes. Sections marked **[proposal]** are this
 repository's calls, with reasons, for the owner to correct.
 
+*Updated 2026-12-20, when protocol 2 was built:* §4.1 and §4.7 follow R77 and R79 (the carrier's
+fibre receivers and its MCP2221A, not a fibre board at the box wall), and §4.4 follows wl-juicer's
+Step 9p, read in its draft at `d0b9144` (a latched stall holds the queue). What was built is in
+the interface note, revision 7, and in rulings R89–R105.
+
 ## 1. Why
 
 wl-juicer's queue holds 15 requests and drops any past that with no trace on the witness (its
@@ -67,9 +72,11 @@ without a valid one, and the decoder uses it for that session.
   the decoder runs on the wrong windows: at 1 against a box set to 4, every dose reads as a fault,
   and the reverse counts faulted doses as completed. The bridge cannot see the box's setting.
   wl-xcon compares its calibration against the status line's `cfg=<N>rev` at open and refuses a
-  mismatch (wl-xcon's review of 2026-12-16). At the kiosk the status fibre ends where
-  `docs/fiber-options.md` puts it: with option A, at the fibre board's USB-UART on the kiosk
-  host, which wl-xcon reads.
+  mismatch (wl-xcon's review of 2026-12-16). At the kiosk the status fibre ends at an
+  HFBR-2412TZ on the carrier, which feeds the carrier's own MCP2221A USB-serial chip on its
+  second USB-C to the kiosk PC; wl-xcon reads it as a serial port (rulings R77, R79; interface
+  note §9). *(Written against option A of `docs/fiber-options.md`, a fibre board at the box
+  wall; R77 chose the carrier instead.)*
 - *Not chosen:* decoding the configuration frame on the bridge. The frame runs only while
   disarmed, so a bridge reset mid-session would not see it until the next disarm.
 - *Not chosen:* using the widest window (152.6 ms to 1450 ms) for every preset. At one revolution
@@ -135,21 +142,23 @@ a resync or the session ends. What happens to it in the box depends on why the l
 - **A disarm** (the DIP switch, the float switch, low battery, PRIME, PURGE, the park) **holds**
   the queue, and the box delivers it on re-arm, possibly minutes later. Only a power cycle clears
   it.
-- **A dose fault** (a stall latched by a jammed head or a dead encoder) **does not hold it.** The
-  dose-start gate has no stall term and ARM stays up, so the queued doses keep starting and the
-  line stays dark:
-  - with a jammed head, the motor is stepped into the jam once for each request, and no juice is
-    delivered;
-  - with a dead encoder, each dose is delivered and none is witnessed.
-
-  The latch clears at PRIME.
+- **A dose fault** (a stall latched by a jammed head or a dead encoder) **holds it too**, since
+  wl-juicer's Step 9p. The draft at `d0b9144` (§0, Step 9p): "`ARM_GATE_X = RUN_PERMIT · PARK_N ·
+  STALL_N`, so **a latched stall holds the queue** until `PRIME`, the status line reads `armed=0`,
+  and the witness reads disarmed", and "**a stalled dose's remainder is abandoned, never
+  resumed**". The requests queued at the stall run after the `PRIME`'s re-arm, as after any
+  disarm (its §6). The abandoned remainder is never witnessed, so a resync writes it off as
+  unwitnessed. *(Written at 3edcce1 and 1274040, this bullet said a dose fault did not hold the
+  queue: the start gate had no stall term, so queued doses kept starting into the jam, or were
+  delivered unwitnessed with a dead encoder. The draft says of fix round 5's C-1 that it "was
+  true until this step, and is corrected throughout".)*
 - **The bridge sends nothing more in either case** once the line has been dark for `T_fault`
   (§4.2 rule 2). So what reaches the box after a fault is at most what was already owed: up to
   15, less what was witnessed.
-- **wl-juicer has proposed a hardware hold:** the stall latch would close the ARM gate, so a dose
-  fault would hold the queue like a disarm. The owner decided on 2026-12-19 to have it designed (wl-juicer's
-  BL-45). It is not built, and what happens to a dose part-given at the stall is still open. Until
-  it ships, this design assumes today's behaviour.
+- **wl-juicer's hardware hold is built** (its BL-45, Step 9p, at `d0b9144`): the stall latch
+  closes the ARM gate, so a dose fault holds the queue like a disarm, and a dose part-given at the
+  stall is ended there, its remainder abandoned (above). The bridge's behaviour does not depend on
+  it: the send-stop at `witness_fault` (R99) and the resync (§4.3) work either way.
 
 **Decided: (a)** (the owner, 2026-12-19, ruling R78), with strict acceptance (§4.2), so what a
 fault can leave in the box is at most the last reward's `k`. The choice as it was put:
@@ -203,9 +212,12 @@ version 1. The C core is held to them by the same tests.
 ### 4.7 Hardware
 
 Nothing changes for the count. The bridge already reads the witness at GPIO19 through its Schmitt
-buffer (`firmware/target/pins.h`). The fibre link is set by the choice in `docs/fiber-options.md`.
-With option A (a fibre board at the box wall), the bridge's input keeps its present levels: LOW is
-lit.
+buffer (`firmware/target/pins.h`). Since R77 the witness fibre ends on the carrier, at an
+HFBR-2412TZ with a 680 Ω pull-up, whose SN74LVC1G17 output fans to the MCU's GPIO19 and to the
+recorder's `rwd_dlvr` (Pi GPIO23). The bridge's input keeps its present levels: LOW is lit. The
+status fibre ends at a second HFBR-2412TZ feeding the carrier's MCP2221A, on its own USB-C
+(R79). *(Written against option A of `docs/fiber-options.md`, a fibre board at the box wall,
+which R77 did not choose.)*
 
 ## 5. Not in this design
 
