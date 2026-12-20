@@ -751,6 +751,12 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   nets open.
 - **Cost if wrong:** small cuts in the +3V3 pour; noise on the load cell's SPI lines.
 - **Superseded by:** **R74a**, which adds the length cap and its conditions.
+  - **ADC_MOSI's U13-to-U14 leg** (Task 7 fix round 1): this leg is special F.Cu copper beside
+    ADC_MISO's leg, which is routed the same way (K11, R31). Unlike MISO's, it is left in the
+    DSN, so Freerouting may join U1's G9 to it anywhere. ADC_MOSI may then use In2 only on the
+    G9 leg. Why: U13.16 sits between the ADC_CLK and ADC_MISO special tracks, and its only way
+    out runs under U13's body. Five of eight Freerouting seeds left ADC_MOSI open, and wl-pcbr
+    found it hard-blocked.
 
 ### R74a — An In2 run may be up to 30 mm, under three conditions
 - **Decided** (by the controller, 2026-12-08): 30 mm replaces the router's own 20 mm limit, and

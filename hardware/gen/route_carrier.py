@@ -93,6 +93,7 @@ ROUTES = CARRIER / "routes"
 SPECIAL_FILE = ROUTES / "special.json"
 ROUTE_FILE = ROUTES / "freerouting.json"
 PCBR_FILE = ROUTES / "pcbr.json"       # wl-pcbr's negotiated finish (hardware/gen/pcbr_finish.py)
+SES_FILE = ROUTES / "freerouting.ses"  # the session the route file was read from (route --ses)
 BUILD = ROOT / "build" / "route-carrier"
 KICAD_CLI = shutil.which("kicad-cli") or "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
 KICAD_PY = os.environ.get(
@@ -1305,11 +1306,15 @@ def without_silk_text(text: str) -> str:
 
 
 def routing_text(text: str) -> str:
-    """The placement's text less the two things in it that no router reads and no copper
-    depends on, and nothing else: the board's silkscreen labels (without_silk_text), and what
-    each footprint's hidden "BOM Comments" property says (a note to the assembler; the
-    property itself stays). The route files are stamped with the hash of this, so a label may
-    move or a note change without a new route."""
+    """The placement's text less the two things in it that no router reads, and nothing else:
+    the board's silkscreen labels (without_silk_text), and what each footprint's hidden "BOM
+    Comments" property says (a note to the assembler; the property itself stays). The route
+    files are stamped with the hash of this, so a label may move or a note change without a new
+    search. No copper depends on a note. Copper does depend on the labels since Task 7: route's
+    fix_vias moves a via out from under one (USB_STAT_CC2's, from under STATUS). So after a label
+    moves, re-read the committed session with `route --ses hardware/carrier/routes/
+    freerouting.ses --seed <the route file's item_order_seed>` (no new search), then
+    pcbr_finish if anything is open, and build; the label test catches a via left under one."""
     return re.sub(r'(?m)^(\t\t\(property "BOM Comments" )"(?:[^"\\\n]|\\.)*"$', r'\1""',
                   without_silk_text(text))
 
@@ -2273,13 +2278,20 @@ def finish(board, found: dict, keep_off=frozenset(), blocks=None) -> list[dict]:
 
 def route(jar: Path | None, passes: int, ses: Path | None = None, seed: int = 0) -> None:
     """Freerouting on the DSN, then the route file. With `ses`, a session Freerouting already
-    wrote is read instead, if it was written for exactly the DSN written now (the DSN beside it,
-    carrier.dsn, must be byte-identical); `passes` and `seed` then say what it was run with."""
+    wrote is read instead, if it was written for exactly the DSN written now: the DSN beside it,
+    carrier.dsn, must be the same but for its first line (the path it was written to); or, with
+    no DSN beside it, the session must be the one the route file records (routes/freerouting.ses,
+    by sha256) and the DSN written now the one it records. `passes` and `seed` then say what it
+    was run with. The session read is kept as routes/freerouting.ses, so that moving a label
+    (which fix_vias reads) is put right by `route --ses hardware/carrier/routes/freerouting.ses
+    --seed N` with no new search."""
     if jar is None:
         raise SystemExit("route: name the jar (--jar), also with --ses: the one that wrote it")
     jar_sha = check_jar(jar)
     text, rules, cop, removed, board = prepare()
-    old_dsn = ses.with_suffix(".dsn").read_text() if ses else None
+    beside = ses.with_suffix(".dsn") if ses else None
+    old_dsn = beside.read_text() if beside and beside.exists() else None
+    was = json.loads(ROUTE_FILE.read_text()) if ROUTE_FILE.exists() else {}
     if ses:
         keep = BUILD / "ses-input.ses"
         keep.parent.mkdir(parents=True, exist_ok=True)
@@ -2287,7 +2299,13 @@ def route(jar: Path | None, passes: int, ses: Path | None = None, seed: int = 0)
         ses = keep
     dsn = write_dsn(text, cop, removed, board)
     if ses:
-        if dsn.read_text() != old_dsn:
+        if old_dsn is not None:
+            same = dsn_body(dsn.read_text()) == dsn_body(old_dsn)
+        else:
+            rec = was.get("session", {})
+            same = (rec.get("sha256") == sha256(ses.read_bytes())
+                    and rec.get("dsn_body_sha256") == sha256(dsn_body(dsn.read_text())))
+        if not same:
             raise SystemExit("the session was routed for another DSN: run route without --ses")
     else:
         ses = run_freerouting(dsn, jar, passes, seed)
@@ -2296,15 +2314,25 @@ def route(jar: Path | None, passes: int, ses: Path | None = None, seed: int = 0)
     found["finished"] = finish(board, found, stub_keep_off(cop, removed), stub_blocks(board, cop))
     found["stitch"] = [list(p) for p in stitch_points(board, cop)]
     ROUTES.mkdir(parents=True, exist_ok=True)
+    if ses.resolve() != SES_FILE.resolve():
+        shutil.copy(ses, SES_FILE)
     doc = {"what": ROUTE_WHAT,
            "freerouting": {"jar": jar.name, "sha256": jar_sha}, "max_passes": passes, "item_order_seed": seed,
            "dsn_sha256": sha256(dsn.read_text()),
+           "session": {"file": f"routes/{SES_FILE.name}", "sha256": sha256(SES_FILE.read_bytes()),
+                       "dsn_body_sha256": sha256(dsn_body(dsn.read_text()))},
            "stamp": stamp(text, rules, special_body(cop, removed)), **found}
     ROUTE_FILE.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
     print(f"route file: {len(found['tracks'])} tracks, {len(found['vias'])} vias -> {ROUTE_FILE}")
     if PCBR_FILE.exists():
         PCBR_FILE.unlink()
         print(f"removed {PCBR_FILE}: it finished the previous route file; re-run pcbr_finish.py")
+
+
+def dsn_body(text: str) -> str:
+    """A DSN less its first line, `(pcb "<the path it was written to>"`: the same board
+    written in two checkouts differs there only."""
+    return text.split("\n", 1)[1]
 
 
 # =============================================================================================
@@ -2752,7 +2780,8 @@ def main(argv=None) -> int:
     r.add_argument("--passes", type=int, default=40)
     r.add_argument("--seed", type=int, default=0, help="Freerouting's item_order_seed")
     r.add_argument("--ses", type=Path, help="read this session (routed for the same DSN, which "
-                   "lies beside it as carrier.dsn) instead of running Freerouting")
+                   "lies beside it as carrier.dsn, or the committed routes/freerouting.ses) "
+                   "instead of running Freerouting")
     rp = sub.add_parser("restamp", help="today's placement stamp for route files with an "
                         "older kind, if nothing a router reads has changed")
     rp.add_argument("--was", type=Path, required=True, help="the placement they were made for")

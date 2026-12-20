@@ -711,7 +711,8 @@ def ref_to_fab(block: str) -> str:
 # and LOAD CELL at PCBWay's 0.8 mm, the largest that fits clear).
 # Moving a label does not make the route files stale (route_carrier.without_silk_text). But
 # route's fix_vias moves a via out from under a label (STATUS's, Task 7), so after moving one,
-# re-run `route_carrier.py route --ses` with the session the route file was made from.
+# re-run `route_carrier.py route --ses hardware/carrier/routes/freerouting.ses --seed N` (the
+# committed session, N the route file's item_order_seed; see route_carrier.routing_text).
 LABELS = [
     ("12V IN", "J4", 89.5, 128.7, 0, 1.0), ("CAMERA", "J11", 143.2, 152.7 + DY, 0, 1.0),
     ("LIGHT", "J5", 88.65, 141.91, 0, 0.8), ("LOAD CELL", "J13", 90.15, 111.4, 0, 0.8),

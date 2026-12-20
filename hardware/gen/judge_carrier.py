@@ -299,18 +299,20 @@ def judge(path: Path) -> dict:
     facts["usb_stat"] = usb_stat
 
     # each receiver's 100 nF (the contract: leads <= 20 mm): the track path from the receiver's
-    # VCC pin to the capacitor's +5V_FIB pad, and from its GND pad to the receiver's GND pins
+    # VCC pin (2) to the capacitor's +5V_FIB pad, and from its GND pad to the receiver's pin 3
+    # (the contract: "100 nF pin 2 to pin 3"; pin 7, the HFBR's other COMMON, does not count)
     vcc, gnd = Net(b, "+5V_FIB"), Net(b, "GND")
     byp = {}
     for rx, cap in (("WIT_RX", "WIT_RX_C"), ("STAT_RX", "STAT_RX_C")):
         r, c = FIB[rx], FIB[cap]
         if not (b.FindFootprintByReference(c) and b.FindFootprintByReference(r)):
-            byp[r] = {"cap": c, "vcc_mm": None, "gnd_mm": None}     # a board without them
+            byp[r] = {"cap": c, "vcc_mm": None, "gnd_pin": None, "gnd_mm": None}  # none here
             continue
         cp = {p.GetNetname(): p.GetNumber() for p in b.FindFootprintByReference(c).Pads()}
-        rg = [p.GetNumber() for p in b.FindFootprintByReference(r).Pads() if p.GetNetname() == "GND"]
+        (g3,) = [p for p in b.FindFootprintByReference(r).Pads() if p.GetNumber() == "3"]
         byp[r] = {"cap": c, "vcc_mm": vcc.path_mm(f"{r}.2", [f"{c}.{cp['+5V_FIB']}"]),
-                  "gnd_mm": gnd.path_mm(f"{c}.{cp['GND']}", [f"{r}.{n}" for n in rg])}
+                  "gnd_pin": f"{r}.3 {g3.GetNetname()}",
+                  "gnd_mm": gnd.path_mm(f"{c}.{cp['GND']}", [f"{r}.3"])}
     facts["rx_bypass"] = byp
 
     # the reward LED's switched loop (a routing note, not a rule): each leg's track path
@@ -324,9 +326,9 @@ def judge(path: Path) -> dict:
     # DOSE_5V (a routing note): its length, layers, vias and nearest LIGHT_* or +12V copper on
     # its own layer
     dt = [t for t in tracks if t.GetNetname() == "DOSE_5V"]
-    far = [t for t in tracks + vias if t.GetNetname() in ("+12V", "LIGHT_R_SINK", "LIGHT_G_SINK",
-                                                          "LIGHT_A_SINK", "LIGHT_R", "LIGHT_G",
-                                                          "LIGHT_A")]
+    # (every LIGHT_* net: the sinks, the rails and, since Task 7 fix round 2, the gates)
+    far = [t for t in tracks + vias
+           if t.GetNetname() == "+12V" or t.GetNetname().startswith("LIGHT_")]
     near_mm = None
     for t in dt:
         for o in far:

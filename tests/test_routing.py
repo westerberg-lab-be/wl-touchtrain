@@ -485,14 +485,16 @@ BYPASS_LEAD_MAX = 20.0      # mm: the contract (spec s2), "100 nF to pin 3, lead
 
 
 def test_each_receivers_bypass_track_is_at_most_20_mm(facts):
-    """Each receiver's 100 nF: the track from its VCC pin to the capacitor, and from the
-    capacitor's GND pad to the receiver's GND pin, each at most 20 mm of copper (a plane does not
-    count: both legs are tracks)."""
+    """Each receiver's 100 nF: the track from its VCC pin (2) to the capacitor, and from the
+    capacitor's GND pad to the receiver's pin 3 (the contract: "100 nF pin 2 to pin 3"; not to
+    pin 7, its other GND pin), each at most 20 mm of copper (a plane does not count: both legs
+    are tracks)."""
     f = _fibre_refs()
     assert sorted(facts["rx_bypass"]) == sorted((f["WIT_RX"], f["STAT_RX"]))
     for rx in ("WIT_RX", "STAT_RX"):
         b = facts["rx_bypass"][f[rx]]
         assert b["cap"] == f[f"{rx}_C"], b
+        assert b["gnd_pin"] == f"{f[rx]}.3 GND", b
         for leg in ("vcc_mm", "gnd_mm"):
             assert b[leg] is not None and b[leg] <= BYPASS_LEAD_MAX, (rx, leg, b)
 
@@ -745,19 +747,24 @@ def test_unbroken_in1_lies_over_every_in2_run(facts):
 
 
 def test_the_in1_measure_catches_a_run_that_clips_a_neighbours_antipad():
-    """The negative check for condition 3: an In2 run that clips a neighbour's antipad must
-    fail. The first board's case, ADC_MOSI's exit from its via at (110.85, 107.9) across the
-    cusp In1 left open between that via's hole and CODE6's, went with that board's vias (Task 7
-    fix round 1: ADC_MOSI's U13-to-U14 leg is special F.Cu copper now, and that via is gone).
-    Here an ADC_MOSI run passes 0.545 mm from the special +3V3 via at (112.0375, 88.075), whose
-    In1 antipad is 0.5 mm round: it clips it by 0.045 mm, and no via of its own excuses it.
-    LC_DRDY, the other In2 run here, is covered."""
+    """The negative check for condition 3: an In2 run that leaves its own via and grazes a
+    neighbour's antipad must fail, by an area under 1e-3 mm^2, the size of the real one the
+    first board had (ADC_MOSI's exit from (110.85, 107.9) across the cusp beside CODE6's via,
+    about 4e-4 mm^2). That via went with the first board's search (Task 7 fix round 1: ADC_MOSI's
+    U13-to-U14 leg is special F.Cu copper now). Here an ADC_MOSI run starts in ADC_MOSI's own
+    via at (104.28, 91.843), so the own-via exemption takes the hole round it (the run's raw
+    uncovered area is ~0.12 mm^2), and passes 0.597 mm from CODE15's via at (104.39, 93.248):
+    its 0.1 mm half width reaches 0.003 mm into that via's 0.5 mm In1 antipad. LC_DRDY, the
+    other In2 run here, is covered."""
+    a, c = (104.28, 91.84), (103.648, 93.526)
     r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(PCB), "--in1-over",
-                        "ADC_MOSI", "111.45,88.62", "112.65,88.62"],
+                        "ADC_MOSI", f"{a[0]},{a[1]}", f"{c[0]},{c[1]}"],
                        check=True, capture_output=True, text=True)
     d = json.loads(r.stdout[r.stdout.index("{"):])
-    assert d["ADC_MOSI"]["uncovered_mm2"] > 0, d["ADC_MOSI"]
-    assert d["ADC_MOSI"]["at"] == [[[111.45, 88.62], [112.65, 88.62]]], d["ADC_MOSI"]
+    e = d["ADC_MOSI"]
+    assert 0 < e["uncovered_mm2"] < 1e-3, e
+    assert e["at"] == [[list(a), list(c)]], e
+    assert e["own_via_radius_mm"] == [0.5] and e["raw_mm2"] > 0.1, e     # the exemption ran
     assert d["LC_DRDY"]["uncovered_mm2"] == 0, d
 
 

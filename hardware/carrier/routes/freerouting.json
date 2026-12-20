@@ -42,6 +42,11 @@
    ]
   }
  ],
+ "session": {
+  "dsn_body_sha256": "1407503d7d539f6133d62ab14aa97f776f0d40952806f9fb4c620bae50e7d91a",
+  "file": "routes/freerouting.ses",
+  "sha256": "d03a88226a4d92655dc855ea8957068a87f88f9f47a916f6d88fd0f2b6dd991f"
+ },
  "stamp": {
   "placement_less_labels_and_notes_sha256": "91405371a450e9c53f92034a5b98b73b5a8dce7612ae94f10320bf0d08502e92",
   "rules_sha256": "a3087efb57d8e0dea8748fc0ddf9d276c93cb7a9db423f1fd051907f6cb12090",

@@ -230,8 +230,11 @@ other spot. Labels are outside the route stamp, so the search does not see them.
 
 **Now:** `fix_vias` moves any via whose hole a label's box covers (the judge's LABEL_GAP plus
 the drill radius) to the nearest free spot, joined by a short track. This makes the route
-depend on the labels. After moving a label, re-run `route --ses` with the session the route
-file came from (gen_carrier_pcb.LABELS says so).
+depend on the labels. The session that the route file came from is committed as
+`routes/freerouting.ses`, and the route file records its sha256. After moving a label, run
+`route --ses hardware/carrier/routes/freerouting.ses --seed <item_order_seed>`. No new search is
+needed, and no DSN has to lie beside the session: the route file records the DSN's body less
+its path line.
 
 **Lesson:** when something is kept out of a stamp on purpose, still check it after the
 search, and fix what the search did to it.
