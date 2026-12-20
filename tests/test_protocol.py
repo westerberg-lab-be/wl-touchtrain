@@ -1,12 +1,14 @@
+import hashlib
 import random
 import struct
+from pathlib import Path
 
 import pytest
 
 from wl_touchtrain.bridge.protocol import (
     Ack, Code, DecodeError, Dose, Heartbeat, Hello, HelloAck, LightPattern,
-    Nack, NackReason, PROTOCOL_VERSION, Scale, Session, State, decode,
-    decode_frame, encode,
+    Nack, NackReason, PROTOCOL_VERSION, Scale, Session, State, _cobs_decode,
+    _cobs_encode, decode, decode_frame, encode,
 )
 
 
@@ -93,6 +95,8 @@ def test_unknown_type_and_bad_length_and_bad_arg():
     assert decode(raw_frame(2, 0x7E, 0, b"")).kind == "unknown_type"
     assert decode(raw_frame(2, 0x05, 0, b"")).kind == "bad_length"
     assert decode(raw_frame(2, 0x01, 0, b"\x00")).kind == "bad_length"
+    assert decode(raw_frame(2, 0x02, 0, b"\x01")).kind == "bad_length"  # v1 Session
+    assert decode(raw_frame(2, 0x83, 0, bytes([1, 1]))).kind == "bad_length"  # v1 State
     assert decode(raw_frame(2, 0x05, 0, b"\x00")).kind == "bad_arg"
     assert decode(raw_frame(2, 0x05, 0, b"\x10")).kind == "bad_arg"
     assert decode(raw_frame(2, 0x02, 0, b"\x02\x01")).kind == "bad_arg"
@@ -127,7 +131,6 @@ def test_fuzzed_frames_never_decode_to_dose():
 
 
 def test_cobs_roundtrip_across_block_boundaries():
-    from wl_touchtrain.bridge.protocol import _cobs_decode, _cobs_encode
     rng = random.Random(1)
     for n in range(600):
         for zero_p in (0, 0.01, 0.5, 1):
@@ -182,16 +185,12 @@ def test_errors_before_the_crc_passes_carry_no_seq_or_type():
 
 # --- Protocol 2 ----------------------------------------------------------------
 
-import hashlib
-from pathlib import Path
-
 
 def test_state_v2_is_17_bytes_in_the_designs_order():
     st = State(True, False, True, False, True, True, False, LightPattern.AMBER_IDLE,
                9, 0x01020304, 0x0506, 0x0708090A0B0C0D0E)
     seq, msg = decode_frame(encode(st, seq=5))
     assert msg == st
-    from wl_touchtrain.bridge.protocol import _cobs_decode
     payload = _cobs_decode(encode(st, seq=5)[:-1])[4:-2]
     assert len(payload) == 17
     flags, light, owed, witnessed, unwitnessed, last = struct.unpack("<BBBIHQ", payload)
@@ -200,7 +199,6 @@ def test_state_v2_is_17_bytes_in_the_designs_order():
 
 
 def test_state_flags_bits_5_and_6_are_juicer_ready_and_witness_anomaly():
-    from wl_touchtrain.bridge.protocol import _cobs_decode
     def flags(**kw):
         base = dict(armed=False, session=False, hb_ok=False, recorder_ok=False,
                     witness_fault=False, juicer_ready=False, witness_anomaly=False,

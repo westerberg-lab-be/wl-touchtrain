@@ -65,9 +65,9 @@ def test_valid_vectors_cover_every_type_and_the_boundaries():
         "OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"}
 
 
-def test_twenty_invalid_frames_cover_every_decode_error_kind():
+def test_twenty_two_invalid_frames_cover_every_decode_error_kind():
     invalid = load()["invalid"]
-    assert len(invalid) == 20
+    assert len(invalid) == 22
     assert {v["kind"] for v in invalid} == set(DECODE_ERROR_KINDS)
     for v in invalid:
         assert v["why"]

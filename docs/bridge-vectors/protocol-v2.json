@@ -67,6 +67,16 @@
    "why": "Dose with no payload; Dose has 1 byte"
   },
   {
+   "frame_hex": "040202010401f69f00",
+   "kind": "bad_length",
+   "why": "Session with the 1-byte protocol 1 payload; Session has 2"
+  },
+  {
+   "frame_hex": "04028301050101f61c00",
+   "kind": "bad_length",
+   "why": "State with the 2-byte protocol 1 payload; State has 17"
+  },
+  {
    "frame_hex": "0402820101010101010101010101010103c94800",
    "kind": "bad_length",
    "why": "Scale with 12 payload bytes; Scale has 13"

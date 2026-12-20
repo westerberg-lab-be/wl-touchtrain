@@ -153,6 +153,8 @@ def _invalid_frames() -> list[tuple[bytes, str, str]]:
         (_raw(2, 0x84, 1, b""), "unknown_type", "type 0x84 is not assigned"),
         (_raw(2, 0x01, 1, b"\x00"), "bad_length", "Hello with a 1-byte payload; Hello has none"),
         (_raw(2, 0x05, 1, b""), "bad_length", "Dose with no payload; Dose has 1 byte"),
+        (_raw(2, 0x02, 1, b"\x01"), "bad_length", "Session with the 1-byte protocol 1 payload; Session has 2"),
+        (_raw(2, 0x83, 1, bytes([0x01, 0x01])), "bad_length", "State with the 2-byte protocol 1 payload; State has 17"),
         (_raw(2, 0x82, 1, bytes(12)), "bad_length", "Scale with 12 payload bytes; Scale has 13"),
         (_raw(2, 0x05, 1, b"\x00"), "bad_arg", "Dose k = 0; k is 1..15"),
         (_raw(2, 0x05, 1, b"\x10"), "bad_arg", "Dose k = 16; k is 1..15"),
