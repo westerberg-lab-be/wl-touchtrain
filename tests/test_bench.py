@@ -344,6 +344,43 @@ def test_strict_witness_makes_an_anomaly_a_fault_and_still_closes(capsys):
     assert not fake.state.session
 
 
+def test_strict_witness_ignores_an_anomaly_carried_in_from_before_its_open(capsys):
+    # M-5. A close keeps the anomaly (R93), so a run after one that latched it
+    # reads witness_anomaly=1 in its first State, before its own open, which
+    # clears it. That is a WARN naming where it came from, not this run's fault.
+    # (Injected: an anomaly latched earlier, owed since brought to 0 by a dose.)
+    fake = FakeBridge(witness_follows_dose=True)
+    fake.state = dataclasses.replace(fake.state, anomaly=True)
+    with fake:
+        assert run(fake, "--strict-witness", "dose", "--revs", "1", "1",
+                   "--hold", "0.5") == 0
+    out = capsys.readouterr().out
+    assert "WARN witness_anomaly=1" in out and "before this run's open" in out
+    assert "FAULT" not in out and "PASS dose 1" in out
+    assert fake.state.witnessed == 1 and not fake.state.anomaly
+
+
+def test_a_witness_fault_during_a_dose_run_is_a_fail(capsys):
+    # M-6. A witness fault discards the bridge's queue without disarming (R99),
+    # so "still armed" alone would print PASS for doses never sent. The line
+    # goes dark 5 ms after the first pulse rises and stays dark: at revs 1 the
+    # fault comes 500 ms in, with pulses of Dose(15) still queued.
+    holder: dict = {}
+
+    def dark(_t: float) -> bool:
+        f = holder.get("fake")
+        return bool(f and f.dose_rise_times) and time.monotonic() - f.dose_rise_times[0] > 0.005
+
+    with FakeBridge(witness=dark) as fake:
+        holder["fake"] = fake
+        assert run(fake, "dose", "--revs", "1", "15") == bench.EXIT_FAULT
+    out = capsys.readouterr().out
+    assert "FAULT" in out and "witness_fault" in out
+    assert "PASS" not in out
+    assert 1 <= fake.dose_rises < 15
+    assert sessions(fake)[-1] is False
+
+
 def test_a_witnessed_dose_end_to_end_leaves_no_anomaly(capsys):
     # The fake's line follows each pulse with a dose-shaped dark at revs 1 (vectors.py's
     # Juicer), so the 3 doses are all witnessed.

@@ -203,6 +203,14 @@ class Link:
         # ignored, so nothing but the answer threshold can stop the close.
         self.cleaning = False
         self.strict_witness = False     # --strict-witness: witness_anomaly is a fault
+        # R108 (the final review's M-5): set when this run's own open is
+        # Acked. An anomaly in a State before then was latched before this run
+        # (a close keeps it, R93; R102's State before an open's Ack carries
+        # it), and the open clears it: a WARN even with --strict-witness.
+        self.own_open_acked = False
+        # R109 (M-6): set by any State with witness_fault=1; a run that must
+        # not see one clears it first and checks it after.
+        self.saw_witness_fault = False
 
     @classmethod
     def open(cls, path: str, out: TextIO,
@@ -360,11 +368,15 @@ class Link:
                 self.log(_state_line(msg))
             was = self.state is not None and self.state.witness_anomaly
             self.state, self.state_t = msg, t
+            self.saw_witness_fault |= msg.witness_fault
             if msg.witness_anomaly and not was:
                 note = (f"witness_anomaly=1 (owed={msg.owed} witnessed={msg.witnessed} "
                         f"unwitnessed={msg.unwitnessed}): doses were lost silently and the "
                         "bridge refuses Dose until the next open")
-                if self.strict_witness and not self.cleaning:
+                if not self.own_open_acked:
+                    note += ("; latched before this run's open, which clears it (a close "
+                             "keeps it)")
+                elif self.strict_witness and not self.cleaning:
                     raise Fault(note)
                 self.log(f"WARN {note}")
         elif isinstance(msg, Scale):
@@ -392,6 +404,8 @@ class Link:
         elif p.expect is not None:
             raise Fault(f"{p.msg!r} seq={msg.seq} was Acked; the bridge should have "
                         f"refused it with Nack({p.expect.name})")
+        elif isinstance(p.msg, Session) and p.msg.open:
+            self.own_open_acked = True
         elif not isinstance(p.msg, Heartbeat):
             self.log(f"{p.msg!r} seq={msg.seq}: Ack t_mcu_us={msg.t_mcu_us}")
         if p.keep:
@@ -572,10 +586,18 @@ def cmd_dose(link: Link, a) -> None:
     _begin(link)
     _open_session(link, a.revs)
     _wait_juicer_ready(link)
+    link.saw_witness_fault = False
     link.request(Dose(a.k))
     link.pump(_drain_s(a.k) + a.hold)
     if not (link.state and link.state.armed):
         raise Fault("the bridge disarmed while the doses were queued")
+    if link.saw_witness_fault:
+        # R109 (M-6): a witness fault discards the pulses not yet started and
+        # keeps the session armed (R99), so armed alone does not mean sent.
+        raise Fault("a State showed witness_fault=1 during the run: the bridge "
+                    "discards the pulses not yet started at a fault (note §4, R99), so "
+                    "this run cannot say every pulse was sent; read owed, witnessed and "
+                    "unwitnessed from the State lines")
     _close_session(link)
     link.log(f"PASS dose {a.k}: Acked, so queued; delivery is the witness's to show (note §4)")
 
@@ -772,7 +794,9 @@ def parser() -> argparse.ArgumentParser:
                    help="silence past this is a fault (default %(default)s; the bridge "
                         "guarantees 20 ms, and the host threshold is unmeasured)")
     p.add_argument("--strict-witness", action="store_true",
-                   help="make witness_anomaly=1 a fault (default: a WARN line)")
+                   help="make witness_anomaly=1 a fault once this run's open is Acked "
+                        "(default: a WARN line; one carried in from before the open is "
+                        "always a WARN)")
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("hello", help="Hello, print HelloAck, then heartbeat for --hold s")
     s.add_argument("--hold", type=_seconds, default=0.0)
