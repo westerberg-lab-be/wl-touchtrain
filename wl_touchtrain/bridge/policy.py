@@ -29,7 +29,10 @@ Within one tick, in this order:
    tick's frame, so a Heartbeat exactly 1 s after the last one is late;
 4. the Ack for a Code handed on the previous tick goes out (its strobe has
    fallen by now);
-5. the tick's host frame, if any, is answered;
+5. the tick's host frame, if any, is answered. A Dose is accepted only if
+   juicer_ready, and only if queued + owed + k <= DOSE_QUEUE, where queued
+   is the pulses not yet started: a HIGH pulse is counted once, in owed
+   (ruling I);
 6. the dose pulse generator steps. A rising edge adds 1 to owed and is
    the resync timer's last send (last_send_us);
 7. State goes out if it changed or 1 s has passed since the last one.
@@ -252,7 +255,6 @@ def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg]) -> int | None:
         w.code_ack_seq = seq                # Acked next tick, after the strobe
         return msg.word
     elif isinstance(msg, Dose):
-        in_queue = w.queued + (1 if w.pulse_high else 0)
         if not 1 <= msg.k <= DOSE_QUEUE:
             tx.append(Nack(seq, NackReason.K_RANGE))
         elif not w.session:
@@ -261,7 +263,9 @@ def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg]) -> int | None:
             tx.append(Nack(seq, NackReason.NOT_ARMED))
         elif not juicer_ready(w, now):
             tx.append(Nack(seq, NackReason.JUICER_NOT_READY))
-        elif in_queue + w.owed + msg.k > DOSE_QUEUE:
+        elif w.queued + w.owed + msg.k > DOSE_QUEUE:
+            # Ruling I (design §4.1): queued is the pulses not yet started; a
+            # HIGH pulse is already in owed, from its leading edge.
             tx.append(Nack(seq, NackReason.QUEUE_FULL))
         else:
             w.queued += msg.k

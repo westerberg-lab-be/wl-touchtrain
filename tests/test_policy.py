@@ -376,15 +376,13 @@ def test_enable_rises_on_the_first_heartbeat_after_the_open():
 
 
 def test_queue_counts_the_pulse_in_progress():
-    # Dose(14) starts a pulse in its own tick: 13 waiting + 1 HIGH, and the
-    # HIGH pulse is owed from its leading edge too, so 15 (the controller's
-    # ruling: queued counts a HIGH pulse, and the cap adds owed). Once that
-    # pulse falls, one slot frees; the fallen pulse stays owed until a dose
-    # is witnessed.
-    trace = run([LIT, OPEN, Heartbeat(), Dose(14), Dose(1),
+    # Dose(15) starts a pulse in its own tick: 14 waiting + 1 owed (the HIGH
+    # pulse, owed from its leading edge) = 15. Protocol 2: the pulse stays
+    # owed after it falls, until a dose is witnessed, so no slot frees.
+    trace = run([LIT, OPEN, Heartbeat(), Dose(15), Dose(1),
                  ("wait", DOSE_HIGH_US), Dose(2), Dose(1)], heartbeats_every_us=250_000,
                 until_us=T0 + 1_200_000)
-    assert trace.tx_nacks == [NackReason.QUEUE_FULL, NackReason.QUEUE_FULL]
+    assert trace.tx_nacks == [NackReason.QUEUE_FULL] * 3
     assert len(rising_edges(trace.dose_mcu)) == DOSE_QUEUE
 
 
@@ -768,6 +766,21 @@ def test_cap_counts_queued_plus_owed():
                                                   NackReason.QUEUE_FULL)
     assert trace.answer_at(T0 + 550_500) == Ack(trace.seq_at[T0 + 550_500], T0 + 550_500)
     assert trace.at(T0 + 550_500).queued + trace.at(T0 + 550_500).owed == DOSE_QUEUE
+
+
+def test_a_high_pulse_is_counted_once_by_the_cap():
+    # Ruling I (design §4.1): queued is the pulses not yet started. A HIGH
+    # pulse is owed from its leading edge, and counted only there.
+    # Dose(14) at T0+200: 13 queued + 1 owed (HIGH) = 14.
+    trace = run([LIT, OPEN, Heartbeat(), Dose(14), Dose(2), Dose(1)], HB, T0 + 20_000)
+    for t in (T0 + 300, T0 + 400):
+        assert trace.dose_mcu[t]
+    st = trace.at(T0 + 200)
+    assert (st.queued, st.owed, st.pulse_high) == (13, 1, True)
+    assert trace.answer_at(T0 + 300) == Nack(trace.seq_at[T0 + 300], NackReason.QUEUE_FULL)
+    assert trace.answer_at(T0 + 400) == Ack(trace.seq_at[T0 + 400], T0 + 400)
+    st = trace.at(T0 + 400)
+    assert st.queued + st.owed == DOSE_QUEUE
 
 
 def test_not_ready_while_dark():
