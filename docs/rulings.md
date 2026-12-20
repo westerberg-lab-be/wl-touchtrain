@@ -1439,7 +1439,14 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   32-slot ring is full and spends no header `seq` on it, so the host cannot see the loss. It is a
   protocol 1 property: the core puts at most four frames in the ring a tick, and the host drains
   it continuously. The note's Status lists it as a known gap.
-- **Why:** making the loss visible needs a header `seq` change, a byte change.
+- **Why:** making the loss visible changes no byte or frame layout, but it is more than this
+  fix wave. The firmware would advance its header `seq` past each frame the ring drops
+  (`firmware/target/plat_tx.c`, with `tests/test_plat.py` held to it); the note's §2, which
+  today lets the host ignore the MCU's header `seq`, would say that a gap in it is a lost frame,
+  and that a gap before an open's `Ack` makes the closing session's bank uncertain; and the
+  host would check it. The transport predates protocol 2. *(Corrected 2026-12-21 after the
+  re-review: this line first said it needed "a header `seq` change, a byte change"; it does
+  not.)*
 - **Cost if wrong:** a host link that overflows loses a `State` unseen. Cumulative counters
   repair at the next `State`, except across an open, whose closing counts (R102) are in one
   `State` only.

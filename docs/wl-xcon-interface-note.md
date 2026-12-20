@@ -268,7 +268,7 @@ carried and ignored; the bench client sends 0.
 | 2 | `hb_ok` | a host heartbeat arrived within the last 1 s |
 | 3 | `recorder_ok` | a `barcode_out` edge arrived within the last 2.5 s |
 | 4 | `witness_fault` | wl-juicer's witness has been dark for at least `T_fault` at the current `revs`, or 1.45 s before any open since the bridge's reset (§4) |
-| 5 | `juicer_ready` | a `Dose` would pass the readiness check now: the witness lit for more than 60 ms, the count known, `owed` 0, no pulse queued, no anomaly (§4, R106). So it is 0 from the tick a `Dose` is `Ack`ed until every pulse of it has been witnessed or written off |
+| 5 | `juicer_ready` | a `Dose` would pass the readiness check now: the witness lit for more than 60 ms, the count known, `owed` 0, no pulse queued, no anomaly (§4, R106). So it is 0 from the tick a `Dose` is `Ack`ed until none of its pulses is queued and every one of them that was sent has been witnessed or written off (the rest were cleared unsent, by a close, a heartbeat loss or a witness fault) |
 | 6 | `witness_anomaly` | a resync found doses owed that no dark explains; latched until the next open (§4) |
 | 7 | — | always 0. A set bit is `bad_arg` |
 
@@ -491,8 +491,9 @@ dose per 346.7 ms at one revolution (2.88 doses/s), and 1.56, 1.06 and 0.81 dose
 three and four (the same §3.1, since wl-juicer's Step 9n, `3edcce1`). **Since R106 the cap is
 never reached:** a `Dose` is accepted only with `queued` and `owed` both 0 (Ready, below), and
 `k` is at most 15, so `queued + owed` never passes the last accepted `k`. The check stays in
-the bridge, last in the order below, as wl-juicer's depth in the bridge's own terms; a host never
-sees `QUEUE_FULL`.
+the bridge, last in the order below, as a backstop: wl-juicer's depth in the bridge's own terms.
+`QUEUE_FULL` cannot occur as built; a host still handles it, and if it ever comes it is a fault
+(§3).
 
 ### How the bridge reads the witness
 
@@ -558,10 +559,11 @@ requests (draft §9 rule 2). The `owed` and `queued` conditions refuse a `Dose` 
 **What a fault can leave in the box is at most the last accepted `Dose`'s `k`** (R78's premise,
 made true by R106). From that `Dose`'s `Ack`, `queued + owed` is `k`, it only falls, and no
 other `Dose` is accepted until both are 0. `State.juicer_ready` is 0 from the tick a `Dose` is
-`Ack`ed (its first pulse is owed on that tick, or it is queued) until the last of its pulses is
-witnessed or written off and the line has been lit for more than 60 ms. "Ready" is still not
-proof that wl-juicer's own queue is empty (draft §9 rule 2): what a run before a bridge reset
-left there is the unknown count's to cover (Restarts, below).
+`Ack`ed (its first pulse is owed on that tick, or it is queued) until none of its pulses is
+queued, every one of them that was sent has been witnessed or written off (the rest were cleared
+unsent, by a close, a heartbeat loss or a witness fault), and the line has been lit for more
+than 60 ms. "Ready" is still not proof that wl-juicer's own queue is empty (draft §9 rule 2):
+what a run before a bridge reset left there is the unknown count's to cover (Restarts, below).
 
 **`Dose(k)` is answered as follows.** These checks run in order, and the first that applies is
 the answer:
