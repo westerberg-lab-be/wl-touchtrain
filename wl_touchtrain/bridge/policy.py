@@ -14,9 +14,12 @@ Within one tick, in this order:
 
 1. the barcode input is recorded. The witness decoder steps (witness.py);
    its event, if any, is counted:
-   - `dose` with owed > 0: owed falls by 1, witnessed rises, last_witness_us
+   - `dose` with something of ours owed: owed falls by 1, witnessed rises, last_witness_us
      is the dose's lit edge, and owed_floor follows owed down;
-   - `dose` with owed 0 (not ours), or `dark_explains`: owed_floor = owed;
+   - `dose` with nothing of ours owed, or `dark_explains`: owed_floor =
+     what was owed when the dark ended;
+   - in each, a pulse that rose at or after the event's end (inside the
+     35.1 ms proof window) is not counted as owed when the dark ended;
    - `dark_other`: nothing.
    Then rule 4's resync, once each time its condition becomes true: lit for
    more than RESYNC_LIT_US since the later of the last dark's end and the
@@ -26,7 +29,9 @@ Within one tick, in this order:
 2. an ADC_DRDY edge is counted, if the ADC was running before this tick;
 3. the heartbeat deadline is checked, from the last heartbeat (or from the
    open, if no heartbeat has arrived since reset). It is checked before the
-   tick's frame, so a Heartbeat exactly 1 s after the last one is late;
+   tick's frame, so a Heartbeat exactly 1 s after the last one is late.
+   Then rule 3 (ruling K): while the witness is in fault, the pulses not
+   started are discarded (a HIGH pulse completes), so none starts;
 4. the Ack for a Code handed on the previous tick goes out (its strobe has
    fallen by now);
 5. the tick's host frame, if any, is answered. A Dose is accepted only if
@@ -159,16 +164,24 @@ def _witness(w: SimpleNamespace, now: int, line_dark: bool) -> None:
     """Tick step 1's witness half: decode, count (fibre draft §9 rule 1), and
     resync (rule 4; design §4.3)."""
     w.wit, ev = step(w.wit, now, line_dark, w.revs)
-    if ev is not None and ev.kind == "dose" and w.owed > 0:
-        w.owed -= 1
-        w.witnessed = min(WITNESSED_MAX, w.witnessed + 1)
-        w.last_witness_us = ev.end_us
-        if w.owed_floor is not None:
-            w.owed_floor = min(w.owed_floor, w.owed)
-    elif ev is not None and ev.kind != "dark_other":
-        # dark_explains, or a dose-shaped dark with nothing owed: not ours,
-        # so it is a disarm, a fault or a power-up, and it explains the count.
-        w.owed_floor = w.owed
+    if ev is not None:
+        # The decoder proves a lit edge 35.1 ms after it (ev.end_us), so a pulse
+        # can rise in between: sent after the dark ended, it is already in owed
+        # but neither that dark nor that dose can involve it (fibre draft §9
+        # rule 4: only requests sent before the dark ended are explained).
+        # Pulses are >= 60 ms apart, so at most one is late.
+        late = 1 if w.last_send_us is not None and w.last_send_us >= ev.end_us else 0
+        ours = w.owed - late                # owed when the dark ended
+        if ev.kind == "dose" and ours > 0:
+            w.owed -= 1
+            w.witnessed = min(WITNESSED_MAX, w.witnessed + 1)
+            w.last_witness_us = ev.end_us
+            if w.owed_floor is not None:
+                w.owed_floor = min(w.owed_floor, ours - 1)
+        elif ev.kind != "dark_other":
+            # dark_explains, or a dose-shaped dark with nothing of ours owed:
+            # a disarm, a fault or a power-up, and it explains what was owed.
+            w.owed_floor = ours
 
     # "Lit for more than 350 ms since the later of the end of the last dark
     # and the last pulse's leading edge." The end of the last dark is the
@@ -298,6 +311,16 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
             w.hb_lost = True
             _disarm(w)
 
+    # Ruling K (fibre draft §9 rule 3 binds the sender): while the witness is
+    # in fault, send nothing more. The pulses not started are discarded, as a
+    # close or a heartbeat loss discards them; a HIGH pulse completes (R24).
+    # Not a disarm: the session stays armed, and Dose is refused meanwhile
+    # because the line is dark (juicer_ready). The session's T_fault, or
+    # WITNESS_FAULT_US before any revs is known.
+    witness_fault = fault(w.wit, now, w.revs)
+    if witness_fault:
+        w.queued = 0
+
     if w.code_ack_seq is not None:
         tx.append(Ack(w.code_ack_seq, now))
         w.code_ack_seq = None
@@ -318,8 +341,6 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
     hb_ok = w.last_hb_us is not None and now - w.last_hb_us < HEARTBEAT_TIMEOUT_US
     recorder_ok = (w.last_barcode_us is not None
                    and now - w.last_barcode_us < RECORDER_TIMEOUT_US)
-    # The session's T_fault, or WITNESS_FAULT_US before any revs is known.
-    witness_fault = fault(w.wit, now, w.revs)
     light = light_for(w.session, hb_ok, recorder_ok, witness_fault,
                       armed=w.armed, hb_lost=w.hb_lost, witness_anomaly=w.anomaly)
     status = State(w.armed, w.session, hb_ok, recorder_ok, witness_fault,

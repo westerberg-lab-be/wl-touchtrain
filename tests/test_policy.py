@@ -75,6 +75,7 @@ class Trace:
     seq_at: dict[int, int]          # tick time -> seq of the host frame sent then
     bridge: list[BridgeState] = field(default_factory=list)   # state after each tick
     sent: dict[int, object] = field(default_factory=dict)       # seq -> host message
+    mcu: list[int] = field(default_factory=list)                # the MCU's clock per tick
 
     def at(self, t: int) -> BridgeState:
         """The bridge's state after the tick at `t`."""
@@ -159,7 +160,7 @@ def run(script, heartbeats_every_us=None, until_us=None, *, barcode_every_us=1_0
                 hb += TICK_US
             rx_at[hb] = Heartbeat()
     s = state or BridgeState.reset()
-    times, outs, seq_at, states, sent = [], [], {}, [], {}
+    times, outs, seq_at, states, sent, mcu = [], [], {}, [], {}, []
     seq = 0
     level = False
     witness = dict(witness)
@@ -188,7 +189,8 @@ def run(script, heartbeats_every_us=None, until_us=None, *, barcode_every_us=1_0
         times.append(now)
         outs.append(o)
         states.append(s)
-    return Trace(times, outs, seq_at, states, sent)
+        mcu.append(inp.now_us)
+    return Trace(times, outs, seq_at, states, sent, mcu)
 
 
 def rising_edges(series: dict[int, object]) -> list[int]:
@@ -296,11 +298,19 @@ def test_hello_is_answered_by_helloack_alone():
 
 
 def test_every_seq_bearing_frame_gets_exactly_one_answer_with_its_seq():
-    script = [Hello(), Session(False), Heartbeat(), Code(9), Dose(2), Session(True),
-              Heartbeat(), Dose(2), Session(True), Code(10), Session(False), Session(False)]
+    # Protocol 2: the opens carry a valid revs, and LIT lets the open
+    # session's Dose be accepted, so every answer kind below occurs.
+    script = [LIT, Hello(), CLOSE, Heartbeat(), Code(9), Dose(2), OPEN,
+              Heartbeat(), Dose(2), OPEN, Code(10), CLOSE, CLOSE]
     trace = run(script)
     acks = [(m.seq if not isinstance(m, HelloAck) else 1) for m in trace.answers]
-    assert sorted(acks) == list(range(1, len(script) + 1))
+    assert sorted(acks) == list(range(1, len(script)))
+    assert trace.answer_to(5) == Nack(5, NackReason.NOT_OPEN)       # Dose, closed
+    assert isinstance(trace.answer_to(6), Ack)                      # the open
+    assert isinstance(trace.answer_to(8), Ack)                      # Dose, open and ready
+    assert trace.answer_to(9) == Nack(9, NackReason.BAD_ARG)        # open while open
+    assert isinstance(trace.answer_to(11), Ack)                     # close while open
+    assert isinstance(trace.answer_to(12), Ack)                     # close while closed
 
 
 def test_code_is_acked_on_the_tick_after_it_is_handed():
@@ -457,7 +467,21 @@ def test_first_pulse_after_reset_waits_for_the_resync():
                 heartbeats_every_us=250_000, until_us=T0 + 100_000)
     assert trace.answer_at(200).reason == NackReason.JUICER_NOT_READY
     assert rising_edges(trace.dose_mcu) == [T0]
+    assert rising_edges(trace.dose_mcu)[0] - 0 >= DOSE_LOW_MIN_US     # the reset's fall
     assert BridgeState.reset().fall_us == 0
+
+
+def test_the_reset_counts_as_the_dose_lines_last_fall():
+    # The 50 ms LOW after a reset, pinned behaviourally. A freshly reset bridge
+    # cannot accept a Dose that early, so this one is reset and then made lit
+    # and resynced: its decoder sees the line lit since 100 ms before the
+    # reset and its count is known. It opens and arms, and the Dose at 200 µs
+    # is accepted at once; its pulse still waits for 50 ms after the reset.
+    s = replace(BridgeState.reset(), owed_unknown=False,
+                wit=WitnessState(False, None, -100_000, False))
+    trace = run([OPEN, Heartbeat(), Dose(1)], until_us=100_000, state=s)
+    assert trace.answer_at(200) == Ack(trace.seq_at[200], 200)
+    assert rising_edges(trace.dose_mcu) == [0 + DOSE_LOW_MIN_US]
 
 
 def test_open_with_no_heartbeat_for_1s_latches_the_loss():
@@ -906,6 +930,86 @@ def test_the_floor_follows_owed_down_so_a_loss_after_the_dark_is_an_anomaly():
     assert end.anomaly and (end.owed, end.unwitnessed) == (2, 0)
 
 
+def test_a_pulse_sent_while_the_dark_end_is_being_proven_is_not_explained():
+    # The reviewer's floor_bridged.py. Dose(15) at T0+200; the box goes dark
+    # at T0+300 for 449.9 ms with one 20 ms lit glitch (a bridged run: not a
+    # dose, but >= min_dose, so it explains). Its lit edge E is proven at
+    # E + 35.1 ms; pulse 9 rises at E + 30 ms, inside that window, after the
+    # dark ended. Only the 8 sent before E are explained; the close stops the
+    # rest. Nothing is witnessed, so the resync finds 9 > 8: the anomaly.
+    e = T0 + 450_200
+    wit = [(T0 + 300, True), (T0 + 200_000, False), (T0 + 220_000, True), (e, False)]
+    close_at = T0 + 480_300
+    trace = run([LIT, OPEN, Heartbeat(), Dose(15), ("wait", close_at - (T0 + 300)), CLOSE],
+                HB, T0 + 1_000_000, witness=wit)
+    rises = rising_edges(trace.dose_mcu)
+    assert len(rises) == 9 and rises[-1] == e + 30_000
+    assert trace.at(e).owed == 8
+    st = trace.at(e + PROOF)
+    assert (st.owed, st.owed_floor) == (9, 8)
+    end = trace.bridge[-1]
+    assert end.anomaly and (end.owed, end.unwitnessed) == (9, 0)
+
+
+def test_a_pulse_sent_while_a_doses_end_is_being_proven_is_not_under_the_floor():
+    # The dose branch of the same rule, on an injected state: an explaining
+    # dark left floor 2 with 2 owed; one more pulse is queued, held by the
+    # 50 ms LOW until 10 ms after the next dose's lit edge (300 ms). The dose
+    # is one of the 2 (owed 2 -> 1 of ours, plus the late pulse), so the floor
+    # is 1, not 2: with nothing more witnessed, the resync finds 2 > 1.
+    s = replace(BridgeState.reset(), wit=WitnessState(False, None, 0, False), revs=1,
+                owed=2, owed_unknown=False, owed_floor=2, session=True, armed=True,
+                last_hb_us=0, queued=1, fall_us=260_000)
+    s, _ = _drive(s, 100, 300_000 + PROOF, darks=[(100_000, 300_000)])
+    assert s.last_send_us == 310_000 and s.owed == 3
+    s, _ = _drive(s, 300_000 + PROOF, 300_000 + PROOF + TICK_US, darks=[])
+    assert (s.owed, s.witnessed, s.owed_floor) == (2, 1, 1)
+    hb = {t: (t // 100, Heartbeat()) for t in (400_000, 600_000)}
+    for now in range(300_000 + PROOF + TICK_US, 310_000 + RESYNC_LIT_US + 2 * TICK_US, TICK_US):
+        s, _ = tick(s, Inputs(now, hb.get(now)))
+    assert s.anomaly and (s.owed, s.unwitnessed) == (2, 0)
+
+
+def test_a_fault_dark_stops_sends_so_it_explains_only_the_pulses_sent_before_it():
+    # The reviewer's floor_window.py, under ruling K. Dose(15) at T0+200; the
+    # box goes dark at T0+300 for 579.9 ms (>= T_fault: a fault). From the
+    # fault (T0+500_300) the queue is discarded, so no pulse can land in the
+    # lit edge's proof window. The 9 sent before it are explained and written
+    # off as unwitnessed, with no anomaly.
+    lit_edge = T0 + 580_200
+    onset = T0 + 300 + T_FAULT_US[1]
+    trace = run([LIT, OPEN, Heartbeat(), Dose(15), ("wait", (T0 + 600_300) - (T0 + 300)),
+                 CLOSE], HB, T0 + 1_100_000, witness=dark(T0 + 300, lit_edge - (T0 + 300)))
+    rises = rising_edges(trace.dose_mcu)
+    assert len(rises) == 9 and rises[-1] < onset
+    st = trace.at(lit_edge + PROOF)
+    assert (st.owed, st.owed_floor) == (9, 9)
+    end = trace.bridge[-1]
+    assert not end.anomaly and (end.owed, end.unwitnessed) == (0, 9)
+
+
+def test_a_witness_fault_discards_the_queue_and_sends_nothing_more():
+    # Ruling K (fibre draft §9 rule 3 binds the sender). Revs 1. Dose(15) is
+    # accepted while lit; the line goes dark at T0+45_000 and stays dark. The
+    # fault() turns true at T0+545_000, while pulse 10 (risen at T0+540_200)
+    # is HIGH: that pulse completes (R24), the 5 not started are discarded,
+    # and nothing more rises.
+    onset = T0 + 45_000 + T_FAULT_US[1]
+    trace = run([LIT, OPEN, Heartbeat(), Dose(15)], HB, T0 + 1_500_000,
+                witness=[(T0 + 45_000, True)])
+    assert trace.at(onset - TICK_US).queued == 5 and trace.at(onset).queued == 0
+    rises = rising_edges(trace.dose_mcu)
+    assert len(rises) == 10 and rises[-1] == T0 + 540_200
+    assert all(t < onset for t in rises)
+    assert falling_edges(trace.dose_mcu)[-1] == T0 + 540_200 + DOSE_HIGH_US
+    assert trace.dose_mcu[onset]                                   # HIGH at the onset
+    assert all(trace.at(t).queued == 0 for t in range(onset, T0 + 1_500_000, TICK_US))
+    sent = {t: m for t, o in zip(trace.times, trace.outs) for m in o.tx
+            if isinstance(m, State)}
+    assert sent[onset].witness_fault
+    assert not sent[max(t for t in sent if t < onset)].witness_fault
+
+
 def test_resync_with_no_explaining_dark_latches_the_anomaly():
     # A stuck-lit line: two pulses (T0+200, T0+60_200) and no dark at all.
     last = T0 + 60_200
@@ -966,9 +1070,9 @@ def test_resync_timer_restarts_at_every_pulse():
 
 def test_reset_with_doses_held_refuses_until_350_ms_lit_then_zeroes_quietly():
     # Review Focus 2. The bridge resets (t=0, its clock's 0) while the box
-    # holds doses from the last run: the line is dark from the reset, then the
-    # box delivers two more (200 ms dark, 50 ms lit between) and goes lit at
-    # 700 ms. The host opens and doses all along. Refused until lit for more
+    # holds doses from the last run: the line is dark for 450 ms from the
+    # reset, lit 50 ms, then dark for one 200 ms dose-shaped interval, and lit
+    # from 700 ms. The host opens and doses all along. Refused until lit for more
     # than 350 ms with nothing sent; then the count is zeroed with no anomaly
     # and nothing added to unwitnessed, and doses are accepted.
     wit = [(0, True)] + dark(250_000, 200_000) + dark(500_000, 200_000)
@@ -1156,12 +1260,12 @@ def test_invariants_hold_on_every_tick_with_a_juicer():
 def check_invariants(trace: Trace) -> None:
     dose_seqs = {seq for seq, m in trace.sent.items() if isinstance(m, Dose)}
     prev = None
-    for t, s, o in zip(trace.times, trace.bridge, trace.outs):
+    for t, mcu, s, o in zip(trace.times, trace.mcu, trace.bridge, trace.outs):
         assert 0 <= s.owed <= DOSE_QUEUE, t
         assert s.queued + s.owed <= DOSE_QUEUE, t
         if prev is not None and prev.session and s.session:
             assert s.witnessed >= prev.witnessed, t
         for m in o.tx:
             if isinstance(m, Ack) and m.seq in dose_seqs:
-                assert juicer_ready(s, t), t
+                assert juicer_ready(s, mcu), t          # the MCU's clock
         prev = s
