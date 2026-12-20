@@ -122,7 +122,8 @@ LAYERS = {"F.Cu": pcbnew.F_Cu, "B.Cu": pcbnew.B_Cu, "In2.Cu": pcbnew.In2_Cu}
 # Ruling R74 (floorplan s5): only the U14 crossing nets may use In2, and only to cross the code
 # bus, in short runs under unbroken In1. ADC_MISO's U13-to-U14 leg is routed in special() on
 # F.Cu/B.Cu, so the only ADC_MISO copper finish() can put on In2 is the I10 leg. Nothing goes
-# on In1. tests/test_routing.py pins this list.
+# on In1. ADC_MOSI's U13-to-U14 leg is special() copper on F.Cu too (Task 7). tests/test_routing.py
+# pins this list.
 IN2_NETS = ("ADC_MISO", "ADC_MOSI", "ADC_SCLK", "LC_DRDY")
 IN2_AREA = (95.0, 88.0, 122.0, 112.0)     # x0, y0, x1, y1: the code bus between U1/U13 and U14
 IN2_COST = 4.0                  # an In2 step costs this many F.Cu/B.Cu steps: In2 only to cross
@@ -262,6 +263,7 @@ class Grid:
         self.vias = vias
         self.block = {l: bytearray(self.nx * self.ny) for l in self.layers}
         self.vblock = bytearray(self.nx * self.ny)
+        self.vblock_in2 = bytearray(self.nx * self.ny)    # and for a via that ends an In2 run
         self.cost = {l: (IN2_COST if l == "In2.Cu" else 1.0) for l in self.layers}
         self._obstacles(avoid, extra)
         if "In2.Cu" in self.block:
@@ -325,6 +327,14 @@ class Grid:
         if holes:
             # a via's copper keeps CLR off inner-layer pads too, and its hole HOLE_CLR off holes
             self._raster(poly_of(item, pcbnew.In1_Cu, CLR + vr), [self.vblock])
+            # a via that ends an In2 run keeps In1's GND whole round its own antipad: the fill
+            # between its hole and another net's must stay MIN_FILL wide, or the pour drops it
+            # and the run leaves its via under the gap (LC_DRDY between two +3V3 vias 1 mm off,
+            # the fibre revision's fifth search). Only such a via: on all of them the rule cost
+            # ADC_MOSI its route.
+            if "In2.Cu" in self.layers and other_net != "GND":
+                self._raster(poly_of(item, pcbnew.In1_Cu, 2 * CLR + vr + MIN_FILL + 0.05),
+                             [self.vblock_in2])
             # and any copper keeps HOLE_CLR off a hole (an NPTH has no copper to inflate)
             c0 = item.GetPosition()
             hr = (item.GetDrillSizeX() if item.Type() == pcbnew.PCB_PAD_T
@@ -452,6 +462,8 @@ class Grid:
             if self.vias and len(self.layers) > 1 and not self.vblock[j * self.nx + i]:
                 for ol in self.layers:
                     if ol == l or self.block[ol][j * self.nx + i]:
+                        continue
+                    if "In2.Cu" in (l, ol) and self.vblock_in2[j * self.nx + i]:
                         continue
                     key = ((i, j, ol), -1)
                     ng = g + via_cost
@@ -720,6 +732,14 @@ def special(board) -> tuple[Copper, list[tuple[str, str, str]], list]:
     hide(c, board, "U13", "15")
     add(c)
     removed.append(("ADC_MISO", "U14", "15"))
+
+    # --- ADC_MOSI (Task 7 fix round 1): U13.16 on to U14.16 here too, on F.Cu beside MISO's
+    #     leg, left in the DSN for Freerouting to join U1's G9 to anywhere. U13.16 stands between
+    #     ADC_CLK's and ADC_MISO's special tracks, with one way out, under U13's body; the
+    #     fibre revision's searches took that way with other nets and left ADC_MOSI open on
+    #     five of eight item-order seeds, and wl-pcbr found it hard-blocked ------------------
+    add(grid_route(board, cop, "ADC_MOSI", ("pad", "U14", "16"), ("pad", "U13", "16"), w=SIG_W,
+                   layers=("F.Cu",), tag="adc-mosi", margin=4.0, pitch=0.05))
 
     # --- USB (R46, K2): each of J2's data pads to U2's IO pad first; J2's pads leave the nets
     #     in the DSN, and Freerouting takes U2 on to U1 -------------------------------------------
@@ -1468,6 +1488,34 @@ def write_dsn(text, cop: Copper, removed, board) -> Path:
     items.append(zone_text("+12V", codes["+12V"], ["In2.Cu"], "In2 +12V", r12_pts()))
     for i, (pts, layers) in enumerate(dsn_keepouts(board, cop)):
         items.append(rule_area_text(f"router keepout {i}", layers, pts, tracks=False, vias=False))
+    # no via in a spoke of a GND through-hole pad that has none to spare (thermal_spokes,
+    # scarce): the fibre revision's second search set MCU_BOOTSEL's under U1's A1, boxed in by
+    # MCU_RUN on F.Cu and +5V on B.Cu, where fix_vias found no room and DRC found A1's relief
+    # starved. Over every pad's spokes the keepouts cost Freerouting two nets and 5x the time.
+    for i, (_, ps) in enumerate(thermal_spokes(board, scarce=True)):
+        for k, pts in enumerate(outlines(ps)):
+            items.append(rule_area_text(f"spoke via keepout {i}.{k}", ("F.Cu", "B.Cu"), pts,
+                                        tracks=True, vias=False))
+    # the GND stitching's sites, kept clear: stitch_points runs again after the search and finds
+    # each still free (the nearest free spot to the same ideal point). Placed only after it, the
+    # fibre revision's fifth search ran ADC_MOSI 1 mm under the top edge for 17 mm, between the
+    # edge and another track, and left that stretch of edge without a via. A site that would
+    # leave less than a power track's way between it and another net's pad is not kept: it
+    # stays for after the search (one beside U1's A3 walled +5V off that pin, on every seed)
+    sites = load(text, BUILD / "stitch-sites")
+    cop.add_to(sites)
+    near = nm(VIA[0] / 2 + CLR + POWER_W + CLR)
+    pads = [p for p in sites.GetPads() if p.GetNetname() != "GND"]
+    for i, (x, y) in enumerate(stitch_points(sites, cop)):
+        at = pcbnew.VECTOR2I(nm(x), nm(y))
+        if any(p.HitTest(at, near) for p in pads
+               if math.dist((x, y), (mm(p.GetPosition().x), mm(p.GetPosition().y))) < 6.0):
+            continue
+        r = VIA[0] / 2 + CLR + 0.05
+        items.append(rule_area_text(
+            f"stitch site {i}", ("F.Cu", "B.Cu"),
+            [(round(x + r * math.cos(math.radians(a)), 4), round(y + r * math.sin(math.radians(a)), 4))
+             for a in range(0, 360, 30)], tracks=False, vias=False))
     kicad_pcb.seed_uuids(None)
     d = BUILD / "dsn"
     d.mkdir(parents=True, exist_ok=True)
@@ -1677,13 +1725,17 @@ def fix_vias(board, found: dict) -> list[dict]:
     spoke of a GND through-hole pad's thermal relief (thermal_spokes): Freerouting set
     MCU_RUN's 2 mm under U1's A1, whose spoke toward the edge is short, and DRC found the pad's
     In1 relief starved. The link is straight where it can be, else a short grid route on that
-    layer. `board` holds the special copper; `found` (read_ses) is changed in place, and any via
-    with no room (for a thermal spoke, it stays) is listed in found["unmoved_vias"] (DRC then
+    layer. And each via whose hole a connector label covers (judge_carrier's label check: no
+    hole within LABEL_GAP of a label's box): on the fibre revision's search, USB_STAT_CC2's via
+    stood in the only place the STATUS label fits, by J14 in the board's corner. `board` holds
+    the special copper and the labels; `found` (read_ses) is changed in place, and any via with
+    no room (for a thermal spoke, it stays) is listed in found["unmoved_vias"] (DRC then
     reports it). Returns what moved."""
     vr = VIA[0] / 2
     smd = [p for fp in board.GetFootprints() for p in fp.Pads()
            if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD]
     spokes = thermal_spokes(board)
+    labels = label_boxes(board, LABEL_GAP + VIA[1] / 2 + 0.01)
     objs = []
     for t in found["tracks"]:
         tr = track_obj(board, t)
@@ -1702,10 +1754,12 @@ def fix_vias(board, found: dict) -> list[dict]:
         m = EDGE_CLR + vr - 0.001
         at_edge = not (EDGE[0] + m <= mm(c.x) <= EDGE[2] - m and EDGE[1] + m <= mm(c.y) <= EDGE[3] - m)
         starves = [] if v["net"] == "GND" else [n for n, ps in spokes if ps.Contains(c)]
-        if not bad and not at_edge and not starves:
+        under = [t for t, ps in labels if ps.Contains(c)]
+        if not bad and not at_edge and not starves and not under:
             continue
         why = (f"{bad[0].GetParentFootprint().GetReference()}.{bad[0].GetNumber()}" if bad
-               else "the board edge" if at_edge else f"{starves[0]}'s In1 spoke")
+               else "the board edge" if at_edge else f"the {under[0]} label" if under
+               else f"{starves[0]}'s In1 spoke")
         x, y = v["at"]
         layers = {t["layer"] for t in found["tracks"]
                   if t["net"] == v["net"] and (tuple(t["a"]) == (x, y) or tuple(t["b"]) == (x, y))}
@@ -1717,7 +1771,8 @@ def fix_vias(board, found: dict) -> list[dict]:
         lw = POWER_W if v["net"] in POWER_NETS else MIN_W
         g = Grid(board, v["net"], (x - 3.2, y - 3.2, x + 3.2, y + 3.2), lw,
                  layers=("F.Cu", "B.Cu"), pitch=0.05, vias=False,
-                 extra=[] if v["net"] == "GND" else [(ps, ()) for _, ps in spokes])
+                 extra=([] if v["net"] == "GND" else [(ps, ()) for _, ps in spokes])
+                 + [(ps, ()) for _, ps in labels])
         g._ok = set()
         o_ij = g.ij(x, y)
         cands = sorted((round(math.dist(g.xy(i, j), (x, y)), 4), i, j)
@@ -1740,7 +1795,7 @@ def fix_vias(board, found: dict) -> list[dict]:
         print(f"fix_vias: {v['net']} at {v['at']} by {why}: {'moved' if done else 'no room'}",
               flush=True)
         if done is None:
-            if bad or at_edge:
+            if bad or at_edge or under:
                 unmoved.append({"net": v["net"], "at": [x, y], "pad": why})
             board.Add(o)
             continue
@@ -1761,18 +1816,50 @@ def fix_vias(board, found: dict) -> list[dict]:
     return moved
 
 
+LABEL_GAP = 0.2        # mm from a connector label's box to any hole (judge_carrier.LABEL_GAP)
+
+
+def label_boxes(board, grow: float) -> list[tuple[str, "pcbnew.SHAPE_POLY_SET"]]:
+    """Each connector label on the top silk (gen_carrier_pcb.LABELS), as its text's box grown
+    by `grow`."""
+    out = []
+    for d in board.GetDrawings():
+        if d.Type() != pcbnew.PCB_TEXT_T or d.GetLayer() != pcbnew.F_SilkS:
+            continue
+        ps = pcbnew.SHAPE_POLY_SET()
+        d.TransformShapeToPolygon(ps, pcbnew.F_SilkS, 0, nm(0.005), pcbnew.ERROR_OUTSIDE)
+        bb, g = ps.BBox(), nm(grow)
+        box = pcbnew.SHAPE_POLY_SET()
+        box.NewOutline()
+        for x, y in ((bb.GetX() - g, bb.GetY() - g), (bb.GetRight() + g, bb.GetY() - g),
+                     (bb.GetRight() + g, bb.GetBottom() + g), (bb.GetX() - g, bb.GetBottom() + g)):
+            box.Append(int(x), int(y))
+        out.append((d.GetText(), box))
+    return out
+
+
 PLANE_NETS = ("GND", "+3V3", "+12V")    # joined by their pours, which are not filled here
 
 THERMAL_GAP, THERMAL_SPOKE = 0.5, 0.5   # the planes' thermal relief (zone_text)
 MIN_FILL = 0.25                         # the pours' min_thickness
 
 
-def thermal_spokes(board) -> list[tuple[str, "pcbnew.SHAPE_POLY_SET"]]:
+SCARCE_SPOKES = 2      # a relief with no more spokes than this has none to spare: KiCad's
+                       # starved_thermal wants two
+
+
+def thermal_spokes(board, scarce=False) -> list[tuple[str, "pcbnew.SHAPE_POLY_SET"]]:
     """Where a via of another net would cut a spoke of the In1 GND plane's thermal relief to a
     GND through-hole pad: for each such pad, a band along each of its four spokes, as wide as
     the spoke and a via's antipad (its radius and the clearance) on either side, and as long as
-    the pad, the relief's gap, the plane's thinnest fill and an antipad."""
+    the pad, the relief's gap, the plane's thinnest fill and an antipad. With `scarce`, only the
+    spokes that can land at all (their landing, the gap and the thinnest fill beyond the pad,
+    clear of the plane's edge and of other nets' through-hole antipads) of a pad that has no
+    more than SCARCE_SPOKES of them: U1's A1, 2 mm from the edge between two signal pins, has
+    two, and a via in either starves it."""
     anti = VIA[0] / 2 + CLR
+    holes = [q for q in board.GetPads() if q.HasHole() and q.IsOnLayer(pcbnew.In1_Cu)]
+    x0e, y0e, x1e, y1e = EDGE
     out = []
     for p in board.GetPads():
         if p.GetNetname() != "GND" or not p.HasHole() or not p.IsOnLayer(pcbnew.In1_Cu):
@@ -1780,12 +1867,39 @@ def thermal_spokes(board) -> list[tuple[str, "pcbnew.SHAPE_POLY_SET"]]:
         cx, cy = mm(p.GetPosition().x), mm(p.GetPosition().y)
         r = max(mm(p.GetSize().x), mm(p.GetSize().y)) / 2
         reach, half = r + THERMAL_GAP + MIN_FILL + anti, THERMAL_SPOKE / 2 + anti
+        arms = []
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            # the spoke's landing: from the pad's edge across the gap and the thinnest fill
+            a, b = r, r + THERMAL_GAP + MIN_FILL
+            w = THERMAL_SPOKE / 2
+            lx0, lx1 = sorted((cx + dx * a, cx + dx * b)) if dx else (cx - w, cx + w)
+            ly0, ly1 = sorted((cy + dy * a, cy + dy * b)) if dy else (cy - w, cy + w)
+            if scarce:
+                if (lx0 < x0e + EDGE_CLR or lx1 > x1e - EDGE_CLR or ly0 < y0e + EDGE_CLR
+                        or ly1 > y1e - EDGE_CLR):
+                    continue
+                land = pcbnew.BOX2I(pcbnew.VECTOR2I(nm(lx0), nm(ly0)),
+                                    pcbnew.VECTOR2I(nm(lx1 - lx0), nm(ly1 - ly0)))
+                if any(q.GetNetname() != "GND" and poly_of(q, pcbnew.In1_Cu, CLR).Collide(
+                        pcbnew.SHAPE_RECT(land)) for q in holes
+                       if (q.GetPosition() - p.GetPosition()).EuclideanNorm() < nm(6)):
+                    continue
+            arms.append((dx, dy))
+        if scarce and len(arms) > SCARCE_SPOKES:
+            continue
         ps = pcbnew.SHAPE_POLY_SET()
-        for x0, y0, x1, y1 in ((cx - reach, cy - half, cx + reach, cy + half),
-                               (cx - half, cy - reach, cx + half, cy + reach)):
+        for dx, dy in arms:
+            if dx:
+                x0, x1 = sorted((cx, cx + dx * reach))
+                y0, y1 = cy - half, cy + half
+            else:
+                x0, x1 = cx - half, cx + half
+                y0, y1 = sorted((cy, cy + dy * reach))
             ps.NewOutline()
             for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
                 ps.Append(nm(x), nm(y))
+        if not arms:
+            continue
         ps.Simplify()
         out.append((f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}", ps))
     return out
@@ -1899,6 +2013,51 @@ RIP_R = 1.2      # finish's rip-up: other nets' routed copper this near a stuck 
 RIP_MAX = 4      # nets taken up for one join at most
 
 
+END_MARGIN = 0.05      # the grid router's fine pitch: a join's end off a pad may land this far
+                       # from it (one on a pad ends at the pad's centre)
+
+
+def _end_fits(board, net: str, xy, layers, w: float, margin: float = 0.0) -> bool:
+    """Whether a join `w` wide may end at `xy` on `layers`: its round end is CLR, and `margin`,
+    clear of every other net's pad, via and track there. A 0.5 mm power track ended at the
+    centre of a WSON's 0.375 mm pin reaches within 0.14 mm of the exposed pad beside it, and one
+    ended at the end of that pin's stub, 0.13 mm off the pin, came within 0.175 mm of the NC pin
+    below once on the grid (the fibre revision's second and third searches, U15.6); a join must
+    start farther along the stub."""
+    at = pcbnew.VECTOR2I(nm(xy[0]), nm(xy[1]))
+    reach = nm(w / 2 + CLR + margin) - 1000
+    for other in board.GetPads():
+        if other.GetNetname() == net or (other.GetPosition() - at).EuclideanNorm() > nm(5):
+            continue
+        if any(other.IsOnLayer(l) for l in layers) and other.HitTest(at, reach):
+            return False
+    for t in board.GetTracks():
+        if t.GetNetname() == net:
+            continue
+        if t.Type() == pcbnew.PCB_VIA_T:
+            if (t.GetPosition() - at).EuclideanNorm() < reach + t.GetWidth(pcbnew.F_Cu) // 2:
+                return False
+        elif t.GetLayer() in layers and pcbnew.SEG(t.GetStart(), t.GetEnd()).Distance(at) < (
+                reach + t.GetWidth() // 2):
+            return False
+    return True
+
+
+def _narrow_ends(board, net: str, piece, w: float) -> set:
+    """The anchors of `piece` (as _anchors keys them) where a join `w` wide may not end."""
+    out = set()
+    for it in piece:
+        if it.Type() == pcbnew.PCB_PAD_T:
+            p = it.GetPosition()
+            if not _end_fits(board, net, (mm(p.x), mm(p.y)), list(it.GetLayerSet().CuStack()), w):
+                out.add(("pad", it.GetParentFootprint().GetReference(), it.GetNumber()))
+        elif it.Type() != pcbnew.PCB_VIA_T:
+            for p in (it.GetStart(), it.GetEnd()):
+                if not _end_fits(board, net, (mm(p.x), mm(p.y)), [it.GetLayer()], w, END_MARGIN):
+                    out.add((round(mm(p.x), 3), round(mm(p.y), 3)))
+    return out
+
+
 def _join(board, net, log, keep_off=frozenset(), blocks=()) -> tuple[bool, list, list]:
     """Join `net`'s pieces with the grid router until it is whole or no two pieces can be
     joined: for each two pieces their nearest ends, nearest first; at a 0.1 mm grid, then
@@ -1911,10 +2070,12 @@ def _join(board, net, log, keep_off=frozenset(), blocks=()) -> tuple[bool, list,
         if len(ps) < 2:
             return True, added, []
         tries = []
+        # no join ends where its width would crowd another net's pad (_end_fits)
+        off = keep_off | set().union(*(_narrow_ends(board, net, piece, w) for piece in ps))
         for k in range(len(ps)):
             for m in range(k + 1, len(ps)):
-                ends = [(math.dist(pa, pb), ea, eb) for pa, ea in _anchors(ps[k], keep_off)
-                        for pb, eb in _anchors(ps[m], keep_off)]
+                ends = [(math.dist(pa, pb), ea, eb) for pa, ea in _anchors(ps[k], off)
+                        for pb, eb in _anchors(ps[m], off)]
                 if ends:
                     tries.append(min(ends))
         tries.sort()
@@ -2025,11 +2186,17 @@ def finish(board, found: dict, keep_off=frozenset(), blocks=None) -> list[dict]:
     taken up whole, the join is made, and each net taken up is joined again from what is
     left of it; if any of that fails, all of it is put back as it was. No join starts or ends
     in `keep_off` (stub_keep_off: a clamped pin or its stub), and none runs over its net's
-    `blocks` (stub_blocks: those stubs). `found` gains and loses the
+    `blocks` (stub_blocks: those stubs), and none sets a via in a GND through-hole pad's In1
+    spoke (thermal_spokes). `found` gains and loses the
     copper; the nets finish touched are returned, each whole or not (DRC grades both)."""
     def log(m):
         print(m, flush=True)
     blocks = blocks or {}
+    # no via of a join in a GND through-hole pad's In1 spoke (fix_vias, thermal_spokes)
+    spokes = [(ps, ()) for _, ps in thermal_spokes(board)]
+
+    def keep(n):
+        return list(blocks.get(n, ())) + ([] if n == "GND" else spokes)
     by_net: dict[str, list[dict]] = {}
     for t in found["tracks"]:
         by_net.setdefault(t["net"], []).append({k: t[k] for k in ("layer", "a", "b", "w")})
@@ -2042,7 +2209,7 @@ def finish(board, found: dict, keep_off=frozenset(), blocks=None) -> list[dict]:
     rips: dict[str, int] = {}
     while todo:
         net = todo.pop(0)
-        whole, added, failed = _join(board, net, log, keep_off, blocks.get(net, ()))
+        whole, added, failed = _join(board, net, log, keep_off, keep(net))
         by_net.setdefault(net, []).extend(_cop_items(added))
         if added or not whole:
             record[net] = {"net": net, "joined": whole}
@@ -2050,7 +2217,11 @@ def finish(board, found: dict, keep_off=frozenset(), blocks=None) -> list[dict]:
             if rips.get(net, 0) >= 2:
                 break
             rips[net] = rips.get(net, 0) + 1
-            ends = [tuple(e[1:3]) if e[0] == "pt" else pad_xy(board, e[1], e[2]) for e in (ea, eb)]
+            # a part may have two pads of one number (a tactile switch's pins in pairs)
+            ends = [tuple(e[1:3]) if e[0] == "pt" else (mm(p.GetPosition().x), mm(p.GetPosition().y))
+                    for e in (ea, eb)
+                    for p in ([None] if e[0] == "pt" else
+                              [q for q in fp_of(board, e[1]).Pads() if q.GetNumber() == e[2]])]
             near = {}
             for n, items in by_net.items():
                 if n == net or n in skip or not items:
@@ -2067,11 +2238,11 @@ def finish(board, found: dict, keep_off=frozenset(), blocks=None) -> list[dict]:
                 _unplace(board, n, saved[n])
                 by_net[n] = []
             log(f"finish: {net}: took up {victims}")
-            ok, mine, _ = _join(board, net, log, keep_off, blocks.get(net, ()))
+            ok, mine, _ = _join(board, net, log, keep_off, keep(net))
             again = {}
             if ok:
                 for n in victims:
-                    vok, vadd, _ = _join(board, n, log, keep_off, blocks.get(n, ()))
+                    vok, vadd, _ = _join(board, n, log, keep_off, keep(n))
                     again[n] = vadd
                     if not vok:
                         ok = False
@@ -2141,6 +2312,10 @@ def route(jar: Path | None, passes: int, ses: Path | None = None, seed: int = 0)
 # =============================================================================================
 STITCH_PITCH = 8.0              # along the edges (floorplan s5: <= 10 mm)
 STITCH_INSET = 1.2              # from the board edge to the via's centre
+# and the least it may be where the line is taken: the via's copper EDGE_CLR off the edge (the
+# fibre revision's fifth search ran a track 1.8 mm under the top edge for 11 mm, and its
+# clearance left no spot at 1.2 mm)
+STITCH_INSET_MIN = EDGE_CLR + VIA[0] / 2 + 0.05
 CONNECTOR_STITCH = 5.0          # around each connector's courtyard
 
 
@@ -2212,8 +2387,9 @@ def stitch_points(board, cop: Copper) -> list[tuple[float, float]]:
                 for ang in (range(0, 360, 30) if r else (0,)):
                     cx = round(x + r * math.cos(math.radians(ang)), 2)
                     cy = round(y + r * math.sin(math.radians(ang)), 2)
-                    if not (EDGE[0] + STITCH_INSET - 0.01 <= cx <= EDGE[2] - STITCH_INSET + 0.01
-                            and EDGE[1] + STITCH_INSET - 0.01 <= cy <= EDGE[3] - STITCH_INSET + 0.01):
+                    m = STITCH_INSET_MIN
+                    if not (EDGE[0] + m - 0.01 <= cx <= EDGE[2] - m + 0.01
+                            and EDGE[1] + m - 0.01 <= cy <= EDGE[3] - m + 0.01):
                         continue
                     if any(math.dist((cx, cy), p) < 1.5 for p in pts) or not free(cx, cy):
                         continue

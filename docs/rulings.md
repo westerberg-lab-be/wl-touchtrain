@@ -972,6 +972,10 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   - **The transmitter's loop** (fix round 1). Q4's drain faces U16's cathode (5.57 mm), and
     R60's LED pad faces the anode (5.68 mm), so the loop C30 → R60 → U16 → Q4 → GND is small.
     R32's `DOSE_5V` pad is 1.84 mm from Q4's gate.
+  - **J14's CC2 Rd** (Task 7 fix round 1, the controller's ruling): R67 moves from over J2 to
+    (77.9, 204.5, 180°), the board's bottom-left corner under J14's STATUS label, so that J2's
+    USB label has its room above J2 (beside R66, the spot first tried, a stitch via left STATUS
+    no room); R19 and R20 then sit clear of that band by themselves.
   - **The regulator** U15 (R82) sits at (110, 163). It has a 10 × 10 mm copper room that holds
     only it and its two 10 µF capacitors, for the GND pour and thermal vias to In1 that its
     JEDEC 72.8 °C/W assumes. It is ≥ 41 mm from the scale ADCs and their filter.

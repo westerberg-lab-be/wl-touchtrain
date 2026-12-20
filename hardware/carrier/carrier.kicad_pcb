@@ -17314,7 +17314,7 @@
 	(footprint "Resistor_SMD:R_0603_1608Metric"
 		(layer "F.Cu")
 		(uuid "4d7704a3-81e2-5309-bbba-65a26575fa42")
-		(at 98.8 196.72)
+		(at 97.05 196.72)
 		(property "Reference" "R19"
 			(at 0.0 -1.5300000000000011 0)
 			(layer "F.Fab")
@@ -17453,7 +17453,7 @@
 	(footprint "Resistor_SMD:R_0603_1608Metric"
 		(layer "F.Cu")
 		(uuid "e9b16132-b952-5c0d-a8b3-950eae2ebbdc")
-		(at 99.55 194.97)
+		(at 100.3 196.72)
 		(property "Reference" "R20"
 			(at 0.0 -1.5300000000000011 0)
 			(layer "F.Fab")
@@ -23569,29 +23569,29 @@
 	(footprint "Resistor_SMD:R_0603_1608Metric"
 		(layer "F.Cu")
 		(uuid "3032efb4-09b2-5c17-9a69-f089d3463aa8")
-		(at 96.25 195.97 90)
+		(at 77.9 204.5 180)
 		(property "Reference" "R67"
-			(at 2.280000000000001 0.0 0)
+			(at 0.0 1.5300000000000011 0)
 			(layer "F.Fab")
 			(uuid "931e7110-f7e6-5e4e-b05b-da1b0ab05e91")
 			(effects (font (size 0.8 0.8) (thickness 0.15)))
 		)
 		(property "Value" "5.1k"
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "78875f88-3a7d-5085-854f-0ba5e4eebbd4")
 			(effects (font (size 0.9 0.9) (thickness 0.15)))
 		)
 		(property "Datasheet" ""
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "c1e066c8-2d0b-5854-a745-9bb2b332567c")
 			(effects (font (size 1 1) (thickness 0.15)))
 		)
 		(property "Description" ""
-			(at 0 0 90)
+			(at 0 0 180)
 			(layer "F.Fab")
 			(hide yes)
 			(uuid "cfbbc88f-8f79-55eb-bda9-2b2fa3d1f96a")
@@ -23666,7 +23666,7 @@
 		(uuid "5e966ff3-fd49-534c-bf8e-d0102bdac1d9")
 	)
 (fp_text user "${REFERENCE}"
-		(at 0 0 90)
+		(at 0 0 180)
 		(layer "F.Fab")
 		(effects
 			(font
@@ -23677,7 +23677,7 @@
 		(uuid "bc7c4995-3426-5e26-a5e4-4b7ddbf78929")
 	)
 (pad "1" smd roundrect
-		(at -0.825 0 90)
+		(at -0.825 0 180)
 		(size 0.8 0.95)
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(roundrect_rratio 0.25)
@@ -23685,7 +23685,7 @@
 		(uuid "0bf1e015-0b53-565a-b578-c16f1ec9a17f")
 	)
 (pad "2" smd roundrect
-		(at 0.825 0 90)
+		(at 0.825 0 180)
 		(size 0.8 0.95)
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(roundrect_rratio 0.25)
@@ -32055,10 +32055,10 @@
 		(effects (font (size 0.8 0.8) (thickness 0.150)))
 	)
 	(gr_text "LOAD CELL"
-		(at 90.9 115.4 0)
+		(at 90.15 111.4 0)
 		(layer "F.SilkS")
 		(uuid "99af86fc-b961-56e5-b1c5-bd602373870e")
-		(effects (font (size 1.0 1.0) (thickness 0.150)))
+		(effects (font (size 0.8 0.8) (thickness 0.150)))
 	)
 	(gr_text "PHOTODIODE"
 		(at 154.25 189.5 90)
@@ -32085,7 +32085,7 @@
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
 	(gr_text "STATUS"
-		(at 78.25 201.36 90)
+		(at 78.25 200.6 90)
 		(layer "F.SilkS")
 		(uuid "6f0b091e-c789-5a11-8432-1e6998ea631e")
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
@@ -32097,7 +32097,7 @@
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
 	(gr_text "SWD"
-		(at 109.6 95.3 90)
+		(at 109.6 95.3 0)
 		(layer "F.SilkS")
 		(uuid "e5786e53-e1d4-546c-bd91-9ec63953a34d")
 		(effects (font (size 1.0 1.0) (thickness 0.150)))

@@ -142,10 +142,99 @@ spoke toward the edge was already short. KiCad reported `starved_thermal`, an er
 every clearance held.
 
 **Now:** `fix_vias` moves, where it has room, any via of another net that sits in a spoke's
-band of a GND through-hole pad (`thermal_spokes`).
+band of a GND through-hole pad (`thermal_spokes`). That was not enough. The next search boxed
+MCU_BOOTSEL's via in under the same pad, between MCU_RUN on F.Cu and +5V on B.Cu, and no move
+was possible. The DSN now carries a via keepout over every such band, so Freerouting never
+sets one there, and `finish` sets none there either. Over all 41 GND through-hole pads the
+keepouts slowed Freerouting's passes from about 15 s to about 80 s and left two nets open, so
+the DSN keeps out only the spokes of the 17 pads that have two or fewer to spare
+(`thermal_spokes(scarce=True)`).
 
 **Lesson:** a plane connection is made of spokes, and other nets' antipads can cut them. A via
 the clearance rules allow can still disconnect a pad.
+
+### A wide track cannot end at a fine-pitch pin's centre
+
+`finish` joined `+5V_FIB` from the centre of U15's pin 6, a WSON pin 0.375 mm wide, with a
+0.5 mm power track. The track's round end reached within 0.14 mm of the exposed GND pad beside
+it, and DRC reported a clearance error. The special routing had already ended its own track
+0.13 mm off that pin's centre for this reason, but `finish` did not know that.
+
+**Now:** `finish` never starts or ends a join at a pad where a track of the join's width,
+ended at the pad's centre, would come within the clearance of another net's pad (`_end_fits`).
+It starts from the pin's stub instead. The stub's own end, 0.13 mm off the pin, failed the
+same way on the next search: the grid router moved the start onto its 0.05 mm grid, toward the
+NC pin below. A track end off a pad now needs that 0.05 mm as well. On the search after that,
+the same end sat 0.12 mm from a GND via in U15's copper room: `_end_fits` now checks other
+nets' vias and tracks as well as their pads.
+
+**Lesson:** a pad being the right net does not make its centre a legal place to end a track.
+Check the end's round cap against the neighbours at the width actually used.
+
+### Stitching placed after the search finds the edge already taken
+
+`stitch_points` put the GND stitching vias along the board edge after Freerouting and `finish`
+had run. On the fibre revision's fifth search, ADC_MOSI ran on B.Cu 1 mm under the top edge for
+17 mm, with an F.Cu track just inside it, and no via fitted there. The top edge's stitching gap
+was 17 mm, against a 10 mm limit.
+
+**Now:** the DSN keeps each stitch site clear of tracks and vias (`stitch site` keepouts).
+`stitch_points` runs on the special copper, then again after the search, and finds the same
+spots free. A via may also sit nearer the edge, down to its copper's edge clearance
+(`STITCH_INSET_MIN`).
+
+A reserved site can also close a way the search needs. One site sat between the board edge
+and U1's A column and walled +5V off U1.A3 on every seed. A site that leaves less than a power
+track's way to another net's pad is now not reserved; it is placed after the search, as before.
+
+**Lesson:** reserve the space for anything placed after the search inside the search's own
+input. Otherwise the search will use that space. Do not reserve space that the search needs to
+reach a pin.
+
+### An In2 run can leave its own via under a gap in In1
+
+LC_DRDY's In2 run left its via 1 mm from two +3V3 vias. The In1 GND fill between those vias'
+antipads was thinner than the pour's minimum, so KiCad dropped it, and the run's first 0.5 mm
+lay under no In1 (R74a, 0.0005 mm^2). The judge's exception covers only the run's own antipad.
+
+**Now:** the grid router keeps a via that ends an In2 run 2 x CLR + MIN_FILL off every other
+net's via (`vblock_in2`). The fill between the two antipads then survives. Applied to every via
+of an In2 net, the rule cost ADC_MOSI its route, so it covers only the In2 run's own vias.
+
+**Lesson:** a clearance that is legal by itself can still remove the copper between two holes.
+Leave room for the fill's own minimum width too.
+
+### Freerouting's item-order seed is a real search parameter
+
+The same DSN routed with `item_order_seed` 0 to 8 ended with between 12 and 17 connections
+unrouted. After `finish`, one to four nets were left open, and wl-pcbr could close some of
+those but not others. Seed 0 is not special.
+
+**Now:** when `finish` and pcbr leave a net open, route the same DSN with other seeds
+(`java -jar ... --router.autorouter.item_order_seed=N`, on a copy of `build/route-carrier/dsn`).
+Then feed the best one to `route --ses <ses> --seed N`. The route file records the seed.
+
+When one net stays open across most seeds, the cause is the board, not the seed. ADC_MOSI was
+open on five of eight seeds. Its pin, U13.16, stands between ADC_CLK's and ADC_MISO's special
+tracks, and its only way out runs under U13's body, which the searches gave to other nets.
+Routing its U13-to-U14 leg in `special()` on F.Cu reserves that way out (Task 7 fix round 1).
+
+**Lesson:** try a few seeds before reading a failed search as a placement problem. If the same
+net fails on most seeds, reserve its way out in the special routing.
+
+### A label's spot can be taken by a via the search placed
+
+The STATUS label has one place it can go: the board's bottom-left corner beside J14. The
+search put USB_STAT_CC2's via there. A ±4 mm search at 1.0 mm and at 0.8 mm text found no
+other spot. Labels are outside the route stamp, so the search does not see them.
+
+**Now:** `fix_vias` moves any via whose hole a label's box covers (the judge's LABEL_GAP plus
+the drill radius) to the nearest free spot, joined by a short track. This makes the route
+depend on the labels. After moving a label, re-run `route --ses` with the session the route
+file came from (gen_carrier_pcb.LABELS says so).
+
+**Lesson:** when something is kept out of a stamp on purpose, still check it after the
+search, and fix what the search did to it.
 
 ## Shared machines
 

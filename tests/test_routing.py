@@ -316,8 +316,14 @@ def test_the_route_files_name_the_pinned_wl_pcbr_and_freerouting():
     no Freerouting jar but the pinned release's, by its sha256 and not by its name."""
     manifest = (REPO / "wl.yaml").read_text()
     pin = re.search(r"- name: wl-pcbr\n(?:    .*\n)*?    pinned_at: ([0-9a-f]{40})\n", manifest).group(1)
-    pd = json.loads((CARRIER / "routes" / "pcbr.json").read_text())
-    assert pd["stamp"]["wl_pcbr"] == pin
+    # pcbr_finish writes no pcbr.json when finish left nothing open (the fibre revision's
+    # search, Task 7 fix round 1); then no net may be open
+    pcbr = CARRIER / "routes" / "pcbr.json"
+    if pcbr.exists():
+        assert json.loads(pcbr.read_text())["stamp"]["wl_pcbr"] == pin
+    else:
+        routed = json.loads((CARRIER / "routes" / "freerouting.json").read_text())
+        assert all(f["joined"] for f in routed["finished"]), routed["finished"]
     src = (GEN / "route_carrier.py").read_text()
     jar = re.search(r'^FREEROUTING_JAR_SHA256 = "([0-9a-f]{64})"$', src, re.M).group(1)
     fr = json.loads((CARRIER / "routes" / "freerouting.json").read_text())["freerouting"]
@@ -619,16 +625,21 @@ def _runs_with(net: str, *lines) -> list[dict]:
     return json.loads(r.stdout[r.stdout.index("{"):])[net]
 
 
+# Task 7 fix round 1: 1.5 mm left and 2.5 mm down of where they were, and on ADC_SCLK, to stay in
+# clear In2 on the fibre revision's board (the old lines met a CAM_FRAME via, and ADC_MISO has an
+# In2 run of its own now)
 @pytest.mark.parametrize("second, whole", [
-    (((143.05, 106.05), (143.05, 122.0)), True),    # ends 0.07 mm apart, copper overlapping
-    (((135.0, 106.1), (135.0, 122.0)), True),       # a tee on the middle of the first
-    (((143.4, 106.0), (143.4, 122.0)), False),      # a real gap: two runs
+    (((141.55, 108.55), (141.55, 124.5)), True),    # ends 0.07 mm apart, copper overlapping
+    (((133.5, 108.6), (133.5, 124.5)), True),       # a tee on the middle of the first
+    (((141.9, 108.5), (141.9, 124.5)), False),      # a real gap: two runs
 ])
 def test_pieces_whose_copper_overlaps_are_one_in2_run(second, whole):
-    """The negative check: two ADC_MISO pieces that touch without sharing an end, 16 mm each,
+    """The negative check: two ADC_SCLK pieces that touch without sharing an end, 16 mm each,
     are one run over the 30 mm cap. Joined by their ends only, as the judge once did, they were
-    two runs under it (and LC_DRDY's one 26.3 mm run was reported as 2.657 and 23.565)."""
-    runs = _runs_with("ADC_MISO", ((127.0, 106.0), (143.0, 106.0)), second)
+    two runs under it (and LC_DRDY's one 26.3 mm run was reported as 2.657 and 23.565). The net
+    is one with no In2 run of its own on the board (ADC_MISO, until the fibre revision's search
+    gave it one, Task 7 fix round 1)."""
+    runs = _runs_with("ADC_SCLK", ((125.5, 108.5), (141.5, 108.5)), second)
     if whole:
         (r,) = runs
         assert r["pieces"] == 2 and r["length"] > IN2_RUN_CAP, r
@@ -660,10 +671,12 @@ def test_every_in2_run_lies_in_floorplans_window(facts):
 
 def test_the_window_check_catches_a_run_whose_edge_leaves_it():
     """The negative check: a track with its centre line inside the window and 0.05 mm of its
-    copper outside is caught; one that stops on the line is not."""
-    (r,) = _runs_with("ADC_MISO", ((118.0, 100.0), (121.95, 100.0)))
+    copper outside is caught; one that stops on the line is not. ADC_SCLK has no In2 run of
+    its own on the board (ADC_MISO, the net here until Task 7 fix round 1, has one now), and
+    y 100.5 is clear In2 to the window's edge (at y 100 the track met GND copper there)."""
+    (r,) = _runs_with("ADC_SCLK", ((118.0, 100.5), (121.95, 100.5)))
     assert _outside([r]) == [r], r
-    (r,) = _runs_with("ADC_MISO", ((118.0, 100.0), (121.9, 100.0)))
+    (r,) = _runs_with("ADC_SCLK", ((118.0, 100.5), (121.9, 100.5)))
     assert _outside([r]) == [], r
 
 
@@ -732,17 +745,19 @@ def test_unbroken_in1_lies_over_every_in2_run(facts):
 
 
 def test_the_in1_measure_catches_a_run_that_clips_a_neighbours_antipad():
-    """The negative check for condition 3: ADC_MOSI's first exit from its via at (110.85,
-    107.9), as the first board's search drew it, clipped the cusp In1 leaves open between that
-    via's hole and CODE6's, 0.86 mm away, by 0.02 mm. pcbr_finish.IN2_EXITS redrew it. Laid on
-    this board, whose search drew no such exit, it must still fail. LC_DRDY, the other In2 run
-    here (ADC_SCLK's went with the first search), is covered."""
+    """The negative check for condition 3: an In2 run that clips a neighbour's antipad must
+    fail. The first board's case, ADC_MOSI's exit from its via at (110.85, 107.9) across the
+    cusp In1 left open between that via's hole and CODE6's, went with that board's vias (Task 7
+    fix round 1: ADC_MOSI's U13-to-U14 leg is special F.Cu copper now, and that via is gone).
+    Here an ADC_MOSI run passes 0.545 mm from the special +3V3 via at (112.0375, 88.075), whose
+    In1 antipad is 0.5 mm round: it clips it by 0.045 mm, and no via of its own excuses it.
+    LC_DRDY, the other In2 run here, is covered."""
     r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(PCB), "--in1-over",
-                        "ADC_MOSI", "110.85,107.9", "109.7,106.75"],
+                        "ADC_MOSI", "111.45,88.62", "112.65,88.62"],
                        check=True, capture_output=True, text=True)
     d = json.loads(r.stdout[r.stdout.index("{"):])
     assert d["ADC_MOSI"]["uncovered_mm2"] > 0, d["ADC_MOSI"]
-    assert d["ADC_MOSI"]["at"] == [[[110.85, 107.9], [109.7, 106.75]]], d["ADC_MOSI"]
+    assert d["ADC_MOSI"]["at"] == [[[111.45, 88.62], [112.65, 88.62]]], d["ADC_MOSI"]
     assert d["LC_DRDY"]["uncovered_mm2"] == 0, d
 
 

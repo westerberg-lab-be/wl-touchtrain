@@ -288,6 +288,10 @@ FIXED_FIBRE: dict[str, tuple[float, float, float]] = {
     "R32": (95.0, 155.55, 0),
     FIB["JUSB_STAT"]: (87.0, 165.4 + DY, 0),
     FIB["USB_STAT_ESD"]: (80.3, 199.2, 90),
+    # Task 7 fix round 1: J14's CC2 Rd in the board's bottom-left corner, its CC2 pad toward J14,
+    # under J14's STATUS label. NEAR had put it north-east of B5, over J2, where it took the only
+    # room for J2's USB label.
+    FIB["JUSB_STAT_RD_CC2"]: (77.9, 204.5, 180),
     FIB["USBSER"]: (104.0, 183.0, 0),
     FIB["REG5"]: REG_AT,
     FIB["REG5_CIN"]: (REG_AT[0] - 3.1, REG_AT[1], 90),
@@ -326,13 +330,13 @@ NEAR: dict[str, tuple[str, str]] = {
     # the fibre sheet (R84): each receiver's 100 nF at its VCC pin (contract s2.2: leads
     # <= 20 mm), the LED's resistor, FET and capacitors at the transmitter, R32 (the gate's
     # 47 kOhm, R81) at the FET's gate, the pull-ups at each DATA pin, the MCP2221A's parts at
-    # their pins and the Rd pair at J14's CC pins
+    # their pins and the Rd pair at J14's CC pins (CC2's fixed in the board's corner, Task 7)
     FIB["WIT_RX_C"]: (FIB["WIT_RX"], "2"), FIB["STAT_RX_C"]: (FIB["STAT_RX"], "2"),
     FIB["TX_C_BULK"]: (FIB["TX_R"], "1"), FIB["TX_C_HF"]: (FIB["TX_R"], "1"),
     FIB["WIT_RX_PU"]: (FIB["WIT_RX"], "6"), FIB["STAT_RX_PU"]: (FIB["STAT_RX"], "6"),
     FIB["USBSER_C"]: (FIB["USBSER"], "1"), FIB["USBSER_RST_PU"]: (FIB["USBSER"], "4"),
     FIB["USBSER_I2C_PU"]: (FIB["USBSER"], "9"), FIB["USBSER_SCL_PU"]: (FIB["USBSER"], "10"),
-    FIB["JUSB_STAT_RD"]: (FIB["JUSB_STAT"], "A5"), FIB["JUSB_STAT_RD_CC2"]: (FIB["JUSB_STAT"], "B5"),
+    FIB["JUSB_STAT_RD"]: (FIB["JUSB_STAT"], "A5"),     # its CC2 Rd is in FIXED_FIBRE
 }
 COURTYARD_GAP = 0.15
 FIELDS = ("MPN", "Manufacturer", "BOM Comments")   # carried onto each footprint (parity)
@@ -702,18 +706,20 @@ def ref_to_fab(block: str) -> str:
 # (https://www.pcbway.com/capabilities.html, read 2026-12-12). R84 moved LIGHT (the reward port
 # stands where it was), USB and the bottom row's labels with their connectors, retired DOSE and
 # WITNESS with J6 and J7, and added STATUS for J14; the fibre ports' names belong on the box
-# wall, which covers them (floorplan.md s8). Task 7 moved LIGHT, PHOTODIODE, MASS, BARCODE and SWD
-# off what the fibre revision's parts and routing put under them (LIGHT and PHOTODIODE at PCBWay's
-# 0.8 mm, the largest that fits clear).
-# Moving a label does not make the route files stale (route_carrier.without_silk_text).
+# wall, which covers them (floorplan.md s8). Task 7 moved LIGHT, PHOTODIODE, MASS, BARCODE, SWD
+# and LOAD CELL off what the fibre revision's parts and routing put under them (LIGHT, PHOTODIODE
+# and LOAD CELL at PCBWay's 0.8 mm, the largest that fits clear).
+# Moving a label does not make the route files stale (route_carrier.without_silk_text). But
+# route's fix_vias moves a via out from under a label (STATUS's, Task 7), so after moving one,
+# re-run `route_carrier.py route --ses` with the session the route file was made from.
 LABELS = [
     ("12V IN", "J4", 89.5, 128.7, 0, 1.0), ("CAMERA", "J11", 143.2, 152.7 + DY, 0, 1.0),
-    ("LIGHT", "J5", 88.65, 141.91, 0, 0.8), ("LOAD CELL", "J13", 90.9, 115.4, 0, 1.0),
+    ("LIGHT", "J5", 88.65, 141.91, 0, 0.8), ("LOAD CELL", "J13", 90.15, 111.4, 0, 0.8),
     ("PHOTODIODE", "J9", 154.25, 152.5 + DY, 90, 0.8),
     ("FRONT MODULE", "J10", 128.5, 151.9 + DY, 90, 1.0),
     ("USB", "J2", 97.05, 195.11, 0, 1.0), ("MASS", "J12", 114.65, 75.95, 90, 1.0),
-    ("STATUS", FIB["JUSB_STAT"], 78.25, 201.36, 90, 1.0),     # R79's USB-C (R84)
-    ("BARCODE", "J8", 157.75, 89.4, 90, 1.0), ("SWD", "J3", 109.6, 95.3, 90, 1.0),
+    ("STATUS", FIB["JUSB_STAT"], 78.25, 200.6, 90, 1.0),      # R79's USB-C (R84)
+    ("BARCODE", "J8", 157.75, 89.4, 90, 1.0), ("SWD", "J3", 109.6, 95.3, 0, 1.0),
 ]
 
 # The board's name and revision (the bridge's `board_rev`, 1), and which pin is which on the
