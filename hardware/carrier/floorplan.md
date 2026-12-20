@@ -45,7 +45,7 @@ and takes the recorder's 40-pin header.
 **The recorder is a Compute Module 5 on the official CM5 IO Board (ruling R65),** with its
 NVMe SSD in the IO Board's own M.2 socket: wl-sync's rig platform (wl-sync breakout spec
 §4.1–4.2, `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md:211-262` at
-`72da929`; its box `wl-rig-sync0`, `deploy/README.md:531-616`). It replaces R55's Pi 5 and
+`72da929`; its box `wl-rig0-sync` (then called `wl-rig-sync0`; renamed 2026-12-19, wl-stack `docs/naming.md`), `deploy/README.md:531-616`). It replaces R55's Pi 5 and
 PIM699 base, and closes R60. The carrier is still a HAT+: the IO Board's header and four HAT
 holes are a Pi 5's, in the same place relative to its left and bottom edges.
 
@@ -341,8 +341,8 @@ carrier's corner would press on parts (R36, D5, J8). R66 puts the support betwee
   3.5 mm; no vias. Nylon on mask is harmless. **A conductive part (a metal standoff, washer
   or shim) must never be used there.**
 - **Bring-up (step 2.7), rulings R66, R69 and R70:** shim the support first (above); then a dial
-  indicator or feeler gauge at the carrier's top-right corner; a firm hand push on J8 and J7
-  deflects it **≤ 0.2 mm**. That limit was set for a BNC's mating push. An SMA plug is threaded
+  indicator or feeler gauge at the carrier's top-right corner; a firm hand push on J8 (J7 is gone,
+  R77) deflects it **≤ 0.2 mm**. That limit was set for a BNC's mating push. An SMA plug is threaded
   on, 0.57 N·m (the jack's datasheet) in the board's plane, so the push is the harsher check.
 
 `test_the_bnc_rows_compression_support_is_clear_on_both_boards` holds all of it.

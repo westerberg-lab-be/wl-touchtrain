@@ -1,6 +1,11 @@
 # wl-touchtrain → wl-xcon interface note: the USB bridge, protocol version 1
 
-**Written 2026-12-06. Protocol version 1. Note revision 5** (2026-12-14: wl-juicer's Step 9n
+**Written 2026-12-06. Protocol version 1. Note revision 6** (2026-12-19: the carrier's links to
+wl-juicer are fibre, not copper (rulings R77, R79). §9 is new: **the juicer status port**, the
+carrier's second USB-C, an MCP2221A CDC port at 115200 8N1, no inversion, whose line format is
+wl-juicer's. §8's `rwd_dlvr` row now says the witness is a fibre receiver, and Status is brought up
+to date. No byte or behaviour of the bridge changed, so the protocol version stays 1. Revision 5,
+2026-12-14: wl-juicer's Step 9n
 pump changes its drain rate, so §4 quotes the new rate and §5 the new reason for 1.45 s, which
 is unchanged; §8 names the recorder as a CM5 (ruling R65); Status says the carrier is routed.
 No byte or behaviour changed, so the protocol version stays 1. Revision 4, 2026-12-07: restart recovery. A
@@ -31,8 +36,8 @@ file is generated from that codec (`python -m wl_touchtrain.bridge.vectors --pro
 holds the file to the codec byte for byte. Where this note and the vectors disagree, the vectors
 are right and this note has a bug.
 
-The note does not cover the touch input device, the identity-sample format, or the juicer status
-reader. Those are other items on spec §14's list. The derivation and the alternatives live in
+The note does not cover the touch input device or the identity-sample format. Those are other items
+on spec §14's list. The juicer status reader is §9: a second port that is not the bridge. The derivation and the alternatives live in
 [`docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md`](superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md)
 §6. This note gives only the settled contract.
 
@@ -661,7 +666,7 @@ Board (spec §6.1–§6.2 and ruling R65):
 | 17 | `barcode_out` | recorder → carrier connector; also the MCU's recorder-alive input (§5) |
 | 20 | `pd1_comp` | photodiode comparator, screen-corner patch |
 | 22 | `rwd_cmd` | the dose line, tapped after the dose buffer (§4) |
-| 23 | `rwd_dlvr` | wl-juicer's witness, through the front end, 10 kΩ pull-up |
+| 23 | `rwd_dlvr` | wl-juicer's witness: a fibre receiver (HFBR-2412TZ) with a 680 Ω pull-up to `+3V3`, then an SN74LVC1G17 (ruling R77) |
 | 24 | `lick` | IR lick sensor |
 | 25 | `scale_drdy` | the scale ADC's data-ready, wired directly (§7) |
 | 27 | `cam_frame_beh` | face camera exposure output, opto-isolated |
@@ -681,6 +686,44 @@ with no name (`docs/boards.md:42-45`). A reader names an edge from its own segme
 `header.gpio_map`, never from `wl_sync.pins.GPIO_MAP` (`docs/boards.md:76-77`). The bench
 checks every named line on the recorder: [`docs/bench-day.md`](bench-day.md) step 3 checks the
 map, and its later steps count each line's edges by name.
+
+---
+
+## 9. The juicer status port
+
+wl-juicer's status line does **not** come through the bridge. It has its own USB port on the
+carrier, so it keeps flowing if the bridge firmware stops (ruling R79).
+
+| Property | Value |
+|---|---|
+| Where | the carrier's **second USB-C**, J14, to the kiosk PC. The bridge's is J2 (§1) |
+| Chip | a Microchip **MCP2221A** (U19), a USB-UART bridge with its own USB descriptor; the bridge firmware is not involved |
+| Transport | a USB **CDC-ACM** port on the host (`cdc_acm`, a `/dev/ttyACM<n>`) |
+| Line coding | **115200 baud, 8N1**, as wl-juicer's contract §10 item 5 states |
+| Inversion | **none.** Mark (idle) is a dark fibre and space is lit, so the receiver's DATA is a normal UART: "No inversion is set" (contract §11) |
+| Line format | **wl-juicer's**, the ASCII `JUICER seq=<u32> armed=<0\|1> why=... cfg=<text> *HH` line of wl-juicer's own `docs/wl-xcon-interface-note.md` §3, ended `\r\n`. The carrier forwards bytes and adds none |
+| Config field | `cfg=<N>rev,<air\|noair>,<float\|nofloat>`, N from 1 to 4, or `bad:<steps>`. A host reads **`cfg=<N>rev`** to know the box's dose preset |
+| Fail-safe | an unpowered or dark status receiver reads HIGH (mark), so the port is silent, not noisy (contract §2.2, §11) |
+| Power | the receiver's `+5V_FIB` is the carrier's, from `+12V` (R82). The MCP2221A is self-powered at 3.3 V |
+
+**What the port is not.** It is not `/dev/wl-touchtrain-bridge` (§1): it has no frames, no COBS and
+no heartbeat. wl-xcon opens it as it opens a serial port on a rig. The carrier's own bridge ignores
+it, and loses nothing when it is unplugged.
+
+**Finding it.** The MCP2221A enumerates with Microchip's descriptors. Nothing in the carrier's design
+programs them (`hardware/part-selection.md` §17), so a host that needs a stable name writes a udev rule on
+the **USB port path**, not the serial number: two MCP2221A boards on one host would otherwise be
+told apart only by their order.
+
+**Timing.** A host that stamps each line on arrival keeps the ±250 ms alignment of §7 with the
+witness record (contract §11). The line has no timestamp of its own.
+
+**Checked where.** `docs/bench-day.md` steps 12b (enumeration, the lines, the CM5 USB power cycle)
+and 12c (the receiver's LOW at the MCP2221A's input). None of this has been run on a board.
+
+**Sources.** wl-juicer's `docs/fiber-interface-draft.md` and `docs/wl-xcon-interface-note.md`, both
+read at `origin/wl-juicer-build` `d0b9144` (2026-12-20): contract §2.2, §10 item 5, §11; the line, §3
+of its note. Rulings R77, R79 and R82 of this repository.
 
 ---
 
@@ -707,7 +750,7 @@ map, and its later steps count each line's edges by name.
 
 ## Status
 
-As of note revision 5 (2026-12-14).
+As of note revision 6 (2026-12-19).
 
 **Built and tested** (this repository, under `pytest`):
 
@@ -755,9 +798,10 @@ so each is a version 2 change, not a note revision (§1):
 `protocol-v1.json` decodes, but it is not necessarily a frame the bridge would accept in every
 state. Behaviour is in `policy-v1.json`.
 
-**Designed and routed, not built:** the carrier board. Its parts are chosen (`hardware/part-selection.md`,
-which filled §7's row), its schematic is drawn, and it is placed
-(`hardware/carrier/floorplan.md`). It is routed, with its fabrication files in
+**Designed and routed, not built:** the carrier board, in its fibre revision (R77: the reward,
+witness and status links to wl-juicer are fibre, §9). Its parts are chosen (`hardware/part-selection.md`,
+which filled §7's row, and §17 for the fibre parts), its schematic is drawn, and it is placed
+(`hardware/carrier/floorplan.md`; 89 × 135.5 mm after R84). It is routed, with its fabrication files in
 `hardware/carrier/fab/`, but not ordered or fabricated; a person orders it and brings it up
 (`hardware/carrier/bringup.md`). Where the oracle, the C core and this
 note disagree, one of them has a bug, and it is fixed before wl-xcon builds on it.

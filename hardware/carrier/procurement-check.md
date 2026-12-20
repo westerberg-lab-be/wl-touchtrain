@@ -68,15 +68,15 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | C3216C0G1H104J160AA | TDK | C25, C26 | 309 363 |
 | RC0603FR-07xxxL (15 values) | Yageo | the 0603 1 % resistors | ≥ 6 065 for every value except 22K (349) |
 | RT0603BRD07100RL, RT0603BRD0782K5L, RT0603BRD0722K1L | Yageo | R53–R55 (0.1 % thin film) | not shown |
-| RT0603BRB0710KL | Yageo | R34 (0.1 %, 10 ppm/°C thin film, ruling R71). RT0603BRD0710KL, the 25 ppm/°C part, is Active but had 0 in stock; Panasonic ERA-3AEB103V (0.1 %, 25 ppm/°C, 145 636) is a second source | 5 986 |
+| RT0603BRB0710KL | Yageo | **Not on the board since R77** (it was R34, the witness pull-up, retired with J7; the row is kept as the 2026-12-07 reading). 0.1 %, 10 ppm/°C thin film, ruling R71. RT0603BRD0710KL, the 25 ppm/°C part, is Active but had 0 in stock; Panasonic ERA-3AEB103V (0.1 %, 25 ppm/°C, 145 636) is a second source | 5 986 |
 | RC2512FK-071KL | Yageo | R47 (1 W) | 11 847 |
 | 3314J-1-103E | Bourns | RV1 | 8 922 |
 | MBRS140T3G | onsemi | D1 | 81 978 |
-| CDSOD323-T08LC / -T24LC | Bourns | D2, D8, D9, D13 / D11 | 45 215 / 14 055 |
-| ESD321DYAR | TI | D3, D5–D7 | 364 801 |
-| BAT54S-7-F / BAT54-7-F | Diodes Inc. | D4, D10 / D12 | not shown / 37 197 |
+| CDSOD323-T08LC / -T24LC | Bourns | D8, D9, D13, D14 / D11 | 45 215 / 14 055 |
+| ESD321DYAR | TI | D5–D7 | 364 801 |
+| BAT54S-7-F / BAT54-7-F | Diodes Inc. | D10 / D12 | not shown / 37 197 |
 | MF-MSMF050/24X-2 / MF-MSMF014-2 | Bourns | F1 / F2 (NRND) | 879 / 82 773 |
-| AO3400A | AOS | Q1–Q3 | 66 945 |
+| AO3400A | AOS | Q1–Q4 (Q4: the reward LED's switch, R77) | 66 945 |
 | PIM722 | Pimoroni | U1 (consigned, pre-pinned: B5) | not shown |
 | TPD2E2U06DRLR | TI | U2, U20 | 62 122 (2026-12-07, for U2) |
 | AP2112K-3.3TRG1 | Diodes Inc. | U3 | 395 444 |
@@ -187,3 +187,15 @@ Send these with the order, besides U1's and J1's notes in §2.
    never clear** (DSTCP-ST ×2; a clear cap lets room light read as "armed, idle"), three C&K
    472706201 nuts, a duplex and a simplex 50/125 ST-ST cord, and the USB cable for J14 (USB-A end to
    the IO Board). Two BNC feedthroughs and two cables, not four.
+8. **The owner's items before the order** (wl.yaml `next`; none can be done from this repository):
+   - the **UNVERIFIED rows** of §3 and §4 (TPS7B8150QDRVRQ1, HFBR-1414TZ, HFBR-2412TZ,
+     MCP2221A-I/SL, FODSTC50-03): read each product page for status and stock before paying;
+   - the **fibre cord lengths**, assumed to be 3 m (FODSTC50-03 and its simplex mate), inside
+     wl-juicer's 100 m and two-mating corner;
+   - the **B5 caliper**: the PGA2350's underside parts against the 2.54 mm header insulator
+     (§1's B5, `bringup.md`);
+   - the **back box**: its wall at most **2.81 mm** with the C&K nut alone (otherwise buy the
+     HFBR-4411Z hardware, wl-juicer's R-L96), the **rebate** where the board's edge meets the wall
+     (`floorplan.md` §8), and **six floor posts** (H6, H8 to H12).
+9. **The ST dust caps, on arrival:** black and opaque, never clear. DSTCP-ST is the choice;
+   **FOC-STMSC (metal) is the fallback** (`docs/bench-day.md` step 1).

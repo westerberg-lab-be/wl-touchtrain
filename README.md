@@ -8,8 +8,9 @@ The cage-side touchscreen kiosk monkeys train on, as a physical device: panel, t
 software and lists its hardware — panel, touch sensor, reward mechanism, host — as §6 item 2.
 That item is this repository. Three questions arrive with it:
 
-- **Driving wl-juicer without a sync box.** wl-juicer takes a rising edge per dose on one BNC
-  and reports each delivered dose on another, and its spec wires both to wl-sync. The kiosk
+- **Driving wl-juicer without a sync box.** wl-juicer takes a command per dose on one link
+  and reports each delivered dose on another (BNCs in its original spec, wired to wl-sync; fibre
+  since its Step 9o, with a third fibre for its status line, our ruling R77). The kiosk
   gets a reduced sync module (S13 §2, revised by the PI 2026-09-19); the hardware is this
   repo's to design.
 - **A local indicator at the cage.** The kiosk cannot initiate a connection to wl.works, so an
@@ -37,8 +38,8 @@ carrier is a HAT+ on the IO Board's 40-pin header.
 | [`docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md`](docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md) | The design spec |
 | [`docs/superpowers/plans/`](docs/superpowers/plans/) | The plans: the phase-0 spike, then the carrier and bridge |
 | [`docs/wl-xcon-interface-note.md`](docs/wl-xcon-interface-note.md) | The USB bridge protocol, for wl-xcon |
-| [`docs/wl-juicer-counterpart-note.md`](docs/wl-juicer-counterpart-note.md) | The dose and witness BNCs, for wl-juicer |
-| [`docs/rulings.md`](docs/rulings.md) | The design rulings R1–R76 that the other documents cite by number |
+| [`docs/wl-juicer-counterpart-note.md`](docs/wl-juicer-counterpart-note.md) | The fibre links (reward, witness, status), for wl-juicer |
+| [`docs/rulings.md`](docs/rulings.md) | The design rulings R1–R87 that the other documents cite by number |
 | [`firmware/README.md`](firmware/README.md) | The bridge firmware: build, flash, host tests, bench counters |
 | [`wl_touchtrain/bench.py`](wl_touchtrain/bench.py) | The bench client (`python -m wl_touchtrain.bench`) |
 | [`docs/bench-day.md`](docs/bench-day.md) | The bench day: what to measure on the first board |

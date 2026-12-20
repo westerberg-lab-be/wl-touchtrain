@@ -25,7 +25,7 @@ open, check it here, and write what you found in `docs/next-session.md`.
 | **B5** | U1, the PGA2350 on its four HTSW headers: the underside parts must clear the 2.54 mm insulator. **Bounded 2026-12-07, not closed:** Pimoroni's "approx … 3.6mm" overall height, less the top-side QFN-80's 0.90 mm max, leaves under 2.54 mm for any PCB over 0.16 mm. The named PSRAM (0.50 mm max) and LDO (0.63 mm max) are known. The flash, crystal and passives have no published part number, so "≤ 1 mm" stays ASSUMED for them | `procurement-check.md` B5 | Before pre-pinning: calipers on the underside's tallest part. Step 1: look under the module, between it and the carrier, for any part touching the insulators or the carrier |
 | **B6** | The stackup. **Read 2026-12-07:** PCBWay's published 1.6 mm four-layer build is 1 oz inner (0.035), 7628 prepreg 0.1855 mm laminated, core 1.03 mm. The board file has had the same figures since Task 13, and the order states inner copper 1 oz (`procurement-check.md` B6) | `procurement-check.md` B6; `floorplan.md` §7 | Compare PCBWay's build sheet with the board file. Nothing is impedance-controlled, so a difference is a record, not a fault |
 | **Storage (B7)** | **Closed: decided by the user, R65.** The recorder is a CM5 (CM5004000) on the CM5 IO Board, with the NVMe SSD in the IO Board's own M.2 socket, as wl-sync's rig box (wl-sync breakout spec, `docs/superpowers/specs/2026-08-13-syncbox-breakout-pcb-design.md:35`, `:222-225` at `72da929`: the M.2 slot removes the flex R60 was about). No SD card in the boot or log path | ruling R65; `procurement-check.md` B7; `floorplan.md` §2 | That it boots from the NVMe: `firmware/README.md` "Recorder configuration", the last row (`findmnt` reads `/dev/nvme0n1p2`) |
-| **B8** | **Closed (wl-juicer ruling R-L71, its Step 9i, merge a7c1132, pushed: on `origin/wl-juicer-build` at 134ff0a, a branch, not its `main`).** R34, the witness pull-up, 10 kΩ ±0.1 % since ruling R71 (9.99–10.01 kΩ), meets wl-juicer's floor, "10 kΩ nominal with ±1 % allowed, so ≥ 9.90 kΩ actual" (its spec §2.3 at a7c1132). Its promise, ≤ 43 µA released leakage at 66 °C per board, fits our 44.00 µA at 10.01 kΩ with about 0.95 µA left: a hard ceiling (part-selection §15.4) | `procurement-check.md` B8; `docs/wl-juicer-counterpart-note.md` §3 | Check that R34 as fitted is the BOM's RT0603BRB0710KL (10 kΩ 0.1 % thin film), not a 1 % 10k from the next reel. Collect wl-juicer's raw hot-soak readings for the box this carrier will run with (fixture supply and J5 voltage, unrounded to 1 mV, and the meter; its §12 sends them per board), recompute the leakage at 10.01 kΩ and apply wl-juicer's ruling R-L72 pass rule (its spec §12 at 134ff0a): leakage at 66 °C plus the fixture's stated uncertainty must be ≤ 43 µA (±0.45 µA for a ±2 mV meter soaked at ≥ 66 °C, so a measured ≤ 42.55 µA), and a board that misses on a cooler soak is re-soaked at 66 °C, never accepted on the carried figure. Our own ceiling is 43.95 µA (part-selection §15.4). If it does not fit, a receiver with a lower guaranteed VIH is needed, and none is verified yet (ruling R72: the SN74AUP1G17 is the candidate, with open items; part-selection §15.4), decided before or at bring-up. Bench-day step 12 checks the witness levels on the board |
+| **B8** | **Retired 2026-12-19 by ruling R77.** B8 was the copper witness pull-up, R34 (10 kΩ ±0.1 %), against wl-juicer's R-L71 floor and its 43 µA released-leakage promise (closed 2026-12-07 at wl-juicer `134ff0a`). R34 left the board with J7. The fibre witness has no such floor: its pull-up is R61, 680 Ω 1 %, inside the contract's window for a 2.74 V input (433 Ω to 980 Ω, wl-juicer's `docs/fiber-interface-draft.md` §2.2 at `d0b9144`), and a dark receiver must read HIGH | ruling R77; part-selection §17.3; `docs/wl-juicer-counterpart-note.md` §2 | Check that R61 as fitted is the BOM's RC0603FR-07680RL (680 Ω 1 %). Then bench rows 12a (`WITNESS` HIGH with the receiver unpowered, capped and with the fibre pulled) and 20 (the pull-up lifted) in `docs/bench-day.md` |
 | **Pi PCB** | **Closed by R65:** there is no Pi 5 in the stack. The IO Board's PCB is 1.6 mm, from its own KiCad file (`floorplan.md` §2) | — | — |
 | **R66: jack row support** | The jack row's right end has no post: H5 stands in the IO Board's H7, at the row's left end. Ruling R66 adds a compression-only nylon support at the carrier's H7 (161.5, 91), bearing on bare IO Board PCB; J8 is 9.9 mm from it | `floorplan.md` §3, "H5" and "The compression support" | Step 2, item 7: corner deflection ≤ 0.2 mm |
 | **R65: tails over IO Board parts** | Every carrier tail keeps 1 mm in plan from the IO Board's parts (tightest 1.21 mm, J11 to HDMI1). Vertically, the SMA jacks' tails are 3.94 mm (the maker's drawing), but the IO Board's part heights were not opened | `floorplan.md` §2, "No tail on an IO Board part" | Step 2, item 6 |
@@ -61,7 +61,9 @@ Two more checks belong here because the order relied on them:
 - **U11** is a TLP291 of rank GB (B1).
 - **No solder bridges** on U13 and U14 (TSSOP, 0.65 mm pitch), U4-U10 and U12 (SOT-23-5), or
   the USB-C receptacle J2.
-- **The SMA jacks (J6, J7, J8, J12), J3, SW1 and SW2** are fitted and square.
+- **The SMA jacks (J8, J12), J3, SW1 and SW2** are fitted and square. The three ST ports (U16 reward
+  transmitter, U17 witness receiver, U18 status receiver) stand flush with the left edge and each
+  has its C&K nut; the second USB-C, J14, is fitted square.
 
 ## 2. Continuity, unpowered
 
@@ -117,18 +119,18 @@ With a DMM, everything unpowered and the recorder not fitted:
      ring off. Record the washers and rings fitted.
    - **Then the deflection (R66).** Set a dial indicator (or a feeler gauge under a straight
      edge) on the carrier's top-right corner, x 161–165, y 70–76, which carries only SMD
-     parts. Push down by hand, firmly, on J8 (barcode), then let go; then on J7. Pass (ruling R66): the corner deflects **≤ 0.2 mm** under each push and
+     parts. Push down by hand, firmly, on J8 (barcode), then let go (J7 is gone, R77). Pass (ruling R66): the corner deflects **≤ 0.2 mm** under each push and
      returns. Record the largest reading for each.
 
-8. **R76: the BNC bulkheads, when the box is built.** Fit the four insulated feedthroughs
+8. **R76: the BNC bulkheads, when the box is built.** Fit the two insulated feedthroughs
    (NBB75FI) in the box's wall: their thread is plastic, so tighten by feel. Join each to its jack
-   with a 415-0028-012 cable, J12, J6, J7 and J8 in order along the row, finger-tight and then
+   with a 415-0028-012 cable, J12 then J8 along the row, finger-tight and then
    0.57 N·m (5 in-lb), the jack maker's recommended torque, with a 5/16 in wrench from the board's
    front or back (with the Pasternack PE3W01634-12 instead, 0.34 N·m, its maker's figure).
    Keep the wrench off the screws on H5 and H7. With the box unpowered and nothing plugged
    into the panel, measure from each BNC's
    shell to the bare metal of the panel, and to the IEC inlet's earth pin. **Pass [composed]:**
-   open circuit on the meter's highest range, for all four. A reading means a shell touches the
+   open circuit on the meter's highest range, for both. A reading means a shell touches the
    panel: the board's DGND would be tied to mains earth. Do not power the box until it is gone.
 
 Take the carrier off the IO Board again for step 3.
@@ -149,7 +151,7 @@ part-selection §14.4).
    does not sit in current limit. A board that limits has a short: turn it off and go back to
    step 2.
 3. Measure the rails (step 4 below).
-4. Scope the dose jack (J6; a BNC lead fits it through the SM-BF50+ adapter), `DOSE_OE` (U4 pin 1) and `DOSE_MCU` (U4 pin 2) through a second
+4. Scope the reward LED's gate, `DOSE_5V` (Q4's gate; R77 retired the dose jack J6), `DOSE_OE` (U4 pin 1) and `DOSE_MCU` (U4 pin 2) through a second
    power-up. **Pass:** all three stay LOW. "Through any reset, `DOSE_OE`'s pull-down on the
    carrier and the RP2350's own pad pull-downs (datasheet §9.3) hold the buffer disabled and
    the line LOW" (`firmware/README.md:90-92`). With no firmware, nothing else drives them.

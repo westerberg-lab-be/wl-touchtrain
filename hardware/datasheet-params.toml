@@ -291,7 +291,7 @@ ii_max_ua = 1.0                  # s5.5, VI = 5.5 V or GND, -40 to 125 C
 bypass_uf = 0.1                  # s8.3 Power Supply Recommendations: "a 0.1 uF capacitor"
 pins_dbv = { OE = 1, A = 2, GND = 3, Y = 4, VCC = 5 }
 oe_default = "pull-down to GND"  # s7.1: 'OE should be tied to GND through a pulldown resistor'
-feeds = ["Task 10 reward, dose_out.cir"]
+feeds = ["Task 10 reward sheet (the dose buffer)", "tests/test_fibre_budget.py: the gate leakage (R81)"]   # dose_out.cir was deleted with J6 (R77)
 
 [sn74lvc1g17]
 part = "SN74LVC1G17DBVR, Schmitt input buffers at 3.3 V"
@@ -315,7 +315,7 @@ ii_max_ua = 5.0                  # s5.5, A input, VI = 5.5 V or GND
 ioff_max_ua = 10.0               # s5.5, VCC = 0 V
 pins_dbv = { NC = 1, A = 2, GND = 3, Y = 4, VCC = 5 }   # s4 Pin Functions
 bypass_uf = 0.1                  # s8.3: "For devices with a single supply, a 0.1 uF capacitor"
-feeds = ["Task 10 reward, witness_in.cir", "Task 11 sensors (lick)"]
+feeds = ["Task 10 reward sheet (the witness buffer)", "Task 11 sensors (lick)", "tests/test_fibre_budget.py: the witness pull-up (part-selection s17.3)"]   # witness_in.cir was deleted with J7 (R77)
 
 [sn74lvc1g34]
 part = "SN74LVC1G34DBVR, single buffer, no hysteresis: evaluated for the witness (R71) and ruled out (R72: its 10 ns/V edge limit); not fitted"
@@ -391,7 +391,7 @@ ir_typ_ua_25v_25c = 0.22         # Figure 2 Typical Reverse Characteristics, rea
 ir_typ_ua_25v_75c = 5.5          # Figure 2, TA 75 C, VR 25 V (typical)
 pins_sot23_bat54 = { A = 1, NC = 2, K = 3 }    # p.1 SOT23 (Standard) top-view drawings: BAT54 single, anode on pin 1, cathode on pin 3
 pins_sot23_bat54s = { A = 1, K = 2, COM = 3 }  # p.1: BAT54S series pair, lower anode on pin 1, upper cathode on pin 2, common on pin 3
-feeds = ["Task 10 witness_in.cir", "Task 11 sensors front ends"]
+feeds = ["Task 11 sensors front ends (the lick; the witness BAT54S, D4, retired with J7, R77)"]
 
 [tlp291]
 part = "TLP291 (GB rank), camera exposure opto"
@@ -455,10 +455,10 @@ vc_max_v_1a = 13.4
 id_max_ua_vwm = 2.0              # maximum leakage at VWM
 cp_typ_pf = 1.0                  # 0 V, 1 MHz
 esd_contact_min_kv = 8.0         # IEC 61000-4-2
-feeds = ["Task 10 dose_out.cir, witness_in.cir (leakage on wl-juicer's side)"]
+feeds = ["no live consumer: the part served J6 and J7, retired by R77 (dose_out.cir and witness_in.cir are deleted)"]
 
 [yageo_rt]
-part = "YAGEO RT0603BRB0710KL, 10 kOhm 0.1 % thin film: R34, the witness pull-up (ruling R71)"
+part = "YAGEO RT0603BRB0710KL, 10 kOhm 0.1 % thin film: was R34, the witness pull-up (ruling R71; retired with J7, R77)"
 document = "YAGEO RT series product specification V.17"
 revised = "2026-02-12"
 retrieved = "2026-12-07"
@@ -483,7 +483,7 @@ ir_typ_ua_25v_25c = 1.6          # Fig 2 (typical), curve (3) 25 C, read at VR 2
 ir_typ_ua_25v_85c = 55.0         # Fig 2 (typical), curve (2) 85 C, read at VR 25 V
 ir_typ_ua_3v3_25c = 0.42         # Fig 2 (typical), curve (3) 25 C, read at VR 3.3 V
 ir_typ_ua_3v3_85c = 24.0         # Fig 2 (typical), curve (2) 85 C, read at VR 3.3 V
-feeds = ["Task 10 witness_in.cir (R38(c): wl-juicer D5's leakage at 66 C)"]
+feeds = ["no live consumer: R34, the 10 kOhm witness pull-up, retired by R77 (witness_in.cir is deleted)"]
 
 [ao3400a]
 part = "AO3400A, light low-side switch"
@@ -745,7 +745,7 @@ esd_contact_min_kv = 8.0         # IEC 61000-4-2 contact, min
 ppp_w_8_20us = 350.0
 bidirectional = true             # note 1: suffix C = bidirectional
 cj_typ_pf = 1.0                  # Typical Capacitance @ 0 V, 1 MHz
-feeds = ["Task 11 scales (ch1 BNC), ch1_esd.cir", "Task 12 R46: dose BNC (J6), FM_5V (M12 pin 3); dose_out.cir"]
+feeds = ["Task 11 scales (ch1 BNC), ch1_esd.cir", "Task 12 R46: FM_5V (M12 pin 3)"]   # the dose BNC (J6) and dose_out.cir retired by R77
 
 [cdsod323_t24lc]
 part = "Bourns CDSOD323-T24LC, bidirectional TVS, SOD-323, across the camera input (ruling R46)"
@@ -789,7 +789,7 @@ cline_typ_pf = 0.9               # s5.6, VIO = 0 V, 1 MHz
 cline_max_pf = 1.1
 esd_contact_kv = 30.0            # s5.3, IEC 61000-4-2 contact
 ipp_a_8_20us = 6.0               # s5.1
-feeds = ["Task 12 R46: witness BNC (J7), barcode BNC (J8), PD_K, PD_BIAS (J9), LICK_RAW (J10); witness_in.cir, pd_comp.cir, pd_loop.cir"]
+feeds = ["Task 12 R46: barcode BNC (J8), PD_K, PD_BIAS (J9), LICK_RAW (J10); pd_comp.cir, pd_loop.cir"]
 
 [tpd2e2u06]
 part = "TI TPD2E2U06DRLR, 2-channel ESD array, SOT-5X3 DRL, USB 2.0 D+/D- (ruling R46)"
@@ -895,7 +895,7 @@ vf_max_v_1a_25c = 0.6            # Electrical Characteristics, iF = 1.0 A, TJ = 
 feeds = ["Task 9 power_light"]
 
 [sma_jack]
-part = "Wurth Elektronik 60312002114503, WR-SMA jack, 50 Ohm, vertical, through-hole; J6, J7, J8, J12 (ruling R76)"
+part = "Wurth Elektronik 60312002114503, WR-SMA jack, 50 Ohm, vertical, through-hole; J8, J12 (ruling R76; J6 and J7 retired by R77)"
 document = "Wurth Elektronik 60312002114503 datasheet, rev 001.000"
 revised = "2018-03-19"
 retrieved = "2026-12-13"
@@ -1172,8 +1172,8 @@ dose_led_vf_v = 1.2                # s5: wl-juicer spec s4.1's figure
 dose_led_floor_ma = 0.68           # s5, ruling R25: (3.8 - 1.2) / 3800, NOMINAL VF; bounded worst case 0.613 mA (R37)
 dose_ctr_needed_pct = 7.4          # s5: 0.05 mA (5 V / 100 kOhm at wl-juicer) / 0.68 mA
 dose_oe_pulldown_kohm = 10.0       # s5 [call]
-witness_pullup_kohm = 10.0         # s7
-witness_pullup_tol_pct = 0.1       # s15.4, ruling R71: R34 is YAGEO RT0603BRB0710KL, 0.1 % thin film; 9.99-10.01 kOhm (1 % until R71)
+witness_pullup_kohm = 10.0         # s7 (retired by R77: the copper witness; the fibre pull-up is fib_witness_pullup_ohm)
+witness_pullup_tol_pct = 0.1       # retired by R77 with R34. s15.4, ruling R71: R34 was YAGEO RT0603BRB0710KL, 0.1 % thin film; 9.99-10.01 kOhm (1 % until R71)
 witness_pullup_mpn = "RT0603BRB0710KL"   # [yageo_rt]: B = +-0.1 %, B = 10 ppm/K, 0603 1/10 W at 70 C; DigiKey Active, 5 986 (2026-12-07)
 witness_pullup_tcr_ppm = 10.0      # [yageo_rt] ordering code field (4): B = 10 ppm/C
 cam_in_vin_min_v = 2.9             # s9.2: 3.3 V less Basler's 0.4 V residual
@@ -1207,7 +1207,7 @@ fib_thermal_ambient_max_c = 66.0   # R82: a conservative bound: wl-juicer's box 
 fib_rx_bypass_nf = 100.0           # contract s2.2: pin 2 to pin 3, leads <= 20 mm
 fib_tx_bulk_uf = 10.0              # contract s2.1: 10 uF + 100 nF at the LED resistor
 fib_tx_hf_nf = 100.0               # contract s2.1: "10 uF + 100 nF at the resistor", the 100 nF
-witness_series_ohm = 100.0         # spec s6.3 front end: 100 Ohm -> BAT54S -> buffer
+witness_series_ohm = 100.0         # retired by R77 with R33 and the BAT54S D4. spec s6.3 front end: 100 Ohm -> BAT54S -> buffer
 barcode_series_ohm = 100.0         # Task 10 [call]: the house panel series value
 barcode_pulldown_kohm = 100.0      # Task 10 [call]: holds the barcode buffer input while Pi GPIO17 is an input
 witness_low_guard_v = 0.15         # Task 10 [call]: the guard band wl-juicer uses below V_IL (its spec s2.3)

@@ -21,14 +21,23 @@ source is right, and this file is the one to fix. The sources are:
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
   `wl_sync/log.py`, `wl_sync/rp1/pio_capture.py`;
+- **wl-juicer's fibre contract**, `docs/fiber-interface-draft.md` at `origin/wl-juicer-build`
+  `d0b9144`, for the three links (§2.1 the transmitter, §2.2 the receivers and the cap rule, §4
+  fail-safe, §10 and §11 the status line and its reader);
 - **wl-juicer at origin/main `199ca6a`**, for the witness decoder and for arming:
   `wl_juicer/witness.py`, `wl_juicer/supervisor.py`, and
   `docs/superpowers/specs/2026-09-12-wl-juicer-design.md`.
 
-**The board's jacks are SMA (ruling R76).** J12 mass, J6 dose, J7 witness and J8 barcode each
-have a cable to a BNC on the back box. In these steps "the dose BNC (J6)" and the like mean that
-line: use the box's BNC, or put the SM-BF50+ adapter (SMA male to BNC female) on the jack itself.
-With adapters, leave an empty jack between two BNC plugs: they are wider than the 12.6 mm pitch.
+**The board's jacks are SMA (ruling R76); the juicer's links are fibre (ruling R77).** J12 mass
+and J8 barcode each have a cable to a BNC on the back box. In these steps "the mass BNC (J12)" and
+the like mean that line: use the box's BNC, or put the SM-BF50+ adapter (SMA male to BNC female) on
+the jack itself. With adapters, leave an empty jack between two BNC plugs: they are wider than the
+12.6 mm pitch. J6 and J7, the dose and witness jacks, are gone. The links to wl-juicer are three
+threaded-ST ports on the board's left edge (R84): **U16** the reward transmitter, **U17** the
+witness receiver and **U18** the status receiver, whose USB-C is **J14**. "The dose line" means the
+reward LED's gate, **`DOSE_5V`** (Q4's gate, R32's pad), and "the witness" means `WITNESS_IN` (U6
+pin 2), the node after U17's DATA and its 680 Ω pull-up (R61). The contract for the links is
+wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer-build` `d0b9144`.
 
 **How to read a step.**
 - **Cite.** Every step cites its source, either as file:line or as a ruling.
@@ -80,11 +89,11 @@ the date and the measured values. Do not edit the pass lines here to match a res
 | Part | Steps | wl-juicer | Board rework |
 |---|---|---|---|
 | A. Before the day, and the recorder | 1-3 | no | no |
-| B. The board alone: power, USB, codes, scales, light, reset | 4-11 | no | no |
-| C. With wl-juicer: witness, dose, heartbeat loss, boot safety | 12-15 | **armed** | no |
+| B. The board alone: power, the fibre rail, USB, codes, scales, light, reset | 4-11 (4a, 4b) | no | no |
+| C. With wl-juicer: witness, status port, dose, heartbeat loss, boot safety | 12-15 (12a-12c) | **armed** (12a: only a fibre cord to pull) | no |
 | D. The front module and the camera | 16-17 | no | no |
 | E. The recorder's boot, and its heat | 18, 18a | no | no |
-| F. The negative controls that rework the board | 19-21 | **disconnected** | resistors R30 and R34 lifted, then refitted |
+| F. The negative controls that rework the board | 19-21 | **disconnected** | resistors R30 and R61 lifted, then refitted |
 | G. Afterwards | 22 | — | — |
 
 **Part C needs a wl-juicer box that exists and arms. Today there is none.** wl-juicer's
@@ -124,7 +133,14 @@ boot safety meanwhile.
   the load cell, and a pipette for a 50 µL drop.
 - **The front module and the camera** for Part D: the lick module on its M12 cable, the
   photodiode on its shielded cable, and the face camera on J11.
-- **wl-juicer, built, calibrated and able to arm,** for Part C (above).
+- **wl-juicer, built, calibrated and able to arm,** for Part C (above), and **the fibre cords**
+  (50/125 µm multimode, ST-ST; the length is assumed to be 3 m until the owner fixes it).
+- **The dust caps, checked on arrival.** The ports' caps are DSTCP-ST (L-com). The contract
+  wants the receivers' caps opaque, "metal or black, **never clear**" (§2.2): the guaranteed dark
+  is below 0.1 µW and room light into an open port exceeds it. Look at each cap against a lamp.
+  **Pass:** black or metal, and no light through it. A clear or translucent DSTCP-ST fails;
+  FOC-STMSC (metal) is the fallback (procurement-check §7). Put a cap on U17 and U18 whenever a
+  fibre is not in them (step 12a's rule).
 
 ### 2. The recorder's configuration
 
@@ -216,13 +232,14 @@ wl-juicer stays disconnected through Part B. The recorder keeps running.
 part-selection §14.4 (`hardware/part-selection.md:937-940`).
 
 Scope `+5V` (U3 pin 1), the carrier's `+3V3` (U3 pin 5) and the module's own 3.3 V (U1 pad B4)
-on three channels, triggered on `+5V` rising. Put the fourth channel on the dose BNC (J6). Power
+on three channels, triggered on `+5V` rising. Put the fourth channel on the dose line, `DOSE_5V` (Q4's gate). Power
 the Pi, so the carrier comes up with it. Then, on the host:
 
     bench hello --hold 5
 
 **Pass:**
-- "rails are in range, the light shows amber idle, and the dose BNC is LOW" (plan:976).
+- "rails are in range, the light shows amber idle, and the dose BNC is LOW" (plan:976); the dose
+  line now being the reward LED's gate, `DOSE_5V` stays LOW (and step 4b's LED current stays 0).
   "In range" is **[composed]** from the sources' figures: `+5V` at least 4.5 V (step 13 needs
   that much at the dose buffer); the two 3.3 V rails within about ±1.5 % of 3.3 V, "so the
   two differ by at most about 0.1 V" (review.md O2, `:222-223`).
@@ -233,7 +250,50 @@ the Pi, so the carrier comes up with it. Then, on the host:
   has been seen (note §5, `docs/wl-xcon-interface-note.md:426-433`). Before the first
   heartbeat, the light is red: "the host has never been heard, and the light is `RED_FAST`"
   (note §5, `:404-405`).
-- The dose BNC stays LOW through the power-up and after.
+- `DOSE_5V` stays LOW through the power-up and after.
+
+### 4a. `+5V_FIB` and its regulator, with the reward LED lit (R82)
+
+**Cite.** Ruling R82; `hardware/part-selection.md` §17.2 and §17.6; wl-juicer's contract §2.1
+(the transmitter's 60 mA at the far end's own rail corners).
+
+Without a juicer and without a fibre in U16. Scope `+5V_FIB` (U15 pin 6, at its 10 µF output
+capacitor). Light the reward LED **continuously** with a clip lead from `+5V` to `DOSE_5V` (Q4's
+gate, R32's pad) **[composed]**. A lit LED is the heaviest load `+5V_FIB` has: about 65 to 84 mA
+(§17.2) plus the two receivers' 10 mA each. Use J4's 12 V supply at 12 V. Read the DMM on
+`+5V_FIB`, and put a thermocouple on U15's body **[composed]**. After 10 min lit:
+
+**Pass:**
+- `+5V_FIB` is **4.90 to 5.10 V**, lit and during the first second after the lead goes on.
+  (The design says 5.0 V ±1.5 %, 4.925 to 5.075 V, R82; the pass line is wider by the meter.)
+- The LED current, the scope across R60 (43 Ω, two probes and A minus B, or a differential
+  probe), is **about 65 to 84 mA, 2.8 to 3.6 V** across it **[composed]**.
+- The regulator's case, after 10 min: record the rise over ambient. R82's whole-path bound is
+  58 °C over ambient (0.80 W at 12.6 V and 104.4 mA, 72.8 °C/W), so the case at 12 V must read
+  **no more than 58 °C over ambient** **[composed]**: the case is cooler than the junction.
+
+Remove the lead. The LED goes dark, and `+5V_FIB` returns within the same limits.
+
+### 4b. The reward LED stays dark through every power state (R81)
+
+**Cite.** Wl-juicer's contract §4 ("the LED must stay dark through the kiosk's own power-up and
+power-down"); ruling R81; the design's §2.1.
+
+A lit LED is the reward command, one dose. The gate pull-down R32 (47 kΩ) and the dose buffer's
+released output hold it dark. Scope the current as in step 4a: the voltage across R60, 43 Ω,
+single-shot on any rise, normal mode **[composed]**. Run each of these and watch for any
+voltage:
+
+1. power-up of the board, and power-down of it (12 V on and off, five times each);
+2. an MCU reset: SW2 (RUN) held low and released, 10 times;
+3. an unflashed MCU: hold SW1 (BOOTSEL) while the carrier powers up, so the RP2350 is in its boot
+   loader with no firmware, and leave it there for a minute;
+4. **12 V present with the CM5 off:** J4 on, the recorder's 5 V off. `+5V_FIB` is up and `+5V` is
+   down, so the buffer has no supply.
+
+**Pass:** the current in R60 stays **0**, with no voltage across it above the scope's noise (10 mV
+at most, 0.23 mA) **[composed]**, in all four. Any pulse is a dose on the juicer's input: it is
+a fail, and the case of the trace says which gate-drive condition caused it.
 
 ### 5. USB
 
@@ -437,10 +497,11 @@ Moved from `firmware/README.md`, unchanged:
 > 9. **Light.** Each pattern's timing by eye or scope; dark when the MCU is held in reset.
 
 **A stand-in for the armed juicer.** With wl-juicer disconnected, the witness reads HIGH,
-because the carrier's side reads an unplugged line as a fault (3.18 V,
-`docs/wl-juicer-counterpart-note.md:234`, r2). With a session open, that turns the light red after
-1.45 s. So for this step, short J7's centre to its shell through 100 Ω or less, which is what
-an armed, idle juicer does when it sinks the line **[composed]**. Then:
+because the carrier's side reads a dark or missing fibre as a fault (3.07 V or more,
+`hardware/part-selection.md` §17.3). With a session open, that turns the light red after
+1.45 s. So for this step, light U17 continuously, which is what an armed, idle juicer does
+(lit is "armed, idle", contract §3): a spare HFBR-1414TZ on 5 V through 43 Ω, with a fibre cord to
+U17 **[composed]**. Then:
 
     bench open
 
@@ -451,7 +512,7 @@ and `bench`'s `State` lines:
 | Fault | Do | Its timeout (note §5) |
 |---|---|---|
 | Recorder silent | stop `wl-sync record` | no `barcode_out` edge "within **2.5 s**" |
-| Witness fault | remove J7's short | "witness HIGH **≥ 1.45 s**, **only while a session is open**" |
+| Witness fault | unlight the stand-in, then cap U17 | "witness HIGH **≥ 1.45 s**, **only while a session is open**" |
 | Host silent | `kill -KILL $(pgrep -f wl_touchtrain.bench)` | "**≥ 1 s** since the last one" |
 
 **Pass:**
@@ -481,8 +542,8 @@ and `bench`'s `State` lines:
 >    button and a watchdog reset (a Debug build that stops feeding it): no edge on the BNC. Part of
 >    the plan's boot-safety row (100 cycles each).
 
-Scope `DOSE_MCU` (U4 pin 2), `DOSE_OE` (U4 pin 1) and the dose BNC (J6). Trigger on any edge
-of the BNC, in normal mode, so a single edge is held on screen. Then do the plan's cycles
+Scope `DOSE_MCU` (U4 pin 2), `DOSE_OE` (U4 pin 1) and the dose line `DOSE_5V` (Q4's gate; the
+BNC of README row 2 is gone, R77). Trigger on any edge of it, in normal mode, so a single edge is held on screen. Then do the plan's cycles
 **[composed: the count is the plan row's, the scope in place of wl-juicer is this step's]**:
 
 - 100 power cycles of the Pi;
@@ -493,7 +554,8 @@ Meanwhile the recorder records `rwd_cmd`, the dose line after the buffer (note �
 for the MCU and USB cycles. While the Pi is off, the recorder is off too.
 
 **Pass:**
-- "no edge on the BNC" (README row 2), through all 300 cycles.
+- "no edge on the BNC" (README row 2), through all 300 cycles, read now as no edge on `DOSE_5V`
+  and no voltage across R60 (step 4b).
 - In the segment, `rwd_cmd rising` is 0 for the MCU and USB cycles **[composed]**.
 - The watchdog reset is step 11's: no fault-injection build is committed.
 
@@ -594,8 +656,77 @@ scope during `bench dose 1` **[composed]**.
 wl-juicer's witness line is HIGH (polarity through the buffer)". `WITNESS` is U6 pin 4 and
 header pin 16.
 
-Send the two levels to wl-juicer: its counterpart note says each carrier is measured at
-commissioning (`docs/wl-juicer-counterpart-note.md:300`, r2).
+**On the fibre carrier** the quoted README row 11 is read at the receiver: the LOW is U17's lit
+DATA, VOL ≤ 0.5 V at 8 mA, through the 680 Ω pull-up to `WITNESS_IN` (R61, §17.3), and the HIGH is
+dark, 3.07 V or more. The pass lines (≤ 0.89 V and ≥ 2.74 V) are unchanged. The old figure,
+wl-juicer's opto sinking through 100 Ω and a BAT54S, is retired with J7. Send the two levels and
+`WITNESS_IN`'s dark level to wl-juicer: its counterpart note (r4) asks for them with the board's
+serial.
+
+### 12a. `WITNESS` reads HIGH whenever there is no lit fibre
+
+**Cite.** Wl-juicer's contract §2.2 (the pull-up rule and the failure it prevents), §4; part-
+selection §17.3; ruling R77.
+
+This is the safe default: a dark, missing or powerless receiver must never read as "armed, idle".
+Watch `WITNESS` (U6 pin 4, header pin 16) and `WITNESS_IN` (U6 pin 2) with a session **closed**
+(a dark witness in an open session is a fault, step 13) and no juicer lighting the fibre:
+
+1. **The receiver unpowered:** the carrier with 12 V off (J4 unplugged), the CM5 powered, so `+3V3`
+   is up and `+5V_FIB` is down.
+2. **The port capped:** 12 V on, U17 with its opaque cap and no fibre in it.
+3. **The fibre pulled:** a fibre cord in U17 and the far end **unplugged at the juicer first**,
+   then the carrier end out, then the cap on. (A cord left in U17 with its far end open is a lit
+   or dark fibre depending on the room, so the juicer end is always unplugged first.)
+
+**Pass:**
+- `WITNESS` reads **HIGH** in all three, and `WITNESS_IN` is **at least 2.74 V**
+  (`sn74lvc1g17.vt_pos_max_v_4v5`; the design predicts 3.07 V or more at the rail's low end)
+  **[composed]**.
+- The recorder's `rwd_dlvr` shows no edge in any of them.
+
+**The bring-up rule.** Cap the witness port (U17), and the status port (U18), **whenever its fibre
+is out**, with an opaque (metal or black, never clear) cap, and **unplug at the juicer end first**,
+so a lit fibre is not left shining at an open receiver. An uncapped receiver can read room light as
+"armed, idle" (contract §2.2).
+
+### 12b. The status port: a CDC port on the CM5, and wl-juicer's lines
+
+**Cite.** Ruling R79; wl-juicer's contract §10 (item 5) and §11; `docs/wl-xcon-interface-note.md`
+"The juicer status port".
+
+The status port is J14, the carrier's second USB-C, to the CM5 IO Board. U18's DATA feeds the
+MCP2221A (U19) and its pull-up R62, 1.8 kΩ. With wl-juicer powered and its status fibre in U18,
+and the CM5's `dmesg` open:
+
+    sudo dmesg | tail
+    stty -F /dev/ttyACM<n> 115200 cs8 -cstopb -parenb raw -echo
+    cat /dev/ttyACM<n>
+
+`<n>` is the new node. The MCP2221A's default is Microchip's VID:PID 04d8:00dd, a `cdc_acm`
+device **[composed]**. Then, with the cable and the juicer left in place, power-cycle the CM5's USB
+(reboot the CM5, or cut its USB-C power and restore it) **[composed]**.
+
+**Pass:**
+- The port enumerates as a CDC port (`cdc_acm`, a `/dev/ttyACM<n>`), and `cat` shows
+  wl-juicer's status lines at **115200 8N1, no inversion** (contract §10 item 5): lines that start
+  `JUICER seq=`, end `*HH`, and include **`cfg=<N>rev`** (for example `cfg=2rev,air,float`).
+- **After the CM5's USB power cycle the port enumerates again** with no one touching the carrier.
+  The MCP2221A's RST is tied to `+3V3` through 10 k, not to VBUS (`hardware/gen/gen_carrier_fibre.py`, its RST note), so a power cycle of the
+  host's port must not leave it held in reset. A port that does not return is a fail of that tie.
+
+### 12c. The status receiver's LOW reaches URx's VIL (a margin of 0.1 mV on paper)
+
+**Cite.** Part-selection §17.4; the MCP2221A data sheet DS20005565C p.58 (D031: VIL = 0.2 VDD).
+
+With the status fibre **lit** (the juicer sending a space, or a stand-in: a spare HFBR-1414TZ on
+5 V through 43 Ω, lit continuously, through a cord to U18 **[composed]**), measure the MCP2221A's
+URx pin (U19 pin 5, `STATUS_RX`) and its VDD, `+3V3`, with the DMM, then on the scope for a lit frame.
+
+**Pass:** URx is **at most 0.2 × VDD − 0.15 V**. At 3.2505 V that is 0.5001 V, and at 3.30 V
+0.510 V. The paper figure, VOL ≤ 0.5 V at 8 mA through R62, passes by 0.1 mV, so this is a bench
+item, not a design proof. Record URx, VDD and the sign of the margin. A fail means R62 gets a smaller
+value (a new ruling), not a note.
 
 ### 13. Dose and witness
 
@@ -622,7 +753,7 @@ the IO Board's USB-C input, unswitched (RP-008099-DD-1's netlist: `hardware/carr
 monotonically to at least 4.75 V and remain above this level during operation." The row's
 pass, ≥ 4.5 V at the buffer, is unchanged; read the IO Board's 5 V as well, at the same time.
 
-Scope `DOSE_MCU` (U4 pin 2), `DOSE_OE` (U4 pin 1), the dose BNC (J6), and `+5V` at the
+Scope `DOSE_MCU` (U4 pin 2), `DOSE_OE` (U4 pin 1), `DOSE_5V` (Q4's gate), and `+5V` at the
 buffer's VCC (U4 pin 5). With the Pi under its usual load and wl-juicer armed:
 
     bench dose 3
@@ -645,13 +776,15 @@ session at once **[composed]**. **Pass:** the pulse that was HIGH at the close r
 10 ms, `DOSE_OE` falls on the same tick it does, and no pulse starts after it. "A started
 pulse always completes (ruling R24)" (note §4, `:362`).
 
-**Unplugged.** With a session open (`bench open`), unplug the witness cable from the box's BNC (J7's line). **Pass:**
-"Unplugging the witness BNC → Fault" (plan:985). The decoder reports a `Fault` from the
+**Unplugged.** With a session open (`bench open`), pull the witness fibre out of U17. **Unplug at
+the juicer end first**, so the carrier's receiver is not left looking into a lit fibre, and **put
+the opaque cap on U17** straight after (step 12a's rule) **[composed]**. **Pass:**
+"Unplugging the witness BNC → Fault" (plan:985), read as the fibre. The decoder reports a `Fault` from the
 unplugging on, and after 1.45 s `bench` shows `witness_fault=1` and `light=RED_FAST`. The
-carrier's side is designed to read HIGH, unplugged, at 3.18 V
-(`docs/wl-juicer-counterpart-note.md:234`, r2).
+carrier's side is designed to read HIGH, unplugged, at 3.07 V or more
+(`hardware/part-selection.md` §17.3: 3.2505 V less 260 µA through 687 Ω).
 
-The negative control (no pull-up) is step 20.
+The negative control (the pull-up lifted) is step 20.
 
 ### 14. Heartbeat loss
 
@@ -713,7 +846,7 @@ With wl-juicer armed and its witness recorded:
 
 **The Pi's cycles take the recorder down with them.** The recorder is that Pi, so the witness
 is not on the record from power-off until `wl-sync record` runs again. That is exactly the
-window this row tests. For the Pi's 100 cycles, also record the witness BNC with a logic
+window this row tests. For the Pi's 100 cycles, also record the witness (`WITNESS`, header pin 16) with a logic
 analyser or a scope that triggers on any rising edge and holds it **[composed]**. The pass
 counts both. Before the first cycle, check that the analyser catches a `bench dose 1`.
 
@@ -895,29 +1028,37 @@ follows the plan, which is the stricter of the two.
 
 The OE pull resistor is the resistor **R30** (a reference designator, not ruling R30), 10 kΩ
 from `DOSE_OE` to GND (the netlist). Lift one end of it.
-Scope `DOSE_OE` and the dose BNC as in step 10, and repeat step 10's power cycles and RUN
+Scope `DOSE_OE` and `DOSE_5V` as in step 10, and repeat step 10's power cycles and RUN
 presses until an edge shows, or 100 of each.
 
-**Pass of the control:** an edge on the BNC, or `DOSE_OE` floating up while the MCU is in
+**Pass of the control:** an edge on `DOSE_5V` (a pulse in R60), or `DOSE_OE` floating up while the MCU is in
 reset, which "show[s] that a glitch path exists" (plan:980). If nothing shows in 100 of each,
 record that: the control did not reproduce its defect, and step 10 proves less than it seems.
 
 Refit R30. Run 10 RUN presses of step 10 again: no edge **[composed]**.
 
-### 20. The witness pull-up lifted: the line floats
+### 20. The witness pull-up lifted: the failure the pull-up prevents (fibre)
 
-**Cite.** Plan row 4's control (`plan:985-986`); spec §16 (`spec:714`).
+**Cite.** Plan row 4's control (`plan:985-986`) and spec §16 (`spec:714`), re-made for fibre by
+ruling R85; wl-juicer's contract §2.2, "the failure the pull-up rule prevents".
 
-The pull-up is the resistor **R34**, 10 kΩ from `+3V3` to `WITNESS_IN` (the netlist). Lift one end of it.
-Leave the witness BNC unplugged. Watch `WITNESS` (U6 pin 4) with a session open
-(`bench open`) for a minute, and touch the BNC's centre pin.
+**The copper control is retired.** It lifted R34 and watched an unplugged BNC float, which is how
+the line stood with a jack. On the fibre carrier a lifted 680 Ω leaves `WITNESS_IN` floating,
+with only U17's dark leakage (up to 250 µA) and the SN74LVC1G17's input leakage on the node, and
+a floating line proves nothing about the fibre. The copper wording, "an unplugged line floats (not
+Fault)", does not apply.
 
-**Pass of the control:** "without the pull-up, an unplugged line floats (not Fault)"
-(spec:714). Read as **[composed]**: `WITNESS` is not held HIGH, but reads LOW or changes
-with a touch, and `bench` shows no steady `witness_fault=1`. Then step 13's "unplugged →
-Fault" comes from R34.
+Lift one end of **R61**, the 680 Ω from `+3V3` to `WITNESS_IN`. Cap U17, no fibre in it. Watch
+`WITNESS` (U6 pin 4) with a session closed for a minute, and with the cord and the cap each.
 
-Refit R34, and repeat step 13's unplugging: `witness_fault=1` after 1.45 s **[composed]**.
+**Pass of the control:** `WITNESS` must still read **HIGH within the LVC1G17's leakage** (its
+input draws at most 5 µA, so a node with no other path sits high only by that leakage, and
+that is no margin). **If it does not, say so in the row as the known failure the pull-up
+prevents:** a dark receiver leaking down to LOW reads as "armed, healthy, idle" (contract §2.2:
+"a pull-up that is too large makes a cut fiber or an unpowered box look healthy"). Record
+the level and which of the two it was. Either way, then refit R61 and repeat step 12a: `WITNESS`
+HIGH in all three cases, and step 13's pulled fibre gives `witness_fault=1` after 1.45 s
+**[composed]**.
 
 ### 21. A dropped `ADC_DRDY` edge: the run is unalignable
 

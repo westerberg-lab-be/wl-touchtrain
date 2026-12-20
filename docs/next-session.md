@@ -37,7 +37,7 @@ How to fill a row:
 | 2.7 | R69/R70: support shim (washers, polyimide rings), the feeler checks at the support and the HAT standoffs; R66: the carrier's top-right corner deflection under a firm hand push on J8 and J7 (pass ≤ 0.2 mm) | | | | |
 | 2.8 | R76: each BNC bulkhead's shell to the box's panel and to mains earth (pass: open circuit, all four) | | | | |
 | 3 | First power from a bench supply: the current | | | | |
-| 3 | The dose BNC, `DOSE_OE` and `DOSE_MCU` LOW with no firmware | | | | |
+| 3 | `DOSE_5V` (the reward LED's gate), `DOSE_OE` and `DOSE_MCU` LOW with no firmware | | | | |
 | 3 | 12 V on J4: `+12V` at C1, the light dark | | | | |
 | 4 | The rails: `+5V`, `+3V3`, the module's 3.3 V, `+12V` | | | | |
 | 6 | Flashed (BOOTSEL or SWD), and the light red with no host | | | | |
@@ -48,9 +48,12 @@ How to fill a row:
 | Step | Check | Result | Measured | Date, who | Notes |
 |---|---|---|---|---|---|
 | 1 | Preconditions, instruments, builds | | | | |
+| 1 | The DSTCP-ST dust caps are black and opaque on arrival (else FOC-STMSC, metal) | | | | |
 | 2 | The recorder's configuration (`force_eeprom_read`, I²C off, `camera_auto_detect=0` and `display_auto_detect=0`, bootloader date, `BOOT_ORDER`, `/` on the NVMe, J6 open, the CR2032, `pinctrl get 16`) | | | | |
 | 3 | The recorder: `gpiochip0`, the kiosk `gpio_map`, no edges on 21 and 26 | | | | |
-| 4 | Power-on: rails in range, amber idle, dose BNC LOW | | | | |
+| 4 | Power-on: rails in range, amber idle, `DOSE_5V` LOW | | | | |
+| 4a | `+5V_FIB` 4.90 to 5.10 V with the LED lit continuously; the LED current; the regulator's case rise after 10 min | | | | |
+| 4b | The reward LED current stays 0: power-up, power-down, MCU reset (RUN), unflashed MCU (BOOTSEL), 12 V with the CM5 off | | | | |
 | 4 | The two 3.3 V rails' power-up ramps (review.md O2) | | | | |
 | 5 | USB identity and the udev link | | | | |
 | 5 | Answer round trip: median, max, over 20 ms | | | | |
@@ -82,10 +85,13 @@ How to fill a row:
 | 12 | `WITNESS_IN` released HIGH, during a dose | | | | |
 | 12 | `WITNESS` polarity through the buffer | | | | |
 | 13 | `bench dose 3`: three decoded Doses and three `rwd_cmd` edges | | | | |
+| 12a | `WITNESS` HIGH with the receiver unpowered, the port capped, the fibre pulled; the cap-and-unplug rule | | | | |
+| 12b | The status port enumerates as CDC; wl-juicer's lines at 115200 8N1 with `cfg=<N>rev`; re-enumerates after a CM5 USB power cycle | | | | |
+| 12c | The status receiver lit: URx ≤ 0.2 VDD − 0.15 V | | | | |
 | 13 | Scope: three 10 ms pulses ≥ 50 ms apart, `DOSE_OE` around them | | | | |
 | 13 | `+5V` at U4 VCC ≥ 4.5 V under load (R37) | | | | |
 | 13 | A close mid-pulse: the pulse completes, `DOSE_OE` falls with it (R24) | | | | |
-| 13 | Witness cable unplugged at the box → Fault | | | | |
+| 13 | The witness fibre pulled (juicer end first, then capped) → Fault | | | | |
 | 14 | Heartbeat loss: disarm time; `rwd_cmd` rises (at most 9, first to last ≤ about 0.5 s); `Dose` Nacked until open; re-arm | | | | |
 | 15 | Boot safety, wl-juicer armed: Pi ×100, MCU ×100, USB ×100, zero witnessed doses | | | | |
 | 16 | Finger in the beam → `lick` edges (recorder or scope) | | | | |
@@ -102,5 +108,5 @@ How to fill a row:
 | 18 | No I²C on header pins 27 and 28 across a warm reboot | | | | |
 | 18a | The CM5 in the closed box, 1 h under recording load: peak `measure_temp`, ambient, every `get_throttled` | | | | |
 | 19 | Negative control: R30 lifted, a glitch path shows | | | | |
-| 20 | Negative control: R34 lifted, the unplugged line floats | | | | |
+| 20 | Negative control: R61 (680 Ω) lifted: `WITNESS` HIGH within the LVC1G17's leakage, or the known failure the pull-up prevents | | | | |
 | 21 | Negative control: a dropped `ADC_DRDY` edge, the run unalignable | | | | |

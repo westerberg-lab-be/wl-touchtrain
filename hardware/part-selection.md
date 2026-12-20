@@ -357,6 +357,10 @@ its duty cycle is **UNVERIFIED** and it is not chosen.
 
 ## 5. Dose buffer: TI SN74AHCT1G126 (OE active high), not the 1G125
 
+> **Since R77 (2026-12-19) the dose buffer drives the reward LED's FET gate, not J6.** The
+> copper analysis below (the 100 Ω to J6, wl-juicer's opto input, the loop currents, `dose_out.cir`)
+> is history; §17 is the current design. The buffer's part choice and its OE pull-down stand.
+
 Source: TI SCLS380L, *SN74AHCT1G126*, revised March 2024. DigiKey: SN74AHCT1G126DBVR Active.
 jlcsearch: **not found**.
 
@@ -506,6 +510,11 @@ VCC 3 V, but its datasheet has no row at 3.3 V. §15.4 has the details and the o
 ---
 
 ## 7. Witness and the 5 V front ends: BAT54S, 100 Ω, 10 kΩ pull-up
+
+> **Retired by R77 (2026-12-19) for the witness.** J7, its 100 Ω, the BAT54S (D4) and the 10 kΩ
+> pull-up R34 are gone, with `witness_in.cir`; the witness is a fibre receiver and a 680 Ω pull-up
+> (§17.3). This section is the copper analysis as it stood. The lick and barcode front ends use the
+> same BAT54S-7-F (D10) and 100 Ω pattern (§9, §16).
 
 Source: Diodes Inc. DS11005, *BAT54/A/C/S*, Rev. 35-2 (© 2026). LCSC **C571351** (extended).
 DigiKey: BAT54S-7-F Active.
@@ -982,6 +991,11 @@ view puts the pin-1 dot beside G.
 ---
 
 ## 15. Added at plan Task 10 (the `reward` sheet)
+
+> **Most of this section is retired by R77 (2026-12-19).** Its numbers were for the copper dose
+> and witness links (J6, J7, R31, R33, R34, the BAT54S and `dose_out.cir`, `witness_in.cir`).
+> §17 holds the fibre design. What stays current: the dose buffer's OE pull-down and the `RWD_CMD`
+> tap's role (§15.1, §17.5).
 
 Every number below is in `datasheet-params.toml` under the key named. wl-juicer's values are
 under `[wl_juicer]`, read at wl-juicer-build a7c1132 (efd5a27 until counterpart note r2; its

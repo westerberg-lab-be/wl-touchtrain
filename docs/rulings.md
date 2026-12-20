@@ -1,4 +1,4 @@
-# Design rulings, R1–R82
+# Design rulings, R1–R87
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
@@ -22,7 +22,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
-(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R83).
+(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R87).
 
 ---
 
@@ -1011,4 +1011,56 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   (H6, H8–H12) and a rebated wall. The bottom row's
   connections to the MCU and the recorder header run 37 mm further, through the board area
   the move cleared.
+- **Superseded by:** —
+
+### R85 — The fab export reads an unplaced part's type from its library footprint
+- **Decided** (by the controller, 2026-12-19, in the carrier-fibre plan's Task 5): `export_fab.py`
+  takes a BOM part's SMD or THT type from the footprint's own `(attr ...)` in the library when the
+  board has not placed the part yet (`hardware/gen/export_fab.py`, `library_type`,
+  called from `write_pcbway_bom`). The BOM half of `export_fab.py` is this repository's own, not
+  wl-sync's, so no fork reconcile is owed.
+- **Why:** Task 5 wrote the BOM for the fibre parts before Task 6 placed them, and the PCBWay BOM
+  needs each part's type. Once Task 6 placed every part the fallback was not reached, and it stays
+  as a few lines of defence.
+- **Not chosen:** a hand-kept type map; holding the BOM until placement.
+- **Cost if wrong:** a part whose library `attr` is wrong gets the wrong type in the PCBWay BOM
+  (the assembly house's check would catch it).
+- **Superseded by:** —
+
+### R86 — The fibre bench rows: opaque caps, a cap-and-unplug rule, and the witness control re-made
+- **Decided** (by the controller, 2026-12-19, in the carrier-fibre plan's Task 8, on wl-juicer's
+  contract at `origin/wl-juicer-build` `d0b9144` §2.2 and its reply to the Task 5 BOM check):
+  - **The receivers' dust caps are opaque,** metal or black, never clear. The DSTCP-ST caps are
+    checked black and opaque on arrival; FOC-STMSC (metal) is the fallback
+    (`docs/bench-day.md` step 1).
+  - **Bring-up rule:** the witness port is capped whenever its fibre is out, and a fibre is
+    unplugged at the juicer end first (step 12a).
+  - **Step 20's copper control is retired.** A lifted pull-up leaves `WITNESS_IN` floating, so
+    "an unplugged line floats" says nothing about the fibre. The new control lifts the 680 Ω (R61)
+    and asks that `WITNESS` read HIGH within the LVC1G17's leakage; if it does not, the row names
+    that as the failure the pull-up prevents.
+  - **The status pull-up's VIL case is a bench item** (step 12c): with the status receiver lit, URx
+    must be at most 0.2 × VDD − 0.15 V. On paper the 0.5 V VOL passes by 0.1 mV.
+  - **The MCP2221A's RST is tied to `+3V3` through 10 k, not VBUS,** so a check that the port
+    re-enumerates after a CM5 USB power cycle is a bench row (step 12b).
+- **Why:** the contract's fail-safe case (an uncapped receiver reads room light as "armed, idle",
+  §2.2, §4) and the margins above are thin enough that a calculation is not a check.
+- **Not chosen:** clear caps (they pass light); leaving step 20 as it was (it would pass for the
+  wrong reason on fibre).
+- **Cost if wrong:** a bench day with no check on the line that turns a cut fibre into "healthy".
+- **Superseded by:** —
+
+### R87 — Counterpart note r4 is short, and the copper analysis is retired from it
+- **Decided** (by the controller, 2026-12-19, in the carrier-fibre plan's Task 8): the
+  counterpart note for wl-juicer is revision 4, two pages at most. It says what the carrier sends
+  and receives by citing the contract's sections, and cites R77, R79 and R81. Revision 3's §1 to §4
+  (the dose and witness BNCs, their SPICE benches, the leakage budget at R34's tolerance end and
+  wl-juicer's TVSs) are retired with J6, J7 and R34. They stay in git at the commit of revision 3.
+  The interface note is revision 6, with a section "The juicer status port".
+- **Why:** the copper analysis describes parts that are no longer on the board; the contract is now
+  wl-juicer's, and a second long statement of it would drift.
+- **Not chosen:** keeping §1 to §4 under a "retired" banner (the numbers there are history in
+  rulings R36, R46, R71 and R72).
+- **Cost if wrong:** wl-juicer reads a thin note and asks for a number that r3 had; it is one git
+  command away.
 - **Superseded by:** —

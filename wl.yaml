@@ -21,42 +21,41 @@ status:
     (firmware/core/), the bridge firmware (firmware/target/: built for the
     RP2350, its platform C tested on the host and its code strobe in
     simulation) and the bench client (wl_touchtrain/bench.py, against a fake
-    bridge). The carrier board is designed and placed in KiCad 10, with root
-    ERC and placement DRC clean. It is fully routed
-    (hardware/gen/route_carrier.py: a grid router and Freerouting 2.6.0,
-    finished by wl-pcbr) at 0 DRC errors and 0 open connections, meets
-    floorplan.md's routing rules, and its fabrication files are in
-    hardware/carrier/fab/. It is not ordered or built. It is a
-    HAT+ on the recorder, which ruling R65 made a CM5 on the official CM5 IO
-    Board (NVMe in the IO Board's M.2), placed against the IO Board's own
-    KiCad files. The
-    interface note for wl-xcon is at revision 5 (wl-juicer's Step 9n dose
-    rate, no byte changed; revision 4 was restart recovery, ruling R62); the counterpart note for wl-juicer is at revision 3 (against
-    wl-juicer-build 134ff0a, pushed: its designators, 1 % R17/R18, ruling
-    R-L71's witness floor and 43 uA leakage promise, and Step 9k's per-board
-    raw record, fixture uncertainty and ruling R-L72 pass rule; our
-    released-HIGH budget is taken at the pull-up's tolerance end, and ruling
-    R71 made that pull-up 0.1 %, so the budget is 44.00 uA and 43 uA a hard
-    ceiling). The design rulings are recorded in docs/rulings.md.
+    bridge). The carrier board is designed and placed in KiCad 10 in its
+    fibre revision (ruling R77: the links to wl-juicer are three threaded-ST
+    ports on its left edge, with a +5V_FIB regulator and an MCP2221A for the
+    status port on their own USB-C; the board is 89 x 135.5 mm after R84).
+    It is fully routed (hardware/gen/route_carrier.py: a grid router and
+    Freerouting 2.6.0, finished by wl-pcbr) at 0 DRC errors and 0 open
+    connections, meets floorplan.md's routing rules, and has been reviewed.
+    Its fabrication files are in hardware/carrier/fab/. It is not ordered or
+    built. It is a HAT+ on the recorder, which ruling R65 made a CM5 on the
+    official CM5 IO Board (NVMe in the IO Board's M.2), placed against the IO
+    Board's own KiCad files. The interface note for wl-xcon is at revision 6
+    (the juicer status port, section 9; no bridge byte changed); the
+    counterpart note for wl-juicer is at revision 4 (short, against
+    wl-juicer-build d0b9144: what the carrier sends and receives, by the
+    contract's sections). The design rulings are recorded in docs/rulings.md.
   next: >-
-    The carrier's PCBWay order is held (owner, 2026-12-14): wl-juicer moves
-    its reward, witness and status links to fibre (its Step 9o). The owner
-    chose fibre parts on the carrier (ruling R77): the carrier is revised,
-    re-routed and re-reviewed. Protocol 2's witness-counted pacing
+    The carrier's PCBWay order waits for the owner's pre-order items
+    (hardware/carrier/procurement-check.md section 7): the status and stock
+    of TPS7B8150QDRVRQ1, HFBR-1414TZ, HFBR-2412TZ, MCP2221A-I/SL and
+    FODSTC50-03, all UNVERIFIED; the fibre cord lengths, assumed to be 3 m;
+    the B5 caliper (the PGA2350's underside against the header insulator);
+    and the back box: a wall of at most 2.81 mm with the nut alone
+    (otherwise HFBR-4411Z hardware), the wall rebate of floorplan.md
+    section 8, and six floor posts (H6, H8 to H12). Protocol 2's
+    witness-counted pacing
     (docs/superpowers/specs/2026-12-16-protocol-2-witness-pacing-design.md;
     strict acceptance, ruling R78) is designed and awaits approval;
-    wl-xcon's kiosk merge waits on it.
-    Then order the carrier from PCBWay and bring it up
-    (hardware/carrier/bringup.md, with R65's checks: J8's height, the jack
-    row's support, R76's isolated BNC bulkheads, tails over the IO Board's parts). Then bench day (docs/bench-day.md),
-    with results in docs/next-session.md. B8 is closed: wl-juicer's ruling
-    R-L71 (Step 9i, merge a7c1132) sets its witness floor at 10 kOhm nominal
-    with +-1 % allowed, which R34 (10 kOhm 0.1 % since ruling R71) meets.
-    a7c1132 is pushed (origin/wl-juicer-build at 134ff0a, not wl-juicer's
-    main), and counterpart note r3 re-checked its citations there. At
-    bring-up, collect wl-juicer's raw hot-soak record for the box this
-    carrier runs with and recompute the leakage
-    (hardware/carrier/bringup.md B8).
+    wl-xcon's kiosk merge waits on it. Then order the carrier from PCBWay
+    and bring it up (hardware/carrier/bringup.md, with R65's checks: J8's
+    height, the jack row's support, R76's isolated BNC bulkheads, tails over
+    the IO Board's parts). Then bench day (docs/bench-day.md, with the fibre
+    rows 4a, 4b and 12a to 12c), with results in docs/next-session.md. B8 is
+    closed against the copper witness and retired with it: the fibre
+    witness has no leakage floor of that kind (R77), and its pull-up is
+    checked by bench rows 12a and 20.
   describes: "d3d3d63"
 
 # runs_on and requires are declared from the design
@@ -74,10 +73,11 @@ status:
 # the summary names that are still not requires edges (wl-xcon, wl-xtasks,
 # wl-juicer, wl-works) stay out until a dependency on them exists in code.
 #
-# The wl-juicer edge is the one with a known shape. wl-juicer takes one BNC in,
-# a rising edge per dose, and gives one BNC out, the witness line that is "the
-# only evidence a reward occurred"; its spec wires both to wl-sync, J6 in and
-# J5B out. The kiosk gets a reduced sync module, per wl-xcon S13 section 2,
+# The wl-juicer edge is the one with a known shape. wl-juicer takes one link in,
+# a command per dose, and gives one out, the witness line that is "the
+# only evidence a reward occurred" (BNCs in its original spec, J6 in and
+# J5B out at wl-sync; fibre since its Step 9o and our ruling R77, with a third
+# fibre for its status line). The kiosk gets a reduced sync module, per wl-xcon S13 section 2,
 # revised by the PI 2026-09-19; the hardware is this repo's to design. S13
 # section 3 then puts both lines where wl-juicer's own spec wired them.
 # wl-juicer's manifest calls that line an electrical contract, to be written in

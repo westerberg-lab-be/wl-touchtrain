@@ -1,5 +1,10 @@
 # Carrier schematic review (plan Task 12)
 
+> **Since ruling R77 (2026-12-19) J6, J7, R31, R33, R34 and D2 to D4 are off the board** (the
+> reward, witness and status links are fibre; `docs/rulings.md` R77, R79, R81). Findings below that
+> name them (K1, EP-AUD, the BAT54S on the witness, DOSE_BNC and WITNESS_BNC) are the review as it
+> stood at Task 12 and are kept as history.
+
 The whole-board gate before layout (Task 13). It covers the schematic only: there is no PCB
 yet. Each finding has one of these dispositions:
 
