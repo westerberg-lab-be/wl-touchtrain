@@ -202,6 +202,7 @@ class Link:
         # under `| head`) is dropped, and a second SIGINT or SIGTERM is
         # ignored, so nothing but the answer threshold can stop the close.
         self.cleaning = False
+        self.strict_witness = False     # --strict-witness: witness_anomaly is a fault
 
     @classmethod
     def open(cls, path: str, out: TextIO,
@@ -357,7 +358,15 @@ class Link:
         elif isinstance(msg, State):
             if msg != self.state:
                 self.log(_state_line(msg))
+            was = self.state is not None and self.state.witness_anomaly
             self.state, self.state_t = msg, t
+            if msg.witness_anomaly and not was:
+                note = (f"witness_anomaly=1 (owed={msg.owed} witnessed={msg.witnessed} "
+                        f"unwitnessed={msg.unwitnessed}): doses were lost silently and the "
+                        "bridge refuses Dose until the next open")
+                if self.strict_witness and not self.cleaning:
+                    raise Fault(note)
+                self.log(f"WARN {note}")
         elif isinstance(msg, Scale):
             if self.on_scale is not None:
                 self.on_scale(t, msg)
@@ -471,6 +480,23 @@ def _open_session(link: Link, revs: int,
         raise Fault("the session did not report armed after the open and a heartbeat")
 
 
+JUICER_READY_WAIT_S = 1.5
+
+
+def _wait_juicer_ready(link: Link) -> None:
+    """Pump (so heartbeats go on) until State says juicer_ready, before a Dose.
+    A Dose sent too early is Nack(JUICER_NOT_READY), a fault that is never
+    retried; this wait is what keeps a bench run just after a reset from
+    meeting it (ruling M). State comes on change and at 1 Hz."""
+    if link.wait_for(lambda: bool(link.state and link.state.juicer_ready),
+                     JUICER_READY_WAIT_S):
+        return
+    s = link.state
+    raise Fault(f"juicer not ready after {JUICER_READY_WAIT_S} s: witness line dark or count "
+                f"unknown (witness_anomaly={int(s.witness_anomaly) if s else '?'}, "
+                f"owed={s.owed if s else '?'})")
+
+
 def _close_session(link: Link) -> None:
     link.request(Session(False))
     link.session_open = False
@@ -545,6 +571,7 @@ def _drain_s(k: int) -> float:
 def cmd_dose(link: Link, a) -> None:
     _begin(link)
     _open_session(link, a.revs)
+    _wait_juicer_ready(link)
     link.request(Dose(a.k))
     link.pump(_drain_s(a.k) + a.hold)
     if not (link.state and link.state.armed):
@@ -576,6 +603,8 @@ def cmd_heartbeat_off(link: Link, a) -> None:
     it (docs/bench-day.md, step 14)."""
     _begin(link)
     _open_session(link, a.revs)
+    if a.dose:
+        _wait_juicer_ready(link)
     link.stop_heartbeats()
     t_last = link.last_hb_sent
     link.log("heartbeats stopped")
@@ -742,6 +771,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--answer-timeout-ms", type=float, default=DEFAULT_ANSWER_TIMEOUT_MS,
                    help="silence past this is a fault (default %(default)s; the bridge "
                         "guarantees 20 ms, and the host threshold is unmeasured)")
+    p.add_argument("--strict-witness", action="store_true",
+                   help="make witness_anomaly=1 a fault (default: a WARN line)")
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("hello", help="Hello, print HelloAck, then heartbeat for --hold s")
     s.add_argument("--hold", type=_seconds, default=0.0)
@@ -795,6 +826,7 @@ def main(argv: list[str] | None = None) -> int:
         except Busy as e:
             print(f"REFUSED to start: {e}", file=out, flush=True)
             return EXIT_BUSY
+        link.strict_witness = args.strict_witness
         with link:
             rc = EXIT_OK
             try:

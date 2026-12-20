@@ -21,6 +21,9 @@ Test hooks, each off by default, that bend the oracle where a test needs it:
   witness            wl-juicer's witness line as a script: a function of the
                      seconds since the fake started, True while the line is
                      dark (Inputs.witness_high). Lit by default.
+  witness_follows_dose  each rise of the dose line queues a request in vectors.py's
+                     Juicer, which darkens the line for a dose at the session's revs
+                     (midway between MIN_DOSE_US and T_FAULT_US), then lights it
   preroll_s          how long the fake was already up, lit, when it starts
 
 Protocol 2 refuses a Dose until the witness line has been lit for more than
@@ -44,6 +47,8 @@ import tty
 from typing import Callable
 
 from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
+from wl_touchtrain.bridge.vectors import Juicer
+from wl_touchtrain.bridge.witness import MIN_DOSE_US, T_FAULT_US
 from wl_touchtrain.bridge.protocol import (
     T_CODE, T_DOSE, T_HEARTBEAT, T_HELLO, T_SESSION, Ack, Code, HelloAck, Nack,
     Scale, Session, decode_frame, encode,
@@ -64,7 +69,7 @@ class FakeBridge:
                  spurious_ack_seq: int | None = None, scale_hz: float = 0.0,
                  skip_scale_index: int | None = None, mute_open_ack: bool = False,
                  witness: Callable[[float], bool] | None = None,
-                 preroll_s: float = PREROLL_S):
+                 preroll_s: float = PREROLL_S, witness_follows_dose: bool = False):
         self.master, self._slave = pty.openpty()
         tty.setraw(self._slave)
         self.path = os.ttyname(self._slave)
@@ -83,6 +88,7 @@ class FakeBridge:
         self.dose_rises = 0
         self.dose_rise_times: list[float] = []               # monotonic, per rise
         self.witness = witness
+        self.juicer = Juicer() if witness_follows_dose else None
         self.state = BridgeState.reset()
         # The oracle's clock reads preroll_s at the fake's start (see the module
         # docstring). The line is lit throughout the preroll, whatever the script.
@@ -117,7 +123,12 @@ class FakeBridge:
         return self._preroll_us + int((time.monotonic() - self._t0) * 1e6)
 
     def _witness_dark(self) -> bool:
-        return bool(self.witness and self.witness(time.monotonic() - self._t0))
+        dark = bool(self.witness and self.witness(time.monotonic() - self._t0))
+        if self.juicer is not None:
+            revs = self.state.revs or 1
+            self.juicer.dose_us = (MIN_DOSE_US[revs] + T_FAULT_US[revs]) // 2
+            dark = self.juicer.dark(self._now_us()) or dark
+        return dark
 
     def _send(self, msg) -> None:
         self.answers.append(msg)
@@ -173,6 +184,8 @@ class FakeBridge:
         if out.code_word is not None:
             self.strobed.append(out.code_word)
         if out.dose_mcu and not self._dose_high:
+            if self.juicer is not None:
+                self.juicer.request()
             self.dose_rises += 1
             self.dose_rise_times.append(time.monotonic())
         self._dose_high = out.dose_mcu

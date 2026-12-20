@@ -296,13 +296,66 @@ def test_the_fake_is_lit_and_past_its_resync_by_default():
     assert FakeBridge(preroll_s=0).state.owed_unknown
 
 
-def test_a_dark_witness_script_nacks_the_dose_not_ready_and_still_closes(capsys):
+def test_a_dark_witness_times_out_before_any_dose_is_sent_and_still_closes(capsys):
     with FakeBridge(witness=lambda t: True) as fake:
         assert run(fake, "dose", "--revs", "1", "3") == bench.EXIT_FAULT
     out = capsys.readouterr().out
-    assert "JUICER_NOT_READY" in out and "juicer_ready=0" in out
+    assert ("juicer not ready after 1.5 s: witness line dark or count unknown "
+            "(witness_anomaly=0, owed=0)") in out and "juicer_ready=0" in out
+    assert not [m for _, _, m in fake.received if isinstance(m, Dose)]
     assert fake.dose_rises == 0
     assert sessions(fake)[-1] is False
+
+
+def test_the_dose_waits_for_a_witness_that_lights_up_inside_the_window(capsys):
+    # Dark for the first 0.45 s (a dose-shaped dark at revs 1, with nothing owed),
+    # then lit: State says juicer_ready within the 1.5 s, and the Dose goes.
+    with FakeBridge(witness=lambda t: t < 0.45) as fake:
+        assert run(fake, "dose", "--revs", "1", "3") == 0
+    assert [m for _, _, m in fake.received if isinstance(m, Dose)] == [Dose(3)]
+    assert fake.dose_rises == 3
+    assert "PASS dose 3" in capsys.readouterr().out
+
+
+def test_heartbeat_off_with_a_dose_also_waits_for_ready(capsys):
+    with FakeBridge(witness=lambda t: True) as fake:
+        assert run(fake, "heartbeat-off", "--revs", "1", "--dose", "3") == bench.EXIT_FAULT
+    assert "juicer not ready after 1.5 s" in capsys.readouterr().out
+    assert not [m for _, _, m in fake.received if isinstance(m, Dose)]
+    assert sessions(fake)[-1] is False
+
+
+def test_a_witness_anomaly_is_a_warn_line_by_default(capsys):
+    # An always-lit line never shows the doses it was asked for: after 350 ms the
+    # bridge latches witness_anomaly.
+    with FakeBridge() as fake:
+        assert run(fake, "dose", "--revs", "1", "3", "--hold", "0.8") == 0
+    out = capsys.readouterr().out
+    assert "WARN witness_anomaly=1" in out and "witness_anomaly=1" in out
+    assert "FAULT" not in out
+
+
+def test_strict_witness_makes_an_anomaly_a_fault_and_still_closes(capsys):
+    with FakeBridge() as fake:
+        assert run(fake, "--strict-witness", "dose", "--revs", "1", "3",
+                   "--hold", "0.8") == bench.EXIT_FAULT
+    assert "FAULT witness_anomaly=1" in capsys.readouterr().out
+    assert sessions(fake)[-1] is False
+    assert not fake.state.session
+
+
+def test_a_witnessed_dose_end_to_end_leaves_no_anomaly(capsys):
+    # The fake's line follows each pulse with a dose-shaped dark at revs 1 (vectors.py's
+    # Juicer), so the 3 doses are all witnessed.
+    with FakeBridge(witness_follows_dose=True) as fake:
+        assert run(fake, "--strict-witness", "dose", "--revs", "1", "3",
+                   "--hold", "1.6") == 0
+    out = capsys.readouterr().out
+    assert fake.state.witnessed == 3 and fake.state.owed == 0
+    assert not fake.state.anomaly
+    last = [l for l in out.splitlines() if "State armed=" in l][-1]
+    assert "witness_anomaly=0" in last and "owed=0" in last and "witnessed=3" in last
+    assert "WARN" not in out
 
 
 def test_a_dose_is_accepted_once_the_witness_has_been_lit_long_enough():
