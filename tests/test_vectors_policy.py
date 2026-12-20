@@ -6,14 +6,16 @@ from __future__ import annotations
 
 import ast
 import json
+from collections import Counter
 from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
 from wl_touchtrain.bridge.policy import BridgeState, Inputs, juicer_ready, tick
-from wl_touchtrain.bridge.protocol import Ack, DecodeError, Dose, decode_frame
-from wl_touchtrain.bridge.witness import fault
+from wl_touchtrain.bridge.protocol import Ack, DecodeError, Dose, State, decode_frame
+from wl_touchtrain.bridge.witness import MIN_DOSE_US, T_FAULT_US, fault, step
 from wl_touchtrain.bridge.vectors import (
     msg_from_json, msg_to_json, policy_vectors, render_policy,
 )
@@ -59,10 +61,19 @@ def expand_outputs(sc) -> list[dict]:
     return out
 
 
+class Tick(NamedTuple):
+    i: int
+    now: int
+    rx: object
+    reset: bool
+    before: BridgeState | None      # None on a reset tick
+    after: BridgeState
+    out: object
+    level: bool                     # the witness line, True when dark
+
+
 def walk(sc):
-    """Play a scenario from its JSON alone, the way the C test will. Yields
-    (i, now_us, rx, reset, before, after, outputs) for each tick; `before` is
-    None on a reset tick (the state it started from is a fresh reset())."""
+    """Play a scenario from its JSON alone, the way the C test will."""
     tick_us = sc["tick_us"]
     inputs = {r["i"]: r for r in sc["inputs"]}
     s, base, level = BridgeState.reset(), 0, False
@@ -75,11 +86,7 @@ def walk(sc):
         now, rx = (i - base) * tick_us, rx_from_json(r.get("rx"))
         inp = Inputs(now, rx, level, r.get("barcode_edge", False), r.get("adc_drdy", False))
         s, o = tick(s, inp)
-        yield i, now, rx, bool(r.get("reset")), before, s, o
-
-
-def replay(sc) -> list[dict]:
-    return [outputs_json(o) for *_, o in walk(sc)]
+        yield Tick(i, now, rx, bool(r.get("reset")), before, s, o, level)
 
 
 def test_file_is_what_the_generator_writes():
@@ -92,8 +99,8 @@ def test_rendering_is_plain_json():
 
 
 def test_every_scenario_replays_tick_for_tick_from_the_file_alone():
-    for sc in load()["scenarios"]:
-        assert replay(sc) == expand_outputs(sc), sc["name"]
+    for name in all_names():
+        assert audit(name).mismatch == [], name
 
 
 def test_output_records_are_full_and_start_at_tick_zero():
@@ -154,6 +161,8 @@ FIXED = {
     "bridged-dose-shaped-dark-explains-not-a-dose",
     "lit-pulse-of-35.0ms-does-not-end-a-dark", "lit-pulse-of-35.1ms-ends-a-dark",
     "busy-session-with-a-juicer",
+    "dose-window-at-revs-1", "dose-window-at-revs-2", "dose-window-at-revs-3",
+    "dose-window-at-revs-4",
 }
 
 
@@ -183,6 +192,8 @@ TASK3_COVERED = {
     "test_not_ready_while_dark": "not-ready-while-dark",
     "test_not_ready_until_lit_more_than_60_ms": "not-ready-until-lit-more-than-60ms",
     "test_not_ready_while_owed_unknown_after_reset":
+        "not-ready-while-owed-unknown-after-reset",
+    "test_first_pulse_after_reset_waits_for_the_resync":
         "not-ready-while-owed-unknown-after-reset",
     "test_nack_precedence_is_the_designs": "nack-precedence",
     "test_open_with_revs_0_or_5_is_revs_unknown_and_opens_nothing":
@@ -222,7 +233,14 @@ TASK3_COVERED = {
         "witness-fault-before-any-revs-is-1450ms",       # and the revs 1 and 4 ones
     "test_invariants_hold_on_every_tick_with_a_juicer": "busy-session-with-a-juicer",
 }
+DOSE_WINDOW = {r: f"dose-window-at-revs-{r}" for r in (1, 2, 3, 4)}
 EXCLUDED = {
+    # An injected decoder lit since before the reset: from reset() the line has
+    # been dark since the reset, and the 350.1 ms resync that gates every Dose
+    # masks the 50 ms LOW the reset leaves, so it is unobservable.
+    "test_the_reset_counts_as_the_dose_lines_last_fall":
+        "injected lit-since-before-reset decoder; the 350.1 ms resync masks the 50 ms "
+        "LOW, so it is unobservable from reset()",
     # Starts from a state with owed_floor 2 and a pulse queued behind the 50 ms
     # LOW, injected. From reset() a pulse can only be held that long by the
     # previous pulse, which a burst keeps sending, so the floor never sits at
@@ -272,13 +290,24 @@ PROTOCOL_1_COVERAGE = {                            # the v1 list, still held
 }
 
 
+# Two older tests that protocol 2 rewrote; Task 3 owns them too.
+REWRITTEN_FOR_PROTOCOL_2 = {
+    "test_first_pulse_after_reset_waits_for_the_resync",
+    "test_the_reset_counts_as_the_dose_lines_last_fall",
+}
+
+
 def policy_test_names() -> list[str]:
-    """The protocol 2 tests in test_policy.py: those after its `owed_series`."""
+    """The protocol 2 tests in test_policy.py: those after its `owed_series`
+    (the first protocol 2 helper), and REWRITTEN_FOR_PROTOCOL_2."""
     tree = ast.parse((ROOT / "tests" / "test_policy.py").read_text())
     start = next(n.lineno for n in tree.body
                  if isinstance(n, ast.FunctionDef) and n.name == "owed_series")
-    return [n.name for n in tree.body if isinstance(n, ast.FunctionDef)
-            and n.name.startswith("test_") and n.lineno > start]
+    names = [n.name for n in tree.body if isinstance(n, ast.FunctionDef)
+             and n.name.startswith("test_") and n.lineno > start]
+    present = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+    assert REWRITTEN_FOR_PROTOCOL_2 <= present
+    return names + sorted(REWRITTEN_FOR_PROTOCOL_2)
 
 
 def test_covers_the_policy_tests_and_the_review_focus():
@@ -295,11 +324,6 @@ def test_covers_the_policy_tests_and_the_review_focus():
     assert set(REVIEW_FOCUS) == {1, 2, 3, 4, 5}
     # The two other T_fault cases of the revs test have their own scenarios.
     assert {"witness-fault-with-revs-1-is-500ms", "witness-fault-with-revs-4-is-1400ms"} <= names
-
-
-def states_sent(sc) -> list[tuple[int, object]]:
-    return [(i, m) for i, _, _, _, _, _, o in walk(sc) for m in o.tx
-            if type(m).__name__ == "State"]
 
 
 def test_scenarios_exercise_every_answer_and_light():
@@ -324,7 +348,7 @@ def test_the_anomaly_alone_turns_the_light_red_in_a_scenario():
     # alive, the session is open and armed, and there is no witness fault.
     sc = next(s for s in load()["scenarios"]
               if s["name"] == "stuck-lit-resync-latches-the-anomaly")
-    hit = [m for _, m in states_sent(sc)
+    hit = [m for _, m in audit(sc["name"]).states
            if m.witness_anomaly and m.light.name == "RED_FAST" and m.hb_ok and m.recorder_ok
            and m.session and m.armed and not m.witness_fault]
     assert hit
@@ -340,14 +364,14 @@ def test_the_fault_flag_lags_the_open_by_one_tick():
     # the open's own tick reports False, and the next tick True.
     sc = scenario("witness-fault-flag-lags-the-open-by-one-tick")
     [open_i] = [r["i"] for r in sc["inputs"] if r.get("rx", {}).get("msg", {}).get("open")]
-    flags = {i: m.witness_fault for i, m in states_sent(sc)}
+    flags = {i: m.witness_fault for i, m in audit(sc["name"]).states}
     assert flags[open_i] is False and flags[open_i + 1] is True
     assert sc["tick_us"] * open_i == 700_000
 
 
 def witnessed_at_end(name) -> tuple[int, int]:
-    *_, last = walk(scenario(name))
-    return last[5].witnessed, last[5].owed
+    final = audit(name).final
+    return final.witnessed, final.owed
 
 
 def test_lit_pulse_of_35_ms_does_not_end_a_dark_and_35_1_does():
@@ -361,8 +385,7 @@ def test_lit_pulse_of_35_ms_does_not_end_a_dark_and_35_1_does():
 
 def test_a_dose_shaped_dark_with_a_short_lit_pulse_explains_but_is_not_a_dose():
     # Ruling C: a 200 ms dark with a 20 ms lit pulse inside is not a dose.
-    *_, last = walk(scenario("bridged-dose-shaped-dark-explains-not-a-dose"))
-    st = last[5]
+    st = audit("bridged-dose-shaped-dark-explains-not-a-dose").final
     assert (st.witnessed, st.owed, st.unwitnessed, st.anomaly) == (0, 0, 1, False)
 
 
@@ -385,55 +408,75 @@ def test_every_high_run_is_exactly_10ms_unless_a_reset_falls_inside_it():
 def check_dose_line(records) -> None:
     """The promise wl-juicer relies on: the reward line is driven HIGH only
     inside a pulse of an acknowledged dose. `records` are the ticks where
-    something that matters happens: {"reset", "opened", "rise", "acked_k",
-    "dose_mcu", "dose_oe"}. The dose line implies its enable on every tick; in
-    a session the rising edges never exceed the k of the Doses Acked in it; and
-    across the whole run they never exceed the total Acked."""
-    sess_rises = sess_acked = total_rises = total_acked = 0
+    something that matters happens: {"reset", "rise", "acked_k", "discarded",
+    "dose_mcu", "dose_oe"}. The dose line implies its enable on every tick. A
+    pulse is outstanding from the Ack of its Dose until it rises, is discarded
+    (a close, a heartbeat loss, a witness fault: ruling K) or the MCU resets;
+    a rise needs one outstanding, so pulses discarded are never sent later."""
+    outstanding = 0
     for n, r in enumerate(records):
-        if r["reset"] or r["opened"]:
-            sess_rises = sess_acked = 0
+        if r["reset"]:
+            outstanding = 0
         assert not (r["dose_mcu"] and not r["dose_oe"]), ("line HIGH, enable low", n)
-        sess_acked += r["acked_k"]
-        total_acked += r["acked_k"]
+        outstanding += r["acked_k"]
+        assert r["discarded"] <= outstanding, ("discarded more than outstanding", n)
+        outstanding -= r["discarded"]
         if r["rise"]:
-            sess_rises += 1
-            total_rises += 1
-        assert sess_rises <= sess_acked, ("a rise outside an acknowledged dose", n)
-        assert total_rises <= total_acked, ("more rises than Acked pulses", n)
+            assert outstanding > 0, ("a rise with nothing outstanding", n)
+            outstanding -= 1
 
 
-def rec(*, reset=False, opened=False, rise=False, acked_k=0, dose_mcu=False, dose_oe=True):
-    return {"reset": reset, "opened": opened, "rise": rise, "acked_k": acked_k,
+def rec(*, reset=False, rise=False, acked_k=0, discarded=0, dose_mcu=False, dose_oe=True):
+    return {"reset": reset, "rise": rise, "acked_k": acked_k, "discarded": discarded,
             "dose_mcu": dose_mcu, "dose_oe": dose_oe}
 
 
 def test_the_dose_line_check_rejects_a_corrupted_trace():
-    # Negative control: hand-built traces the checker must refuse, and one it
-    # must accept.
-    good = [rec(opened=True), rec(acked_k=2), rec(rise=True, dose_mcu=True),
-            rec(rise=True, dose_mcu=True), rec(opened=True), rec(acked_k=1),
-            rec(rise=True, dose_mcu=True)]
+    # Negative control: hand-built traces the checker must refuse, each for
+    # its own reason, and ones it must accept.
+    good = [rec(acked_k=3), rec(rise=True, dose_mcu=True), rec(discarded=2),
+            rec(acked_k=1), rec(rise=True, dose_mcu=True), rec(reset=True)]
     check_dose_line(good)
-    for bad in (
-        [rec(opened=True), rec(rise=True, dose_mcu=True)],                  # a rise, no Ack
-        [rec(opened=True), rec(acked_k=1), rec(rise=True), rec(rise=True)],  # one too many
-        [rec(opened=True), rec(acked_k=3), rec(rise=True), rec(opened=True),
-         rec(rise=True)],                                                    # an Ack from the last session
-        [rec(opened=True), rec(acked_k=1), rec(dose_mcu=True, dose_oe=False)],  # HIGH, enable low
-        [rec(opened=True), rec(acked_k=1), rec(reset=True), rec(rise=True)],  # an Ack from before a reset
+    for bad, why in (
+        ([rec(rise=True, dose_mcu=True)], "nothing outstanding"),            # a rise, no Ack
+        ([rec(acked_k=1), rec(rise=True), rec(rise=True)], "nothing outstanding"),
+        # A close, a heartbeat loss or a fault discards 2; the line then comes
+        # back lit and the same pulses are sent anyway.
+        ([rec(acked_k=3), rec(rise=True), rec(discarded=2), rec(rise=True)],
+         "nothing outstanding"),
+        ([rec(acked_k=1), rec(dose_mcu=True, dose_oe=False)], "enable low"),
+        ([rec(acked_k=1), rec(reset=True), rec(rise=True)], "nothing outstanding"),
+        ([rec(acked_k=1), rec(discarded=2)], "discarded more than outstanding"),
     ):
-        with pytest.raises(AssertionError):
+        with pytest.raises(AssertionError, match=why):
             check_dose_line(bad)
 
 
+class Audit(NamedTuple):
+    mismatch: list          # ticks where the replay differs from the file's outputs
+    fails: list             # per-tick invariant failures
+    records: list           # dose-line records, only the ticks where something happens
+    states: list            # (i, State) for every State sent
+    final: BridgeState
+    facts: Counter
+
+
 @cache
-def audit(name: str) -> tuple[list[str], list[dict]]:
-    """Walk one scenario once. Returns the per-tick invariant failures and the
-    dose-line records (only the ticks where something happens)."""
+def audit(name: str) -> Audit:
+    """Walk one scenario once, for every test that needs it: the replay against
+    the file's outputs, the per-tick invariants, the dose-line records, the
+    States sent and the counts of what the scenario exercises."""
     sc = scenario(name)
-    fails, records, prev_out = [], [], False
-    for i, now, rx, reset, before, s, o in walk(sc):
+    recs = {r["i"]: {k: v for k, v in r.items() if k != "i"} for r in sc["outputs"]}
+    want, mismatch, fails, records, states, facts = None, [], [], [], [], Counter()
+    prev_hi, last = False, None
+    for t in walk(sc):
+        i, now, rx, reset, before, s, o = t.i, t.now, t.rx, t.reset, t.before, t.after, t.out
+        last = s
+        want = recs.get(i, want)
+        if outputs_json(o) != want:
+            mismatch.append(i)
+        states += [(i, m) for m in o.tx if isinstance(m, State)]
         if not 0 <= s.owed <= 15:
             fails.append(f"{i}: owed {s.owed}")
         if s.queued + s.owed > 15:
@@ -447,16 +490,43 @@ def audit(name: str) -> tuple[list[str], list[dict]]:
             acked_k = rx[1].k
             if not juicer_ready(s, now):
                 fails.append(f"{i}: a Dose Acked while not juicer_ready")
-        rise = o.dose_mcu and not (prev_out and not reset)
-        if rise and before is not None and fault(s.wit, now, before.revs):
+        rise = o.dose_mcu and not (prev_hi and not reset)
+        prev_hi = o.dose_mcu
+        # Pulses not started are discarded by a close, a heartbeat loss or a
+        # witness fault, and by nothing else; none of them starts a pulse.
+        q0 = 0 if before is None else before.queued
+        discarded = q0 if q0 > 0 and s.queued == 0 and not rise else 0
+        faulted = before is not None and fault(s.wit, now, before.revs)
+        if rise and faulted:
             fails.append(f"{i}: a pulse rose while the witness is in fault")
-        prev_out = o.dose_mcu
-        opened = before is not None and s.session and not before.session
-        if reset or opened or rise or acked_k or (o.dose_mcu and not o.dose_oe):
-            records.append({"reset": reset, "opened": opened, "rise": rise,
-                            "acked_k": acked_k, "dose_mcu": o.dose_mcu,
+        if before is not None:
+            _count(facts, t, rise, faulted, discarded)
+        if reset or rise or acked_k or discarded or (o.dose_mcu and not o.dose_oe):
+            records.append({"reset": reset, "rise": rise, "acked_k": acked_k,
+                            "discarded": discarded, "dose_mcu": o.dose_mcu,
                             "dose_oe": o.dose_oe})
-    return fails, records
+    return Audit(mismatch, fails, records, states, last, facts)
+
+
+def _count(facts: Counter, t: Tick, rise: bool, faulted: bool, discarded: int) -> None:
+    """What a tick exercises, for the coverage the seeded scenarios must give."""
+    before, s = t.before, t.after
+    facts["rise"] += rise
+    facts["write_off"] += s.unwitnessed > before.unwitnessed
+    facts["anomaly"] += s.anomaly and not before.anomaly
+    if discarded and faulted:
+        facts["fault_discard"] += 1
+    _, ev = step(before.wit, t.now, t.level, before.revs)
+    if ev is not None:
+        # a pulse sent after the dark ended, before the decoder proved its end
+        facts["late_pulse"] += before.last_send_us is not None \
+            and before.last_send_us >= ev.end_us
+        if (ev.kind == "dark_explains" and before.wit.glitched and before.revs
+                and MIN_DOSE_US[before.revs] <= ev.end_us - ev.start_us < T_FAULT_US[before.revs]):
+            facts["bridged_run"] += 1
+        if s.witnessed > before.witnessed:
+            facts[f"dose_revs{before.revs}"] += 1
+            facts["dose"] += 1
 
 
 def all_names() -> list[str]:
@@ -465,10 +535,10 @@ def all_names() -> list[str]:
 
 def test_the_dose_line_is_high_only_inside_an_acked_pulse():
     # Ruling F. wl-juicer relies on this: the reward line goes HIGH only inside
-    # a pulse of an acknowledged dose.
+    # a pulse of an acknowledged dose, and a pulse discarded is never sent.
     acked = 0
     for name in all_names():
-        records = audit(name)[1]
+        records = audit(name).records
         check_dose_line(records)
         acked += sum(r["acked_k"] for r in records)
     assert acked > 100          # the scenarios do dose
@@ -476,7 +546,7 @@ def test_the_dose_line_is_high_only_inside_an_acked_pulse():
 
 def test_invariants_hold_on_every_tick():
     for name in all_names():
-        assert not audit(name)[0][:5], name
+        assert not audit(name).fails[:5], name
     for sc in load()["scenarios"]:
         for r in sc["outputs"]:
             assert not (r["dose_mcu"] and not r["dose_oe"]), sc["name"]
@@ -485,3 +555,33 @@ def test_invariants_hold_on_every_tick():
             for m in r["tx"]:
                 if m["type"] == "State":           # review fix A
                     assert not (m["armed"] and not m["hb_ok"]), sc["name"]
+
+
+@pytest.mark.parametrize("revs", [1, 2, 3, 4])
+def test_the_dose_window_is_pinned_at_every_revs(revs):
+    # One pulse owed for each of four darks: min_dose - 100 us (not a dose),
+    # min_dose and T_fault - 100 us (doses), T_fault (a fault: explains).
+    # Witnessed 2 and written off 2 pin all four edges: a window off by one tick
+    # at either end changes the count.
+    final = audit(DOSE_WINDOW[revs]).final
+    assert (final.witnessed, final.unwitnessed, final.owed, final.anomaly) == (2, 2, 0, False)
+    assert final.revs == revs
+
+
+def seeded() -> list[str]:
+    return [n for n in all_names() if n.startswith("random-")]
+
+
+def test_every_seeded_scenario_that_raises_a_pulse_witnesses_a_dose():
+    for name in seeded():
+        facts = audit(name).facts
+        assert facts["rise"] == 0 or facts["dose"] > 0, name
+
+
+def test_the_seeded_scenarios_count_every_kind_of_event():
+    total = Counter()
+    for name in seeded():
+        total.update(audit(name).facts)
+    for kind in ("write_off", "anomaly", "late_pulse", "fault_discard", "bridged_run",
+                 "dose_revs1", "dose_revs2", "dose_revs3", "dose_revs4"):
+        assert total[kind] > 0, (kind, dict(total))

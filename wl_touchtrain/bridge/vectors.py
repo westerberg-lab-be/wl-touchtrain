@@ -248,7 +248,7 @@ class Juicer:
     dark_until: int | None = None
     lit_since: int = 0
 
-    def dark(self, now: int) -> bool:
+    def dark(self, now: int, revs: int | None = None) -> bool:
         if self.dark_until is not None:
             if now < self.dark_until:
                 return True
@@ -405,7 +405,9 @@ def _fixed_scenarios() -> list[_Scenario]:
                   T0 + 400_000, [LIT, OPEN, Heartbeat(), Dose(3)], hb_every=hb),
         _scenario("burst-truncated-at-heartbeat-loss",
                   "Review Focus 1, as the brief scripts it: no heartbeat after the first, so "
-                  "the enable drops 1.0001 s after the open; every rise is before it.",
+                  "the enable drops 1.0001 s after the open; every rise is before it. (The "
+                  "witness stays lit, so the resync latches the anomaly 350.1 ms after the "
+                  "last pulse; the heartbeat loss makes the light red anyway.)",
                   T0 + 2_000_000, [LIT, OPEN, Heartbeat(), Dose(15)]),
         _scenario("host-crash-mid-burst",
                   "Review Focus 1: heartbeats stop 250 ms after the open with a 15-pulse burst "
@@ -413,7 +415,8 @@ def _fixed_scenarios() -> list[_Scenario]:
                   "full 10 ms with the enable held to its fall (ruling R24); a "
                   "Dose, even mid-drain, is Nack(NOT_ARMED), and heartbeats that resume do "
                   "not re-arm: the "
-                  "light stays red.",
+                  "light stays red. (The lit witness also makes the resync latch the "
+                  "anomaly after the last pulse; nothing here pins it.)",
                   T0 + 2_200_000, [LIT, OPEN, Heartbeat()],
                   at=[(T0 + 525_000, Dose(15)), (T0 + 1_251_000, Dose(1)),
                       (T0 + 1_400_000, Dose(1)), (T0 + 1_600_000, Heartbeat()),
@@ -429,7 +432,8 @@ def _fixed_scenarios() -> list[_Scenario]:
                   drdy_every=100_000),
         _scenario("queue-full-nacks-without-dropping-queued",
                   "The cap counts queued plus owed: Dose(15) then Dose(1) is QUEUE_FULL and "
-                  "all 15 pulses go out. Nothing frees a slot while the pulses go out (a "
+                  "all 15 pulses go out (the witness stays lit, so 350.1 ms after the last "
+                  "the resync latches the anomaly; nothing here pins that). Nothing frees a slot while the pulses go out (a "
                   "pulse that starts moves from queued to owed), so Dose(2) and Dose(1) "
                   "after the first pulse falls are QUEUE_FULL too: a slot frees only as the "
                   "witness shows a dose delivered.",
@@ -689,7 +693,8 @@ def _fixed_scenarios() -> list[_Scenario]:
         _scenario("counters-reset-at-open",
                   "Ruling E: one pulse is witnessed and two are written off by a fault's "
                   "resync (witnessed 1, unwitnessed 2); a close keeps the counters, and the "
-                  "next open zeroes witnessed, unwitnessed, last_witness_us and the anomaly.",
+                  "next open zeroes witnessed, unwitnessed and last_witness_us. No anomaly is "
+                  "latched here (the anomaly's own clearing is anomaly-clears-only-at-a-new-open).",
                   T0 + 750_300 + 500_000,
                   [LIT, OPEN, Heartbeat(), Dose(3)], hb_every=HB,
                   at=[(T0 + 750_300 + 420_000, CLOSE),
@@ -740,6 +745,7 @@ def _fixed_scenarios() -> list[_Scenario]:
                   T0 + 300_300 + 400_000, [LIT, OPEN, Heartbeat(), Dose(1)], hb_every=HB,
                   witness=[(T0 + 300, True), (T0 + 100_300, False),
                            (T0 + 100_300 + 35_100, True), (T0 + 300_300, False)]),
+        *[_dose_window_scenario(r) for r in (1, 2, 3, 4)],
         _juicer_scenario(
             "busy-session-with-a-juicer",
             "Review Focus 5, as far as a run of ticks can reach it: a long, busy session "
@@ -774,90 +780,160 @@ def _busy_script() -> tuple[int, list]:
     return t + 500_000, script
 
 
-def _juicer_scenario(name: str, why: str, end_us: int, script: list) -> _Scenario:
-    """A scenario whose witness is a Juicer's, driven by the oracle's own dose
-    line: the script is fixed, so the run is too. The witness it produced is
-    written into the scenario, so the file holds it as plain input."""
-    sc = _scenario(name, why, end_us, script, hb_every=HB)
-    juicer, s, was, level, witness = Juicer(), BridgeState.reset(), False, False, {}
+GAPS_US = (36_000, 50_000, 61_000, 400_000)
+GLITCHES_US = (20_000, 35_000, 35_100, 36_000)
+
+
+class ChaosBox:
+    """A randomised, revs-aware wl-juicer for the seeded scenarios. Each request
+    the dose line makes (it drops one now and then: an anomaly) is served after
+    an idle gap drawn from GAPS_US, by a dark whose length is drawn from the
+    revs' dose window: min_dose - 100 us (not a dose), min_dose, the middle,
+    T_fault - 100 us (a dose), T_fault (a fault, which explains). With small
+    probabilities the dark holds a lit glitch from GLITCHES_US (a bridged run,
+    or a split dark), or runs on past T_fault (a fault: ruling K, a write-off)."""
+
+    def __init__(self, rng: random.Random, first_fault: bool = False):
+        self.rng = rng
+        self.first_fault = first_fault      # the first dark is a fault, for ruling K
+        self.queue = 0
+        self.lit_since = 0
+        self.gap = rng.choice(GAPS_US)
+        self.dark_until: int | None = None
+        self.glitch: tuple[int, int] | None = None
+
+    def _length(self, now: int, revs: int) -> int:
+        lo, hi = MIN_DOSE_US[revs], T_FAULT_US[revs]
+        if self.first_fault:
+            self.first_fault, length = False, hi + 100_000
+        elif self.rng.random() < 0.15:
+            length = hi + self.rng.choice((100_000, 200_000, 300_000))
+        else:
+            length = self.rng.choice((lo - 100, lo, (lo + hi) // 200 * 100, hi - 100, hi))
+        self.glitch = None
+        if self.rng.random() < 0.12:
+            g = self.rng.choice(GLITCHES_US)
+            room = length - g - 100_000
+            if room > 0:
+                at = now + 50_000 + self.rng.randrange(0, room, TICK_US)
+                self.glitch = (at, at + g)
+        return length
+
+    def dark(self, now: int, revs: int | None = None) -> bool:
+        if self.dark_until is not None:
+            if now < self.dark_until:
+                return not (self.glitch and self.glitch[0] <= now < self.glitch[1])
+            self.dark_until = self.glitch = None
+            self.lit_since, self.gap = now, self.rng.choice(GAPS_US)
+        if self.queue and now - self.lit_since >= self.gap:
+            self.queue -= 1
+            self.dark_until = now + self._length(now, revs or 1)
+            return True
+        return False
+
+    def request(self) -> None:
+        if self.rng.random() >= 0.06:
+            self.queue = min(15, self.queue + 1)
+
+
+def _dose_window_scenario(revs: int) -> _Scenario:
+    """One pulse owed for each of four darks at `revs`: min_dose - 100 us (not a
+    dose: the pulse stays owed), min_dose (a dose), T_fault - 100 us (a dose),
+    T_fault (a fault: it explains the pulse). Ends witnessed 2, written off 2."""
+    darks = (MIN_DOSE_US[revs] - 100, MIN_DOSE_US[revs],
+             T_FAULT_US[revs] - 100, T_FAULT_US[revs])
+    at = [(T0, Session(True, revs)), (T0 + 100, Heartbeat()), (T0 + 200, Dose(1))]
+    wit, c = [], T0 + 300
+    for n, length in enumerate(darks):
+        wit += _dark(c, length)
+        c += length
+        if n < 3:                       # lit 100 ms, then the next pulse, 50 ms more lit
+            at.append((c + 100_000, Dose(1)))
+            c += 150_000
+    return _scenario(
+        f"dose-window-at-revs-{revs}",
+        f"The dose window at revs {revs}, one pulse owed for each dark: "
+        f"{darks[0]} us is not a dose (the pulse stays owed), {darks[1]} us "
+        f"(min_dose) and {darks[2]} us (T_fault - 100) are doses, {darks[3]} us "
+        f"(T_fault) is a fault and explains. Witnessed 2, written off 2, no anomaly.",
+        c + RESYNC_LIT_US + 100_000, at=at, hb_every=HB, witness=wit)
+
+
+def _juicer_scenario(name: str, why: str, end_us: int, script=(), *, at=(), box=None,
+                     **kw) -> _Scenario:
+    """A scenario whose witness is a box's, driven by the oracle's own dose
+    line: the host script is fixed, so the run is too. The witness it produced
+    is written into the scenario, so the file holds it as plain input. No
+    resets (the box would not follow the bridge's clock)."""
+    kw.setdefault("hb_every", HB)
+    sc = _scenario(name, why, end_us, script, at=at, **kw)
+    assert not sc.resets
+    box = box or Juicer()
+    s, was, level, witness = BridgeState.reset(), False, False, {}
     for i in range(sc.ticks):
         now = i * TICK_US
-        dark = juicer.dark(now)
+        dark = box.dark(now, s.revs)
         if dark != level:
             witness[i], level = dark, dark
         rx = decode_frame(sc.frames[i]) if i in sc.frames else None
         s, o = tick(s, Inputs(now, rx, dark, i in sc.barcode, i in sc.drdy))
         if o.dose_mcu and not was:
-            juicer.request()
+            box.request()
         was = o.dose_mcu
     sc.witness = witness
     return sc
 
 
-LIT_RUNS_US = (20_000, 35_000, 36_000, 61_000, 400_000)
-DARK_RUNS_US = (150_000, 200_000, 499_000, 600_000, 1_500_000)
+def _seeded_scenario(k: int, seed: int) -> _Scenario:
+    """Seeded scenario k, drawn from `seed`: random host frames against a
+    ChaosBox, which the oracle's own dose line drives. It opens at revs
+    k % 4 + 1, and one in three reopens later at random revs. Scenarios 0 and 4
+    (revs 1) lead with Dose(15) into a first dark that is a fault: the queue is
+    still full when it begins, and ruling K discards it."""
+    rng = random.Random(seed)
+    junk = [f for f, _, _ in _invalid_frames()] + [encode(Ack(5, 6), seq=77)]
+    revs = k % 4 + 1
+    end = rng.choice([2_500_000, 3_500_000, 4_500_000]) + 500_000 * (revs - 1)
+    t_open = rng.randrange(0, 200_000, TICK_US)
+    at = [(t_open, Session(True, revs)), (t_open + 100, Heartbeat())]
+    lead = k in (0, 4)
+    if lead:
+        at.append((T0 + rng.randrange(0, 200_000, TICK_US), Dose(15)))
+    for _ in range(rng.randrange(3, 9)):
+        at.append((rng.randrange(T0 + 1_000_000 * lead, end - 1_000_000, TICK_US),
+                   Dose(rng.choice([1, 2, 3, 15, 15]))))
+    for _ in range(rng.randrange(4, 14)):
+        t = rng.randrange(0, end, TICK_US)
+        roll = rng.random()
+        item = (Code(rng.randrange(1 << 16)) if roll < 0.3 else Hello() if roll < 0.45
+                else Heartbeat() if roll < 0.55 else rng.choice(junk))
+        at.append((t, item))
+    if rng.random() < 1 / 3:
+        t = rng.randrange(T0, end - 1_000_000, TICK_US)
+        at += [(t, Session(False, rng.randrange(0, 5))),
+               (t + 1_000, Session(True, rng.randrange(1, 5))),
+               (t + 1_100, Heartbeat())]
+    return _juicer_scenario(
+        f"random-{k:02d}",
+        f"Seeded scenario {k} (seed {seed}): opens at revs {revs}; random Doses and "
+        f"other frames; the witness is a randomised box's (idle gaps 36/50/61/400 ms; "
+        f"darks across the revs' dose window; now and then a dropped request, a "
+        f"20/35.0/35.1/36 ms lit glitch, or a fault dark).",
+        end, at=at, box=ChaosBox(random.Random(rng.randrange(1 << 30)), first_fault=lead),
+        hb_every=rng.choice([250_000, 250_000, 600_000]),
+        barcode_every=rng.choice([1_000_000, 1_000_000, 3_000_000]),
+        drdy_every=rng.choice([None, 25_000, 100_000]))
 
 
-def _witness_script(rng: random.Random, end: int) -> list[tuple[int, bool]]:
-    """A random lit/dark script: lit runs from LIT_RUNS_US (a glitch, exactly
-    the limit, just over it, ready, long; the first is lengthened, usually past the
-    350 ms the bridge needs to resync, so that the Doses are accepted), dark runs from DARK_RUNS_US (below
-    min_dose at revs 2-4, a dose at revs 1, just under T_fault at 1, a fault
-    at 1, a fault at every revs). It starts lit."""
-    out, t = [], rng.choice(LIT_RUNS_US) + rng.choice([0, 400_000, 400_000, 800_000])
-    while t < end:
-        out.append((t, True))
-        t += rng.choice(DARK_RUNS_US)
-        out.append((t, False))
-        t += rng.choice(LIT_RUNS_US)
-    return [(t, level) for t, level in out if t < end]
+# One seed per scenario. Chosen by trying POLICY_SEED + 1000 k + 0, 1, 2, ... for each
+# scenario in turn and keeping the first that raises a pulse and witnesses a
+# dose; the set as a whole then covers a write-off, an anomaly, a late pulse, a
+# ruling K discard, a bridged run and a dose at each revs (tests hold all of it).
+SEED_OFFSETS = (1, 0, 0, 1, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0)
 
 
 def _random_scenarios(n: int) -> list[_Scenario]:
-    rng = random.Random(POLICY_SEED)
-    junk = [f for f, _, _ in _invalid_frames()] + [encode(Ack(5, 6), seq=77)]
-    out = []
-    for k in range(n):
-        end = rng.choice([1_500_000, 2_000_000, 3_000_000])
-        n_events = rng.randrange(8, 30)
-        at = []
-        if rng.random() < 0.9:
-            at.append((rng.randrange(0, 200_000, TICK_US), Session(True, rng.randrange(1, 5))))
-        for _ in range(n_events):
-            roll = rng.random()
-            # Doses come after the resync (T0): before it they are all refused.
-            t = rng.randrange(T0 if roll < 0.50 and roll >= 0.12 else 0, end, TICK_US)
-            if roll < 0.08:
-                item = Session(True, rng.randrange(1, 5))
-            elif roll < 0.12:
-                item = Session(False, rng.randrange(0, 5))
-            elif roll < 0.50:
-                item = Dose(rng.randrange(1, 16))
-            elif roll < 0.62:
-                item = Code(rng.randrange(1 << 16))
-            elif roll < 0.67:
-                item = Hello()
-            elif roll < 0.73:
-                item = Heartbeat()
-            elif roll < 0.99:
-                item = rng.choice(junk)
-            else:
-                item = ("reset",)
-            at.append((t, item))
-            if isinstance(item, Dose) and rng.random() < 0.5:   # bursts of doses
-                at.append((t + rng.choice([100, 200, 10_000, 60_000]),
-                           Dose(rng.randrange(1, 16))))
-        hb_until = rng.choice([None, None, rng.randrange(0, end, TICK_US)])
-        out.append(_scenario(
-            f"random-{k:02d}",
-            f"Seeded random scenario {k} (seed {POLICY_SEED}): random host frames, "
-            f"opens at random revs, and a random witness script.", end, at=at,
-            hb_every=rng.choice([250_000, 250_000, 250_000, 600_000, 1_200_000]),
-            hb_until=hb_until,
-            barcode_every=rng.choice([1_000_000, 1_000_000, 3_000_000]),
-            drdy_every=rng.choice([None, 25_000, 100_000]),
-            witness=_witness_script(rng, end)))
-    return out
+    return [_seeded_scenario(k, POLICY_SEED + 1000 * k + SEED_OFFSETS[k]) for k in range(n)]
 
 
 def policy_vectors() -> dict:
