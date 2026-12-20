@@ -13,6 +13,11 @@ fibre receivers and its MCP2221A, not a fibre board at the box wall), and §4.4 
 Step 9p, read in its draft at `d0b9144` (a latched stall holds the queue). What was built is in
 the interface note, revision 7, and in rulings R89–R105.
 
+*Updated 2026-12-21, after the final review:* strict acceptance as first built did not deliver
+what §4.2 and §4.4 promised, since the line reads ready with doses still owed. Ruling R106 makes
+it true by requiring nothing owed and nothing queued; §4.2 and §4.4 carry notes. What was built
+is in the interface note, revision 8.
+
 ## 1. Why
 
 wl-juicer's queue holds 15 requests and drops any past that with no trace on the witness (its
@@ -103,6 +108,15 @@ re-trigger gap.
 the witness has been lit for more than 60 ms, so rule 3 above becomes "unless the line has been
 lit for more than 60 ms". The rest of this paragraph is the choice as it was put.
 
+*Note (2026-12-21, ruling R106):* lit for more than 60 ms did not mean "no dose under way". The
+line stays lit for up to about 195 ms after a request during a stalled start, and reads ready in
+the configuration frame's lit terminator while the box still holds earlier requests (fibre draft
+§6, §9 rule 2 at `d0b9144`). As first built, the bridge accepted a `Dose` in both, with doses
+owed. R106 adds two conditions, nothing owed and nothing queued, so the bridge accepts a `Dose`
+only while the line reads ready **and** every pulse it sent has been witnessed or written off:
+one reward at a time, which is what the owner chose strict for. The cap of §4.1 stays, and is
+never reached.
+
 **[owner] Strict or lenient.** Option 4.2 above is lenient. A strict bridge would accept a `Dose`
 only while the line is lit for more than 60 ms, so a request is never added while a dose is under
 way. Strict means fewer requests are left in the box when a dose ends in a fault (§4.4), at the
@@ -154,14 +168,17 @@ a resync or the session ends. What happens to it in the box depends on why the l
   true until this step, and is corrected throughout".)*
 - **The bridge sends nothing more in either case** once the line has been dark for `T_fault`
   (§4.2 rule 2). So what reaches the box after a fault is at most what was already owed: up to
-  15, less what was witnessed.
+  15, less what was witnessed. *(Since R106, at most the last accepted `Dose`'s `k`.)*
 - **wl-juicer's hardware hold is built** (its BL-45, Step 9p, at `d0b9144`): the stall latch
   closes the ARM gate, so a dose fault holds the queue like a disarm, and a dose part-given at the
   stall is ended there, its remainder abandoned (above). The bridge's behaviour does not depend on
   it: the send-stop at `witness_fault` (R99) and the resync (§4.3) work either way.
 
 **Decided: (a)** (the owner, 2026-12-19, ruling R78), with strict acceptance (§4.2), so what a
-fault can leave in the box is at most the last reward's `k`. The choice as it was put:
+fault can leave in the box is at most the last reward's `k`. *(Note, 2026-12-21: that premise was
+false of strict acceptance as first built, which could accept a `Dose` with doses still owed
+(§4.2's note); the true bound was then what was owed plus `k`, up to 15. Ruling R106 makes the
+premise true: a `Dose` is accepted only with nothing owed or queued.)* The choice as it was put:
 
 - **(a)** accept it as it is: record the doses owed at a fault as **unwitnessed, delivered or
   not**, and each witnessed dose after a disarm as **late** (wl-xcon's records);

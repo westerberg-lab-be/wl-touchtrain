@@ -1,4 +1,4 @@
-# Design rulings, R1–R105
+# Design rulings, R1–R111
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
@@ -23,7 +23,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
 (R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R88) ·
-[Protocol 2](#protocol-2) (R89–R105).
+[Protocol 2](#protocol-2) (R89–R111).
 
 ---
 
@@ -856,7 +856,11 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   fault or disarm with doses owed.
 - **Cost if wrong:** refused rewards during delivery; up to one reward's doses arriving late or
   unwitnessed after a fault.
-- **Superseded by:** —
+- **Since:** as first built, strict acceptance did not deliver the bound in **Why**: the line
+  reads lit for more than 60 ms with doses owed, during a stalled start and in the configuration
+  frame's lit terminator, and the bridge accepted a `Dose` then (the final review's C-1).
+- **Superseded by:** R106 (the premise made true: a `Dose` is accepted only with nothing owed or
+  queued). The choices themselves, strict and (a), stand.
 
 ### R79 — wl-juicer's status reaches the kiosk PC through its own USB-serial chip on the carrier
 - **Decided** (by the user, 2026-12-19, in the question dialog: "Own USB chip"): the status fibre
@@ -1150,8 +1154,10 @@ Made by the controller while it ran the protocol 2 plan
 (`docs/superpowers/plans/2026-12-19-protocol-2.md`, on the design approved as R80 with R78's
 choices), 2026-12-19 to 2026-12-20. The ledger named them by letter, A to P; R89 to R104 are
 those letters in order. R105 records the calls the plan itself made, which its Task 7 asks to be
-written here. "The draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at
-`origin/wl-juicer-build` `d0b9144`; "the note" is `docs/wl-xcon-interface-note.md`.
+written here. R106 to R111 were made after the final review of the branch (2026-12-20 to
+2026-12-21); the review's findings are named as it named them (C-1, I-1, M-1 to M-8). "The
+draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer-build`
+`d0b9144`; "the note" is `docs/wl-xcon-interface-note.md`.
 
 ### R89 — Task 1 keeps the oracle building with placeholder `State` fields (ledger: A)
 - **Decided:** Task 1 kept `policy.py` constructing `State` with protocol-1-equivalent
@@ -1160,7 +1166,9 @@ written here. "The draft" is wl-juicer's `docs/fiber-interface-draft.md`, read a
   `Session(open, revs=0)` a default so callers compiled.
 - **Why:** the tree must import between tasks.
 - **Cost if wrong:** none (Task 3 replaced them).
-- **Superseded by:** — (Task 3 replaced every placeholder.)
+- **Since:** Task 3 replaced every `State` placeholder, but not `Session`'s `revs=0` default
+  (the final review's I-1); R107 keeps it.
+- **Superseded by:** — (Task 3 replaced every `State` placeholder.)
 
 ### R90 — Between tasks, a later task's tests may be red (ledger: B)
 - **Decided:** between tasks, tests owned by a later task could be red: `test_vectors_policy`
@@ -1241,7 +1249,14 @@ written here. "The draft" is wl-juicer's `docs/fiber-interface-draft.md`, read a
   superseded.
 - **Why:** the draft defines a fault by the dark's length (to its lit edge), and `State`, the light
   and the vectors must agree with the event stream.
-- **Cost if wrong:** none (strict acceptance already refuses during the window).
+- **Cost if wrong:** one queued pulse after the draft says stop. *(Corrected 2026-12-21, the final
+  review's M-1; it read "none (strict acceptance already refuses during the window)".)* The
+  send-stop (R99) uses the same measure, so it can start one queued pulse that the draft's §9 rule
+  3 forbids. A dark under `T_fault` at the leading edge of a lit glitch of 35 ms or less that
+  straddles `T_fault` leaves `fault()` false for up to 35 ms, and a queued pulse can rise in it
+  (probe: `Dose(15)` at revs 1, a stalled start, a 30 ms glitch across `T_fault`). Strict
+  acceptance gates new `Dose`s, not the bridge's own queue. At most one extra pulse, within the
+  cap and, since R106, within the last accepted `Dose`'s `k`. Not fixed in protocol 2.
 - **Superseded by:** —
 
 ### R97 — The cap counts a HIGH pulse once, in `owed` (ledger: I)
@@ -1251,6 +1266,8 @@ written here. "The draft" is wl-juicer's `docs/fiber-interface-draft.md`, read a
   a plan error; the design wins. The invariant `queued + owed` ≤ 15 is on the same quantity.
 - **Why:** wl-juicer's depth of 15 counts the dose in progress, which `owed` already holds.
 - **Cost if wrong:** one extra dose of headroom for 10 ms; never more than 15 in the box.
+- **Since:** R106 accepts a `Dose` only with `queued` and `owed` both 0, so the cap is never
+  reached; the check stays as it is ruled here.
 - **Superseded by:** —
 
 ### R98 — Task 3's smaller calls (ledger: J)
@@ -1285,6 +1302,8 @@ written here. "The draft" is wl-juicer's `docs/fiber-interface-draft.md`, read a
 - **Why:** (no reason recorded beyond the fixed scenarios' cover.)
 - **Cost if wrong:** random-timing coverage of the discard at a heartbeat loss comes only from the
   fixed scenarios.
+- **Since:** the final review found it not a merge blocker, with one gap left, random heartbeat
+  loss with live witness counting; R111 closes it outside the vector files.
 - **Superseded by:** —
 
 ### R101 — The bench client waits for `juicer_ready` before a `Dose` (ledger: M)
@@ -1356,4 +1375,85 @@ written here. "The draft" is wl-juicer's `docs/fiber-interface-draft.md`, read a
   doses (design §4.2), but it is a disarm, a fault or a power-up, which explains; the precedence
   puts the argument check first and the count last, as the design's §4.2 lists them.
 - **Cost if wrong:** (no cost recorded.)
+- **Superseded by:** —
+
+### R106 — A `Dose` is accepted only with nothing owed or queued: one reward at a time
+- **Decided** (by the user, 2026-12-20, in the question dialog: "Make it true"): `juicer_ready`,
+  and so the gate on `Dose`, is: the witness lit for more than 60 ms, the count known, `owed` 0,
+  `queued` 0, and no anomaly. Otherwise `Nack(JUICER_NOT_READY)`. A reward earned while the last
+  is still owed or queued is refused; after a fault nothing is accepted until a resync or a
+  witnessed dose brings `owed` to 0 with no anomaly. The oracle, the C core and `policy-v2.json`
+  changed (no bytes; 85 scenarios, three new: `stalled-start-refuses-a-dose-while-one-is-owed`,
+  `frame-terminator-refuses-a-dose-while-two-are-owed`,
+  `busy-session-with-a-juicer-that-starts-late`). The note becomes revision 8, not a second
+  revision 7: wl-xcon reviewed revision 7's hash (`8bd1d64c…`), which is not reused. The cap
+  check stays in both cores, though it cannot fire: it is wl-juicer's depth in the bridge's own
+  terms, keeps `QUEUE_FULL`'s place in the precedence, and holds if the gate is ever loosened.
+  Held by an invariant on every `Dose` `Ack` (nothing owed or queued just before it) and on every
+  tick (`queued + owed` never above the last accepted `k`), in the oracle's fuzz, the vector
+  audit and the C differential.
+- **Why:** the final review's C-1. R78's premise, that strict acceptance refuses a reward earned
+  while the last is being delivered and bounds a fault's leftovers to the last reward's `k`, was
+  false as built: the line reads ready with doses owed during a stalled start (lit for up to
+  about 195 ms with a dose commanded) and in the configuration frame's lit terminator before a
+  re-arm (the draft's §6 and §9 rule 2). The user chose to make the premise true rather than
+  correct the note's bound.
+- **Cost if wrong:** a reward earned while the last is owed is refused (R78 already accepted
+  that), and after a fault with doses owed, every reward is refused until the box shows a dark
+  that explains them and a resync, or the bridge is reset. `QUEUE_FULL` is unreachable; wl-xcon
+  re-reviews the note and `policy-v2.json`.
+- **Superseded by:** —
+
+### R107 — `Session`'s `revs=0` default is kept; the bench-day snippet is fixed
+- **Decided:** the final review's I-1 is fixed where it broke: `docs/bench-day.md` step 8's R32
+  snippet opens with `Session(True, <revs>)`. `Session(open, revs=0)` keeps its default (R89).
+- **Why:** removing it churns every close call site, and an open with `revs` 0 is answered
+  `Nack(REVS_UNKNOWN)`, visibly.
+- **Cost if wrong:** a careless caller gets a `Nack`, not a silent fault.
+- **Superseded by:** —
+
+### R108 — `--strict-witness` faults only on an anomaly after the run's own open is `Ack`ed
+- **Decided:** the final review's M-5. `bench --strict-witness` raises a fault on
+  `witness_anomaly=1` only in a `State` received after this run's own `Session(open=True)` is
+  `Ack`ed. An anomaly carried into the run from before its open is a `WARN` line that says so,
+  since the open clears it. `docs/bench-day.md` gives the recovery when a kept `owed` re-latches
+  it: reset the bridge (SW2), or disarm and re-arm wl-juicer so its dark explains the doses.
+  Tested by `test_strict_witness_ignores_an_anomaly_carried_in_from_before_its_open`.
+- **Why:** a close keeps the anomaly (R93), and R102's `State` before an open's `Ack` carries the
+  closed session's anomaly by design, so every strict run after one that latched it failed
+  before its own open could clear it.
+- **Cost if wrong:** none.
+- **Superseded by:** —
+
+### R109 — A witness fault during a bench `dose` run fails it
+- **Decided:** the final review's M-6. A `State` with `witness_fault=1` between a `dose` run's
+  `Dose` and its close makes the run a `FAULT` (exit 1), not a `PASS`. Tested by
+  `test_a_witness_fault_during_a_dose_run_is_a_fail`.
+- **Why:** a witness fault discards the bridge's queue and keeps the session armed (R99), so the
+  armed check alone printed `PASS` for pulses never sent.
+- **Cost if wrong:** none.
+- **Superseded by:** —
+
+### R110 — A `State` dropped at the transmit ring stays invisible (parked)
+- **Decided:** the final review's M-7 is parked, not fixed. `plat_txq_put` drops a frame when its
+  32-slot ring is full and spends no header `seq` on it, so the host cannot see the loss. It is a
+  protocol 1 property: the core puts at most four frames in the ring a tick, and the host drains
+  it continuously. The note's Status lists it as a known gap.
+- **Why:** making the loss visible needs a header `seq` change, a byte change.
+- **Cost if wrong:** a host link that overflows loses a `State` unseen. Cumulative counters
+  repair at the next `State`, except across an open, whose closing counts (R102) are in one
+  `State` only.
+- **Superseded by:** —
+
+### R111 — A C/oracle differential with random heartbeat loss and a live witness
+- **Decided:** the final review's M-8. `tests/test_c_core.py` gains
+  `test_random_heartbeat_loss_with_a_live_witness_matches_the_oracle`: 400 000 ticks, one seed,
+  heartbeats every 250 ms with silences of 1–1.5 s (each with a `Dose(15)` sent into it when the
+  bridge is ready), random `Dose`s, codes and reopens, rare MCU resets, and a randomised wl-juicer
+  whose witness follows the dose line. It asserts its own breadth (heartbeat losses, discards at
+  a loss, resets, `Dose` `Ack`s, write-offs or anomalies) and is not in the vector files, so
+  their hashes do not move for it.
+- **Why:** it closes R100's last gap, which the 60 000-tick differential never reached (it never
+  lost a heartbeat).
+- **Cost if wrong:** test time (about 30 s).
 - **Superseded by:** —
