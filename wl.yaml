@@ -27,7 +27,11 @@ status:
     status port on their own USB-C; the board is 89 x 135.5 mm after R84).
     It is fully routed (hardware/gen/route_carrier.py: a grid router and
     Freerouting 2.6.0, finished by wl-pcbr) at 0 DRC errors and 0 open
-    connections, meets floorplan.md's routing rules, and has been reviewed.
+    connections, meets floorplan.md's routing rules, and has been reviewed,
+    with the final whole-branch review's fixes in: the status and recorder
+    USB-C receptacles at a 12.86 mm pitch so two plugs fit, with a new post
+    H13 (ruling R88), and the MCP2221A's VUSB and VDD each bypassed by its
+    own capacitor and track.
     Its fabrication files are in hardware/carrier/fab/. It is not ordered or
     built. It is a HAT+ on the recorder, which ruling R65 made a CM5 on the
     official CM5 IO Board (NVMe in the IO Board's M.2), placed against the IO
@@ -55,7 +59,7 @@ status:
     closed against the copper witness and retired with it: the fibre
     witness has no leakage floor of that kind (R77), and its pull-up is
     checked by bench rows 12a and 20.
-  describes: "d3d3d63"
+  describes: "3ef6b43"
 
 # runs_on and requires are declared from the design
 # (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md); builds_on
