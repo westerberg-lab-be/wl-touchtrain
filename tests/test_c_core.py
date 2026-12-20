@@ -33,10 +33,10 @@ import pytest
 from wl_touchtrain.bridge import policy, witness
 from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
 from wl_touchtrain.bridge.protocol import (
-    PROTOCOL_VERSION, Code, DecodeError, Dose, Heartbeat, LightPattern, NackReason, Session,
-    State, _cobs_encode, crc16_ccitt_false, decode_frame, encode,
+    PROTOCOL_VERSION, Ack, Code, DecodeError, Dose, Heartbeat, Hello, LightPattern, NackReason,
+    Session, State, _cobs_encode, crc16_ccitt_false, decode_frame, encode,
 )
-from wl_touchtrain.bridge.vectors import msg_to_json
+from wl_touchtrain.bridge.vectors import ChaosBox, msg_to_json
 from wl_touchtrain.bridge.witness import WitnessState
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -953,6 +953,110 @@ def test_random_ticks_match_the_oracle():
     assert {"JUICER_NOT_READY", "REVS_UNKNOWN"} <= reasons
     assert "QUEUE_FULL" not in reasons
     assert max(m["witnessed"] for o in outs for m in o["tx"] if m["type"] == "State") > 0
+
+
+def _hb_loss_script(seed: int, ticks: int) -> tuple[dict[int, dict], dict]:
+    """M-8 (closes R100's last gap). A host whose heartbeats stop now and then
+    for up to 1.5 s, against a box whose witness the oracle's own dose line
+    drives, with rare MCU resets. The host opens at random revs, doses at
+    random k, and re-arms by close and open some time after a loss; Codes and
+    Hellos go between. The witness is a ChaosBox's (idle gaps up to 400 ms,
+    darks across the dose window, a dropped request now and then, faults and
+    bridged runs). The box keeps its own clock, so a bridge reset does not
+    empty it, as wl-juicer's queue survives one. Returns the script, with the
+    box's witness written in as plain levels, and what the oracle saw."""
+    rng = random.Random(seed)
+    box = ChaosBox(random.Random(rng.randrange(1 << 30)))
+    s, base, was, level = BridgeState.reset(), 0, False, False
+    script: dict[int, dict] = {}
+    pending: list = []                               # frames the host has queued to send
+    planned: dict[int, Dose] = {}                    # a Dose sent into a silence
+    seq = 0
+    next_hb = rng.randrange(1, 2_500)
+    facts = {"hb_loss_discard": 0, "hb_loss": 0, "resets": 0, "dose": 0, "write_off": 0,
+             "anomaly": 0, "acked": 0}
+    for i in range(ticks):
+        e: dict = {}
+        msg = None
+        # The host reads State: mostly it doses only when the bridge says
+        # juicer_ready, as wl-xcon and the bench do (R101).
+        ready = policy.juicer_ready(s, (i - base) * policy.TICK_US)
+        if i >= next_hb:
+            msg = Heartbeat()
+            # Mostly every 250 ms; one gap in eight is drawn from 1.0 to 1.5 s,
+            # and into each the host sends a Dose(15) from 50 ms after the last
+            # heartbeat, once the bridge is ready, as bench-day's heartbeat-off
+            # row does: the loss then finds pulses queued, and discards them.
+            if rng.random() < 0.125:
+                next_hb = i + rng.randrange(10_000, 15_001)
+                planned[i + rng.randrange(500, 5_000)] = Dose(15)
+            else:
+                next_hb = i + 2_500
+        elif i in planned:
+            if ready:
+                msg = planned.pop(i)
+            elif i + 100 < next_hb:                  # try again 10 ms on
+                planned[i + 100] = planned.pop(i)
+            else:
+                del planned[i]
+        elif pending:
+            msg = pending.pop(0)
+        else:
+            roll = rng.random()
+            if roll < 0.0006 and (ready or rng.random() < 0.2):
+                msg = Dose(rng.choice([1, 2, 3, 5, 15]))
+            elif roll < 0.0008:
+                msg = rng.choice([Code(rng.randrange(1 << 16)), Hello()])
+            elif roll < 0.0010 and (s.hb_lost or not s.session or s.anomaly):
+                pending = [Session(False), Session(True, rng.randrange(1, 5))]
+        if msg is not None:
+            seq = seq % 0xFFFF + 1
+            e["frame"] = encode(msg, seq=seq)
+        if rng.random() < 0.00001:
+            e["reset"] = True
+            facts["resets"] += 1
+            s, base = BridgeState.reset(), i
+        if i % 5_000 == 0:
+            e["barcode_edge"] = True
+        dark = box.dark(i * policy.TICK_US, s.revs)
+        if dark != level:
+            e["witness_high"] = level = dark
+        rx = decode_frame(e["frame"]) if "frame" in e else None
+        before = s
+        s, o = tick(s, Inputs((i - base) * policy.TICK_US, rx, dark,
+                              e.get("barcode_edge", False)))
+        if o.dose_mcu and not was:
+            box.request()
+        was = o.dose_mcu
+        if not e.get("reset"):
+            lost = s.hb_lost and not before.hb_lost
+            facts["hb_loss"] += lost
+            facts["hb_loss_discard"] += lost and before.queued > 0
+            facts["dose"] += s.witnessed > before.witnessed
+            facts["write_off"] += s.unwitnessed > before.unwitnessed
+            facts["anomaly"] += s.anomaly and not before.anomaly
+        if isinstance(msg, Dose):
+            facts["acked"] += any(isinstance(m, Ack) and m.seq == seq for m in o.tx)
+        if e:
+            script[i] = e
+    return script, facts
+
+
+def test_random_heartbeat_loss_with_a_live_witness_matches_the_oracle():
+    """M-8. The 60k-tick run above almost never loses a heartbeat (they are
+    ~2 % of its ticks), and the seeded vector scenarios lost theirs (R100).
+    This one does, while a box doses: the heartbeat-loss discard, the count
+    and the resync meet on random timing, C against the oracle on every tick,
+    with the cap, the host's accounting and R106 checked on both states. It
+    lives here, not in policy-v2.json, so that file's bytes do not move."""
+    ticks = 400_000                                  # 40 s
+    script, facts = _hb_loss_script(20261221, ticks)
+    run_both(script, ticks)
+    # Not vacuous: losses that discard a queue, resets, doses witnessed, and a
+    # write-off or an anomaly, all in the one run.
+    assert facts["hb_loss"] >= 5 and facts["hb_loss_discard"] >= 2, facts
+    assert facts["resets"] >= 1 and facts["dose"] >= 5 and facts["acked"] >= 5, facts
+    assert facts["write_off"] + facts["anomaly"] >= 1, facts
 
 
 # --- the witness decoder, C against witness.py -------------------------------------------
