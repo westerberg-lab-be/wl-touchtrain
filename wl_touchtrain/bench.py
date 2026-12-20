@@ -404,10 +404,11 @@ class Link:
         elif p.expect is not None:
             raise Fault(f"{p.msg!r} seq={msg.seq} was Acked; the bridge should have "
                         f"refused it with Nack({p.expect.name})")
-        elif isinstance(p.msg, Session) and p.msg.open:
-            self.own_open_acked = True
-        elif not isinstance(p.msg, Heartbeat):
-            self.log(f"{p.msg!r} seq={msg.seq}: Ack t_mcu_us={msg.t_mcu_us}")
+        else:
+            if isinstance(p.msg, Session) and p.msg.open:
+                self.own_open_acked = True
+            if not isinstance(p.msg, Heartbeat):
+                self.log(f"{p.msg!r} seq={msg.seq}: Ack t_mcu_us={msg.t_mcu_us}")
         if p.keep:
             self._done[msg.seq] = msg
 
@@ -506,9 +507,11 @@ def _wait_juicer_ready(link: Link) -> None:
                      JUICER_READY_WAIT_S):
         return
     s = link.state
-    raise Fault(f"juicer not ready after {JUICER_READY_WAIT_S} s: witness line dark or count "
-                f"unknown (witness_anomaly={int(s.witness_anomaly) if s else '?'}, "
-                f"owed={s.owed if s else '?'})")
+    # R106: the usual cause at the bench is the last reward's pulses still owed.
+    raise Fault(f"juicer not ready after {JUICER_READY_WAIT_S} s: witness line dark, count "
+                "unknown, or the last reward's pulses still owed or queued "
+                f"(owed={s.owed if s else '?'}, "
+                f"witness_anomaly={int(s.witness_anomaly) if s else '?'})")
 
 
 def _close_session(link: Link) -> None:

@@ -11,6 +11,7 @@ from __future__ import annotations
 import dataclasses
 import fcntl
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -300,11 +301,33 @@ def test_a_dark_witness_times_out_before_any_dose_is_sent_and_still_closes(capsy
     with FakeBridge(witness=lambda t: True) as fake:
         assert run(fake, "dose", "--revs", "1", "3") == bench.EXIT_FAULT
     out = capsys.readouterr().out
-    assert ("juicer not ready after 1.5 s: witness line dark or count unknown "
-            "(witness_anomaly=0, owed=0)") in out and "juicer_ready=0" in out
+    assert ("juicer not ready after 1.5 s: witness line dark, count unknown, or the last "
+            "reward's pulses still owed or queued (owed=0, witness_anomaly=0)") in out
+    assert "juicer_ready=0" in out
     assert not [m for _, _, m in fake.received if isinstance(m, Dose)]
     assert fake.dose_rises == 0
     assert sessions(fake)[-1] is False
+
+
+def test_a_dose_while_the_last_is_still_owed_names_owed_in_the_timeout(capsys):
+    # R106: the usual cause at the bench is the last run's doses not yet witnessed.
+    # (Injected: two pulses owed, the line lit, the count known; no dark comes.)
+    fake = FakeBridge()
+    fake.state = dataclasses.replace(fake.state, owed=2)
+    with fake:
+        assert run(fake, "dose", "--revs", "1", "1") == bench.EXIT_FAULT
+    out = capsys.readouterr().out
+    assert ("juicer not ready after 1.5 s: witness line dark, count unknown, or the last "
+            "reward's pulses still owed or queued (owed=2, witness_anomaly=0)") in out
+    assert not [m for _, _, m in fake.received if isinstance(m, Dose)]
+
+
+def test_the_opens_ack_is_logged_with_its_mcu_time(capsys):
+    # N-1: R108's flag on the open's Ack must not swallow its log line.
+    with FakeBridge(witness_follows_dose=True) as fake:
+        assert run(fake, "dose", "--revs", "1", "1", "--hold", "0.5") == 0
+    out = capsys.readouterr().out
+    assert re.search(r"Session\(open=True, revs=1\) seq=\d+: Ack t_mcu_us=\d+", out), out
 
 
 def test_the_dose_waits_for_a_witness_that_lights_up_inside_the_window(capsys):
