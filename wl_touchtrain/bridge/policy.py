@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 
 from .light import light_for
+from .witness import WITNESS_FAULT_US
 from .protocol import (
     PROTOCOL_VERSION, T_DOSE, Ack, Code, DecodeError, Dose, Heartbeat, Hello,
     HelloAck, LightPattern, Msg, Nack, NackReason, Session, State,
@@ -39,9 +40,6 @@ DOSE_HIGH_US = 10_000
 DOSE_LOW_MIN_US = 50_000
 DOSE_QUEUE = 15
 RECORDER_TIMEOUT_US = 2_500_000
-# wl-juicer's own bound on its largest legal T_fault plus 50 ms (wl-juicer
-# spec §2.2.1): 4 revolutions at its 300 ms fallback (ruling R13).
-WITNESS_FAULT_US = 1_450_000
 STATE_PERIOD_US = 1_000_000
 
 FW_VERSION = 0
