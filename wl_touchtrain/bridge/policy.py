@@ -5,12 +5,24 @@
 is called every TICK_US (100 µs). It reads no clock and does no I/O: all
 time is `Inputs.now_us`, the MCU's microsecond counter since its last reset.
 This is the reference oracle. The C core (bridge_core.c) is held to it by
-docs/bridge-vectors/policy-v1.json, and the behaviour is the interface
-note's (docs/wl-xcon-interface-note.md §3-§5, §7).
+docs/bridge-vectors/policy-v2.json, and the behaviour is the interface
+note's (docs/wl-xcon-interface-note.md §3-§5, §7) with protocol 2's witness
+pacing (docs/superpowers/specs/2026-12-16-protocol-2-witness-pacing-design.md
+§4.1-§4.6; wl-juicer's fibre draft §9 rules 1-4).
 
 Within one tick, in this order:
 
-1. the barcode and witness inputs are recorded;
+1. the barcode input is recorded. The witness decoder steps (witness.py);
+   its event, if any, is counted:
+   - `dose` with owed > 0: owed falls by 1, witnessed rises, last_witness_us
+     is the dose's lit edge, and owed_floor follows owed down;
+   - `dose` with owed 0 (not ours), or `dark_explains`: owed_floor = owed;
+   - `dark_other`: nothing.
+   Then rule 4's resync, once each time its condition becomes true: lit for
+   more than RESYNC_LIT_US since the later of the last dark's end and the
+   last pulse's leading edge. It zeroes an unknown count; leaves 0 alone;
+   moves an explained count to unwitnessed; otherwise latches the anomaly.
+   owed_floor is then None;
 2. an ADC_DRDY edge is counted, if the ADC was running before this tick;
 3. the heartbeat deadline is checked, from the last heartbeat (or from the
    open, if no heartbeat has arrived since reset). It is checked before the
@@ -18,7 +30,8 @@ Within one tick, in this order:
 4. the Ack for a Code handed on the previous tick goes out (its strobe has
    fallen by now);
 5. the tick's host frame, if any, is answered;
-6. the dose pulse generator steps;
+6. the dose pulse generator steps. A rising edge adds 1 to owed and is
+   the resync timer's last send (last_send_us);
 7. State goes out if it changed or 1 s has passed since the last one.
 """
 
@@ -28,7 +41,10 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 
 from .light import light_for
-from .witness import WITNESS_FAULT_US
+from .witness import (
+    READY_LIT_US, RESYNC_LIT_US, WitnessState, fault, lit_for, step,
+)
+from .witness import WITNESS_FAULT_US  # noqa: F401  (re-exported: tests import it here)
 from .protocol import (
     PROTOCOL_VERSION, T_DOSE, Ack, Code, DecodeError, Dose, Heartbeat, Hello,
     HelloAck, LightPattern, Msg, Nack, NackReason, Session, State,
@@ -41,6 +57,9 @@ DOSE_LOW_MIN_US = 50_000
 DOSE_QUEUE = 15
 RECORDER_TIMEOUT_US = 2_500_000
 STATE_PERIOD_US = 1_000_000
+REVS_MIN, REVS_MAX = 1, 4           # Session(open=True).revs, revolutions per dose
+UNWITNESSED_MAX = 0xFFFF            # State.unwitnessed is u16: it saturates
+WITNESSED_MAX = 0xFFFF_FFFF         # State.witnessed is u32: it saturates too
 
 FW_VERSION = 0
 BOARD_REV = 1
@@ -57,7 +76,22 @@ class BridgeState:
     opened_us: int                  # when the open session was opened
     last_hb_us: int | None          # last Heartbeat received
     last_barcode_us: int | None     # last barcode_out edge
-    witness_since_us: int | None    # witness HIGH since, or None while LOW
+    wit: WitnessState               # the witness decoder (witness.py)
+    revs: int | None                # the open's revs; kept after a close,
+                                    # None from reset until the first open
+    owed: int                       # pulses sent (leading edge) less doses
+                                    # witnessed; 0..DOSE_QUEUE
+    owed_unknown: bool              # owed is not known: from reset to a resync
+    owed_floor: int | None          # lowest owed since the last explaining
+                                    # dark; None if none since the last resync
+    last_send_us: int | None        # leading edge of the last pulse, or None
+                                    # if none since reset
+    resync_done: bool               # rule 4 has run since its condition last
+                                    # became true (cleared while it is false)
+    witnessed: int                  # doses witnessed (owed > 0) since the open
+    unwitnessed: int                # owed written off by resyncs since the open
+    last_witness_us: int            # lit edge of the last dose witnessed, or 0
+    anomaly: bool                   # witness_anomaly: latched until a new open
     queued: int                     # pulses queued, not yet started
     pulse_high: bool                # the dose line is HIGH
     rise_us: int                    # when the HIGH pulse rose
@@ -71,10 +105,16 @@ class BridgeState:
     def reset(cls, fw: int = FW_VERSION, board_rev: int = BOARD_REV) -> BridgeState:
         """Power-up and MCU reset: closed, disarmed, queue empty, ADC stopped,
         dose line LOW. The reset counts as the line's last fall, so the first
-        pulse after it still waits DOSE_LOW_MIN_US."""
+        pulse after it still waits DOSE_LOW_MIN_US. The count is unknown
+        (design §4.5): requests a previous run left in wl-juicer may still be
+        there, so Dose is refused until a resync. The decoder starts dark at
+        the reset (witness.py)."""
         return cls(fw=fw, board_rev=board_rev, session=False, armed=False,
                    hb_lost=False, opened_us=0, last_hb_us=None, last_barcode_us=None,
-                   witness_since_us=None, queued=0, pulse_high=False, rise_us=0,
+                   wit=WitnessState.reset(0), revs=None, owed=0, owed_unknown=True,
+                   owed_floor=None, last_send_us=None, resync_done=False, witnessed=0,
+                   unwitnessed=0, last_witness_us=0, anomaly=False,
+                   queued=0, pulse_high=False, rise_us=0,
                    fall_us=0, sample_index=0, code_ack_seq=None, last_state=None,
                    last_state_us=0)
 
@@ -103,6 +143,54 @@ class Outputs:
     # The index of the sample whose ADC_DRDY edge this tick counted. The
     # platform reads the conversion and sends Scale(scale_index, ...).
     scale_index: int | None = None
+
+
+def juicer_ready(s: BridgeState | SimpleNamespace, now: int) -> bool:
+    """Strict acceptance (ruling R78): lit for more than READY_LIT_US, the
+    count known, and no anomaly. State.juicer_ready, and the gate on Dose."""
+    return (lit_for(s.wit, now) > READY_LIT_US and not s.owed_unknown
+            and not s.anomaly)
+
+
+def _witness(w: SimpleNamespace, now: int, line_dark: bool) -> None:
+    """Tick step 1's witness half: decode, count (fibre draft §9 rule 1), and
+    resync (rule 4; design §4.3)."""
+    w.wit, ev = step(w.wit, now, line_dark, w.revs)
+    if ev is not None and ev.kind == "dose" and w.owed > 0:
+        w.owed -= 1
+        w.witnessed = min(WITNESSED_MAX, w.witnessed + 1)
+        w.last_witness_us = ev.end_us
+        if w.owed_floor is not None:
+            w.owed_floor = min(w.owed_floor, w.owed)
+    elif ev is not None and ev.kind != "dark_other":
+        # dark_explains, or a dose-shaped dark with nothing owed: not ours,
+        # so it is a disarm, a fault or a power-up, and it explains the count.
+        w.owed_floor = w.owed
+
+    # "Lit for more than 350 ms since the later of the end of the last dark
+    # and the last pulse's leading edge." The end of the last dark is the
+    # current lit run's start: the decoder ends a dark interval at the lit
+    # edge of the run that outlasts GLITCH_LIT_MAX_US, and a lit run that
+    # long always follows its event. So it is the lit run, and the time
+    # since the last send.
+    due = (lit_for(w.wit, now) > RESYNC_LIT_US
+           and (w.last_send_us is None or now - w.last_send_us > RESYNC_LIT_US))
+    if not due:
+        w.resync_done = False
+        return
+    if w.resync_done:
+        return
+    w.resync_done = True
+    if w.owed_unknown:                      # after a reset (design §4.5)
+        w.owed, w.owed_unknown = 0, False
+    elif w.owed == 0:
+        pass
+    elif w.owed_floor is not None and w.owed <= w.owed_floor:
+        w.unwitnessed = min(UNWITNESSED_MAX, w.unwitnessed + w.owed)
+        w.owed = 0
+    else:                                   # lost silently: stop until a new open
+        w.anomaly = True
+    w.owed_floor = None
 
 
 def _disarm(w: SimpleNamespace) -> None:
@@ -135,14 +223,22 @@ def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg]) -> int | None:
     if isinstance(msg, Hello):
         tx.append(HelloAck(PROTOCOL_VERSION, w.fw, w.board_rev))
     elif isinstance(msg, Session) and msg.open:
-        if w.session:                       # never restart the ADC silently
+        if not REVS_MIN <= msg.revs <= REVS_MAX:
+            # An argument check, so it comes first, as K_RANGE does for Dose.
+            tx.append(Nack(seq, NackReason.REVS_UNKNOWN))
+        elif w.session:                     # never restart the ADC silently
             tx.append(Nack(seq, NackReason.BAD_ARG))
         else:
             w.session, w.armed, w.hb_lost = True, False, False
             w.opened_us = now
             w.sample_index = 0
+            w.revs = msg.revs               # the decoder's windows from the next tick
+            # Ruling E: this session's counters start over. owed, its floor and
+            # whether it is known persist: those requests are in wl-juicer.
+            w.witnessed, w.unwitnessed, w.last_witness_us = 0, 0, 0
+            w.anomaly = False
             tx.append(Ack(seq, now))
-    elif isinstance(msg, Session):
+    elif isinstance(msg, Session):          # a close; its revs is ignored
         if w.session:
             w.session, w.hb_lost = False, False
             _disarm(w)
@@ -163,7 +259,9 @@ def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg]) -> int | None:
             tx.append(Nack(seq, NackReason.NOT_OPEN))
         elif not w.armed:
             tx.append(Nack(seq, NackReason.NOT_ARMED))
-        elif in_queue + msg.k > DOSE_QUEUE:
+        elif not juicer_ready(w, now):
+            tx.append(Nack(seq, NackReason.JUICER_NOT_READY))
+        elif in_queue + w.owed + msg.k > DOSE_QUEUE:
             tx.append(Nack(seq, NackReason.QUEUE_FULL))
         else:
             w.queued += msg.k
@@ -180,10 +278,7 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
 
     if inp.barcode_edge:
         w.last_barcode_us = now
-    if not inp.witness_high:
-        w.witness_since_us = None
-    elif w.witness_since_us is None:
-        w.witness_since_us = now
+    _witness(w, now, inp.witness_high)
 
     scale_index = None
     if w.session and inp.adc_drdy:          # the ADC ran before this tick
@@ -213,22 +308,19 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
         w.pulse_high = True
         w.rise_us = now
         w.queued -= 1
+        w.owed += 1                         # sent: wl-juicer times from this edge
+        w.last_send_us = now
 
     hb_ok = w.last_hb_us is not None and now - w.last_hb_us < HEARTBEAT_TIMEOUT_US
     recorder_ok = (w.last_barcode_us is not None
                    and now - w.last_barcode_us < RECORDER_TIMEOUT_US)
-    witness_fault = (w.witness_since_us is not None
-                     and now - w.witness_since_us >= WITNESS_FAULT_US)
+    # The session's T_fault, or WITNESS_FAULT_US before any revs is known.
+    witness_fault = fault(w.wit, now, w.revs)
     light = light_for(w.session, hb_ok, recorder_ok, witness_fault,
-                      armed=w.armed, hb_lost=w.hb_lost)
+                      armed=w.armed, hb_lost=w.hb_lost, witness_anomaly=w.anomaly)
     status = State(w.armed, w.session, hb_ok, recorder_ok, witness_fault,
-                   False,  # juicer_ready  # Task 3
-                   False,  # witness_anomaly  # Task 3
-                   light,
-                   0,  # owed  # Task 3
-                   0,  # witnessed  # Task 3
-                   0,  # unwitnessed  # Task 3
-                   0)  # last_witness_us  # Task 3
+                   juicer_ready(w, now), w.anomaly, light, w.owed, w.witnessed,
+                   w.unwitnessed, w.last_witness_us)
     if (w.last_state is None or status != w.last_state
             or now - w.last_state_us >= STATE_PERIOD_US):
         tx.append(status)

@@ -40,3 +40,27 @@ def test_red_rows_override_green():
 def test_never_off_over_every_input():
     for session, hb, rec, wit, armed, lost in itertools.product((False, True), repeat=6):
         assert light_for(session, hb, rec, wit, armed=armed, hb_lost=lost) != LightPattern.OFF
+
+
+# --- Protocol 2: the witness anomaly (design §4.3) ------------------------------
+
+def test_witness_anomaly_is_red_in_session_after_the_witness_fault_row():
+    assert light_for(True, True, True, False, armed=True, hb_lost=False,
+                     witness_anomaly=True) == RED
+    assert light_for(True, True, True, True, armed=True, hb_lost=False,
+                     witness_anomaly=True) == RED
+    # Closed, the anomaly is reported in State but does not light red.
+    assert light_for(False, True, True, False, armed=False, hb_lost=False,
+                     witness_anomaly=True) == AMBER
+    assert light_for(True, True, True, False, armed=True, hb_lost=False,
+                     witness_anomaly=False) == GREEN
+
+
+def test_never_off_over_every_input_with_the_anomaly():
+    for *flags, anomaly in itertools.product((False, True), repeat=7):
+        session, hb, rec, wit, armed, lost = flags
+        assert light_for(session, hb, rec, wit, armed=armed, hb_lost=lost,
+                         witness_anomaly=anomaly) != LightPattern.OFF
+        if session and anomaly:
+            assert light_for(session, hb, rec, wit, armed=armed, hb_lost=lost,
+                             witness_anomaly=anomaly) == RED
