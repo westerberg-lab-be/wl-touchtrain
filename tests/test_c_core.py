@@ -857,7 +857,7 @@ def _witness_script(rng: random.Random) -> tuple[int, list[tuple[int, bool, int]
     decoder has (the 35 ms glitch limit, each revs' min_dose and T_fault, the
     1.45 s fault before any revs), sampled at each edge, at those thresholds
     (each sometimes skipped, so a long lit run can end unseen) and at random
-    points. A third of the scripts sample at irregular times; one in ten
+    points. 30% of the scripts sample at irregular times; one in ten
     changes revs part-way, as an open does; some reset past the u32 wrap."""
     revs = rng.randrange(0, 5)
     regular = rng.random() < 0.7
@@ -883,7 +883,7 @@ def _witness_script(rng: random.Random) -> tuple[int, list[tuple[int, bool, int]
                        rng.randrange(35_000, 120_000), rng.randrange(100_000, 700_000))
         marks = {t}
         for off in (q, 35_000, 35_001, 35_100, 60_000, 60_100, 350_000, 350_100, lo, lo + q,
-                    hi - q, hi, witness.WITNESS_FAULT_US):
+                    hi - q, hi, witness.WITNESS_FAULT_US - 100, witness.WITNESS_FAULT_US):
             if off < dur and rng.random() < 0.7:
                 marks.add(t + off)
         marks.update(t + rng.randrange(0, dur, q) for _ in range(rng.randrange(0, 6)))
@@ -904,6 +904,7 @@ def test_witness_step_matches_the_oracle_on_random_scripts():
     rng = random.Random(20261220)
     seen: set[tuple[int, int, str]] = set()
     kinds: set[str] = set()
+    fault_edge: set[tuple[int, bool]] = set()   # revs 0, no lit run pending: dark_for, fault
     ev = CWitnessEvent()
     for n in range(WITNESS_SCRIPTS):
         base, script = _witness_script(rng)
@@ -927,6 +928,10 @@ def test_witness_step_matches_the_oracle_on_random_scripts():
             assert so.bc_witness_dark_for(byref(c), now) == witness.dark_for(w, now), where
             assert so.bc_witness_fault(byref(c), now, revs) == \
                 witness.fault(w, now, revs or None), where
+            if revs == 0 and w.dark and w.lit_start_us is None:
+                d = witness.dark_for(w, now)
+                if d in (witness.WITNESS_FAULT_US - 100, witness.WITNESS_FAULT_US):
+                    fault_edge.add((d, witness.fault(w, now, None)))
     assert kinds == {"dose", "dark_explains", "dark_other"}
     # The window tables, at both edges, for every revs: the scripts reached them.
     for r in (1, 2, 3, 4):
@@ -936,6 +941,65 @@ def test_witness_step_matches_the_oracle_on_random_scripts():
             assert edge in seen, edge
     lo = witness.MIN_DOSE_US[1]
     assert (0, lo - 100, "dark_other") in seen and (0, lo, "dark_explains") in seen
+    # The 1.45 s fault before any revs, measured to now: 1_449_900 us dark is not
+    # yet a fault, 1_450_000 is.
+    assert fault_edge == {(witness.WITNESS_FAULT_US - 100, False),
+                          (witness.WITNESS_FAULT_US, True)}
+
+
+# --- the floor's late pulse, at its boundary -----------------------------------------------
+
+def _dark_since_0(**fields) -> BridgeState:
+    """Revs 1, open and armed, the line dark since 0 after a long lit run, the
+    count known, one pulse queued behind the 50 ms LOW."""
+    return replace(BridgeState.reset(), wit=WitnessState(True, 0, None, True), revs=1,
+                   session=True, armed=True, last_hb_us=0, owed_unknown=False, queued=1,
+                   **fields)
+
+
+def test_a_pulse_rising_on_the_lit_edge_tick_is_late():
+    """`late` is `last_send_us >= ev.end_us`, with equality. The line comes
+    back lit at 200 ms, the lit edge E, and on that same tick the queued
+    pulse rises (step 1 sees the edge, step 6 sends). The 200 ms dark is a
+    dose, counted at E + 35.1 ms: of owed 2, the pulse at E is late, so ours
+    is 1, the dose is one of them, and the floor falls from 5 to 0. Nothing
+    more is witnessed, so the resync at E + 350.1 ms finds 1 > 0: the anomaly.
+    With `>`, the pulse at E would count as ours, the floor would be 1, and
+    the resync would write it off instead."""
+    e = 2_000                                          # tick of the lit edge, 200 ms
+    script = {0: {"witness_high": True}, e: {"witness_high": False},
+              500: {"frame": encode(Heartbeat(), seq=1)},
+              5_500: {"frame": encode(Heartbeat(), seq=2)}}
+    state = _dark_since_0(owed=1, owed_floor=5, fall_us=200_000 - policy.DOSE_LOW_MIN_US)
+    final: list = []
+    outs = run_both(script, 5_600, state=state, final=final)
+    oracle, c = final
+    assert outs[e]["dose_mcu"] and not outs[e - 1]["dose_mcu"]     # the send is at E
+    assert c.last_send_us == oracle.last_send_us == 200_000
+    resync = e + policy.RESYNC_LIT_US // policy.TICK_US + 1
+    anomalies = [i for i, o in enumerate(outs) for m in o["tx"]
+                 if m["type"] == "State" and m["witness_anomaly"]]
+    assert anomalies and anomalies[0] == resync
+    assert (c.anomaly, c.owed, c.witnessed, c.unwitnessed) == (True, 1, 1, 0)
+    assert (oracle.anomaly, oracle.owed, oracle.witnessed, oracle.unwitnessed) == (True, 1, 1, 0)
+
+
+def test_a_dose_with_only_a_late_pulse_owed_counts_nothing():
+    """The dose branch keys on `ours > 0`, not `owed > 0`. Nothing of ours is
+    owed when the 200 ms dark ends; a pulse rises 1 ms after its lit edge,
+    inside the proof window. The dose is proven with owed 1, all of it late:
+    it is not ours, so nothing is witnessed, owed stays 1, and the dark
+    explains what was owed when it ended: floor 0."""
+    e = 2_000
+    script = {0: {"witness_high": True}, e: {"witness_high": False},
+              500: {"frame": encode(Heartbeat(), seq=1)}}
+    state = _dark_since_0(owed=0, owed_floor=5, fall_us=201_000 - policy.DOSE_LOW_MIN_US)
+    final: list = []
+    run_both(script, e + 400, state=state, final=final)
+    oracle, c = final
+    assert c.last_send_us == oracle.last_send_us == 201_000
+    assert (c.witnessed, c.owed, c.has_owed_floor, c.owed_floor) == (0, 1, True, 0)
+    assert (oracle.witnessed, oracle.owed, oracle.owed_floor) == (0, 1, 0)
 
 
 # --- Review Focus 5: the counters' widths, in C -------------------------------------------

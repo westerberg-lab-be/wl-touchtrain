@@ -612,6 +612,18 @@ def _fixed_scenarios() -> list[_Scenario]:
                    CLOSE], hb_every=HB,
                   witness=[(T0 + 300, True), (T0 + 200_000, False), (T0 + 220_000, True),
                            (T0 + 450_200, False)]),
+        _scenario("pulse-rising-on-the-lit-edge-tick-is-not-explained",
+                  "The boundary of the one above: late is last_send_us >= ev.end_us. The "
+                  "same Dose(15) and bridged dark, but the lit edge E is T0+480_200, the "
+                  "tick pulse 9 rises (step 1 sees the line lit, step 6 sends). A pulse "
+                  "sent at E was not sent before the dark ended: only the 8 before E are "
+                  "explained (floor 8). The close stops the rest; the resync finds 9 > 8: "
+                  "the anomaly. Counting the pulse at E would write all 9 off instead.",
+                  T0 + 1_000_000,
+                  [LIT, OPEN, Heartbeat(), Dose(15), ("wait", (T0 + 480_300) - (T0 + 300)),
+                   CLOSE], hb_every=HB,
+                  witness=[(T0 + 300, True), (T0 + 200_000, False), (T0 + 220_000, True),
+                           (T0 + 480_200, False)]),
         _scenario("fault-dark-stops-sends-so-it-explains-only-prior-pulses",
                   "Ruling K. Dose(15); the box goes dark at T0+300 for 579.9 ms (>= T_fault: "
                   "a fault). From the fault the queue is discarded, so no pulse lands in "

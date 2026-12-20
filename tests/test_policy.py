@@ -924,6 +924,29 @@ def test_a_pulse_sent_while_the_dark_end_is_being_proven_is_not_explained():
     assert end.anomaly and (end.owed, end.unwitnessed) == (9, 0)
 
 
+def test_a_pulse_rising_on_the_lit_edge_tick_is_not_explained():
+    # The boundary of the rule above: `late` is last_send_us >= ev.end_us. The
+    # same burst and bridged dark, but the dark ends exactly when pulse 9
+    # rises: the lit edge E is the tick of its leading edge (step 1 sees the
+    # line lit, step 6 sends). A pulse sent at E was not sent before the dark
+    # ended, so only the 8 before E are explained: floor 8, owed 9, and the
+    # resync latches the anomaly. With `>`, the floor would be 9 and the
+    # resync would write all 9 off.
+    e = T0 + 480_200                    # pulse 9's leading edge: T0+200 + 8 * 60 ms
+    wit = [(T0 + 300, True), (T0 + 200_000, False), (T0 + 220_000, True), (e, False)]
+    close_at = e + TICK_US
+    trace = run([LIT, OPEN, Heartbeat(), Dose(15), ("wait", close_at - (T0 + 300)), CLOSE],
+                HB, T0 + 1_000_000, witness=wit)
+    rises = rising_edges(trace.dose_mcu)
+    assert len(rises) == 9 and rises[-1] == e
+    assert trace.at(e - TICK_US).owed == 8 and trace.at(e).owed == 9
+    assert trace.at(e).last_send_us == e == trace.at(e).wit.lit_start_us
+    st = trace.at(e + PROOF)
+    assert (st.owed, st.owed_floor, st.witnessed) == (9, 8, 0)
+    end = trace.bridge[-1]
+    assert end.anomaly and (end.owed, end.unwitnessed) == (9, 0)
+
+
 def test_a_pulse_sent_while_a_doses_end_is_being_proven_is_not_under_the_floor():
     # The dose branch of the same rule, on an injected state: an explaining
     # dark left floor 2 with 2 owed; one more pulse is queued, held by the
