@@ -431,12 +431,13 @@ def _fixed_scenarios() -> list[_Scenario]:
                    OPEN, CLOSE, OPEN, Heartbeat(), Dose(1)],
                   drdy_every=100_000),
         _scenario("queue-full-nacks-without-dropping-queued",
-                  "The cap counts queued plus owed: Dose(15) then Dose(1) is QUEUE_FULL and "
-                  "all 15 pulses go out (the witness stays lit, so 350.1 ms after the last "
-                  "the resync latches the anomaly; nothing here pins that). Nothing frees a slot while the pulses go out (a "
-                  "pulse that starts moves from queued to owed), so Dose(2) and Dose(1) "
-                  "after the first pulse falls are QUEUE_FULL too: a slot frees only as the "
-                  "witness shows a dose delivered.",
+                  "Named for protocol 1's cap. R106: a Dose is accepted only with nothing "
+                  "owed or queued, so Dose(15) then Dose(1) is JUICER_NOT_READY (it was "
+                  "QUEUE_FULL) and all 15 pulses still go out: a refusal drops nothing (the "
+                  "witness stays lit, so 350.1 ms after the last the resync latches the "
+                  "anomaly; nothing here pins that). Dose(2) and Dose(1) after the first "
+                  "pulse falls are JUICER_NOT_READY too: the bridge is idle again only when "
+                  "the witness has shown, or a resync has written off, every pulse.",
                   T0 + 1_200_000, [LIT, OPEN, Heartbeat(), Dose(15), Dose(1),
                                    ("wait", 10_000), Dose(2), Dose(1)], hb_every=hb),
         _scenario("back-to-back-codes",
@@ -480,8 +481,10 @@ def _fixed_scenarios() -> list[_Scenario]:
                   hb_every=hb, drdy_every=10_000),
         _scenario("close-completes-pulse-and-discards-queue",
                   "Session(open=False) discards the queue and stops the ADC; a HIGH pulse "
-                  "runs its full 10 ms and the enable drops at its fall (ruling R24); "
-                  "after a reopen the next pulse still waits 50 ms LOW from that fall.",
+                  "runs its full 10 ms and the enable drops at its fall (ruling R24). "
+                  "R106: after a reopen the Dose is JUICER_NOT_READY, the completed pulse "
+                  "still owed (before R106 it was accepted, and its pulse waited 50 ms LOW "
+                  "from that fall; test_policy holds that rule on an injected state).",
                   T0 + 130_000, [LIT, OPEN, Heartbeat(), Dose(5), ("wait", 4_700), CLOSE,
                                  OPEN, CLOSE, OPEN, Heartbeat(), Dose(1)], drdy_every=2_000),
         _scenario("open-without-heartbeat-latches-loss",
@@ -533,14 +536,18 @@ def _fixed_scenarios() -> list[_Scenario]:
                   T0 + 600_000, [LIT, OPEN, Heartbeat(), Dose(2)], hb_every=HB,
                   witness=_dark(T0 + 300, 200_000) + _dark(T0 + 250_300, 200_000)),
         _scenario("cap-counts-queued-plus-owed",
-                  "Dose(10) leaves 10 owed and none HIGH at T0+550_300; Dose(4) is accepted "
-                  "(14), Dose(2) would make 16 (QUEUE_FULL), Dose(1) makes 15.",
+                  "Dose(10) leaves 10 owed and none HIGH at T0+550_300. R106: Dose(4), "
+                  "Dose(2) and Dose(1) are all JUICER_NOT_READY, with 10 owed. (Before R106 "
+                  "Dose(4) was accepted, 14, Dose(2) QUEUE_FULL, 16, and Dose(1) accepted, "
+                  "15.) The cap, queued + owed + k > 15, cannot fire since R106; the oracle "
+                  "and the C core keep it.",
                   T0 + 560_000, [LIT, OPEN, Heartbeat(), Dose(10), ("wait", 550_000), Dose(4),
                                  Dose(2), Dose(1)], hb_every=HB),
         _scenario("high-pulse-is-counted-once-by-the-cap",
                   "Ruling I: queued is the pulses not yet started; a HIGH pulse is owed from "
-                  "its leading edge and counted only there. Dose(14) is 13 queued + 1 owed; "
-                  "Dose(2) is QUEUE_FULL, Dose(1) is accepted.",
+                  "its leading edge and counted only there. Dose(14) is 13 queued + 1 owed "
+                  "(HIGH). R106: Dose(2) and Dose(1) are JUICER_NOT_READY (they were "
+                  "QUEUE_FULL and accepted).",
                   T0 + 20_000, [LIT, OPEN, Heartbeat(), Dose(14), Dose(2), Dose(1)],
                   hb_every=HB),
         _scenario("not-ready-while-dark",
@@ -550,8 +557,9 @@ def _fixed_scenarios() -> list[_Scenario]:
                   witness=[(T0 + 100, True)]),
         _scenario("not-ready-until-lit-more-than-60ms",
                   "After a 100 ms dark the box is ready only once lit for MORE than 60 ms: the "
-                  "Dose at exactly 60 ms is JUICER_NOT_READY, the next tick's is accepted; "
-                  "State.juicer_ready follows.",
+                  "Dose at exactly 60 ms is JUICER_NOT_READY, the next tick's is accepted. "
+                  "R106: the State on that tick already counts the accepted pulse as owed, "
+                  "so it says juicer_ready 0.",
                   T0 + 100_100 + 70_000,
                   [LIT, OPEN, Heartbeat(), ("wait", 159_900), Dose(1), Dose(1)], hb_every=HB,
                   witness=_dark(T0 + 100, 100_000)),
@@ -562,9 +570,33 @@ def _fixed_scenarios() -> list[_Scenario]:
                   T0 + 1_000, [OPEN, Heartbeat(), ("wait", 200_000), Dose(1),
                                ("wait", RESYNC_LIT_US - 200_300), Dose(1), Dose(1)],
                   hb_every=HB),
+        _scenario("stalled-start-refuses-a-dose-while-one-is-owed",
+                  "R106, the final review's first probe. A stalled start keeps the line lit "
+                  "up to ~144 ms after a request with the dose commanded (fibre draft §9 "
+                  "rule 2). Dose(1) is accepted; 20 ms later, the line lit throughout, "
+                  "Dose(3) is JUICER_NOT_READY: one is owed. State.juicer_ready falls on the "
+                  "Ack's tick.",
+                  T0 + 30_000, [LIT, OPEN, Heartbeat(), Dose(1), ("wait", 19_900), Dose(3)],
+                  hb_every=HB),
+        _scenario("frame-terminator-refuses-a-dose-while-two-are-owed",
+                  "R106, the final review's second probe (fibre draft §9 rule 2). Revs 1. "
+                  "Dose(2): both pulses go out; the box stalls on the first and holds the "
+                  "second, dark 5 s (fault, PRIME, configuration frame). 61 ms into the "
+                  "frame's lit terminator the line has been lit more than 60 ms, but 2 are "
+                  "owed: Dose(4) is "
+                  "JUICER_NOT_READY. The resync, 350.1 ms into the lit run, writes the two "
+                  "off (the 5 s dark explains them) before the tick's Dose(4) is answered, "
+                  "so that one is accepted; the next, 60 ms later, is refused again.",
+                  T0 + 5_003_000 + RESYNC_LIT_US + 100_100,
+                  [LIT, OPEN, Heartbeat(), Dose(2), ("wait", T0 + 5_064_000 - (T0 + 300)),
+                   Dose(4), ("wait", RESYNC_LIT_US + TICK_US - 61_100), Dose(4),
+                   ("wait", READY_LIT_US - TICK_US), Dose(4)], hb_every=HB,
+                  witness=_dark(T0 + 3_000, 5_000_000)),
         _scenario("nack-precedence",
-                  "K_RANGE (a Dose k=16 frame), NOT_OPEN, NOT_ARMED, JUICER_NOT_READY, "
-                  "QUEUE_FULL: each Dose also fails every later test.",
+                  "K_RANGE (a Dose k=16 frame), NOT_OPEN, NOT_ARMED, JUICER_NOT_READY: each "
+                  "Dose also fails every later test. R106: the Dose after the accepted "
+                  "Dose(15) is JUICER_NOT_READY, not QUEUE_FULL, since the queue is not "
+                  "empty; QUEUE_FULL comes last in the precedence and cannot fire.",
                   T0 + 1_000,
                   [_raw(2, 0x05, 201, b"\x10"), Dose(1), OPEN, Dose(1), Heartbeat(),
                    Dose(15), ("wait", T0 - 600), Dose(15), Dose(1), Dose(1),
@@ -591,10 +623,12 @@ def _fixed_scenarios() -> list[_Scenario]:
                   T0 + 750_300 + 400_000, [LIT, OPEN, Heartbeat(), Dose(3)], hb_every=HB,
                   witness=_dark(T0 + 300, 200_000) + _dark(T0 + 250_300, T_FAULT_US[1])),
         _scenario("floor-follows-owed-down-a-loss-after-the-dark-is-an-anomaly",
-                  "Three pulses; the box disarms at once (1 s dark: explains, floor 3), "
-                  "re-arms and delivers two (owed 1, floor 1), and loses the third. A new "
-                  "pulse is sent and never witnessed: owed 2 is above the floor 1, so the "
-                  "dark does not explain it (rule 4's third case): the anomaly.",
+                  "Named before R106. Three pulses; the box disarms at once (1 s dark: "
+                  "explains, floor 3), re-arms and delivers two (owed 1, floor 1), and loses "
+                  "the third. R106: the new Dose is JUICER_NOT_READY while the third is owed "
+                  "(it was accepted, its pulse never witnessed, and owed 2 above the floor "
+                  "latched the anomaly). So owed 1 is no higher than the floor, the dark "
+                  "explains it, and the resync writes it off: unwitnessed 1, no anomaly.",
                   T0 + 1_650_000 + 450_000,
                   [LIT, OPEN, Heartbeat(), Dose(3), ("wait", (T0 + 1_650_000) - (T0 + 300)),
                    Dose(1)], hb_every=HB,
@@ -684,17 +718,19 @@ def _fixed_scenarios() -> list[_Scenario]:
                    ("wait", 500_000), Dose(1)], hb_every=HB),
         _scenario("anomaly-clears-only-at-a-new-open",
                   "A close keeps the anomaly (a Dose is NOT_OPEN, the light amber); a new "
-                  "open clears it, keeps owed 1, and a Dose is accepted. Rule 4 ran once "
-                  "for this quiet stretch, so the reopen is not undone; the next pulse "
-                  "restarts the timer, and 350.1 ms after it the anomaly latches again.",
-                  T0 + 900_000,
+                  "open clears it and keeps owed 1, so a Dose is JUICER_NOT_READY (R106). "
+                  "Rule 4 ran once for this quiet stretch, so the reopen is not undone; a "
+                  "50 ms dark (explaining nothing) starts a new lit run, and 350.1 ms into "
+                  "it the anomaly latches again.",
+                  T0 + 950_000 + RESYNC_LIT_US + 1_100,
                   [LIT, OPEN, Heartbeat(), Dose(1), ("wait", 400_000), CLOSE, Dose(1),
-                   ("wait", 100_000), OPEN, Heartbeat(), Dose(1)], hb_every=HB),
+                   ("wait", 100_000), OPEN, Heartbeat(), Dose(1)], hb_every=HB,
+                  witness=_dark(T0 + 900_000, 50_000)),
         _scenario("resync-timer-restarts-at-every-pulse",
-                  "Stuck lit; pulses at T0+200 and T0+300_200. 350 ms after the first, "
-                  "nothing; 350.1 ms after the second, the anomaly.",
-                  T0 + 700_000, [LIT, OPEN, Heartbeat(), Dose(1), ("wait", 299_900),
-                                 Dose(1)], hb_every=HB),
+                  "Stuck lit; one Dose(2), pulses at T0+200 and T0+60_200. 350 ms after the "
+                  "first, nothing; 350.1 ms after the second, the anomaly. (Before R106 the "
+                  "second pulse was a second Dose(1) 300 ms later; R106 refuses it.)",
+                  T0 + 500_000, [LIT, OPEN, Heartbeat(), Dose(2)], hb_every=HB),
         _scenario("reset-with-doses-held-refuses-until-350ms-lit",
                   "Review Focus 2. The bridge resets (t=0) while the box holds doses from "
                   "the last run: dark 450 ms from the reset, lit 50 ms, dark 200 ms (dose-"
@@ -797,6 +833,13 @@ def _fixed_scenarios() -> list[_Scenario]:
             "box's, driven by the dose line, so doses are witnessed and the counters "
             "move. The invariants hold on every tick.",
             *_busy_script()),
+        _juicer_scenario(
+            "busy-session-with-a-juicer-that-starts-late",
+            "R106: the busy session again, against a box that waits 150 ms lit before "
+            "each dose, as a stalled start does (up to ~195 ms, fibre draft §9 rule 2). "
+            "The line is lit for more than 60 ms with doses owed, and each Dose then is "
+            "JUICER_NOT_READY: one reward at a time.",
+            *_busy_script(), box=Juicer(gap_us=150_000)),
     ]
 
 
@@ -880,26 +923,29 @@ class ChaosBox:
 
 
 def _dose_window_scenario(revs: int) -> _Scenario:
-    """One pulse owed for each of four darks at `revs`: min_dose - 100 us (not a
-    dose: the pulse stays owed), min_dose (a dose), T_fault - 100 us (a dose),
-    T_fault (a fault: it explains the pulse). Ends witnessed 2, written off 2."""
-    darks = (MIN_DOSE_US[revs] - 100, MIN_DOSE_US[revs],
-             T_FAULT_US[revs] - 100, T_FAULT_US[revs])
+    """The four edges of the dose window at `revs`, on three pulses. The first
+    is owed across two darks: min_dose - 100 us (not a dose: it stays owed)
+    and, 100 ms later, T_fault (a fault: it explains the pulse, and the resync
+    writes it off). The second and third each get one: min_dose and
+    T_fault - 100 us, both doses. Each Dose waits until the last pulse is
+    resolved (R106). Ends witnessed 2, written off 1. (Before R106 there were
+    four pulses, one per dark, and it ended witnessed 2, written off 2.)"""
+    lo, hi = MIN_DOSE_US[revs], T_FAULT_US[revs]
     at = [(T0, Session(True, revs)), (T0 + 100, Heartbeat()), (T0 + 200, Dose(1))]
-    wit, c = [], T0 + 300
-    for n, length in enumerate(darks):
-        wit += _dark(c, length)
-        c += length
-        if n < 3:                       # lit 100 ms, then the next pulse, 50 ms more lit
-            at.append((c + 100_000, Dose(1)))
-            c += 150_000
+    wit = _dark(T0 + 300, lo - 100) + _dark(T0 + 300 + lo - 100 + 100_000, hi)
+    c = T0 + 300 + lo - 100 + 100_000 + hi + RESYNC_LIT_US + 100_000
+    for length in (lo, hi - 100):       # lit, nothing owed: the next pulse, 50 ms more lit
+        at.append((c, Dose(1)))
+        wit += _dark(c + 50_000, length)
+        c += 50_000 + length + 100_000
     return _scenario(
         f"dose-window-at-revs-{revs}",
-        f"The dose window at revs {revs}, one pulse owed for each dark: "
-        f"{darks[0]} us is not a dose (the pulse stays owed), {darks[1]} us "
-        f"(min_dose) and {darks[2]} us (T_fault - 100) are doses, {darks[3]} us "
-        f"(T_fault) is a fault and explains. Witnessed 2, written off 2, no anomaly.",
-        c + RESYNC_LIT_US + 100_000, at=at, hb_every=HB, witness=wit)
+        f"The dose window at revs {revs}. One pulse is owed across a dark of "
+        f"{lo - 100} us (not a dose: it stays owed) and a dark of {hi} us (T_fault: a "
+        f"fault, which explains it; the resync writes it off). Then one pulse for each "
+        f"of {lo} us (min_dose) and {hi - 100} us (T_fault - 100), both doses; each Dose "
+        f"waits until nothing is owed (R106). Witnessed 2, written off 1, no anomaly.",
+        c + RESYNC_LIT_US, at=at, hb_every=HB, witness=wit)
 
 
 def _juicer_scenario(name: str, why: str, end_us: int, script=(), *, at=(), box=None,
@@ -972,7 +1018,10 @@ def _seeded_scenario(k: int, seed: int) -> _Scenario:
 # scenario in turn and keeping the first that raises a pulse and witnesses a
 # dose; the set as a whole then covers a write-off, an anomaly, a late pulse, a
 # ruling K discard, a bridged run and a dose at each revs (tests hold all of it).
-SEED_OFFSETS = (1, 0, 0, 1, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0)
+# Searched again for R106, which refuses a Dose while one is owed: scenario 8's
+# offset 0 then raised a pulse and witnessed no dose (now 2), and scenario 9's
+# offset 0 now qualifies (was 1). The other eighteen are unchanged.
+SEED_OFFSETS = (1, 0, 0, 1, 2, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0)
 
 
 def _random_scenarios(n: int) -> list[_Scenario]:

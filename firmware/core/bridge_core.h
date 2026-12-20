@@ -56,7 +56,7 @@ enum {
     BC_NACK_K_RANGE = 4,
     BC_NACK_QUEUE_FULL = 5,
     BC_NACK_BAD_ARG = 6,
-    BC_NACK_JUICER_NOT_READY = 7,   /* Dose: the juicer is not ready (R78) */
+    BC_NACK_JUICER_NOT_READY = 7,   /* Dose: the juicer is not ready (R78, R106) */
     BC_NACK_REVS_UNKNOWN = 8        /* Session open: revs outside 1..4 */
 };
 
@@ -110,7 +110,7 @@ typedef struct {
     bool hb_ok;
     bool recorder_ok;
     bool witness_fault;
-    bool juicer_ready;          /* a Dose would pass the readiness gate (R78) */
+    bool juicer_ready;          /* a Dose would pass the readiness gate (R78, R106) */
     bool witness_anomaly;       /* latched until a new open */
     uint8_t light;                                        /* BC_LIGHT_* */
     uint8_t owed;               /* pulses sent less doses witnessed, 0..15 */

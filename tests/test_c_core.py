@@ -396,6 +396,37 @@ def open_seq_of(frame: bytes | None) -> int | None:
     return got[0]
 
 
+def dose_of(frame: bytes | None) -> tuple[int, int] | None:
+    """(seq, k) if `frame` is a Dose, else None."""
+    if frame is None:
+        return None
+    got = decode_frame(frame)
+    if isinstance(got, DecodeError) or not isinstance(got[1], Dose):
+        return None
+    return got[0], got[1].k
+
+
+class OneReward:
+    """R106, on an oracle BridgeState or a CState after each tick: a Dose(k)
+    is Acked only with nothing owed or queued, so the tick that Acks it ends
+    with exactly k between queued and owed (step 6 only moves a pulse from
+    one to the other); and on every tick queued + owed is at most the last
+    Acked k since the reset, R78's "at most the last reward's k"."""
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self.last_k = 0
+
+    def tick(self, where, tx: list[dict], frame: bytes | None, state) -> None:
+        dose = dose_of(frame)
+        if dose is not None and any(m["type"] == "Ack" and m["seq"] == dose[0] for m in tx):
+            self.last_k = dose[1]
+            assert committed(state) == self.last_k, (where, state.queued, state.owed, dose)
+        assert committed(state) <= self.last_k, (where, state.queued, state.owed, self.last_k)
+
+
 def committed(state) -> int:
     """Protocol 2's cap quantity (ruling I): pulses queued, not started, plus
     owed. A HIGH pulse is in owed from its leading edge."""
@@ -491,7 +522,7 @@ def c_run(sc: dict) -> list[dict]:
     base, level = 0, False
     records: list[dict] = []
     prev_raw, prev, cur = None, None, None
-    account = HostAccount()
+    account, one = HostAccount(), OneReward()
     for i in range(sc["ticks"]):
         r = inputs.get(i)
         frame, edge, drdy = None, False, False
@@ -499,6 +530,7 @@ def c_run(sc: dict) -> list[dict]:
             if r.get("reset"):
                 br.reset()
                 account.reset()
+                one.reset()
                 base = i
             level = r.get("witness_high", level)
             if "frame_hex" in r:
@@ -514,6 +546,7 @@ def c_run(sc: dict) -> list[dict]:
                 prev = cur
             prev_raw = raw
         account.tick((sc["name"], i), cur["tx"], cur["dose_mcu"], open_seq_of(frame))
+        one.tick((sc["name"], i), cur["tx"], frame, br.state)
     assert br.max_tx <= TX_MAX
     return records
 
@@ -746,11 +779,16 @@ def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
     owed is at most DOSE_QUEUE; `peak`, if given, receives the most either
     held. `state`, if given, is the state both start from instead of reset();
     `final`, if given, receives the two final states (oracle, C). The host's
-    accounting (HostAccount, ruling N) holds on every tick."""
+    accounting (HostAccount, ruling N) holds on every tick, and so does R106
+    (OneReward) on both states."""
     s, br = BridgeState.reset(), CBridge()
     if state is not None:
         s, br.state = state, cstate_from(state)
     account = HostAccount()
+    one = {"oracle": OneReward(), "C": OneReward()}
+    if state is not None:           # what an injected state holds stands for its last reward
+        for r in one.values():
+            r.last_k = committed(state)
     base, offset, level, outs = 0, start_us, False, []
     peak = peak if peak is not None else [0]
     for i in range(ticks):
@@ -759,6 +797,8 @@ def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
             s = BridgeState.reset()
             br.reset()
             account.reset()
+            for r in one.values():
+                r.reset()
             base, offset = i, 0
         level = e.get("witness_high", level)
         frame = e.get("frame")
@@ -775,6 +815,8 @@ def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
         assert committed(br.state) <= policy.DOSE_QUEUE, ("C", i, now, br.state.queued)
         assert got == want, (i, now, got, want)
         account.tick(i, got["tx"], got["dose_mcu"], open_seq_of(frame))
+        one["oracle"].tick(("oracle", i, now), got["tx"], frame, s)
+        one["C"].tick(("C", i, now), got["tx"], frame, br.state)
         outs.append(got)
         peak[0] = max(peak[0], in_flight(s), in_flight(br.state))
     assert br.max_tx <= TX_MAX
@@ -789,13 +831,14 @@ def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
 READY_TICK = policy.RESYNC_LIT_US // policy.TICK_US + 1
 
 
-def _queue_full_on_falling_tick(start_us: int):
+def _dose_on_falling_tick(start_us: int):
     """Open (revs 1), arm, and once the juicer is ready, Dose(15). On the tick
     the first pulse falls, Dose(1) is answered (step 5) before the pulse
-    generator drops the pulse (step 6), so the pulse still counts: 14 queued +
-    1 owed + 1 > 15 is QUEUE_FULL. Protocol 2 (ruling I): the fallen pulse
-    stays owed until it is witnessed, so a Dose(1) on the next tick is
-    QUEUE_FULL too."""
+    generator drops the pulse (step 6), so the pulse still counts: 14 queued
+    and 1 owed. R106: the bridge is not idle, so the Dose is JUICER_NOT_READY
+    (before R106 the cap answered it, 14 + 1 + 1 > 15, QUEUE_FULL). The
+    fallen pulse stays owed until it is witnessed (ruling I), so a Dose(1) on
+    the next tick is refused too."""
     first = (policy.DOSE_LOW_MIN_US + policy.TICK_US - 1) // policy.TICK_US
     script = {
         first: {"frame": encode(Session(True, 1), seq=1)},
@@ -810,25 +853,29 @@ def _queue_full_on_falling_tick(start_us: int):
     for i in range(fall + 100):
         if i % 2000 == 0 and i not in script:
             script[i] = {"barcode_edge": True}
+    at_fall: list = []
+    run_both(script, fall + 1, start_us=start_us, final=at_fall)
+    for st in at_fall:                                  # the oracle's, then C's
+        assert (st.queued, st.owed, st.pulse_high) == (14, 1, False)
     outs = run_both(script, fall + 100, start_us=start_us)
     assert {"type": "Nack", "seq": 6, "reason": "JUICER_NOT_READY"} in outs[READY_TICK - 1]["tx"]
     assert any(m["type"] == "Ack" and m["seq"] == 3 for m in outs[rise]["tx"])
     assert outs[rise]["dose_mcu"] and not outs[rise - 1]["dose_mcu"]
     assert outs[fall - 1]["dose_mcu"] and not outs[fall]["dose_mcu"]
-    assert {"type": "Nack", "seq": 4, "reason": "QUEUE_FULL"} in outs[fall]["tx"]
-    assert {"type": "Nack", "seq": 5, "reason": "QUEUE_FULL"} in outs[fall + 1]["tx"]
+    assert {"type": "Nack", "seq": 4, "reason": "JUICER_NOT_READY"} in outs[fall]["tx"]
+    assert {"type": "Nack", "seq": 5, "reason": "JUICER_NOT_READY"} in outs[fall + 1]["tx"]
     return outs
 
 
-def test_queue_full_on_a_pulse_falling_tick_still_counts_that_pulse():
-    _queue_full_on_falling_tick(0)
+def test_a_dose_on_a_pulse_falling_tick_is_refused_and_the_pulse_still_counts():
+    _dose_on_falling_tick(0)
 
 
 def test_time_is_64_bit_past_the_u32_wrap():
     # 2**32 us is 71.6 min. Start 5 ms before the first pulse rises (at the
     # juicer-ready tick) so the burst, the queue-full tick and the State
     # period all straddle the wrap.
-    _queue_full_on_falling_tick((1 << 32) - (READY_TICK * policy.TICK_US + 5_000))
+    _dose_on_falling_tick((1 << 32) - (READY_TICK * policy.TICK_US + 5_000))
     # An armed session whose heartbeats, barcode edges and State period run
     # across the wrap, and a Dose after it: a u32 clock would see the next
     # heartbeat 71.6 min in the past and latch a loss. Protocol 2: the line
@@ -898,10 +945,13 @@ def test_random_ticks_match_the_oracle():
     outs = run_both(script, 60_000, peak=peak)
     # The bound is reached, so the per-tick check in run_both is not vacuous here.
     assert peak[0] == IN_FLIGHT_MAX
-    # Protocol 2's gates are reached too: each new Nack reason, the cap, and a
-    # witnessed dose. (The counting itself is policy-v2.json's seeded scenarios.)
+    # Protocol 2's gates are reached too: each new Nack reason and a witnessed
+    # dose. R106: the cap (QUEUE_FULL) cannot fire, so it is no longer in the
+    # set; a Dose while one is owed or queued is JUICER_NOT_READY. (The
+    # counting itself is policy-v2.json's seeded scenarios.)
     reasons = {m["reason"] for o in outs for m in o["tx"] if m["type"] == "Nack"}
-    assert {"JUICER_NOT_READY", "REVS_UNKNOWN", "QUEUE_FULL"} <= reasons
+    assert {"JUICER_NOT_READY", "REVS_UNKNOWN"} <= reasons
+    assert "QUEUE_FULL" not in reasons
     assert max(m["witnessed"] for o in outs for m in o["tx"] if m["type"] == "State") > 0
 
 

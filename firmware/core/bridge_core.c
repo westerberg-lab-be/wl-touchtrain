@@ -562,12 +562,16 @@ void bc_reset(bc_state_t *s)
      * no Code to Ack, no State sent. */
 }
 
-/* policy.juicer_ready (ruling R78): lit for more than BC_READY_LIT_US, the
- * count known, and no anomaly. State.juicer_ready, and the gate on Dose. */
+/* policy.juicer_ready (rulings R78, R106): armed and idle, with nothing of
+ * ours owed or queued. Lit for more than BC_READY_LIT_US, the count known
+ * and 0, no pulse queued, and no anomaly. State.juicer_ready, and the gate
+ * on Dose. Lit alone also reads ready in a stalled start and in the
+ * configuration frame's lit terminator, with doses still owed (fibre draft
+ * §9 rule 2); owed == 0 and queued == 0 make one reward at a time true. */
 static bool juicer_ready(const bc_state_t *s, uint64_t now)
 {
     return bc_witness_lit_for(&s->wit, now) > BC_READY_LIT_US && !s->owed_unknown &&
-           !s->anomaly;
+           s->owed == 0 && s->queued == 0 && !s->anomaly;
 }
 
 /* Tick step 1's witness half (policy._witness): decode, count (fibre draft
@@ -832,7 +836,12 @@ static void answer(bc_state_t *s, const uint8_t *frame, size_t n, uint64_t now,
             send_nack(out, seq, BC_NACK_JUICER_NOT_READY);
         } else if ((unsigned)s->queued + s->owed + k > BC_DOSE_QUEUE) {
             /* Ruling I (design §4.1): queued is the pulses not yet started;
-             * a HIGH pulse is already in owed, from its leading edge. */
+             * a HIGH pulse is already in owed, from its leading edge. Since
+             * R106 juicer_ready needs queued == owed == 0 and K_RANGE caps k
+             * at 15, so this cannot fire. It stays, as in the oracle: the cap
+             * against wl-juicer's depth in its own terms, QUEUE_FULL's place
+             * in the precedence, and the cap by itself should the readiness
+             * gate ever be loosened again. */
             send_nack(out, seq, BC_NACK_QUEUE_FULL);
         } else {
             s->queued = (uint8_t)(s->queued + k);

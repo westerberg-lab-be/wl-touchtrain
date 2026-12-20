@@ -13,9 +13,11 @@ from typing import NamedTuple
 
 import pytest
 
-from wl_touchtrain.bridge.policy import BridgeState, Inputs, juicer_ready, tick
+from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
 from wl_touchtrain.bridge.protocol import Ack, DecodeError, Dose, State, decode_frame
-from wl_touchtrain.bridge.witness import MIN_DOSE_US, T_FAULT_US, fault, step
+from wl_touchtrain.bridge.witness import (
+    MIN_DOSE_US, READY_LIT_US, T_FAULT_US, fault, lit_for, step,
+)
 from wl_touchtrain.bridge.vectors import (
     msg_from_json, msg_to_json, policy_vectors, render_policy,
 )
@@ -167,6 +169,10 @@ FIXED = {
     "busy-session-with-a-juicer",
     "dose-window-at-revs-1", "dose-window-at-revs-2", "dose-window-at-revs-3",
     "dose-window-at-revs-4",
+    # R106's
+    "stalled-start-refuses-a-dose-while-one-is-owed",
+    "frame-terminator-refuses-a-dose-while-two-are-owed",
+    "busy-session-with-a-juicer-that-starts-late",
 }
 
 
@@ -199,6 +205,10 @@ TASK3_COVERED = {
         "not-ready-while-owed-unknown-after-reset",
     "test_first_pulse_after_reset_waits_for_the_resync":
         "not-ready-while-owed-unknown-after-reset",
+    "test_a_dose_is_refused_while_the_last_is_owed_in_a_stalled_start":       # R106
+        "stalled-start-refuses-a-dose-while-one-is-owed",
+    "test_a_dose_is_refused_in_the_frames_lit_terminator_while_doses_are_owed":
+        "frame-terminator-refuses-a-dose-while-two-are-owed",
     "test_nack_precedence_is_the_designs": "nack-precedence",
     "test_open_with_revs_0_or_5_is_revs_unknown_and_opens_nothing":
         "open-with-revs-0-or-5-is-revs-unknown",
@@ -240,6 +250,8 @@ TASK3_COVERED = {
     "test_witness_fault_uses_the_sessions_t_fault_and_1_45_s_before_any_revs":
         "witness-fault-before-any-revs-is-1450ms",       # and the revs 1 and 4 ones
     "test_invariants_hold_on_every_tick_with_a_juicer": "busy-session-with-a-juicer",
+    "test_r106_invariants_hold_against_a_box_that_starts_late":
+        "busy-session-with-a-juicer-that-starts-late",
 }
 DOSE_WINDOW = {r: f"dose-window-at-revs-{r}" for r in (1, 2, 3, 4)}
 # Ruling N: the test's three cases each have a scenario, so the C core is held
@@ -271,6 +283,11 @@ EXCLUDED = {
     "test_witnessed_counts_past_2_16_and_last_witness_us_past_the_u32_wrap":
         "injected counter and a clock past the u32 wrap",
     "test_witnessed_saturates_at_2_32_minus_1": "injected counter at its limit",
+    # R106's gate on queued alone: from reset() a pulse queued with nothing owed
+    # lasts only the tick its Dose is Acked on (the first pulse rises in step 6).
+    "test_a_dose_is_refused_while_pulses_are_queued":
+        "injected queued pulse with nothing owed; from reset() it never outlives its "
+        "Dose's own tick",
 }
 REVIEW_FOCUS = {                                   # plan, "Review Focus"
     1: ["lit-pulse-of-35.0ms-does-not-end-a-dark", "lit-pulse-of-35.1ms-ends-a-dark"],
@@ -379,8 +396,11 @@ def test_scenarios_exercise_every_answer_and_light():
         for r in sc["inputs"]:
             if "rx" in r and "error" in r["rx"]:
                 kinds.add(r["rx"]["error"]["kind"])
-    assert {"Ack", "HelloAck", "State", "NOT_OPEN", "NOT_ARMED", "K_RANGE", "QUEUE_FULL",
+    # R106: a Dose is accepted only with nothing owed or queued, and k is at
+    # most 15, so the cap (QUEUE_FULL) cannot fire; it was in this set before.
+    assert {"Ack", "HelloAck", "State", "NOT_OPEN", "NOT_ARMED", "K_RANGE",
             "BAD_ARG", "BAD_VERSION", "JUICER_NOT_READY", "REVS_UNKNOWN"} <= seen_tx
+    assert "QUEUE_FULL" not in seen_tx
     assert lights == {"GREEN_SLOW", "AMBER_IDLE", "RED_FAST"}
     assert kinds == {"cobs", "short", "crc", "bad_version", "unknown_type", "bad_length",
                      "bad_arg"}
@@ -512,10 +532,12 @@ def audit(name: str) -> Audit:
     sc = scenario(name)
     recs = {r["i"]: {k: v for k, v in r.items() if k != "i"} for r in sc["outputs"]}
     want, mismatch, fails, records, states, facts = None, [], [], [], [], Counter()
-    prev_hi, last = False, None
+    prev_hi, last, last_k = False, None, 0
     for t in walk(sc):
         i, now, rx, reset, before, s, o = t.i, t.now, t.rx, t.reset, t.before, t.after, t.out
         last = s
+        if reset:                   # the MCU reset comes first in its tick
+            last_k = 0
         want = recs.get(i, want)
         if outputs_json(o) != want:
             mismatch.append(i)
@@ -530,9 +552,21 @@ def audit(name: str) -> Audit:
         acked_k = 0
         if rx is not None and not isinstance(rx, DecodeError) and isinstance(rx[1], Dose) \
                 and any(isinstance(m, Ack) and m.seq == rx[0] for m in o.tx):
-            acked_k = rx[1].k
-            if not juicer_ready(s, now):
+            acked_k = last_k = rx[1].k
+            # The gate as step 5 saw it: the witness and the count are final
+            # after step 1, so the tick's end shows them (juicer_ready(s) is
+            # now False after every Ack: the pulse is queued or owed).
+            if not (lit_for(s.wit, now) > READY_LIT_US and not s.owed_unknown
+                    and not s.anomaly):
                 fails.append(f"{i}: a Dose Acked while not juicer_ready")
+            # R106: nothing owed or queued just before; step 6 only moves a
+            # pulse from queued to owed.
+            if s.queued + s.owed != acked_k:
+                fails.append(f"{i}: a Dose({acked_k}) Acked with queued {s.queued} "
+                             f"+ owed {s.owed}")
+        # R78's bound, true since R106: never more than the last reward's k.
+        if s.queued + s.owed > last_k:
+            fails.append(f"{i}: queued {s.queued} + owed {s.owed} > last k {last_k}")
         rise = o.dose_mcu and not (prev_hi and not reset)
         prev_hi = o.dose_mcu
         # Pulses not started are discarded by a close, a heartbeat loss or a
@@ -602,12 +636,13 @@ def test_invariants_hold_on_every_tick():
 
 @pytest.mark.parametrize("revs", [1, 2, 3, 4])
 def test_the_dose_window_is_pinned_at_every_revs(revs):
-    # One pulse owed for each of four darks: min_dose - 100 us (not a dose),
-    # min_dose and T_fault - 100 us (doses), T_fault (a fault: explains).
-    # Witnessed 2 and written off 2 pin all four edges: a window off by one tick
-    # at either end changes the count.
+    # Four darks: min_dose - 100 us (not a dose) and then T_fault (a fault:
+    # explains) on one pulse, min_dose and T_fault - 100 us (doses) on one
+    # each. Witnessed 2 and written off 1 pin all four edges: a window off by
+    # one tick at either end changes the count. R106 (one reward at a time)
+    # gives the first pulse both darks; before it, four pulses ended (2, 2).
     final = audit(DOSE_WINDOW[revs]).final
-    assert (final.witnessed, final.unwitnessed, final.owed, final.anomaly) == (2, 2, 0, False)
+    assert (final.witnessed, final.unwitnessed, final.owed, final.anomaly) == (2, 1, 0, False)
     assert final.revs == revs
 
 

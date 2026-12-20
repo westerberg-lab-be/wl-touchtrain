@@ -37,9 +37,11 @@ Within one tick, in this order:
 4. the Ack for a Code handed on the previous tick goes out (its strobe has
    fallen by now);
 5. the tick's host frame, if any, is answered. A Dose is accepted only if
-   juicer_ready, and only if queued + owed + k <= DOSE_QUEUE, where queued
-   is the pulses not yet started: a HIGH pulse is counted once, in owed
-   (ruling I). An answer that resets the session's counters (a valid open:
+   juicer_ready, which since R106 includes owed == 0 and queued == 0 (one
+   reward at a time), and only if queued + owed + k <= DOSE_QUEUE, where
+   queued is the pulses not yet started: a HIGH pulse is counted once, in
+   owed (ruling I). With the gate as it is, the cap cannot fire (see
+   _answer). An answer that resets the session's counters (a valid open:
    witnessed, unwitnessed, last_witness_us, the anomaly) first sends the
    State as it stands, if those four differ from the last State sent
    (ruling N), so the closing session's last counts, which step 1 may have
@@ -162,10 +164,15 @@ class Outputs:
 
 
 def juicer_ready(s: BridgeState | SimpleNamespace, now: int) -> bool:
-    """Strict acceptance (ruling R78): lit for more than READY_LIT_US, the
-    count known, and no anomaly. State.juicer_ready, and the gate on Dose."""
+    """Strict acceptance (rulings R78, R106): armed and idle, with nothing of
+    ours owed or queued. Lit for more than READY_LIT_US, the count known and
+    0, no pulse queued, and no anomaly. State.juicer_ready, and the gate on
+    Dose. "Lit for 60 ms" alone also reads ready during a stalled start and
+    in the configuration frame's lit terminator, with doses still owed
+    (fibre draft §9 rule 2); owed == 0 and queued == 0 make one reward at a
+    time true, so a fault can leave at most the last reward's k in the box."""
     return (lit_for(s.wit, now) > READY_LIT_US and not s.owed_unknown
-            and not s.anomaly)
+            and s.owed == 0 and s.queued == 0 and not s.anomaly)
 
 
 def _witness(w: SimpleNamespace, now: int, line_dark: bool) -> None:
@@ -330,7 +337,12 @@ def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg],
             tx.append(Nack(seq, NackReason.JUICER_NOT_READY))
         elif w.queued + w.owed + msg.k > DOSE_QUEUE:
             # Ruling I (design §4.1): queued is the pulses not yet started; a
-            # HIGH pulse is already in owed, from its leading edge.
+            # HIGH pulse is already in owed, from its leading edge. Since R106
+            # juicer_ready needs queued == owed == 0, and K_RANGE caps k at 15,
+            # so this cannot fire. It stays: it is the cap against wl-juicer's
+            # depth of 15 in its own terms, it keeps QUEUE_FULL's place in the
+            # precedence the note and the C core state, and it holds the cap
+            # by itself should the readiness gate ever be loosened again.
             tx.append(Nack(seq, NackReason.QUEUE_FULL))
         else:
             w.queued += msg.k
