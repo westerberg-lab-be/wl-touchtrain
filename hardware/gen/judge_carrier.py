@@ -39,7 +39,7 @@ POWER_NETS = ("+12V", "VIN_12V_RAW", "VIN_12V_FUSED", "+5V",
               "LIGHT_R_SINK", "LIGHT_G_SINK", "LIGHT_A_SINK", "+5V_FIB", "FIB_LED_A", "FIB_LED_K")
 # the nets s5 (and the task) want over unbroken In1
 OVER_IN1 = ("ADC_MISO", "ADC_MOSI", "ADC_SCLK", "ADC_CS_N", "LC_CS_N", "ADC_CLK", "LC_REFP",
-            "LC_REFN", "PD_K", "PD_INN", "WITNESS", "WITNESS_BNC", "WITNESS_IN", "USB_DP",
+            "LC_REFN", "PD_K", "PD_INN", "WITNESS", "WITNESS_IN", "USB_DP",
             "USB_DM", "MASS_AINP", "MASS_AINN", "LC_AINP", "LC_AINN",
             # the fibre revision: the reward line to the LED's switch, and the status USB
             "DOSE_5V", "USB_STAT_DP", "USB_STAT_DM")

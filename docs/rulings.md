@@ -1037,8 +1037,10 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
     unplugged at the juicer end first (step 12a).
   - **Step 20's copper control is retired.** A lifted pull-up leaves `WITNESS_IN` floating, so
     "an unplugged line floats" says nothing about the fibre. The new control lifts the 680 Ω (R61)
-    and asks that `WITNESS` read HIGH within the LVC1G17's leakage; if it does not, the row names
-    that as the failure the pull-up prevents.
+    and passes when `WITNESS` does **not** read HIGH: the dark receiver's leakage (up to 250 µA)
+    sinks the node, the LVC1G17's 5 µA input leakage cannot hold it up, and contract §10 item 1
+    puts it at about 0.6 to 0.8 V, which reads "armed, idle". The level is recorded, and refitting
+    R61 must restore HIGH in all of step 12a's cases.
   - **The status pull-up's VIL case is a bench item** (step 12c): with the status receiver lit, URx
     must be at most 0.2 × VDD − 0.15 V. On paper the 0.5 V VOL passes by 0.1 mV.
   - **The MCP2221A's RST is tied to `+3V3` through 10 k, not VBUS,** so a check that the port

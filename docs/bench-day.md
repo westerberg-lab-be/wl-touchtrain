@@ -258,8 +258,10 @@ the Pi, so the carrier comes up with it. Then, on the host:
 (the transmitter's 60 mA at the far end's own rail corners).
 
 Without a juicer and without a fibre in U16. Scope `+5V_FIB` (U15 pin 6, at its 10 µF output
-capacitor). Light the reward LED **continuously** with a clip lead from `+5V` to `DOSE_5V` (Q4's
-gate, R32's pad) **[composed]**. A lit LED is the heaviest load `+5V_FIB` has: about 65 to 84 mA
+capacitor). Before clipping, **release U4**: the bridge idle, the session closed, no `bench dose` running,
+and `DOSE_OE` (U4 pin 1) **LOW on the scope**. Only then light the reward LED **continuously** with a
+clip lead from `+5V` to `DOSE_5V` (Q4's gate, R32's pad), which U4's output would otherwise fight
+**[composed]**. **Take the clip lead off before any command is sent to the bridge.** A lit LED is the heaviest load `+5V_FIB` has: about 65 to 84 mA
 (§17.2) plus the two receivers' 10 mA each. Use J4's 12 V supply at 12 V. Read the DMM on
 `+5V_FIB`, and put a thermocouple on U15's body **[composed]**. After 10 min lit:
 
@@ -676,8 +678,9 @@ Watch `WITNESS` (U6 pin 4, header pin 16) and `WITNESS_IN` (U6 pin 2) with a ses
    is up and `+5V_FIB` is down.
 2. **The port capped:** 12 V on, U17 with its opaque cap and no fibre in it.
 3. **The fibre pulled:** a fibre cord in U17 and the far end **unplugged at the juicer first**,
-   then the carrier end out, then the cap on. (A cord left in U17 with its far end open is a lit
-   or dark fibre depending on the room, so the juicer end is always unplugged first.)
+   then the carrier end out, then the cap on. (A cord left in U17 with its far end open can read LOW
+   from room light. A LOW there is a finding to record, not a carrier fault: it is why the cap goes
+   on and the juicer end comes out first, per the cap rule below.)
 
 **Pass:**
 - `WITNESS` reads **HIGH** in all three, and `WITNESS_IN` is **at least 2.74 V**
@@ -1051,14 +1054,16 @@ Fault)", does not apply.
 Lift one end of **R61**, the 680 Ω from `+3V3` to `WITNESS_IN`. Cap U17, no fibre in it. Watch
 `WITNESS` (U6 pin 4) with a session closed for a minute, and with the cord and the cap each.
 
-**Pass of the control:** `WITNESS` must still read **HIGH within the LVC1G17's leakage** (its
-input draws at most 5 µA, so a node with no other path sits high only by that leakage, and
-that is no margin). **If it does not, say so in the row as the known failure the pull-up
-prevents:** a dark receiver leaking down to LOW reads as "armed, healthy, idle" (contract §2.2:
-"a pull-up that is too large makes a cut fiber or an unpowered box look healthy"). Record
-the level and which of the two it was. Either way, then refit R61 and repeat step 12a: `WITNESS`
-HIGH in all three cases, and step 13's pulled fibre gives `witness_fault=1` after 1.45 s
-**[composed]**.
+**Pass of the control:** with R61 lifted, `WITNESS` does **not** read HIGH. Nothing holds
+`WITNESS_IN` up: the dark receiver's output leaks up to 250 µA to ground, and the LVC1G17's input
+leakage (at most 5 µA) cannot pull the node up against it. Contract §10 item 1 puts the line at
+about 0.6 to 0.8 V, which reads "armed, idle": the false reading the pull-up prevents. Expect LOW
+or a drifting level, and **record that level**. If `WITNESS` reads HIGH with R61 lifted, the
+control did not reproduce its defect (a stray path holds the node up), and step 12a proves less
+than it seems.
+
+Refit R61 and repeat step 12a: `WITNESS` must read HIGH in all three cases, and step 13's pulled
+fibre gives `witness_fault=1` after 1.45 s **[composed]**.
 
 ### 21. A dropped `ADC_DRDY` edge: the run is unalignable
 

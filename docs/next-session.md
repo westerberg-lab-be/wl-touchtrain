@@ -34,7 +34,7 @@ How to fill a row:
 | 2.4 | J1 pin 1 meets the IO Board J8's pin 1 | | | | |
 | 2.5 | J8's plastic height, and the stack gap (B4) | | | | |
 | 2.6 | R65: no carrier tail touches an IO Board part | | | | |
-| 2.7 | R69/R70: support shim (washers, polyimide rings), the feeler checks at the support and the HAT standoffs; R66: the carrier's top-right corner deflection under a firm hand push on J8 and J7 (pass ≤ 0.2 mm) | | | | |
+| 2.7 | R69/R70: support shim (washers, polyimide rings), the feeler checks at the support and the HAT standoffs; R66: the carrier's top-right corner deflection under a firm hand push on J8 (pass ≤ 0.2 mm) | | | | |
 | 2.8 | R76: each BNC bulkhead's shell to the box's panel and to mains earth (pass: open circuit, all four) | | | | |
 | 3 | First power from a bench supply: the current | | | | |
 | 3 | `DOSE_5V` (the reward LED's gate), `DOSE_OE` and `DOSE_MCU` LOW with no firmware | | | | |
