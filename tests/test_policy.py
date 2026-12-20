@@ -16,6 +16,7 @@ from wl_touchtrain.bridge.protocol import (
     T_DOSE, T_SESSION, Ack, Code, DecodeError, Dose, Heartbeat, Hello,
     HelloAck, LightPattern, Nack, NackReason, Scale, Session, State, encode,
 )
+from wl_touchtrain.bridge.vectors import Juicer     # the same box the vectors drive
 from wl_touchtrain.bridge.witness import (
     READY_LIT_US, RESYNC_LIT_US, T_FAULT_US, WitnessState,
 )
@@ -33,34 +34,6 @@ T0 = RESYNC_LIT_US + TICK_US
 LIT = ("wait", T0)
 OPEN = Session(True, 1)
 CLOSE = Session(False)
-
-
-@dataclass
-class Juicer:
-    """wl-juicer as its witness shows it, for scripts that need doses
-    delivered: lit while armed and idle. Each rising edge of the dose line
-    queues a request (past 15 waiting, dropped, as wl-juicer does). An idle
-    box starts its next dose once lit for `gap_us`, and is dark for
-    `dose_us`, a completed dose at one revolution."""
-    dose_us: int = 200_000
-    gap_us: int = 50_000
-    queue: int = 0
-    dark_until: int | None = None
-    lit_since: int = 0
-
-    def dark(self, now: int) -> bool:
-        if self.dark_until is not None:
-            if now < self.dark_until:
-                return True
-            self.dark_until, self.lit_since = None, now
-        if self.queue and now - self.lit_since >= self.gap_us:
-            self.queue -= 1
-            self.dark_until = now + self.dose_us
-            return True
-        return False
-
-    def request(self) -> None:
-        self.queue = min(15, self.queue + 1)
 
 
 def dark(start: int, length: int) -> list[tuple[int, bool]]:

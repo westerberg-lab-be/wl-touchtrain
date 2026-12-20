@@ -1,21 +1,25 @@
-"""policy-v1.json is the scenario file the C core (plan Task 5) is held to.
+"""policy-v2.json is the scenario file the C core (plan Task 5) is held to.
 These tests keep it true to the oracle, reproducible, readable without this
 package, and covering the plan's Review Focus."""
 
 from __future__ import annotations
 
+import ast
 import json
 from functools import cache
 from pathlib import Path
 
-from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
-from wl_touchtrain.bridge.protocol import DecodeError, decode_frame
+import pytest
+
+from wl_touchtrain.bridge.policy import BridgeState, Inputs, juicer_ready, tick
+from wl_touchtrain.bridge.protocol import Ack, DecodeError, Dose, decode_frame
+from wl_touchtrain.bridge.witness import fault
 from wl_touchtrain.bridge.vectors import (
     msg_from_json, msg_to_json, policy_vectors, render_policy,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-VECTORS = ROOT / "docs" / "bridge-vectors" / "policy-v1.json"
+VECTORS = ROOT / "docs" / "bridge-vectors" / "policy-v2.json"
 OUTPUT_FIELDS = {"tx", "code_word", "strobe", "dose_mcu", "dose_oe", "adc_run", "light",
                  "scale_index"}
 
@@ -55,21 +59,27 @@ def expand_outputs(sc) -> list[dict]:
     return out
 
 
-def replay(sc) -> list[dict]:
-    """Play a scenario from its JSON alone, the way the C test will."""
+def walk(sc):
+    """Play a scenario from its JSON alone, the way the C test will. Yields
+    (i, now_us, rx, reset, before, after, outputs) for each tick; `before` is
+    None on a reset tick (the state it started from is a fresh reset())."""
     tick_us = sc["tick_us"]
     inputs = {r["i"]: r for r in sc["inputs"]}
-    s, base, level, out = BridgeState.reset(), 0, False, []
+    s, base, level = BridgeState.reset(), 0, False
     for i in range(sc["ticks"]):
         r = inputs.get(i, {})
+        before = s
         if r.get("reset"):
-            s, base = BridgeState.reset(), i
+            s, base, before = BridgeState.reset(), i, None
         level = r.get("witness_high", level)
-        inp = Inputs((i - base) * tick_us, rx_from_json(r.get("rx")), level,
-                     r.get("barcode_edge", False), r.get("adc_drdy", False))
+        now, rx = (i - base) * tick_us, rx_from_json(r.get("rx"))
+        inp = Inputs(now, rx, level, r.get("barcode_edge", False), r.get("adc_drdy", False))
         s, o = tick(s, inp)
-        out.append(outputs_json(o))
-    return out
+        yield i, now, rx, bool(r.get("reset")), before, s, o
+
+
+def replay(sc) -> list[dict]:
+    return [outputs_json(o) for *_, o in walk(sc)]
 
 
 def test_file_is_what_the_generator_writes():
@@ -105,35 +115,191 @@ def test_frames_decode_to_the_rx_they_carry():
                 assert "rx" not in r
 
 
-def test_forty_one_scenarios_twenty_seeded():
-    # 40 per the brief, plus hb-lost-before-first-arm from review fix A.
+# The fixed scenarios, by name: protocol 1's 21 (rewritten for protocol 2) and
+# the protocol 2 additions. A scenario is added here and in vectors.py together.
+FIXED = {
+    # protocol 1's, kept
+    "reset-state-is-disarmed", "dose-refused-when-closed",
+    "open-heartbeat-dose-3-pulses", "burst-truncated-at-heartbeat-loss",
+    "host-crash-mid-burst", "fresh-open-required-after-loss",
+    "queue-full-nacks-without-dropping-queued", "back-to-back-codes",
+    "adc-starts-on-open-stops-on-close", "adc-restart-refused-while-open",
+    "adc-index-restarts-at-each-open", "hello-answered-by-helloack",
+    "malformed-frames", "mcu-reset-mid-burst",
+    "close-completes-pulse-and-discards-queue", "open-without-heartbeat-latches-loss",
+    "hb-lost-before-first-arm", "light-host-silent-red-even-idle",
+    "light-recorder-silent", "light-witness-fault-only-in-session",
+    "state-on-change-and-1hz",
+    # protocol 2's
+    "owed-rises-at-pulse-and-falls-at-witnessed-dose", "cap-counts-queued-plus-owed",
+    "high-pulse-is-counted-once-by-the-cap", "not-ready-while-dark",
+    "not-ready-until-lit-more-than-60ms", "not-ready-while-owed-unknown-after-reset",
+    "nack-precedence", "open-with-revs-0-or-5-is-revs-unknown",
+    "valid-revs-1-to-4-and-close-ignores-revs",
+    "resync-after-a-fault-moves-owed-to-unwitnessed",
+    "floor-follows-owed-down-a-loss-after-the-dark-is-an-anomaly",
+    "pulse-sent-while-the-dark-end-is-proven-is-not-explained",
+    "fault-dark-stops-sends-so-it-explains-only-prior-pulses",
+    "witness-fault-discards-queue-and-sends-nothing-more",
+    "stuck-lit-resync-latches-the-anomaly", "not-ready-while-anomaly",
+    "anomaly-clears-only-at-a-new-open", "resync-timer-restarts-at-every-pulse",
+    "reset-with-doses-held-refuses-until-350ms-lit",
+    "open-while-dark-doses-start-60ms-after-rearm",
+    "new-revs-at-open-with-owed-is-a-fault-resolved-by-rule-4",
+    "same-dark-at-the-old-revs-is-a-witnessed-dose",
+    "close-keeps-owed-and-clears-queued", "counters-reset-at-open",
+    "dose-shaped-dark-with-owed-0-counts-nothing-and-explains",
+    "witness-fault-before-any-revs-is-1450ms", "witness-fault-with-revs-1-is-500ms",
+    "witness-fault-with-revs-4-is-1400ms", "witness-fault-flag-lags-the-open-by-one-tick",
+    "bridged-dose-shaped-dark-explains-not-a-dose",
+    "lit-pulse-of-35.0ms-does-not-end-a-dark", "lit-pulse-of-35.1ms-ends-a-dark",
+    "busy-session-with-a-juicer",
+}
+
+
+def test_v2_scenarios_cover_every_fixed_case_and_twenty_seeded():
+    # Rewritten for protocol 2 (was test_forty_one_scenarios_twenty_seeded:
+    # 41 scenarios, 20 seeded, so 21 fixed).
     scs = load()["scenarios"]
-    assert len(scs) == 41
-    assert len({sc["name"] for sc in scs}) == 41
-    assert sum(sc["name"].startswith("random-") for sc in scs) == 20
+    names = [sc["name"] for sc in scs]
+    assert len(set(names)) == len(names)
+    assert {n for n in names if not n.startswith("random-")} == FIXED
+    assert sum(n.startswith("random-") for n in names) == 20
+    assert len(scs) == len(FIXED) + 20
     for sc in scs:
         assert sc["why"] and sc["ticks"] > 0
 
 
+# Each protocol 2 test in tests/test_policy.py (those after `owed_series`, the
+# first protocol 2 helper) names the scenario that covers it. A test that
+# starts from an injected state the oracle cannot reach from reset() is not
+# vectorised, and is listed in EXCLUDED with the reason.
+TASK3_COVERED = {
+    "test_owed_rises_at_each_pulses_leading_edge_and_falls_at_each_witnessed_dose":
+        "owed-rises-at-pulse-and-falls-at-witnessed-dose",
+    "test_cap_counts_queued_plus_owed": "cap-counts-queued-plus-owed",
+    "test_a_high_pulse_is_counted_once_by_the_cap":          # ruling I
+        "high-pulse-is-counted-once-by-the-cap",
+    "test_not_ready_while_dark": "not-ready-while-dark",
+    "test_not_ready_until_lit_more_than_60_ms": "not-ready-until-lit-more-than-60ms",
+    "test_not_ready_while_owed_unknown_after_reset":
+        "not-ready-while-owed-unknown-after-reset",
+    "test_nack_precedence_is_the_designs": "nack-precedence",
+    "test_open_with_revs_0_or_5_is_revs_unknown_and_opens_nothing":
+        "open-with-revs-0-or-5-is-revs-unknown",
+    "test_valid_revs_are_1_to_4_and_a_close_ignores_its_revs":
+        "valid-revs-1-to-4-and-close-ignores-revs",
+    "test_resync_after_a_fault_moves_owed_to_unwitnessed":
+        "resync-after-a-fault-moves-owed-to-unwitnessed",
+    "test_the_floor_follows_owed_down_so_a_loss_after_the_dark_is_an_anomaly":
+        "floor-follows-owed-down-a-loss-after-the-dark-is-an-anomaly",
+    "test_a_pulse_sent_while_the_dark_end_is_being_proven_is_not_explained":
+        "pulse-sent-while-the-dark-end-is-proven-is-not-explained",
+    "test_a_fault_dark_stops_sends_so_it_explains_only_the_pulses_sent_before_it":
+        "fault-dark-stops-sends-so-it-explains-only-prior-pulses",
+    "test_a_witness_fault_discards_the_queue_and_sends_nothing_more":   # ruling K
+        "witness-fault-discards-queue-and-sends-nothing-more",
+    "test_resync_with_no_explaining_dark_latches_the_anomaly":
+        "stuck-lit-resync-latches-the-anomaly",
+    "test_not_ready_while_anomaly": "not-ready-while-anomaly",
+    "test_anomaly_clears_only_at_a_new_open": "anomaly-clears-only-at-a-new-open",
+    "test_resync_timer_restarts_at_every_pulse": "resync-timer-restarts-at-every-pulse",
+    "test_reset_with_doses_held_refuses_until_350_ms_lit_then_zeroes_quietly":
+        "reset-with-doses-held-refuses-until-350ms-lit",
+    "test_open_while_dark_is_accepted_and_doses_start_60_ms_after_rearm":
+        "open-while-dark-doses-start-60ms-after-rearm",
+    "test_new_revs_at_open_with_owed_switches_windows_and_resolves_by_rule_4":
+        "new-revs-at-open-with-owed-is-a-fault-resolved-by-rule-4",
+    "test_close_keeps_owed_and_clears_queued": "close-keeps-owed-and-clears-queued",
+    # Injected in test_policy, but the same rule is reachable from reset():
+    # a witnessed and a written-off pulse, then a close and an open.
+    "test_counters_reset_at_open": "counters-reset-at-open",
+    "test_state_goes_out_on_each_witnessed_dose":
+        "owed-rises-at-pulse-and-falls-at-witnessed-dose",
+    "test_a_dose_shaped_dark_with_owed_0_counts_nothing_and_explains":
+        "dose-shaped-dark-with-owed-0-counts-nothing-and-explains",
+    "test_witness_fault_uses_the_sessions_t_fault_and_1_45_s_before_any_revs":
+        "witness-fault-before-any-revs-is-1450ms",       # and the revs 1 and 4 ones
+    "test_invariants_hold_on_every_tick_with_a_juicer": "busy-session-with-a-juicer",
+}
+EXCLUDED = {
+    # Starts from a state with owed_floor 2 and a pulse queued behind the 50 ms
+    # LOW, injected. From reset() a pulse can only be held that long by the
+    # previous pulse, which a burst keeps sending, so the floor never sits at
+    # `ours` when a late pulse lands; the Dose that could place one there needs
+    # the line lit more than 60 ms, which a 152.6 ms dark rules out.
+    "test_a_pulse_sent_while_a_doses_end_is_being_proven_is_not_under_the_floor":
+        "injected owed_floor and queue; not reachable from reset()",
+    # unwitnessed is 65534: it takes 65534 written-off pulses, hours of ticks.
+    "test_unwitnessed_saturates_at_65535": "injected counter near its limit",
+    # 0xFFFF doses witnessed, and a clock past 2**32 us (71.6 minutes, 43 million
+    # ticks): too long to run tick by tick. Held by test_policy and the C core.
+    "test_witnessed_counts_past_2_16_and_last_witness_us_past_the_u32_wrap":
+        "injected counter and a clock past the u32 wrap",
+    "test_witnessed_saturates_at_2_32_minus_1": "injected counter at its limit",
+}
+REVIEW_FOCUS = {                                   # plan, "Review Focus"
+    1: ["lit-pulse-of-35.0ms-does-not-end-a-dark", "lit-pulse-of-35.1ms-ends-a-dark"],
+    2: ["reset-with-doses-held-refuses-until-350ms-lit"],
+    3: ["open-while-dark-doses-start-60ms-after-rearm"],
+    4: ["new-revs-at-open-with-owed-is-a-fault-resolved-by-rule-4",
+        "same-dark-at-the-old-revs-is-a-witnessed-dose"],
+    # Only the busy session itself: the counters' limits (65535, 2**16, the u32
+    # wrap) are in EXCLUDED, and test_policy and the C core's own tests hold them.
+    5: ["busy-session-with-a-juicer"],
+}
+ADDED_IN_REVIEW = {                                # rulings C, F, K and the fault-flag lag
+    "bridged-dose-shaped-dark-explains-not-a-dose",
+    "witness-fault-flag-lags-the-open-by-one-tick",
+    "witness-fault-discards-queue-and-sends-nothing-more",
+}
+PROTOCOL_1_COVERAGE = {                            # the v1 list, still held
+    "reset-state-is-disarmed",                 # Review Focus 4
+    "dose-refused-when-closed",
+    "open-heartbeat-dose-3-pulses",
+    "burst-truncated-at-heartbeat-loss",       # Review Focus 1
+    "host-crash-mid-burst",                    # Review Focus 1
+    "fresh-open-required-after-loss",
+    "queue-full-nacks-without-dropping-queued",
+    "back-to-back-codes",                      # Review Focus 3
+    "adc-starts-on-open-stops-on-close",
+    "adc-restart-refused-while-open",          # Review Focus 5
+    "malformed-frames",                        # Review Focus 2
+    "mcu-reset-mid-burst",                     # Review Focus 4
+    "light-host-silent-red-even-idle",
+    "light-witness-fault-only-in-session",
+    "hb-lost-before-first-arm",                # review fix A
+}
+
+
+def policy_test_names() -> list[str]:
+    """The protocol 2 tests in test_policy.py: those after its `owed_series`."""
+    tree = ast.parse((ROOT / "tests" / "test_policy.py").read_text())
+    start = next(n.lineno for n in tree.body
+                 if isinstance(n, ast.FunctionDef) and n.name == "owed_series")
+    return [n.name for n in tree.body if isinstance(n, ast.FunctionDef)
+            and n.name.startswith("test_") and n.lineno > start]
+
+
 def test_covers_the_policy_tests_and_the_review_focus():
     names = {sc["name"] for sc in load()["scenarios"]}
-    assert {
-        "reset-state-is-disarmed",                 # Review Focus 4
-        "dose-refused-when-closed",
-        "open-heartbeat-dose-3-pulses",
-        "burst-truncated-at-heartbeat-loss",       # Review Focus 1
-        "host-crash-mid-burst",                    # Review Focus 1
-        "fresh-open-required-after-loss",
-        "queue-full-nacks-without-dropping-queued",
-        "back-to-back-codes",                      # Review Focus 3
-        "adc-starts-on-open-stops-on-close",
-        "adc-restart-refused-while-open",          # Review Focus 5
-        "malformed-frames",                        # Review Focus 2
-        "mcu-reset-mid-burst",                     # Review Focus 4
-        "light-host-silent-red-even-idle",
-        "light-witness-fault-only-in-session",
-        "hb-lost-before-first-arm",                # review fix A
-    } <= names
+    assert PROTOCOL_1_COVERAGE <= names
+    tests = policy_test_names()
+    assert len(tests) > 30
+    assert not set(TASK3_COVERED) & set(EXCLUDED)
+    # Every test is covered or excluded, by name; neither list names a test that is gone.
+    assert set(tests) == set(TASK3_COVERED) | set(EXCLUDED)
+    assert set(TASK3_COVERED.values()) <= names
+    assert {n for ns in REVIEW_FOCUS.values() for n in ns} <= names
+    assert ADDED_IN_REVIEW <= names
+    assert set(REVIEW_FOCUS) == {1, 2, 3, 4, 5}
+    # The two other T_fault cases of the revs test have their own scenarios.
+    assert {"witness-fault-with-revs-1-is-500ms", "witness-fault-with-revs-4-is-1400ms"} <= names
+
+
+def states_sent(sc) -> list[tuple[int, object]]:
+    return [(i, m) for i, _, _, _, _, _, o in walk(sc) for m in o.tx
+            if type(m).__name__ == "State"]
 
 
 def test_scenarios_exercise_every_answer_and_light():
@@ -147,10 +313,57 @@ def test_scenarios_exercise_every_answer_and_light():
             if "rx" in r and "error" in r["rx"]:
                 kinds.add(r["rx"]["error"]["kind"])
     assert {"Ack", "HelloAck", "State", "NOT_OPEN", "NOT_ARMED", "K_RANGE", "QUEUE_FULL",
-            "BAD_ARG", "BAD_VERSION"} <= seen_tx
+            "BAD_ARG", "BAD_VERSION", "JUICER_NOT_READY", "REVS_UNKNOWN"} <= seen_tx
     assert lights == {"GREEN_SLOW", "AMBER_IDLE", "RED_FAST"}
     assert kinds == {"cobs", "short", "crc", "bad_version", "unknown_type", "bad_length",
                      "bad_arg"}
+
+
+def test_the_anomaly_alone_turns_the_light_red_in_a_scenario():
+    # RED_FAST for the anomaly and nothing else: the heartbeat and recorder are
+    # alive, the session is open and armed, and there is no witness fault.
+    sc = next(s for s in load()["scenarios"]
+              if s["name"] == "stuck-lit-resync-latches-the-anomaly")
+    hit = [m for _, m in states_sent(sc)
+           if m.witness_anomaly and m.light.name == "RED_FAST" and m.hb_ok and m.recorder_ok
+           and m.session and m.armed and not m.witness_fault]
+    assert hit
+
+
+def scenario(name):
+    return next(s for s in load()["scenarios"] if s["name"] == name)
+
+
+def test_the_fault_flag_lags_the_open_by_one_tick():
+    # Dark for 700 ms with no revs known (the fault is 1.45 s), then an open at
+    # revs 1 (T_fault 500 ms). The flag is computed before the open sets revs:
+    # the open's own tick reports False, and the next tick True.
+    sc = scenario("witness-fault-flag-lags-the-open-by-one-tick")
+    [open_i] = [r["i"] for r in sc["inputs"] if r.get("rx", {}).get("msg", {}).get("open")]
+    flags = {i: m.witness_fault for i, m in states_sent(sc)}
+    assert flags[open_i] is False and flags[open_i + 1] is True
+    assert sc["tick_us"] * open_i == 700_000
+
+
+def witnessed_at_end(name) -> tuple[int, int]:
+    *_, last = walk(scenario(name))
+    return last[5].witnessed, last[5].owed
+
+
+def test_lit_pulse_of_35_ms_does_not_end_a_dark_and_35_1_does():
+    # Review Focus 1: the same 300 ms dark holds one 35.0 ms lit pulse, or one
+    # 35.1 ms pulse. The first stays one glitched interval (explains; no dose);
+    # the second ends it at the pulse's lit edge, and the 164.9 ms dark after
+    # it is a dose.
+    assert witnessed_at_end("lit-pulse-of-35.0ms-does-not-end-a-dark") == (0, 0)
+    assert witnessed_at_end("lit-pulse-of-35.1ms-ends-a-dark") == (1, 0)
+
+
+def test_a_dose_shaped_dark_with_a_short_lit_pulse_explains_but_is_not_a_dose():
+    # Ruling C: a 200 ms dark with a 20 ms lit pulse inside is not a dose.
+    *_, last = walk(scenario("bridged-dose-shaped-dark-explains-not-a-dose"))
+    st = last[5]
+    assert (st.witnessed, st.owed, st.unwitnessed, st.anomaly) == (0, 0, 1, False)
 
 
 def test_every_high_run_is_exactly_10ms_unless_a_reset_falls_inside_it():
@@ -169,7 +382,101 @@ def test_every_high_run_is_exactly_10ms_unless_a_reset_falls_inside_it():
                 rise = None
 
 
+def check_dose_line(records) -> None:
+    """The promise wl-juicer relies on: the reward line is driven HIGH only
+    inside a pulse of an acknowledged dose. `records` are the ticks where
+    something that matters happens: {"reset", "opened", "rise", "acked_k",
+    "dose_mcu", "dose_oe"}. The dose line implies its enable on every tick; in
+    a session the rising edges never exceed the k of the Doses Acked in it; and
+    across the whole run they never exceed the total Acked."""
+    sess_rises = sess_acked = total_rises = total_acked = 0
+    for n, r in enumerate(records):
+        if r["reset"] or r["opened"]:
+            sess_rises = sess_acked = 0
+        assert not (r["dose_mcu"] and not r["dose_oe"]), ("line HIGH, enable low", n)
+        sess_acked += r["acked_k"]
+        total_acked += r["acked_k"]
+        if r["rise"]:
+            sess_rises += 1
+            total_rises += 1
+        assert sess_rises <= sess_acked, ("a rise outside an acknowledged dose", n)
+        assert total_rises <= total_acked, ("more rises than Acked pulses", n)
+
+
+def rec(*, reset=False, opened=False, rise=False, acked_k=0, dose_mcu=False, dose_oe=True):
+    return {"reset": reset, "opened": opened, "rise": rise, "acked_k": acked_k,
+            "dose_mcu": dose_mcu, "dose_oe": dose_oe}
+
+
+def test_the_dose_line_check_rejects_a_corrupted_trace():
+    # Negative control: hand-built traces the checker must refuse, and one it
+    # must accept.
+    good = [rec(opened=True), rec(acked_k=2), rec(rise=True, dose_mcu=True),
+            rec(rise=True, dose_mcu=True), rec(opened=True), rec(acked_k=1),
+            rec(rise=True, dose_mcu=True)]
+    check_dose_line(good)
+    for bad in (
+        [rec(opened=True), rec(rise=True, dose_mcu=True)],                  # a rise, no Ack
+        [rec(opened=True), rec(acked_k=1), rec(rise=True), rec(rise=True)],  # one too many
+        [rec(opened=True), rec(acked_k=3), rec(rise=True), rec(opened=True),
+         rec(rise=True)],                                                    # an Ack from the last session
+        [rec(opened=True), rec(acked_k=1), rec(dose_mcu=True, dose_oe=False)],  # HIGH, enable low
+        [rec(opened=True), rec(acked_k=1), rec(reset=True), rec(rise=True)],  # an Ack from before a reset
+    ):
+        with pytest.raises(AssertionError):
+            check_dose_line(bad)
+
+
+@cache
+def audit(name: str) -> tuple[list[str], list[dict]]:
+    """Walk one scenario once. Returns the per-tick invariant failures and the
+    dose-line records (only the ticks where something happens)."""
+    sc = scenario(name)
+    fails, records, prev_out = [], [], False
+    for i, now, rx, reset, before, s, o in walk(sc):
+        if not 0 <= s.owed <= 15:
+            fails.append(f"{i}: owed {s.owed}")
+        if s.queued + s.owed > 15:
+            fails.append(f"{i}: queued {s.queued} + owed {s.owed}")
+        if before is not None and before.session and s.session \
+                and s.witnessed < before.witnessed:
+            fails.append(f"{i}: witnessed fell")
+        acked_k = 0
+        if rx is not None and not isinstance(rx, DecodeError) and isinstance(rx[1], Dose) \
+                and any(isinstance(m, Ack) and m.seq == rx[0] for m in o.tx):
+            acked_k = rx[1].k
+            if not juicer_ready(s, now):
+                fails.append(f"{i}: a Dose Acked while not juicer_ready")
+        rise = o.dose_mcu and not (prev_out and not reset)
+        if rise and before is not None and fault(s.wit, now, before.revs):
+            fails.append(f"{i}: a pulse rose while the witness is in fault")
+        prev_out = o.dose_mcu
+        opened = before is not None and s.session and not before.session
+        if reset or opened or rise or acked_k or (o.dose_mcu and not o.dose_oe):
+            records.append({"reset": reset, "opened": opened, "rise": rise,
+                            "acked_k": acked_k, "dose_mcu": o.dose_mcu,
+                            "dose_oe": o.dose_oe})
+    return fails, records
+
+
+def all_names() -> list[str]:
+    return [sc["name"] for sc in load()["scenarios"]]
+
+
+def test_the_dose_line_is_high_only_inside_an_acked_pulse():
+    # Ruling F. wl-juicer relies on this: the reward line goes HIGH only inside
+    # a pulse of an acknowledged dose.
+    acked = 0
+    for name in all_names():
+        records = audit(name)[1]
+        check_dose_line(records)
+        acked += sum(r["acked_k"] for r in records)
+    assert acked > 100          # the scenarios do dose
+
+
 def test_invariants_hold_on_every_tick():
+    for name in all_names():
+        assert not audit(name)[0][:5], name
     for sc in load()["scenarios"]:
         for r in sc["outputs"]:
             assert not (r["dose_mcu"] and not r["dose_oe"]), sc["name"]

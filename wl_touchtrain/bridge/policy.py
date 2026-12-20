@@ -31,7 +31,9 @@ Within one tick, in this order:
    open, if no heartbeat has arrived since reset). It is checked before the
    tick's frame, so a Heartbeat exactly 1 s after the last one is late.
    Then rule 3 (ruling K): while the witness is in fault, the pulses not
-   started are discarded (a HIGH pulse completes), so none starts;
+   started are discarded (a HIGH pulse completes), so none starts. The fault
+   is computed with the revs before this tick's frame, so an open's own tick
+   reports the previous revs' T_fault (or 1.45 s if there is none);
 4. the Ack for a Code handed on the previous tick goes out (its strobe has
    fallen by now);
 5. the tick's host frame, if any, is answered. A Dose is accepted only if

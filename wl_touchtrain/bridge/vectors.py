@@ -24,6 +24,10 @@ from pathlib import Path
 
 from . import policy
 from .policy import TICK_US, BridgeState, Inputs, Outputs, tick
+from .witness import (
+    GLITCH_LIT_MAX_US, MIN_DOSE_US, READY_LIT_US, RESYNC_LIT_US, T_FAULT_US,
+    WITNESS_FAULT_US,
+)
 from .protocol import (
     PROTOCOL_VERSION, Ack, Code, DecodeError, Dose, Heartbeat, Hello,
     HelloAck, LightPattern, Msg, Nack, NackReason, Scale, Session, State,
@@ -213,6 +217,52 @@ _TICK_FIELDS = ("tx", "code_word", "strobe", "dose_mcu", "dose_oe", "adc_run", "
                 "scale_index")
 
 
+# Protocol 2 scripts. The witness is lit from t=0 (a vector's witness_high
+# starts false), a fresh bridge's count is unknown until it has been lit for
+# more than RESYNC_LIT_US with nothing sent, so T0 is the first tick it can
+# accept a Dose and LIT is the script prefix that waits for it. OPEN is an open
+# at one revolution per dose (min_dose 152.6 ms, T_fault 500 ms).
+T0 = RESYNC_LIT_US + TICK_US
+LIT = ("wait", T0)
+OPEN = Session(True, 1)
+CLOSE = Session(False)
+HB = 250_000                        # the heartbeat period of scripts that need one
+PROOF = GLITCH_LIT_MAX_US + TICK_US  # a lit edge -> the tick its event is counted
+
+
+def _dark(start: int, length: int) -> list[tuple[int, bool]]:
+    """A witness script fragment: dark from `start` for `length`, then lit."""
+    return [(start, True), (start + length, False)]
+
+
+@dataclasses.dataclass
+class Juicer:
+    """wl-juicer as its witness shows it, for scripts that need doses
+    delivered: lit while armed and idle. Each rising edge of the dose line
+    queues a request (past 15 waiting, dropped, as wl-juicer does). An idle
+    box starts its next dose once lit for `gap_us`, and is dark for
+    `dose_us`, a completed dose at one revolution."""
+    dose_us: int = 200_000
+    gap_us: int = 50_000
+    queue: int = 0
+    dark_until: int | None = None
+    lit_since: int = 0
+
+    def dark(self, now: int) -> bool:
+        if self.dark_until is not None:
+            if now < self.dark_until:
+                return True
+            self.dark_until, self.lit_since = None, now
+        if self.queue and now - self.lit_since >= self.gap_us:
+            self.queue -= 1
+            self.dark_until = now + self.dose_us
+            return True
+        return False
+
+    def request(self) -> None:
+        self.queue = min(15, self.queue + 1)
+
+
 @dataclasses.dataclass
 class _Scenario:
     name: str
@@ -339,6 +389,8 @@ def _fixed_scenarios() -> list[_Scenario]:
         encode(Scale(0, 0, 0, 0), seq=113), encode(HelloAck(2, 0, 1), seq=114),
         encode(Nack(1, NackReason.BAD_ARG), seq=115)]
     return [
+        # --- Protocol 1's scenarios, for protocol 2: an open names its revs, and
+        # a Dose needs a bridge that has resynced (T0) with the witness lit.
         _scenario("reset-state-is-disarmed",
                   "Review Focus 4: power-up is closed and disarmed, the dose line LOW, the ADC "
                   "stopped; State goes out on the first tick and at 1 Hz; the light is red "
@@ -348,122 +400,417 @@ def _fixed_scenarios() -> list[_Scenario]:
                   1_000, [Dose(1), Dose(15)]),
         _scenario("open-heartbeat-dose-3-pulses",
                   "Open, first heartbeat arms, Dose(3) Acked and emitted as three 10 ms "
-                  "HIGH pulses with 50 ms LOW between them.",
-                  400_000, [Session(True), Heartbeat(), Dose(3)], hb_every=hb),
+                  "HIGH pulses with 50 ms LOW between them (the witness is lit and the "
+                  "bridge has resynced: T0 after the reset).",
+                  T0 + 400_000, [LIT, OPEN, Heartbeat(), Dose(3)], hb_every=hb),
         _scenario("burst-truncated-at-heartbeat-loss",
-                  "Review Focus 1, as the brief scripts it: no heartbeat after t=100 us, so "
-                  "the enable drops at 1.0001 s; every rise is before it.",
-                  2_000_000, [Session(True), Heartbeat(), Dose(15)]),
+                  "Review Focus 1, as the brief scripts it: no heartbeat after the first, so "
+                  "the enable drops 1.0001 s after the open; every rise is before it.",
+                  T0 + 2_000_000, [LIT, OPEN, Heartbeat(), Dose(15)]),
         _scenario("host-crash-mid-burst",
-                  "Review Focus 1: heartbeats stop after 250 ms with a 15-pulse burst under "
-                  "way. At 1.25 s the rest are discarded and the pulse that is HIGH runs its "
+                  "Review Focus 1: heartbeats stop 250 ms after the open with a 15-pulse burst "
+                  "under way. At 1.25 s the rest are discarded and the pulse that is HIGH runs its "
                   "full 10 ms with the enable held to its fall (ruling R24); a "
                   "Dose, even mid-drain, is Nack(NOT_ARMED), and heartbeats that resume do "
                   "not re-arm: the "
                   "light stays red.",
-                  2_200_000, [Session(True), Heartbeat()],
-                  at=[(525_000, Dose(15)), (1_251_000, Dose(1)), (1_400_000, Dose(1)),
-                      (1_600_000, Heartbeat()),
-                      (1_850_000, Heartbeat()), (2_000_000, Dose(1)),
-                      (2_100_000, Heartbeat())],
-                  hb_every=hb, hb_until=250_001),
+                  T0 + 2_200_000, [LIT, OPEN, Heartbeat()],
+                  at=[(T0 + 525_000, Dose(15)), (T0 + 1_251_000, Dose(1)),
+                      (T0 + 1_400_000, Dose(1)), (T0 + 1_600_000, Heartbeat()),
+                      (T0 + 1_850_000, Heartbeat()), (T0 + 2_000_000, Dose(1)),
+                      (T0 + 2_100_000, Heartbeat())],
+                  hb_every=hb, hb_from=T0 + 250_000, hb_until=T0 + 250_001),
         _scenario("fresh-open-required-after-loss",
                   "After heartbeat loss a heartbeat does not re-arm; a close and an open do, "
                   "and the scale index restarts at 0.",
-                  1_400_000,
-                  [Session(True), Heartbeat(), ("wait", 1_100_000), Heartbeat(), Dose(1),
-                   Session(True), Session(False), Session(True), Heartbeat(), Dose(1)],
+                  T0 + 1_400_000,
+                  [LIT, OPEN, Heartbeat(), ("wait", 1_100_000), Heartbeat(), Dose(1),
+                   OPEN, CLOSE, OPEN, Heartbeat(), Dose(1)],
                   drdy_every=100_000),
         _scenario("queue-full-nacks-without-dropping-queued",
-                  "The queue counts the pulse in progress: Dose(15) then Dose(1) is "
-                  "QUEUE_FULL and all 15 pulses go out; once the first pulse falls one slot "
-                  "frees. (The first 50 ms after reset count as LOW, so the script starts "
-                  "there.)",
-                  1_200_000, [("wait", 50_000), Session(True), Heartbeat(), Dose(15), Dose(1),
-                              ("wait", 10_000), Dose(2), Dose(1)], hb_every=hb),
+                  "The cap counts queued plus owed: Dose(15) then Dose(1) is QUEUE_FULL and "
+                  "all 15 pulses go out. Nothing frees a slot while the pulses go out (a "
+                  "pulse that starts moves from queued to owed), so Dose(2) and Dose(1) "
+                  "after the first pulse falls are QUEUE_FULL too: a slot frees only as the "
+                  "witness shows a dose delivered.",
+                  T0 + 1_200_000, [LIT, OPEN, Heartbeat(), Dose(15), Dose(1),
+                                   ("wait", 10_000), Dose(2), Dose(1)], hb_every=hb),
         _scenario("back-to-back-codes",
                   "Review Focus 3: codes on consecutive ticks are handed one per tick, in "
                   "order, never merged, each Acked on the tick after it is handed; a Code is "
                   "not gated on the session.",
-                  2_000, [Code(1), Code(2), Code(3), Session(True), Code(0), Code(0xFFFF),
+                  2_000, [Code(1), Code(2), Code(3), OPEN, Code(0), Code(0xFFFF),
                           Hello(), Code(0x8001)]),
         _scenario("adc-starts-on-open-stops-on-close",
                   "The ADC runs from the open to the close; an ADC_DRDY edge on the open's "
                   "own tick is not sample 0; edges while stopped are not counted.",
-                  30_000, [("wait", 2_000), Session(True), ("wait", 10_000), Session(False)],
+                  30_000, [("wait", 2_000), OPEN, ("wait", 10_000), CLOSE],
                   drdy_every=1_000),
         _scenario("adc-restart-refused-while-open",
                   "Review Focus 5: a second Session(open=True) is Nack(BAD_ARG) and the "
                   "sample index carries on.",
-                  12_000, [Session(True), ("wait", 4_000), Session(True)], drdy_every=1_000),
+                  12_000, [OPEN, ("wait", 4_000), OPEN], drdy_every=1_000),
         _scenario("adc-index-restarts-at-each-open",
                   "Each open starts a new run of sample indices at 0.",
-                  20_000, [Session(True), ("wait", 5_000), Session(False), ("wait", 5_000),
-                           Session(True)], drdy_every=1_000),
+                  20_000, [OPEN, ("wait", 5_000), CLOSE, ("wait", 5_000), OPEN],
+                  drdy_every=1_000),
         _scenario("hello-answered-by-helloack",
                   "Hello is answered by HelloAck alone, open or closed; Session(open=False) "
                   "while closed is Acked.",
-                  1_000, [Hello(), Session(False), Session(True), Hello(), Session(False),
-                          Session(False)]),
+                  1_000, [Hello(), CLOSE, OPEN, Hello(), CLOSE, CLOSE]),
         _scenario("malformed-frames",
                   "Review Focus 2, while armed: cobs, short and crc failures get no answer; "
                   "bad_version is Nack(BAD_VERSION); Dose k out of range is Nack(K_RANGE); "
                   "every other post-CRC error, and an MCU-to-host type, is Nack(BAD_ARG). "
                   "None moves the dose line or hands a code.",
-                  20_000, [Session(True), Heartbeat(), *malformed], hb_every=hb),
+                  20_000, [OPEN, Heartbeat(), *malformed], hb_every=hb),
         _scenario("mcu-reset-mid-burst",
                   "Review Focus 4: the MCU resets with a pulse HIGH. The line is LOW from the "
                   "reset tick, the session closed, the clock restarted; the host's Hello and "
-                  "a new open recover, the index restarts at 0, and the next pulse waits "
-                  "50 ms from the reset.",
-                  200_000, [("wait", 50_000), Session(True), Heartbeat(), Dose(5),
-                            ("wait", 63_000), ("reset",), Hello(), Dose(1), Session(True),
-                            Heartbeat(), Dose(1)],
+                  "a new open recover and the index restarts at 0. A Dose is NOT_OPEN, then "
+                  "JUICER_NOT_READY (the count is unknown after a reset) until the witness "
+                  "has been lit for more than 350 ms; then the next pulse goes out.",
+                  2 * T0 + 200_000,
+                  [LIT, OPEN, Heartbeat(), Dose(5), ("wait", 63_000), ("reset",), Hello(),
+                   Dose(1), OPEN, Heartbeat(), Dose(1), LIT, Dose(1)],
                   hb_every=hb, drdy_every=10_000),
         _scenario("close-completes-pulse-and-discards-queue",
                   "Session(open=False) discards the queue and stops the ADC; a HIGH pulse "
                   "runs its full 10 ms and the enable drops at its fall (ruling R24); "
                   "after a reopen the next pulse still waits 50 ms LOW from that fall.",
-                  130_000, [("wait", 50_000), Session(True), Heartbeat(), Dose(5),
-                            ("wait", 4_700), Session(False), Session(True), Session(False),
-                            Session(True), Heartbeat(), Dose(1)], drdy_every=2_000),
+                  T0 + 130_000, [LIT, OPEN, Heartbeat(), Dose(5), ("wait", 4_700), CLOSE,
+                                 OPEN, CLOSE, OPEN, Heartbeat(), Dose(1)], drdy_every=2_000),
         _scenario("open-without-heartbeat-latches-loss",
                   "An open whose first heartbeat does not come within 1 s is disarmed for "
                   "good: a late heartbeat does not arm it.",
-                  1_300_000, [Heartbeat(), Session(True), ("wait", 1_050_000), Heartbeat(),
+                  1_300_000, [Heartbeat(), OPEN, ("wait", 1_050_000), Heartbeat(),
                               Dose(1)], hb_every=hb, hb_from=1_100_000),
         _scenario("hb-lost-before-first-arm",
                   "Review fix A: a Heartbeat, an open 0.9 s later, then silence. At 1 s "
                   "hb_ok goes false and the loss latches with it, so the Heartbeat at 1.5 s "
                   "does not arm, the Dose after it is Nack(NOT_ARMED), and the light stays "
                   "red until a close and an open.",
-                  1_600_000, [Heartbeat(), ("wait", 899_900), Session(True),
-                              ("wait", 599_900), Heartbeat(), Dose(1), Session(False),
-                              Session(True), Heartbeat()]),
+                  1_600_000, [Heartbeat(), ("wait", 899_900), OPEN,
+                              ("wait", 599_900), Heartbeat(), Dose(1), CLOSE,
+                              OPEN, Heartbeat()]),
         _scenario("light-host-silent-red-even-idle",
                   "Host heartbeat silence is red while idle; heartbeats make it amber; "
                   "silence again is red; a session that lost its heartbeat is red, and "
                   "green only after a close and an open.",
                   4_000_000, [("wait", 500_000), Heartbeat(), ("wait", 1_200_000), Heartbeat(),
-                              Session(True), Heartbeat()],
-                  at=[(3_000_000, Heartbeat()), (3_200_000, Session(False)),
-                      (3_200_100, Session(True)), (3_200_200, Heartbeat())]),
+                              OPEN, Heartbeat()],
+                  at=[(3_000_000, Heartbeat()), (3_200_000, CLOSE),
+                      (3_200_100, OPEN), (3_200_200, Heartbeat())]),
         _scenario("light-recorder-silent",
                   "No barcode edge within 2.5 s is red, idle or in an armed session.",
                   6_000_000, [Heartbeat()], hb_every=hb, barcode_every=1_000_000,
-                  barcode_until=1_000_001, at=[(5_000_000, Session(True))]),
+                  barcode_until=1_000_001, at=[(5_000_000, OPEN)]),
         _scenario("light-witness-fault-only-in-session",
-                  "The witness HIGH for 1.45 s is reported in State.witness_fault always, "
-                  "and is red only while a session is open.",
+                  "The witness dark for 1.45 s with no revs known is reported in "
+                  "State.witness_fault always, and is red only while a session is open. In "
+                  "the session (revs 1) the fault is its T_fault, 500 ms: the second dark "
+                  "turns the light red at 2.7 s.",
                   4_500_000, [Heartbeat()], hb_every=hb,
-                  at=[(2_100_000, Session(True)), (2_000_000, Heartbeat())],
+                  at=[(2_100_000, OPEN), (2_000_000, Heartbeat())],
                   witness=[(0, True), (1_800_000, False), (2_200_000, True),
                            (4_000_000, False)]),
         _scenario("state-on-change-and-1hz",
                   "State goes out on every change and at 1 Hz otherwise.",
-                  3_500_000, [Heartbeat(), Session(True), Heartbeat()], hb_every=hb,
-                  at=[(1_500_000, Session(False)), (1_500_100, Code(7))]),
+                  3_500_000, [Heartbeat(), OPEN, Heartbeat()], hb_every=hb,
+                  at=[(1_500_000, CLOSE), (1_500_100, Code(7))]),
+
+        # --- Protocol 2: the witness count, readiness, the resync (design
+        # §4.1-§4.6), one scenario for each test in tests/test_policy.py.
+        _scenario("owed-rises-at-pulse-and-falls-at-witnessed-dose",
+                  "Dose(2) rises at T0+200 and T0+60_200; the box doses them 200 ms each, lit "
+                  "50 ms between. owed rises at each leading edge and falls when the witness "
+                  "proves each dose, 35.1 ms after its lit edge; State goes out on each "
+                  "witnessed dose, with witnessed and last_witness_us.",
+                  T0 + 600_000, [LIT, OPEN, Heartbeat(), Dose(2)], hb_every=HB,
+                  witness=_dark(T0 + 300, 200_000) + _dark(T0 + 250_300, 200_000)),
+        _scenario("cap-counts-queued-plus-owed",
+                  "Dose(10) leaves 10 owed and none HIGH at T0+550_300; Dose(4) is accepted "
+                  "(14), Dose(2) would make 16 (QUEUE_FULL), Dose(1) makes 15.",
+                  T0 + 560_000, [LIT, OPEN, Heartbeat(), Dose(10), ("wait", 550_000), Dose(4),
+                                 Dose(2), Dose(1)], hb_every=HB),
+        _scenario("high-pulse-is-counted-once-by-the-cap",
+                  "Ruling I: queued is the pulses not yet started; a HIGH pulse is owed from "
+                  "its leading edge and counted only there. Dose(14) is 13 queued + 1 owed; "
+                  "Dose(2) is QUEUE_FULL, Dose(1) is accepted.",
+                  T0 + 20_000, [LIT, OPEN, Heartbeat(), Dose(14), Dose(2), Dose(1)],
+                  hb_every=HB),
+        _scenario("not-ready-while-dark",
+                  "A Dose while the witness is dark is Nack(JUICER_NOT_READY), with no "
+                  "anomaly and no pulse.",
+                  T0 + 1_000, [LIT, OPEN, Heartbeat(), Dose(1)], hb_every=HB,
+                  witness=[(T0 + 100, True)]),
+        _scenario("not-ready-until-lit-more-than-60ms",
+                  "After a 100 ms dark the box is ready only once lit for MORE than 60 ms: the "
+                  "Dose at exactly 60 ms is JUICER_NOT_READY, the next tick's is accepted; "
+                  "State.juicer_ready follows.",
+                  T0 + 100_100 + 70_000,
+                  [LIT, OPEN, Heartbeat(), ("wait", 159_900), Dose(1), Dose(1)], hb_every=HB,
+                  witness=_dark(T0 + 100, 100_000)),
+        _scenario("not-ready-while-owed-unknown-after-reset",
+                  "Lit since the reset and armed, but the count is unknown until a resync: "
+                  "lit for more than 350 ms with nothing sent. Doses before are "
+                  "JUICER_NOT_READY; the first at T0 is accepted.",
+                  T0 + 1_000, [OPEN, Heartbeat(), ("wait", 200_000), Dose(1),
+                               ("wait", RESYNC_LIT_US - 200_300), Dose(1), Dose(1)],
+                  hb_every=HB),
+        _scenario("nack-precedence",
+                  "K_RANGE (a Dose k=16 frame), NOT_OPEN, NOT_ARMED, JUICER_NOT_READY, "
+                  "QUEUE_FULL: each Dose also fails every later test.",
+                  T0 + 1_000,
+                  [_raw(2, 0x05, 201, b"\x10"), Dose(1), OPEN, Dose(1), Heartbeat(),
+                   Dose(15), ("wait", T0 - 600), Dose(15), Dose(1), Dose(1),
+                   _raw(2, 0x05, 202, b"\x10")],
+                  hb_every=HB, witness=[(T0 + 200, True)]),
+        _scenario("open-with-revs-0-or-5-is-revs-unknown",
+                  "An open with revs outside 1-4 is Nack(REVS_UNKNOWN), before the BAD_ARG of "
+                  "a second open, and opens nothing: the ADC stays stopped and a Dose is "
+                  "NOT_OPEN. Revs 4 then opens; a bad revs at an open session is "
+                  "REVS_UNKNOWN and leaves it as it was; Session(True, 1) is BAD_ARG.",
+                  5_000, [Session(True, 0), Session(True, 5), Heartbeat(), Dose(1),
+                          Session(True, 255), Session(True, 4), Session(True, 0),
+                          Session(True, 1)], drdy_every=1_000),
+        _scenario("valid-revs-1-to-4-and-close-ignores-revs",
+                  "Every revs from 1 to 4 opens; a close carries a revs (9) and ignores it.",
+                  2_000, [Session(True, 1), Session(False, 9), Session(True, 2),
+                          Session(False, 9), Session(True, 3), Session(False, 9),
+                          Session(True, 4), Session(False, 9)]),
+        _scenario("resync-after-a-fault-moves-owed-to-unwitnessed",
+                  "Three pulses; the first is witnessed (dark 200 ms), then lit 50 ms, then "
+                  "dark for T_fault: the fault explains the other two. 350.1 ms after its "
+                  "lit edge the resync writes them off: owed 0, unwitnessed 2, witnessed 1, "
+                  "no anomaly.",
+                  T0 + 750_300 + 400_000, [LIT, OPEN, Heartbeat(), Dose(3)], hb_every=HB,
+                  witness=_dark(T0 + 300, 200_000) + _dark(T0 + 250_300, T_FAULT_US[1])),
+        _scenario("floor-follows-owed-down-a-loss-after-the-dark-is-an-anomaly",
+                  "Three pulses; the box disarms at once (1 s dark: explains, floor 3), "
+                  "re-arms and delivers two (owed 1, floor 1), and loses the third. A new "
+                  "pulse is sent and never witnessed: owed 2 is above the floor 1, so the "
+                  "dark does not explain it (rule 4's third case): the anomaly.",
+                  T0 + 1_650_000 + 450_000,
+                  [LIT, OPEN, Heartbeat(), Dose(3), ("wait", (T0 + 1_650_000) - (T0 + 300)),
+                   Dose(1)], hb_every=HB,
+                  witness=(_dark(T0 + 300, 1_000_000) + _dark(T0 + 1_100_300, 200_000)
+                           + _dark(T0 + 1_350_300, 200_000))),
+        _scenario("pulse-sent-while-the-dark-end-is-proven-is-not-explained",
+                  "Dose(15); the box goes dark at T0+300 for 449.9 ms with one 20 ms lit "
+                  "glitch (a bridged run: not a dose, but >= min_dose, so it explains). Its "
+                  "lit edge E is proven at E + 35.1 ms; pulse 9 rises at E + 30 ms, inside "
+                  "that window, after the dark ended, so only the 8 sent before E are "
+                  "explained. The close stops the rest; nothing is witnessed, and the "
+                  "resync finds 9 > 8: the anomaly.",
+                  T0 + 1_000_000,
+                  [LIT, OPEN, Heartbeat(), Dose(15), ("wait", (T0 + 480_300) - (T0 + 300)),
+                   CLOSE], hb_every=HB,
+                  witness=[(T0 + 300, True), (T0 + 200_000, False), (T0 + 220_000, True),
+                           (T0 + 450_200, False)]),
+        _scenario("fault-dark-stops-sends-so-it-explains-only-prior-pulses",
+                  "Ruling K. Dose(15); the box goes dark at T0+300 for 579.9 ms (>= T_fault: "
+                  "a fault). From the fault the queue is discarded, so no pulse lands in "
+                  "the lit edge's proof window: the 9 sent before it are explained and "
+                  "written off as unwitnessed, with no anomaly.",
+                  T0 + 1_100_000,
+                  [LIT, OPEN, Heartbeat(), Dose(15), ("wait", 600_000), CLOSE], hb_every=HB,
+                  witness=_dark(T0 + 300, (T0 + 580_200) - (T0 + 300))),
+        _scenario("witness-fault-discards-queue-and-sends-nothing-more",
+                  "Ruling K (fibre draft §9 rule 3 binds the sender). Revs 1. Dose(15) is "
+                  "accepted while lit; the line goes dark at T0+45_000 and stays dark. The "
+                  "fault turns true at T0+545_000, while pulse 10 is HIGH: that pulse "
+                  "completes (R24), the 5 not started are discarded, and nothing more rises.",
+                  T0 + 1_500_000, [LIT, OPEN, Heartbeat(), Dose(15)], hb_every=HB,
+                  witness=[(T0 + 45_000, True)]),
+        _scenario("stuck-lit-resync-latches-the-anomaly",
+                  "A stuck-lit line: two pulses and no dark at all. 350.1 ms after the "
+                  "last, the resync finds nothing to explain them and latches the anomaly: "
+                  "the light turns red, State carries witness_anomaly, a Dose is "
+                  "JUICER_NOT_READY.",
+                  T0 + 60_200 + 400_000,
+                  [LIT, OPEN, Heartbeat(), Dose(2), ("wait", 420_000), Dose(1)], hb_every=HB),
+        _scenario("not-ready-while-anomaly",
+                  "Lit throughout and armed, but latched: every Dose is refused.",
+                  T0 + 1_000_000,
+                  [LIT, OPEN, Heartbeat(), Dose(1), ("wait", 400_000), Dose(1),
+                   ("wait", 500_000), Dose(1)], hb_every=HB),
+        _scenario("anomaly-clears-only-at-a-new-open",
+                  "A close keeps the anomaly (a Dose is NOT_OPEN, the light amber); a new "
+                  "open clears it, keeps owed 1, and a Dose is accepted. Rule 4 ran once "
+                  "for this quiet stretch, so the reopen is not undone; the next pulse "
+                  "restarts the timer, and 350.1 ms after it the anomaly latches again.",
+                  T0 + 900_000,
+                  [LIT, OPEN, Heartbeat(), Dose(1), ("wait", 400_000), CLOSE, Dose(1),
+                   ("wait", 100_000), OPEN, Heartbeat(), Dose(1)], hb_every=HB),
+        _scenario("resync-timer-restarts-at-every-pulse",
+                  "Stuck lit; pulses at T0+200 and T0+300_200. 350 ms after the first, "
+                  "nothing; 350.1 ms after the second, the anomaly.",
+                  T0 + 700_000, [LIT, OPEN, Heartbeat(), Dose(1), ("wait", 299_900),
+                                 Dose(1)], hb_every=HB),
+        _scenario("reset-with-doses-held-refuses-until-350ms-lit",
+                  "Review Focus 2. The bridge resets (t=0) while the box holds doses from "
+                  "the last run: dark 450 ms from the reset, lit 50 ms, dark 200 ms (dose-"
+                  "shaped), lit from 700 ms. The host opens and doses all along. Refused "
+                  "until lit for more than 350 ms with nothing sent; then the count is "
+                  "zeroed with no anomaly and nothing added to unwitnessed, and a Dose is "
+                  "accepted.",
+                  700_000 + RESYNC_LIT_US + TICK_US + 1_000,
+                  [OPEN, Heartbeat(), *_held_doses_script()], hb_every=HB,
+                  witness=[(0, True)] + _dark(250_000, 200_000) + _dark(500_000, 200_000)),
+        _scenario("open-while-dark-doses-start-60ms-after-rearm",
+                  "Review Focus 3. Resynced at T0, then the box disarms (dark from T0+100) "
+                  "and re-arms at 2 s. The open is Acked; a Dose is JUICER_NOT_READY with "
+                  "no anomaly; the first Dose accepted is 60.1 ms after the lit edge.",
+                  2_100_000,
+                  [LIT, ("wait", 200), OPEN, Heartbeat(), Dose(1),
+                   ("wait", 2_000_000 + 60_000 - (T0 + 500)), Dose(1), Dose(1)], hb_every=HB,
+                  witness=[(T0 + 100, True), (2_000_000, False)]),
+        _scenario("new-revs-at-open-with-owed-is-a-fault-resolved-by-rule-4",
+                  "Review Focus 4. A session at 2 revolutions sends one pulse, then closes "
+                  "and reopens at 1 before the box answers. The box goes dark 600 ms: a "
+                  "dose at 2 (448.9 <= 600 < 800), a fault at 1 (>= 500). With the new "
+                  "windows the held dose is a fault, so it explains itself: rule 4's second "
+                  "case, unwitnessed 1, and no anomaly.",
+                  T0 + 1_000 + 600_000 + 400_000,
+                  [LIT, Session(True, 2), Heartbeat(), Dose(1), CLOSE, Session(True, 1),
+                   Heartbeat()], hb_every=HB, witness=_dark(T0 + 1_000, 600_000)),
+        _scenario("same-dark-at-the-old-revs-is-a-witnessed-dose",
+                  "The control of the scenario before: the same 600 ms dark with no reopen "
+                  "stays at 2 revolutions, where it is one witnessed dose.",
+                  T0 + 1_000 + 600_000 + 400_000,
+                  [LIT, Session(True, 2), Heartbeat(), Dose(1)], hb_every=HB,
+                  witness=_dark(T0 + 1_000, 600_000)),
+        _scenario("close-keeps-owed-and-clears-queued",
+                  "A close keeps owed (those requests are in wl-juicer) and clears the "
+                  "queue; the reopen finds owed 1 and arms.",
+                  T0 + 1_000, [LIT, OPEN, Heartbeat(), Dose(3), CLOSE, OPEN, Heartbeat()],
+                  hb_every=HB),
+        _scenario("counters-reset-at-open",
+                  "Ruling E: one pulse is witnessed and two are written off by a fault's "
+                  "resync (witnessed 1, unwitnessed 2); a close keeps the counters, and the "
+                  "next open zeroes witnessed, unwitnessed, last_witness_us and the anomaly.",
+                  T0 + 750_300 + 500_000,
+                  [LIT, OPEN, Heartbeat(), Dose(3)], hb_every=HB,
+                  at=[(T0 + 750_300 + 420_000, CLOSE),
+                      (T0 + 750_300 + 430_000, OPEN),
+                      (T0 + 750_300 + 430_100, Heartbeat())],
+                  witness=_dark(T0 + 300, 200_000) + _dark(T0 + 250_300, T_FAULT_US[1])),
+        _scenario("dose-shaped-dark-with-owed-0-counts-nothing-and-explains",
+                  "Nothing owed: a 200 ms dark after more than 35 ms lit is not ours, so it "
+                  "is not a dose. It explains (the floor is 0), and the resync after it "
+                  "clears the floor.",
+                  T0 + 200_100 + 400_000, [LIT, OPEN, Heartbeat()], hb_every=HB,
+                  witness=_dark(T0 + 100, 200_000)),
+        _scenario("witness-fault-before-any-revs-is-1450ms",
+                  "No open, so no revs: the witness dark from 100 ms is a fault at 1.45 s "
+                  "(WITNESS_FAULT_US), reported in State.witness_fault.",
+                  1_600_000, [], witness=[(100_000, True)]),
+        _scenario("witness-fault-with-revs-1-is-500ms",
+                  "Revs 1: the same dark is a fault at its T_fault, 500 ms.",
+                  1_600_000, [Session(True, 1)], witness=[(100_000, True)]),
+        _scenario("witness-fault-with-revs-4-is-1400ms",
+                  "Revs 4: the same dark is a fault at its T_fault, 1.4 s.",
+                  1_600_000, [Session(True, 4)], witness=[(100_000, True)]),
+        _scenario("witness-fault-flag-lags-the-open-by-one-tick",
+                  "The fault flag is computed before the open sets revs. Dark for 700 ms "
+                  "with no revs (the fault is 1.45 s), then an open at revs 1 (T_fault "
+                  "500 ms): the open's own tick reports witness_fault False and the light "
+                  "amber; the next tick reports True and red.",
+                  1_000_000, [Heartbeat(), ("wait", 699_900), Session(True, 1)],
+                  witness=[(0, True)]),
+        _scenario("bridged-dose-shaped-dark-explains-not-a-dose",
+                  "Ruling C: a pulse is owed; the box goes dark 200 ms (a dose's length) "
+                  "with a 20 ms lit pulse inside. The pulse is <= 35 ms, so the dark is "
+                  "one interval, glitched: it explains but is not a dose. Nothing is "
+                  "witnessed; the resync writes the pulse off (unwitnessed 1), no anomaly.",
+                  T0 + 200_300 + 400_000, [LIT, OPEN, Heartbeat(), Dose(1)], hb_every=HB,
+                  witness=[(T0 + 300, True), (T0 + 100_000, False), (T0 + 120_000, True),
+                           (T0 + 200_300, False)]),
+        _scenario("lit-pulse-of-35.0ms-does-not-end-a-dark",
+                  "Review Focus 1. One pulse is owed. The box goes dark for 300 ms with one "
+                  "lit pulse of exactly 35.0 ms in it: that does not end the dark. It is "
+                  "one glitched interval, which explains but is not a dose: witnessed 0.",
+                  T0 + 300_300 + 400_000, [LIT, OPEN, Heartbeat(), Dose(1)], hb_every=HB,
+                  witness=[(T0 + 300, True), (T0 + 100_300, False),
+                           (T0 + 100_300 + 35_000, True), (T0 + 300_300, False)]),
+        _scenario("lit-pulse-of-35.1ms-ends-a-dark",
+                  "Review Focus 1. The same, with a lit pulse of 35.1 ms: it ends the dark "
+                  "at its lit edge, and the 164.9 ms dark after it is a dose: witnessed 1.",
+                  T0 + 300_300 + 400_000, [LIT, OPEN, Heartbeat(), Dose(1)], hb_every=HB,
+                  witness=[(T0 + 300, True), (T0 + 100_300, False),
+                           (T0 + 100_300 + 35_100, True), (T0 + 300_300, False)]),
+        _juicer_scenario(
+            "busy-session-with-a-juicer",
+            "Review Focus 5, as far as a run of ticks can reach it: a long, busy session "
+            "against a simulated box (a 200 ms dose after 50 ms lit, one revolution). "
+            "Seeded random opens, closes, Doses, Codes and Hellos; the witness is the "
+            "box's, driven by the dose line, so doses are witnessed and the counters "
+            "move. The invariants hold on every tick.",
+            *_busy_script()),
     ]
+
+
+def _held_doses_script() -> list:
+    """The host's doses while a reset bridge waits for its resync (Review Focus 2)."""
+    resync = 700_000 + RESYNC_LIT_US + TICK_US
+    script, t = [], 200
+    for at in (100_000, 240_000, 460_000, 760_000, 1_000_000, resync - TICK_US, resync):
+        script += [("wait", at - t), Dose(1)]
+        t = at + TICK_US
+    return script
+
+
+def _busy_script() -> tuple[int, list]:
+    """(end_us, script): 120 random host items spaced by random waits."""
+    rng = random.Random(7)
+    msgs = [OPEN, CLOSE, Heartbeat(), Dose(1), Dose(3), Dose(15), Code(5), Hello()]
+    script, t = [LIT], T0
+    for _ in range(120):
+        script.append(rng.choice(msgs))
+        wait = rng.choice([0, 1_000, 30_000, 70_000, 300_000])
+        script.append(("wait", wait))
+        t += TICK_US + wait
+    return t + 500_000, script
+
+
+def _juicer_scenario(name: str, why: str, end_us: int, script: list) -> _Scenario:
+    """A scenario whose witness is a Juicer's, driven by the oracle's own dose
+    line: the script is fixed, so the run is too. The witness it produced is
+    written into the scenario, so the file holds it as plain input."""
+    sc = _scenario(name, why, end_us, script, hb_every=HB)
+    juicer, s, was, level, witness = Juicer(), BridgeState.reset(), False, False, {}
+    for i in range(sc.ticks):
+        now = i * TICK_US
+        dark = juicer.dark(now)
+        if dark != level:
+            witness[i], level = dark, dark
+        rx = decode_frame(sc.frames[i]) if i in sc.frames else None
+        s, o = tick(s, Inputs(now, rx, dark, i in sc.barcode, i in sc.drdy))
+        if o.dose_mcu and not was:
+            juicer.request()
+        was = o.dose_mcu
+    sc.witness = witness
+    return sc
+
+
+LIT_RUNS_US = (20_000, 35_000, 36_000, 61_000, 400_000)
+DARK_RUNS_US = (150_000, 200_000, 499_000, 600_000, 1_500_000)
+
+
+def _witness_script(rng: random.Random, end: int) -> list[tuple[int, bool]]:
+    """A random lit/dark script: lit runs from LIT_RUNS_US (a glitch, exactly
+    the limit, just over it, ready, long; the first is lengthened, usually past the
+    350 ms the bridge needs to resync, so that the Doses are accepted), dark runs from DARK_RUNS_US (below
+    min_dose at revs 2-4, a dose at revs 1, just under T_fault at 1, a fault
+    at 1, a fault at every revs). It starts lit."""
+    out, t = [], rng.choice(LIT_RUNS_US) + rng.choice([0, 400_000, 400_000, 800_000])
+    while t < end:
+        out.append((t, True))
+        t += rng.choice(DARK_RUNS_US)
+        out.append((t, False))
+        t += rng.choice(LIT_RUNS_US)
+    return [(t, level) for t, level in out if t < end]
 
 
 def _random_scenarios(n: int) -> list[_Scenario]:
@@ -474,24 +821,25 @@ def _random_scenarios(n: int) -> list[_Scenario]:
         end = rng.choice([1_500_000, 2_000_000, 3_000_000])
         n_events = rng.randrange(8, 30)
         at = []
-        if rng.random() < 0.8:
-            at.append((rng.randrange(0, 200_000, TICK_US), Session(True)))
+        if rng.random() < 0.9:
+            at.append((rng.randrange(0, 200_000, TICK_US), Session(True, rng.randrange(1, 5))))
         for _ in range(n_events):
-            t = rng.randrange(0, end, TICK_US)
             roll = rng.random()
-            if roll < 0.10:
-                item = Session(True)
-            elif roll < 0.17:
-                item = Session(False)
-            elif roll < 0.45:
+            # Doses come after the resync (T0): before it they are all refused.
+            t = rng.randrange(T0 if roll < 0.50 and roll >= 0.12 else 0, end, TICK_US)
+            if roll < 0.08:
+                item = Session(True, rng.randrange(1, 5))
+            elif roll < 0.12:
+                item = Session(False, rng.randrange(0, 5))
+            elif roll < 0.50:
                 item = Dose(rng.randrange(1, 16))
-            elif roll < 0.65:
+            elif roll < 0.62:
                 item = Code(rng.randrange(1 << 16))
-            elif roll < 0.72:
+            elif roll < 0.67:
                 item = Hello()
-            elif roll < 0.78:
+            elif roll < 0.73:
                 item = Heartbeat()
-            elif roll < 0.97:
+            elif roll < 0.99:
                 item = rng.choice(junk)
             else:
                 item = ("reset",)
@@ -500,17 +848,15 @@ def _random_scenarios(n: int) -> list[_Scenario]:
                 at.append((t + rng.choice([100, 200, 10_000, 60_000]),
                            Dose(rng.randrange(1, 16))))
         hb_until = rng.choice([None, None, rng.randrange(0, end, TICK_US)])
-        witness, level = [], False
-        for t in sorted(rng.sample(range(0, end, 100_000), rng.randrange(0, 4))):
-            level = not level
-            witness.append((t, level))
         out.append(_scenario(
             f"random-{k:02d}",
-            f"Seeded random scenario {k} (seed {POLICY_SEED}).", end, at=at,
+            f"Seeded random scenario {k} (seed {POLICY_SEED}): random host frames, "
+            f"opens at random revs, and a random witness script.", end, at=at,
             hb_every=rng.choice([250_000, 250_000, 250_000, 600_000, 1_200_000]),
             hb_until=hb_until,
             barcode_every=rng.choice([1_000_000, 1_000_000, 3_000_000]),
-            drdy_every=rng.choice([None, 25_000, 100_000]), witness=witness))
+            drdy_every=rng.choice([None, 25_000, 100_000]),
+            witness=_witness_script(rng, end)))
     return out
 
 
@@ -529,7 +875,12 @@ def policy_vectors() -> dict:
             "DOSE_LOW_MIN_US": policy.DOSE_LOW_MIN_US,
             "DOSE_QUEUE": policy.DOSE_QUEUE,
             "RECORDER_TIMEOUT_US": policy.RECORDER_TIMEOUT_US,
-            "WITNESS_FAULT_US": policy.WITNESS_FAULT_US,
+            "WITNESS_FAULT_US": WITNESS_FAULT_US,
+            "GLITCH_LIT_MAX_US": GLITCH_LIT_MAX_US,
+            "READY_LIT_US": READY_LIT_US,
+            "RESYNC_LIT_US": RESYNC_LIT_US,
+            "MIN_DOSE_US": {str(r): v for r, v in MIN_DOSE_US.items()},   # by revs
+            "T_FAULT_US": {str(r): v for r, v in T_FAULT_US.items()},
             "STATE_PERIOD_US": policy.STATE_PERIOD_US,
             "FW_VERSION": policy.FW_VERSION,
             "BOARD_REV": policy.BOARD_REV,
