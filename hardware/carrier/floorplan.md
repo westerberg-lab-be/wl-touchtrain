@@ -229,13 +229,15 @@ There are twelve holes, all NPTH:
 - the four HAT holes, on the IO Board's own HAT holes (`test_the_pi_mounting_holes_are_on_the_pi_5_grid`);
 - **H5 at (111, 79), which carries the jack row's left end**, on the IO Board's corner hole H7
   (below);
-- H6 at (92.3, 194.5), the status port's post, which also holds J14 and J2. Until R84 it was
+- H6 at (92.3, 194.5), the status port's post, which also holds J14 (J2 too until the final
+  review gave J2 its own post, H13). Until R84 it was
   at (80, 164.5), the old bottom-left corner, where the reward port now stands. It is off the
   IO Board (x < 100, y > 156) and stands on a post from the back box's floor;
 - **H8 at (92.3, 149.78) and H9 at (93.0, 170.32), the reward and witness ports' posts** (R84,
   §8), on posts from the back box's floor like H6;
-- **H10 at (106.5, 191.0), H11 at (135.5, 187.3) and H12 at (158.0, 189.5), the bottom row's
-  posts** (R84, fix round 1; §8), on posts from the back box's floor like H6;
+- **H10 at (106.5, 191.0), H11 at (136.76, 187.3), H12 at (159.26, 189.5) and H13 at
+  (100.4, 192.85), the bottom row's posts** (R84, fix round 1 and the final review; §8), on
+  posts from the back box's floor like H6;
 - **H7 at (161.5, 91), the jack row's compression support** (ruling R66, below). It bears on
   bare IO Board PCB, not in a hole.
 
@@ -387,10 +389,10 @@ about them. For the rest,
 | Edge or area | Parts |
 |---|---|
 | Top edge (y 81.5) | the two SMA jacks, J12 mass at x 121 and J8 barcode at x 158.8 (`test_the_bncs_are_on_one_edge`; J6 and J7, at 133.6 and 146.2, retired with R77); their clamps above them, and H5's post at (111, 79) left of J12 |
-| Bottom edge (pins at y 195–202, R84) | left to right: J14 status USB-C (x 87), J2 USB-C (x 97.8), J10 front module (M12), J11 camera, J9 photodiode; above them their posts H6, H10, H11, H12 (§8) (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`, `test_the_status_usb_c_is_on_the_bottom_edge_beside_j2`) |
+| Bottom edge (pins at y 195–202, R84) | left to right: J14 status USB-C (x 86.2), J2 USB-C (x 99.06; 12.86 mm apart, USB Type-C r2.0 Figure 3-79's 12.85 mm), J10 front module (M12), J11 camera, J9 photodiode; above them their posts H6, H13, H10, H11, H12 (§8) (`test_bottom_row_plugs_mate_side_by_side`) (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`, `test_the_status_usb_c_is_on_the_bottom_edge_beside_j2`) |
 | Left edge (mating faces to −x) | J13 load cell, J4 12 V in, J5 light; below J5, the three fibre ports U16 (reward Tx), U17 (witness Rx), U18 (status Rx), noses through the box wall (§8) |
 | Right of the ports (x 89–100) | their posts H8, H9, H6; the LED's switch Q4 at the cathode, its resistor R60 at the anode, R32, C29, C30; the receivers' 100 nF C31, C32 |
-| Between the ports and the bottom row | U19 MCP2221A at (104, 183) and its parts; U20 (the status USB-C's TPD2E2U06) at (80.3, 199.2, 90), between J14 and the left edge; U15, the `+5V_FIB` regulator, at (110, 163) in its copper room with C27 and C28 |
+| Between the ports and the bottom row | U19 MCP2221A at (104, 183) and its parts; U20 (the status USB-C's TPD2E2U06) at (79.75, 199.2, 90), between J14 and the left edge; U15, the `+5V_FIB` regulator, at (110, 163) in its copper room with C27 and C28 |
 | Top left | U1 PGA2350 (rot 90: columns 1–2, the code bus, face down toward J1; rows G–I, columns 9–10, the SPI pads, face up and right) |
 | Between U1 and the jacks | J3 SWD, U13 ADS131M02 and X1, the reward buffers U4–U7 |
 | Left extension | the load cell's input filter (R58, R59, C23–C26), the code-bus 33 Ω resistors under U1, the 12 V entry and U3, the light FETs |
@@ -483,8 +485,8 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
      alone, with 0.36 mm allowed. The first complete board failed that: the path from U3 to
      R52's via grew by 5.03 mm (47.16 to 52.19 mm, 11 %), and those to C15 (two vias), R51
      and C16 by 0.62 to 2.69 mm. All 37 feeds were still reached, and these five serve two
-     4.7 kΩ pull-ups and two bypass capacitors. On the present board the same five paths are
-     longer by 1.45 to 5.81 mm, the most at C15.
+     4.7 kΩ pull-ups and two bypass capacitors. On the final route (the final review) no +3V3
+     feed grows by more than 1.37 mm, to the via at (119.162, 87.875).
   3. **Unbroken In1 directly above every In2 run**, over the track's full width: no antipad
      and no thermal relief. The one exception is the hole In1 must have round a via the run
      itself ends on, a disc of 0.5 mm radius (the via's 0.3 mm pad radius plus the pour's
@@ -493,7 +495,10 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
      is a keep-out for In2 tracks. One thing the search cannot see is the cusp In1 leaves open
      between two via holes less than 1.25 mm apart. ADC_MOSI's exit from its via at (110.85,
      107.9) clipped the one beside CODE6's via by 0.02 mm, so `pcbr_finish.IN2_EXITS` redraws
-     that exit.
+     that exit. That via went with the first board's search. On the final route, ADC_SCLK's
+     run into its via at (120.0, 88.05) clipped the cusp beside X1.1's +3V3 fanout via, 0.84 mm
+     away, by 0.000361 mm². `IN2_EXITS` now redraws that run's last two legs 0.15 mm left (back to its old line by y 88.1, inside the window),
+     with the same ends and the same length (R74a's ADC_SCLK bullet).
 
   The ADC_MISO limits below still hold. `tests/test_routing.py` pins the net list
   (`test_the_in2_allowed_net_list_is_ruling_r74s`), so no other net can drift onto In2.
@@ -597,10 +602,11 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 ### USB (J2)
 
 - USB_DP/USB_DM are a 90 Ω differential pair: full speed, so the length match is loose.
-  Route them through U2's pins, then to U1's A6/A7. U2 sits 6 mm north of J2, on the way to
-  U1, so neither line forks at J2.
+  Route them through U2's pins, then to U1's A6/A7. U2 sits at (96.35, 192.6, 90°), 5.75 and
+  7.66 mm from J2's A6 and A7, between H6 and H13 on the way to U1, so neither line forks at J2.
 - VBUS_HOST (ruling R75): J2's VBUS pads meet the clamp D14 (CDSOD323-T08LC) first, with no
-  via, and D14's GND pad has its own via. The divider's top R21 (47 kΩ) sits beside D14, so
+  via, and D14's GND pad has its own via. Since the final review D14 sits above H13 at
+  (101.6, 188.8), its pad 1 9.96 mm from J2's A9. The divider's top R21 (47 kΩ) sits beside D14, so
   the long run to U1's GPIO25 pad is VBUS_SENSE, behind both.
 - Ground the shell pads to GND at the receptacle (the schematic ties SH to GND).
 - **J14, the status USB-C (R79, placed by R84):** USB_STAT_DP/USB_STAT_DM run J14 → U20 (the
@@ -692,7 +698,7 @@ the outline growth on 2026-12-19 (R84). The brief preferred the top edge, but no
 - **Where the column starts.** The reward port's courtyard starts 0.15 mm (the board's
   courtyard gap) under J5's. The generator reads J5's courtyard from its footprint and
   position (`PORT_Y0`), so moving J5 moves the ports. The status port's courtyard ends 0.18 mm
-  above J14's and J2's.
+  above J14's (and above J2's, until the final review moved J2 right of it).
 
 - **The order, top to bottom: reward, witness, status.** The transmitter, the heaviest
   `+5V_FIB` load (up to 84 mA), is nearest the 12 V entry and the regulator. The status
@@ -724,7 +730,7 @@ known" carries over):
   from the cut-out's lower flat, 1.1 mm above the board's top surface, to the rebate's top,
   about 0.1 mm above it. Turned the other way (flats vertical), the round edge would come
   down to 5.1 − 4.9 = 0.2 mm above the board and leave about 0.1 mm of wall over the rebate. In height the carrier is set by the HAT stack: its underside 16.09 mm above the IO
-  Board's top (§2). The ports' corner is off the IO Board, so the posts under H6 and H8–H12
+  Board's top (§2). The ports' corner is off the IO Board, so the posts under H6 and H8–H13
   must be cut to that same height from the box floor, and the cut-outs' height follows from
   them.
 - **A rebate where the board meets the wall.** The housings' faces are on the board's edge
@@ -762,8 +768,8 @@ courtyard, and all keep 4.1 mm or more off the IO Board
 - H8, 6.25 mm above the reward port's axis (9.69 mm), leaving Q4 and R60 the space at U16's
   cathode and anode pins;
 - H9, 3 mm above the witness port's axis (8.65 mm);
-- H6, 3.89 mm below the status port's axis (8.37 mm), which also puts it 9.51 mm from J14 and
-  9.63 mm from J2.
+- H6, 3.89 mm below the status port's axis (8.37 mm), which also puts it 9.98 mm from J14
+  (9.51 mm, and 9.63 mm from J2, until the final review moved both receptacles).
 
 **The bottom row's posts** (R84, fix round 1). The move took the bottom row 37 mm down, off the
 IO Board, 15–47 mm from any support. A plug is pushed in and pulled out there by hand, so each
@@ -773,13 +779,27 @@ the box floor like H6, and clear of every courtyard:
 
 | Connector | Its post | Distance |
 |---|---|---|
-| J14 (87, 202.4) | H6 (92.3, 194.5) | 9.51 mm |
-| J2 (97.8, 202.4) | H6 | 9.63 mm |
-| J10 (106.5, 197) | H10 (106.5, 191.0), above its left end | 6.0 mm |
-| J11 (140.5, 195) | H11 (135.5, 187.3), left of R47, above SG1 | 9.18 mm |
-| J9 (153, 197) | H12 (158.0, 189.5), above D6 and D7 | 9.01 mm |
+| J14 (86.2, 202.4) | H6 (92.3, 194.5) | 9.98 mm |
+| J2 (99.06, 202.4) | H13 (100.4, 192.85), between U2 and D14 | 9.64 mm |
+| J10 (107.76, 197) | H10 (106.5, 191.0), above its left end | 6.13 mm |
+| J11 (141.76, 195) | H11 (136.76, 187.3), left of R47, above SG1 | 9.18 mm |
+| J9 (154.26, 197) | H12 (159.26, 189.5), above D6 and D7 | 9.01 mm |
 
-The bottom row moved 1 mm further right to clear H6's square above J14 and J2, with every part
+**The USB-C pitch** (the final review). J14 and J2 stood 10.8 mm apart, and two plugs need
+12.85 mm (USB Type-C r2.0 §3.10.2, Figure 3-79, p.136; the overmold is up to 12.35 mm wide,
+Figure 3-3 cont., p.47). Their plugs overlapped by 1.55 mm though the courtyards were 0.16 mm
+apart. J14 moved 0.8 mm left (U20 0.55 mm with it, R66 into the corner beside it), as far as
+H6's 10 mm and its pads' nearer-the-bottom-edge rule allow; J2, J10, J11 and J9 moved
+1.26 mm right with every part that moves with them, leaving J9's courtyard 0.02 mm inside the
+right edge. One post can then no longer hold both USB-Cs (H6 reaches at most 12.26 mm of
+pitch), so J2 has H13. U2, D14 and R21 moved to make its room, R19 and R20 moved 1.6 mm
+right in their row so that J2's USB label (now 0.8 mm) has the row's left end, and the STATUS
+label went to 0.8 mm at the corner's edge. With a plug in every
+bottom-row connector, no two plug bodies overlap along the edge
+(`test_bottom_row_plugs_mate_side_by_side`, with the terminal plugs' bodies from their own
+data sheets).
+
+The bottom row first moved 1 mm further right to clear H6's square above J14 and J2, with every part
 that moves with it (U2, D14, R21, D11, SG1, SG2, U8–U12 and their labels). Two other spots
 were checked and are not used. (130, 185) is free but 14.5 mm from J11. (160, 185) overlaps
 R40 and is 13.9 mm from J9. An NPTH has no copper, so the placer's 2.5 mm camera barrier
@@ -817,8 +837,10 @@ every scale-ADC part (U13, U14, X1, C22–C26, R58, R59:
   rule `power_width`). `+5V_FIB` runs to R60 and to the two receivers' VCC pins.
 
 **The status path.** U18's DATA has R62 (1.8 kΩ) beside it and runs to U19's URx (pin 5).
-U19 (MCP2221A) is at (104, 183). Its 470 nF (C33) and the three 10 kΩ pull-ups are at its
-pins. U20 clamps D+/D− 6.1 mm from J14's A6, from the strip between J14 and the left edge (H6
+U19 (MCP2221A) is at (104, 183). Its 470 nF (C33) is at VUSB (pin 11) and, since the final
+review, its own 100 nF (C34) at VDD (pin 1), each by its own track of at most 5 mm
+(`test_each_mcp2221a_capacitor_has_its_own_short_track_to_its_pin`); the three 10 kΩ pull-ups
+are at their pins. U20 clamps D+/D− 5.82 mm from J14's A6, from the strip between J14 and the left edge (H6
 holds the space north-east of J14), and J14 sits at the left of J2 in the bottom row.
 
 ### Why not the top edge

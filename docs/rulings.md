@@ -1,4 +1,4 @@
-# Design rulings, R1–R87
+# Design rulings, R1–R88
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
@@ -22,7 +22,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Final review](#final-review) (R62–R64) · [The CM5 change](#the-cm5-change) (R65–R70) ·
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
-(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R87).
+(R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R88).
 
 ---
 
@@ -767,6 +767,15 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   routes of 24.82 and 26.69 mm.
 - **Cost if wrong:** longer cuts in the +3V3 pour.
 - **Superseded by:** **R74b**, in how condition 2 is measured.
+  - **ADC_SCLK's In2 exit** (the final whole-branch review; the controller's ruling: a real
+    fault, fixed in the copper, with the measure and its zero threshold unchanged). wl-pcbr's
+    finish took ADC_SCLK down In2 for 7.043 mm, into its via at (120.0, 88.05) up x = 119.95.
+    That via stands 0.84 mm from X1.1's +3V3 fanout via at (120.612, 88.625). In1 is not
+    filled in the cusp between their two antipads, and the run's right edge clipped it by
+    0.000361 mm^2, failing condition 3. `pcbr_finish.IN2_EXITS` now redraws the run's last
+    two legs 0.15 mm left, through (119.8, 91.05) and (119.8, 88.25), rejoining x = 119.95 by
+    y 88.1 inside the window. It keeps the same ends and the same length, and no other copper moves. The judge finds In1 whole over it. It is
+    the same repair as ADC_MOSI's exit beside CODE6's via on the first board.
 
 ### R74b — Condition 2 is measured by the width of the feed, not its length
 - **Decided** (by the controller, 2026-12-12), **after the first complete board failed the old
@@ -990,6 +999,12 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
     (77.9, 204.5, 180°), the board's bottom-left corner under J14's STATUS label, so that J2's
     USB label has its room above J2 (beside R66, the spot first tried, a stitch via left STATUS
     no room); R19 and R20 then sit clear of that band by themselves.
+  - **The USB-C pitch** (the final whole-branch review): J14 and J2 moved apart to a
+    12.86 mm pitch, with a new post H13 for J2. See **R88**.
+  - **The MCP2221A's capacitors** (the final review). C33 (470 nF) moves to VUSB (pin 11), and
+    VDD (pin 1) gets its own 100 nF X7R, C34 (DS20005565C s1.6, p.16: "locally bypassed with
+    a high-quality ceramic capacitor"). Each has its own track of at most 5 mm to its pin
+    (`test_each_mcp2221a_capacitor_has_its_own_short_track_to_its_pin`).
   - **The regulator** U15 (R82) sits at (110, 163). It has a 10 × 10 mm copper room that holds
     only it and its two 10 µF capacitors, for the GND pour and thermal vias to In1 that its
     JEDEC 72.8 °C/W assumes. It is ≥ 41 mm from the scale ADCs and their filter.
@@ -1010,13 +1025,14 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   `test_the_outline_is_the_hat_plus_footprint_extended_left_up_and_down` asserts 89 × 135.5,
   not 89 × 98.5. Its other assertions stand. Added: the port tests,
   `test_every_bottom_row_connector_is_near_a_support`.
+  The final review's change to the J14–J2 pitch test is recorded under R88.
 - **Not chosen:**
   - growing the board 50–60 mm left, with the ports on the bottom edge;
   - a stepped box wall at the top edge, with J12, J8 and H5 moved;
   - a separate fibre board at the wall (`docs/fiber-options.md` option A, which R77 declined);
   - fewer ports on the carrier.
-- **Cost if wrong:** a 37 mm larger carrier (89 × 135.5 mm) and back box, six box-floor posts
-  (H6, H8–H12) and a rebated wall. The bottom row's
+- **Cost if wrong:** a 37 mm larger carrier (89 × 135.5 mm) and back box, seven box-floor posts
+  (H6, H8–H13; six until R88 added H13) and a rebated wall. The bottom row's
   connections to the MCU and the recorder header run 37 mm further, through the board area
   the move cleared.
 - **Superseded by:** —
@@ -1082,4 +1098,47 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   rulings R36, R46, R71 and R72).
 - **Cost if wrong:** wl-juicer reads a thin note and asks for a number that r3 had; it is one git
   command away.
+- **Superseded by:** —
+
+### R88 — J14 and J2 stand at a 12.86 mm pitch, with a new post H13 for J2
+- **Decided** (by the controller, 2026-12-20, at the final whole-branch review: option B).
+  J14 and J2 stood 10.8 mm apart. Side-by-side USB-C receptacles need at least 12.85 mm (USB
+  Type-C r2.0 §3.10.2, Figure 3-79, p.136). The plugs' overmolds are up to 12.35 mm wide
+  (Figure 3-3 cont., p.47), so two plugs overlapped by 1.55 mm, although the courtyards were
+  0.16 mm apart. The moves, to a 12.86 mm pitch:
+  - **J14** moves 0.8 mm left, to x 86.2. It is 9.98 mm from H6, and its pads are still nearer
+    the bottom edge (6.78 mm) than the left (7.0 mm). U20 moves 0.55 mm left with it
+    (79.75, 199.2, 90°), and R66 goes into the corner strip beside it (79.2, 201.47). R67 stays.
+  - **The row shift.** J2, J10, J11 and J9 move 1.26 mm right (J2 to x 99.06), with D11, SG1,
+    SG2, U8–U12, H11, H12 and the CAMERA, PHOTODIODE and FRONT MODULE labels. J9's courtyard
+    ends 0.02 mm inside the right edge. H10 stays, 6.13 mm from J10.
+  - **A new post, H13**, at (100.4, 192.85), M2.5 NPTH like H8–H12, for J2 (9.64 mm). H6 can
+    hold at most a 12.26 mm pitch, so one post can no longer serve both receptacles. H13 is off
+    the IO Board. Its courtyard is 0.2 mm left of H10's and 0.19 mm above R19's and R20's.
+  - **H13's room.** U2 turns a quarter into the 2.2 mm between H6 and H13 (96.35, 192.6, 90°).
+    Its IO pads are 5.75 and 7.66 mm from J2's A6 and A7, and it is still first on the lines to
+    U1. D14 (101.6, 188.8) and R21 (98.3, 188.8, 180°) go above H13, under U19. D14's pad 1 is
+    9.96 mm from J2's A9, and R21's pad 1 is 1.42 mm from D14's. R19 and R20 move 1.62 and
+    1.48 mm right in their row (99.43 and 102.54, y 196.72), with R19's pads straddling A6–A7
+    for the data stubs.
+  - **The labels.** H13 took the room above J2 where the USB label stood. USB moves to the left
+    end of R19's row, at 0.8 mm (96.6, 196.72). STATUS moves to the corner's edge at 0.8 mm
+    (76.95, 200.3, 90°), because U20 and R66 took its 1.0 mm room. Both were 1.0 mm. The label
+    test's size rule is unchanged: it fails characters under 0.8 mm or a line under 0.15 mm
+    (`_label_faults`, `size_mm < 0.8 or line_mm < 0.15`, as at ac6d967). 0.8 mm is PCBWay's
+    smallest legend, and both labels pass it (the judge's `--labels` on the routed board).
+  - **The plug test.** With a plug in every bottom-row connector, no two plug bodies overlap
+    along the edge (`test_bottom_row_plugs_mate_side_by_side`). The envelopes are the USB-C
+    overmold, 12.35 mm; the Phoenix MC 3.81 plug, (n − 1) · 3.81 + 4.6 mm; and the MSTB plug,
+    10.16 mm (`datasheet-params.toml`). The old pitch is its negative control.
+- **Why:** the courtyard check had passed a pair of receptacles that two plugs cannot use at
+  once, the same mistake R76 corrected for the BNC jacks.
+- **Tests changed for it** (the controller's ruling, a tightening): in
+  `test_the_status_usb_c_is_on_the_bottom_edge_beside_j2`, `hi - lo <= 12.0` becomes
+  `12.85 <= hi - lo <= 13.0`. Added: `test_bottom_row_plugs_mate_side_by_side` and its
+  negative control, `test_the_plug_check_fails_at_the_old_usb_c_pitch`.
+- **Not chosen:** option A, which moved H10 to about (101.4, 194.5) to serve both J2 and J10.
+  It would have displaced R20 as well as U2 and D14. B fitted, so A was not built.
+- **Cost if wrong:** a seventh box-floor post, and two labels at the smallest legend PCBWay
+  prints.
 - **Superseded by:** —
