@@ -16,7 +16,8 @@
 static const char *const kinds[] = {"", "cobs", "short", "crc", "bad_version",
                                     "unknown_type", "bad_length", "bad_arg"};
 static const char *const reasons[] = {"", "BAD_VERSION", "NOT_OPEN", "NOT_ARMED",
-                                      "K_RANGE", "QUEUE_FULL", "BAD_ARG"};
+                                      "K_RANGE", "QUEUE_FULL", "BAD_ARG",
+                                      "JUICER_NOT_READY", "REVS_UNKNOWN"};
 static const char *const lights[] = {"OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"};
 
 static void print_msg(uint16_t seq, const bc_msg_t *m)
@@ -25,7 +26,9 @@ static void print_msg(uint16_t seq, const bc_msg_t *m)
     switch (m->type) {
     case BC_T_HELLO: printf("M %u Hello\n", seq); break;
     case BC_T_HEARTBEAT: printf("M %u Heartbeat\n", seq); break;
-    case BC_T_SESSION: printf("M %u Session %d\n", seq, u->session.open); break;
+    case BC_T_SESSION:
+        printf("M %u Session %d %u\n", seq, u->session.open, u->session.revs);
+        break;
     case BC_T_CODE: printf("M %u Code %u\n", seq, u->code.word); break;
     case BC_T_DOSE: printf("M %u Dose %u\n", seq, u->dose.k); break;
     case BC_T_HELLO_ACK:
@@ -41,9 +44,11 @@ static void print_msg(uint16_t seq, const bc_msg_t *m)
                (long)u->scale.ch0, (long)u->scale.ch1, u->scale.status);
         break;
     case BC_T_STATE:
-        printf("M %u State %d %d %d %d %d %s\n", seq, u->state.armed, u->state.session,
-               u->state.hb_ok, u->state.recorder_ok, u->state.witness_fault,
-               lights[u->state.light]);
+        printf("M %u State %d %d %d %d %d %d %d %s %u %lu %u %llu\n", seq, u->state.armed,
+               u->state.session, u->state.hb_ok, u->state.recorder_ok, u->state.witness_fault,
+               u->state.juicer_ready, u->state.witness_anomaly, lights[u->state.light],
+               u->state.owed, (unsigned long)u->state.witnessed, u->state.unwitnessed,
+               (unsigned long long)u->state.last_witness_us);
         break;
     default: printf("M %u ?\n", seq); break;
     }

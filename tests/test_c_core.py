@@ -1,8 +1,10 @@
 """The C bridge core (firmware/core/bridge_core.c), built for the host and
-held to the Python oracle: the protocol and policy vector files, a scripted
-differential run against policy.tick, the controller's extra invariants on
-every scenario, and a decode fuzz against decode_frame (also run under
-AddressSanitizer and UBSan where the compiler has them).
+held to the Python oracle: the protocol and policy vector files (protocol
+2: protocol-v2.json and policy-v2.json), a scripted differential run against
+policy.tick, a seeded differential run of the witness decoder against
+witness.step, the controller's extra invariants on every scenario, and a
+decode fuzz against decode_frame (also run under AddressSanitizer and UBSan
+where the compiler has them).
 
 The library is loaded with ctypes. Its struct layouts are mirrored below and
 checked field by field against offsetof() from the C side (bc_host.c)."""
@@ -22,18 +24,20 @@ from ctypes import (
     POINTER, Structure, Union, byref, c_bool, c_char_p, c_int, c_int32, c_size_t,
     c_uint8, c_uint16, c_uint32, c_uint64, c_void_p,
 )
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 
 import pytest
 
-from wl_touchtrain.bridge import policy
+from wl_touchtrain.bridge import policy, witness
 from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
 from wl_touchtrain.bridge.protocol import (
-    DecodeError, Dose, Heartbeat, Session, _cobs_encode, crc16_ccitt_false,
-    decode_frame, encode,
+    PROTOCOL_VERSION, DecodeError, Dose, Heartbeat, LightPattern, NackReason, Session,
+    State, _cobs_encode, crc16_ccitt_false, decode_frame, encode,
 )
 from wl_touchtrain.bridge.vectors import msg_to_json
+from wl_touchtrain.bridge.witness import WitnessState
 
 ROOT = Path(__file__).resolve().parent.parent
 HOST = ROOT / "firmware" / "host"
@@ -45,17 +49,22 @@ TX_MAX = 3
 TYPES = {"Hello": 0x01, "Session": 0x02, "Heartbeat": 0x03, "Code": 0x04, "Dose": 0x05,
          "Ack": 0x80, "HelloAck": 0x81, "Scale": 0x82, "State": 0x83, "Nack": 0x8F}
 TYPE_NAMES = {v: k for k, v in TYPES.items()}
-REASONS = ["", "BAD_VERSION", "NOT_OPEN", "NOT_ARMED", "K_RANGE", "QUEUE_FULL", "BAD_ARG"]
+REASONS = ["", "BAD_VERSION", "NOT_OPEN", "NOT_ARMED", "K_RANGE", "QUEUE_FULL", "BAD_ARG",
+           "JUICER_NOT_READY", "REVS_UNKNOWN"]
 LIGHTS = ["OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"]
 ERRORS = {-1: "cobs", -2: "short", -3: "crc", -4: "bad_version", -5: "unknown_type",
           -6: "bad_length", -7: "bad_arg"}
-STATE_FLAGS = ("armed", "session", "hb_ok", "recorder_ok", "witness_fault")
+STATE_FLAGS = ("armed", "session", "hb_ok", "recorder_ok", "witness_fault", "juicer_ready",
+               "witness_anomaly")
+STATE_COUNTS = ("owed", "witnessed", "unwitnessed", "last_witness_us")
+# bc_witness_event_t.kind; 0 is no event.
+EVENT_KINDS = [None, "dose", "dark_explains", "dark_other"]
 
 
 # --- ctypes mirrors of bridge_core.h --------------------------------------------------
 
 class CSession(Structure):
-    _fields_ = [("open", c_bool)]
+    _fields_ = [("open", c_bool), ("revs", c_uint8)]
 
 
 class CCode(Structure):
@@ -84,7 +93,10 @@ class CScale(Structure):
 
 class CStateMsg(Structure):
     _fields_ = [("armed", c_bool), ("session", c_bool), ("hb_ok", c_bool),
-                ("recorder_ok", c_bool), ("witness_fault", c_bool), ("light", c_uint8)]
+                ("recorder_ok", c_bool), ("witness_fault", c_bool), ("juicer_ready", c_bool),
+                ("witness_anomaly", c_bool), ("light", c_uint8), ("owed", c_uint8),
+                ("witnessed", c_uint32), ("unwitnessed", c_uint16),
+                ("last_witness_us", c_uint64)]
 
 
 class CPayload(Union):
@@ -101,12 +113,25 @@ class CFrame(Structure):
     _fields_ = [("has_header", c_bool), ("seq", c_uint16), ("type", c_uint8), ("msg", CMsg)]
 
 
+class CWitness(Structure):
+    _fields_ = [("dark", c_bool), ("dark_start_us", c_uint64), ("has_lit_start", c_bool),
+                ("lit_start_us", c_uint64), ("prev_lit_long", c_bool), ("glitched", c_bool)]
+
+
+class CWitnessEvent(Structure):
+    _fields_ = [("kind", c_uint8), ("start_us", c_uint64), ("end_us", c_uint64)]
+
+
 class CState(Structure):
     _fields_ = [("fw", c_uint32), ("board_rev", c_uint8), ("session", c_bool),
                 ("armed", c_bool), ("hb_lost", c_bool), ("opened_us", c_uint64),
                 ("has_last_hb", c_bool), ("last_hb_us", c_uint64),
                 ("has_last_barcode", c_bool), ("last_barcode_us", c_uint64),
-                ("has_witness_since", c_bool), ("witness_since_us", c_uint64),
+                ("wit", CWitness), ("revs", c_uint8), ("owed", c_uint8),
+                ("owed_unknown", c_bool), ("has_owed_floor", c_bool), ("owed_floor", c_uint8),
+                ("has_last_send", c_bool), ("last_send_us", c_uint64),
+                ("resync_done", c_bool), ("witnessed", c_uint32), ("unwitnessed", c_uint16),
+                ("last_witness_us", c_uint64), ("anomaly", c_bool),
                 ("queued", c_uint8), ("pulse_high", c_bool), ("rise_us", c_uint64),
                 ("fall_us", c_uint64), ("sample_index", c_uint32),
                 ("has_code_ack", c_bool), ("code_ack_seq", c_uint16),
@@ -133,7 +158,8 @@ class CFact(Structure):
 MIRRORS = {"bc_session_t": CSession, "bc_code_t": CCode, "bc_dose_t": CDose,
            "bc_hello_ack_t": CHelloAck, "bc_ack_t": CAck, "bc_nack_t": CNack,
            "bc_scale_t": CScale, "bc_state_msg_t": CStateMsg, "bc_payload_t": CPayload,
-           "bc_msg_t": CMsg, "bc_frame_t": CFrame, "bc_state_t": CState,
+           "bc_msg_t": CMsg, "bc_frame_t": CFrame, "bc_witness_t": CWitness,
+           "bc_witness_event_t": CWitnessEvent, "bc_state_t": CState,
            "bc_inputs_t": CInputs, "bc_outputs_t": COutputs}
 
 
@@ -165,6 +191,17 @@ def lib() -> ctypes.CDLL:
     so.bc_tick.restype = None
     so.bc_host_facts.argtypes = [POINTER(c_size_t)]
     so.bc_host_facts.restype = POINTER(CFact)
+    so.bc_witness_reset.argtypes = [POINTER(CWitness), c_uint64]
+    so.bc_witness_reset.restype = None
+    so.bc_witness_step.argtypes = [POINTER(CWitness), c_uint64, c_bool, c_uint8,
+                                   POINTER(CWitnessEvent)]
+    so.bc_witness_step.restype = c_bool
+    so.bc_witness_lit_for.argtypes = [POINTER(CWitness), c_uint64]
+    so.bc_witness_lit_for.restype = c_uint64
+    so.bc_witness_dark_for.argtypes = [POINTER(CWitness), c_uint64]
+    so.bc_witness_dark_for.restype = c_uint64
+    so.bc_witness_fault.argtypes = [POINTER(CWitness), c_uint64, c_uint8]
+    so.bc_witness_fault.restype = c_bool
     return so
 
 
@@ -175,9 +212,18 @@ def facts() -> dict[str, int]:
     return {table[i].name.decode(): table[i].value for i in range(n.value)}
 
 
+def _int_keys(constants: dict) -> dict:
+    """JSON keys are strings: the window tables' revs keys become ints again."""
+    return {k: ({int(r): v for r, v in val.items()} if isinstance(val, dict) else val)
+            for k, val in constants.items()}
+
+
 @cache
 def vectors(which: str) -> dict:
-    return json.loads((VECTORS / f"{which}-v1.json").read_text())
+    d = json.loads((VECTORS / f"{which}-v2.json").read_text())
+    if "constants" in d:
+        d["constants"] = _int_keys(d["constants"])
+    return d
 
 
 # --- messages between JSON (the vector files' form) and C -----------------------------
@@ -187,7 +233,7 @@ def msg_to_c(m: dict) -> CMsg:
     t = m["type"]
     c.type = TYPES[t]
     if t == "Session":
-        c.u.session.open = m["open"]
+        c.u.session.open, c.u.session.revs = m["open"], m["revs"]
     elif t == "Code":
         c.u.code.word = m["word"]
     elif t == "Dose":
@@ -203,7 +249,7 @@ def msg_to_c(m: dict) -> CMsg:
         s = c.u.scale
         s.index, s.ch0, s.ch1, s.status = m["index"], m["ch0"], m["ch1"], m["status"]
     elif t == "State":
-        for f in STATE_FLAGS:
+        for f in STATE_FLAGS + STATE_COUNTS:
             setattr(c.u.state, f, m[f])
         c.u.state.light = LIGHTS.index(m["light"])
     return c
@@ -213,7 +259,7 @@ def msg_from_c(c: CMsg) -> dict:
     t = TYPE_NAMES[c.type]
     out: dict = {"type": t}
     if t == "Session":
-        out["open"] = c.u.session.open
+        out.update(open=c.u.session.open, revs=c.u.session.revs)
     elif t == "Code":
         out["word"] = c.u.code.word
     elif t == "Dose":
@@ -231,6 +277,7 @@ def msg_from_c(c: CMsg) -> dict:
     elif t == "State":
         out.update({f: getattr(c.u.state, f) for f in STATE_FLAGS})
         out["light"] = LIGHTS[c.u.state.light]
+        out.update({f: getattr(c.u.state, f) for f in STATE_COUNTS})
     return out
 
 
@@ -297,6 +344,58 @@ def in_flight(state) -> int:
     return state.queued + (1 if state.pulse_high else 0)
 
 
+def committed(state) -> int:
+    """Protocol 2's cap quantity (ruling I): pulses queued, not started, plus
+    owed. A HIGH pulse is in owed from its leading edge."""
+    return state.queued + state.owed
+
+
+def cwitness_from(w: WitnessState) -> CWitness:
+    c = CWitness()
+    c.dark, c.prev_lit_long, c.glitched = w.dark, w.prev_lit_long, w.glitched
+    c.dark_start_us = w.dark_start_us if w.dark_start_us is not None else 0
+    c.has_lit_start = w.lit_start_us is not None
+    c.lit_start_us = w.lit_start_us if w.lit_start_us is not None else 0
+    return c
+
+
+def witness_matches(c: CWitness, w: WitnessState) -> bool:
+    """The C decoder state equals the oracle's. dark_start_us is meaningful
+    only while dark (None in the oracle otherwise), lit_start_us only while
+    has_lit_start."""
+    return (c.dark == w.dark and c.prev_lit_long == w.prev_lit_long
+            and c.glitched == w.glitched
+            and (not w.dark or c.dark_start_us == w.dark_start_us)
+            and (w.dark or w.dark_start_us is None)
+            and c.has_lit_start == (w.lit_start_us is not None)
+            and (w.lit_start_us is None or c.lit_start_us == w.lit_start_us))
+
+
+def cstate_from(s: BridgeState) -> CState:
+    """An oracle BridgeState as the C state, for tests that start both from
+    an injected state (as test_policy.py's injected-state tests do)."""
+    c = CState()
+    lib().bc_reset(byref(c))
+    for name in ("fw", "board_rev", "session", "armed", "hb_lost", "opened_us", "owed",
+                 "owed_unknown", "resync_done", "witnessed", "unwitnessed", "last_witness_us",
+                 "anomaly", "queued", "pulse_high", "rise_us", "fall_us", "sample_index",
+                 "last_state_us"):
+        setattr(c, name, getattr(s, name))
+    for name in ("last_hb_us", "last_barcode_us", "last_send_us", "code_ack_seq"):
+        value = getattr(s, name)
+        has = "has_code_ack" if name == "code_ack_seq" else "has_" + name[:-3]
+        setattr(c, has, value is not None)
+        setattr(c, name, value if value is not None else 0)
+    c.has_owed_floor = s.owed_floor is not None
+    c.owed_floor = s.owed_floor if s.owed_floor is not None else 0
+    c.revs = s.revs if s.revs is not None else 0
+    c.wit = cwitness_from(s.wit)
+    c.has_last_state = s.last_state is not None
+    if s.last_state is not None:
+        c.last_state = msg_to_c(msg_to_json(s.last_state)).u.state
+    return c
+
+
 class CBridge:
     """One bridge_core instance driven tick by tick."""
 
@@ -353,6 +452,7 @@ def c_run(sc: dict) -> list[dict]:
             edge, drdy = r.get("barcode_edge", False), r.get("adc_drdy", False)
         raw = br.tick_raw((i - base) * tick_us, frame, level, edge, drdy)
         assert in_flight(br.state) <= IN_FLIGHT_MAX, (sc["name"], i)
+        assert committed(br.state) <= policy.DOSE_QUEUE, (sc["name"], i)
         if raw != prev_raw:
             cur = outputs_from_c(br.out)
             if cur != prev:
@@ -406,22 +506,47 @@ def test_struct_layouts_match_the_ctypes_mirrors():
 
 def test_constants_match_the_oracle():
     f = facts()
-    for name, value in vectors("policy")["constants"].items():
-        assert f[f"BC_{name}"] == value, name
-    assert f["BC_PROTOCOL_VERSION"] == 1
+    assert vectors("policy")["protocol_version"] == vectors("protocol")["protocol_version"] == 2
+    constants = vectors("policy")["constants"]
+    for name in ("GLITCH_LIT_MAX_US", "READY_LIT_US", "RESYNC_LIT_US", "MIN_DOSE_US",
+                 "T_FAULT_US", "WITNESS_FAULT_US"):
+        assert constants[name] == getattr(witness, name), name   # the header is the oracle's
+    for name, value in constants.items():
+        if isinstance(value, dict):         # a window table, by revs 1..4
+            assert set(value) == {1, 2, 3, 4}, name
+            for revs, v in value.items():
+                assert f[f"BC_{name}[{revs}]"] == v, (name, revs)
+        else:
+            assert f[f"BC_{name}"] == value, name
+    assert f["BC_PROTOCOL_VERSION"] == PROTOCOL_VERSION == 2
     assert f["BC_TX_MAX"] == TX_MAX
-    assert f["BC_FRAME_MAX"] == 21      # Scale, the note's largest frame on the wire
+    assert f["BC_FRAME_MAX"] == 25      # State v2, the note's largest frame on the wire
+    assert f["BC_INNER_MAX"] == 23      # 4 header + 17 State payload + 2 CRC
+    assert f["BC_REVS_MIN"] == policy.REVS_MIN == 1
+    assert f["BC_REVS_MAX"] == policy.REVS_MAX == 4
+    assert f["BC_UNWITNESSED_MAX"] == policy.UNWITNESSED_MAX == 0xFFFF
+    assert f["BC_WITNESSED_MAX"] == policy.WITNESSED_MAX == 0xFFFF_FFFF
+    for reason in NackReason:
+        assert f[f"BC_NACK_{reason.name}"] == reason.value, reason
+    assert f["BC_NACK_JUICER_NOT_READY"] == 7 and f["BC_NACK_REVS_UNKNOWN"] == 8
+    assert REASONS == ["", *(r.name for r in NackReason)]
+    for kind in EVENT_KINDS[1:]:
+        assert f[f"BC_WIT_{kind.upper()}"] == EVENT_KINDS.index(kind), kind
+    assert f["BC_WIT_NONE"] == 0
 
 
 def test_encode_refuses_what_the_oracle_refuses():
     assert c_encode({"type": "Dose", "k": 0}, 1) == b""
     assert c_encode({"type": "Dose", "k": 16}, 1) == b""
     c = msg_to_c({"type": "Nack", "seq": 1, "reason": "BAD_ARG"})
-    for reason in (0, 7, 255):
+    for reason in (0, 9, 255):
         c.u.nack.reason = reason
         assert lib().bc_encode(byref(c), 1, ctypes.create_string_buffer(64), 64) == 0
-    c = msg_to_c({"type": "State", "armed": False, "session": False, "hb_ok": False,
-                  "recorder_ok": False, "witness_fault": False, "light": "OFF"})
+    for reason in (7, 8):                   # protocol 2's two new reasons go out
+        c.u.nack.reason = reason
+        assert lib().bc_encode(byref(c), 1, ctypes.create_string_buffer(64), 64) == 11
+    c = msg_to_c(msg_to_json(State(False, False, False, False, False, False, False,
+                                   LightPattern.OFF, 0, 0, 0, 0)))
     c.u.state.light = 4
     assert lib().bc_encode(byref(c), 1, ctypes.create_string_buffer(64), 64) == 0
     c = CMsg()
@@ -448,11 +573,16 @@ def test_decode_zeroes_its_output_on_every_error():
     the type and the fields read so far in *out."""
     def frame(inner: bytes, crc: bool = True) -> bytes:
         return _cobs_encode(_with_crc(inner) if crc else inner) + b"\0"
+    v = PROTOCOL_VERSION
     cases = [
-        ("bad_arg", frame(bytes([1, TYPES["Dose"], 9, 0, 0]))),              # k = 0
-        ("bad_arg", frame(bytes([1, TYPES["State"], 1, 0, 0x01, 4]))),       # light 4
-        ("bad_length", frame(bytes([1, TYPES["Dose"], 9, 0]))),
-        ("crc", frame(bytes([1, TYPES["Dose"], 9, 0, 1, 0, 0]), crc=False)),
+        ("bad_arg", frame(bytes([v, TYPES["Dose"], 9, 0, 0]))),              # k = 0
+        ("bad_arg", frame(bytes([v, TYPES["State"], 1, 0, 0x01, 4]) + bytes(15))),  # light 4
+        ("bad_arg", frame(bytes([v, TYPES["State"], 1, 0, 0x80, 1]) + bytes(15))),  # flag 7
+        ("bad_arg", frame(bytes([v, TYPES["Session"], 1, 0, 2, 1]))),        # open byte 2
+        ("bad_length", frame(bytes([v, TYPES["Dose"], 9, 0]))),
+        ("bad_length", frame(bytes([v, TYPES["State"], 1, 0, 0x01, 1]))),    # protocol 1 State
+        ("bad_version", frame(bytes([1, TYPES["Dose"], 9, 0, 1]))),          # protocol 1
+        ("crc", frame(bytes([v, TYPES["Dose"], 9, 0, 1, 0, 0]), crc=False)),
     ]
     for kind, f in cases:
         msg = CMsg()
@@ -552,13 +682,18 @@ def test_c_invariants_hold_on_every_scenario():
 # --- scripted runs, C against the oracle directly --------------------------------------
 
 def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
-             tick_us: int = policy.TICK_US, peak: list[int] | None = None) -> list[dict]:
+             tick_us: int = policy.TICK_US, peak: list[int] | None = None,
+             state: BridgeState | None = None, final: list | None = None) -> list[dict]:
     """Feed the same inputs to policy.tick and bc_tick; assert they agree on
     every tick and return the outputs. A script entry may hold "frame" (bytes),
     "reset", "witness_high" (a level that holds), "barcode_edge", "adc_drdy".
-    On every tick, both states hold at most IN_FLIGHT_MAX pulses; `peak`, if given,
-    receives the most either held."""
+    On every tick, both states hold at most IN_FLIGHT_MAX pulses, and queued +
+    owed is at most DOSE_QUEUE; `peak`, if given, receives the most either
+    held. `state`, if given, is the state both start from instead of reset();
+    `final`, if given, receives the two final states (oracle, C)."""
     s, br = BridgeState.reset(), CBridge()
+    if state is not None:
+        s, br.state = state, cstate_from(state)
     base, offset, level, outs = 0, start_us, False, []
     peak = peak if peak is not None else [0]
     for i in range(ticks):
@@ -578,25 +713,38 @@ def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
         # The 15-pulse bound, on both states, every tick.
         assert in_flight(s) <= IN_FLIGHT_MAX, ("oracle", i, now, s.queued, s.pulse_high)
         assert in_flight(br.state) <= IN_FLIGHT_MAX, ("C", i, now, br.state.queued)
+        assert committed(s) <= policy.DOSE_QUEUE, ("oracle", i, now, s.queued, s.owed)
+        assert committed(br.state) <= policy.DOSE_QUEUE, ("C", i, now, br.state.queued)
         assert got == want, (i, now, got, want)
         outs.append(got)
         peak[0] = max(peak[0], in_flight(s), in_flight(br.state))
     assert br.max_tx <= TX_MAX
+    if final is not None:
+        final[:] = [s, br.state]
     return outs
 
 
+# The line is lit from the first tick, so the count is known (rule 4's resync)
+# once it has been lit for more than RESYNC_LIT_US: the first tick a Dose is
+# accepted.
+READY_TICK = policy.RESYNC_LIT_US // policy.TICK_US + 1
+
+
 def _queue_full_on_falling_tick(start_us: int):
-    """Open, arm, Dose(15). On the tick the first pulse falls, Dose(1) is
-    answered (step 5) before the pulse generator drops the pulse (step 6), so
-    the pulse still counts: 14 queued + 1 HIGH + 1 > 15 is QUEUE_FULL. A
-    Dose(1) on the next tick fits."""
+    """Open (revs 1), arm, and once the juicer is ready, Dose(15). On the tick
+    the first pulse falls, Dose(1) is answered (step 5) before the pulse
+    generator drops the pulse (step 6), so the pulse still counts: 14 queued +
+    1 owed + 1 > 15 is QUEUE_FULL. Protocol 2 (ruling I): the fallen pulse
+    stays owed until it is witnessed, so a Dose(1) on the next tick is
+    QUEUE_FULL too."""
     first = (policy.DOSE_LOW_MIN_US + policy.TICK_US - 1) // policy.TICK_US
     script = {
-        first: {"frame": encode(Session(True), seq=1)},
+        first: {"frame": encode(Session(True, 1), seq=1)},
         first + 1: {"frame": encode(Heartbeat(), seq=2)},
-        first + 2: {"frame": encode(Dose(15), seq=3)},
+        READY_TICK - 1: {"frame": encode(Dose(15), seq=6)},   # one tick early: not ready
+        READY_TICK: {"frame": encode(Dose(15), seq=3)},
     }
-    rise = first + 2                                    # armed, queued, LOW >= 50 ms
+    rise = READY_TICK                                   # armed, queued, LOW >= 50 ms
     fall = rise + policy.DOSE_HIGH_US // policy.TICK_US
     script[fall] = {"frame": encode(Dose(1), seq=4)}
     script[fall + 1] = {"frame": encode(Dose(1), seq=5)}
@@ -604,10 +752,12 @@ def _queue_full_on_falling_tick(start_us: int):
         if i % 2000 == 0 and i not in script:
             script[i] = {"barcode_edge": True}
     outs = run_both(script, fall + 100, start_us=start_us)
+    assert {"type": "Nack", "seq": 6, "reason": "JUICER_NOT_READY"} in outs[READY_TICK - 1]["tx"]
+    assert any(m["type"] == "Ack" and m["seq"] == 3 for m in outs[rise]["tx"])
     assert outs[rise]["dose_mcu"] and not outs[rise - 1]["dose_mcu"]
     assert outs[fall - 1]["dose_mcu"] and not outs[fall]["dose_mcu"]
     assert {"type": "Nack", "seq": 4, "reason": "QUEUE_FULL"} in outs[fall]["tx"]
-    assert any(m["type"] == "Ack" and m["seq"] == 5 for m in outs[fall + 1]["tx"])
+    assert {"type": "Nack", "seq": 5, "reason": "QUEUE_FULL"} in outs[fall + 1]["tx"]
     return outs
 
 
@@ -616,30 +766,49 @@ def test_queue_full_on_a_pulse_falling_tick_still_counts_that_pulse():
 
 
 def test_time_is_64_bit_past_the_u32_wrap():
-    # 2**32 us is 71.6 min. Start 30 ms before it so the burst, the queue-full
-    # tick and the State period all straddle the wrap.
-    _queue_full_on_falling_tick((1 << 32) - 30_000)
+    # 2**32 us is 71.6 min. Start 5 ms before the first pulse rises (at the
+    # juicer-ready tick) so the burst, the queue-full tick and the State
+    # period all straddle the wrap.
+    _queue_full_on_falling_tick((1 << 32) - (READY_TICK * policy.TICK_US + 5_000))
     # An armed session whose heartbeats, barcode edges and State period run
     # across the wrap, and a Dose after it: a u32 clock would see the next
-    # heartbeat 71.6 min in the past and latch a loss.
+    # heartbeat 71.6 min in the past and latch a loss. Protocol 2: the line
+    # goes dark for each of the two doses (200 ms, revs 1), so both are
+    # witnessed after the wrap and the resync that follows finds nothing owed.
     script = {i: {"frame": encode(Heartbeat(), seq=1 + i // 2500)} for i in range(0, 30_000, 2500)}
     script.update({i: {"barcode_edge": True} for i in range(1, 30_000, 10_000)})
-    script[10] = {"frame": encode(Session(True), seq=100)}
+    script[10] = {"frame": encode(Session(True, 1), seq=100)}
     script[12_000] = {"frame": encode(Dose(2), seq=101)}
+    for i, dark in ((12_050, True), (14_050, False), (14_550, True), (16_550, False)):
+        script.setdefault(i, {})["witness_high"] = dark
     start = (1 << 32) - 1_000_000                   # the wrap is at tick 10_000
-    outs = run_both(script, 30_000, start_us=start)
+    final: list = []
+    outs = run_both(script, 30_000, start_us=start, final=final)
     assert outs[12_000]["tx"][0] == {"type": "Ack", "seq": 101,
                                      "t_mcu_us": start + 12_000 * policy.TICK_US}
     assert all(o["light"] == "GREEN_SLOW" for o in outs[2_500:])
     assert sum(1 for a, b in zip(outs, outs[1:]) if b["dose_mcu"] and not a["dose_mcu"]) == 2
+    states = [m for o in outs for m in o["tx"] if m["type"] == "State"]
+    last_edge = start + 16_550 * policy.TICK_US     # the second dose's lit edge
+    assert last_edge > 1 << 32
+    assert (states[-1]["witnessed"], states[-1]["owed"], states[-1]["last_witness_us"]) == \
+        (2, 0, last_edge)
+    oracle, c = final
+    assert (c.witnessed, c.owed, c.last_witness_us, c.anomaly) == (2, 0, last_edge, False)
+    assert c.last_send_us > 1 << 32 and c.last_send_us == oracle.last_send_us
 
 
 def test_random_ticks_match_the_oracle():
     """Denser than the vector file's random scenarios: a host frame on about a
-    third of the ticks, junk among them, edges and witness toggles."""
+    third of the ticks, junk among them, edges and witness toggles. Protocol
+    2: opens carry revs 1..4 (and, rarely, 0 or 5: REVS_UNKNOWN), and the
+    witness toggles about every 300 ms, so the line has lit runs long enough
+    to resync and dark intervals of every class."""
     rng = random.Random(20261208)
-    valid = [encode(Session(True), seq=1), encode(Session(False), seq=2),
-             encode(Heartbeat(), seq=3), *(encode(Dose(k), seq=10 + k) for k in (1, 2, 7, 15))]
+    valid = [*(encode(Session(True, r), seq=1) for r in (1, 2, 3, 4)),
+             encode(Session(False), seq=2), encode(Heartbeat(), seq=3),
+             *(encode(Dose(k), seq=10 + k) for k in (1, 2, 7, 15))]
+    rare = [encode(Session(True, 0), seq=4), encode(Session(True, 5), seq=5)]
     junk = [bytes.fromhex(v["frame_hex"]) for v in vectors("protocol")["invalid"]]
     others = [bytes.fromhex(v["frame_hex"]) for v in vectors("protocol")["valid"]]
     script: dict[int, dict] = {}
@@ -653,7 +822,9 @@ def test_random_ticks_match_the_oracle():
             e["frame"] = rng.choice(junk)
         elif roll < 0.30:
             e["frame"] = rng.choice(others)
-        if rng.random() < 0.001:
+        elif roll < 0.301:
+            e["frame"] = rng.choice(rare)
+        if rng.random() < 0.0003:
             level = not level
             e["witness_high"] = level
         if rng.random() < 0.0005:
@@ -665,9 +836,154 @@ def test_random_ticks_match_the_oracle():
         if e:
             script[i] = e
     peak = [0]
-    run_both(script, 60_000, peak=peak)
+    outs = run_both(script, 60_000, peak=peak)
     # The bound is reached, so the per-tick check in run_both is not vacuous here.
     assert peak[0] == IN_FLIGHT_MAX
+    # Protocol 2's gates are reached too: each new Nack reason, the cap, and a
+    # witnessed dose. (The counting itself is policy-v2.json's seeded scenarios.)
+    reasons = {m["reason"] for o in outs for m in o["tx"] if m["type"] == "Nack"}
+    assert {"JUICER_NOT_READY", "REVS_UNKNOWN", "QUEUE_FULL"} <= reasons
+    assert max(m["witnessed"] for o in outs for m in o["tx"] if m["type"] == "State") > 0
+
+
+# --- the witness decoder, C against witness.py -------------------------------------------
+
+WITNESS_SCRIPTS = 2000
+
+
+def _witness_script(rng: random.Random) -> tuple[int, list[tuple[int, bool, int]]]:
+    """One seeded level script: (reset time, [(now_us, line_dark, revs)]).
+    Segments of one level, with lengths drawn around every threshold the
+    decoder has (the 35 ms glitch limit, each revs' min_dose and T_fault, the
+    1.45 s fault before any revs), sampled at each edge, at those thresholds
+    (each sometimes skipped, so a long lit run can end unseen) and at random
+    points. A third of the scripts sample at irregular times; one in ten
+    changes revs part-way, as an open does; some reset past the u32 wrap."""
+    revs = rng.randrange(0, 5)
+    regular = rng.random() < 0.7
+    q = 100 if regular else 1
+    base = rng.choice([0, 0, 0, (1 << 32) - rng.randrange(1, 3_000_000)])
+    if regular:
+        base -= base % q
+
+    def pick(*choices: int) -> int:
+        return max(q, rng.choice(choices) // q * q)
+
+    level = rng.random() < 0.5              # the line at reset
+    t, samples = base, []
+    for _ in range(rng.randrange(4, 16)):
+        r = revs or 1
+        lo, hi = witness.MIN_DOSE_US[r], witness.T_FAULT_US[r]
+        if level:
+            dur = pick(rng.randrange(q, 35_001), lo - 100, lo, lo + 100, hi - 100, hi, hi + 100,
+                       witness.WITNESS_FAULT_US - 100, witness.WITNESS_FAULT_US,
+                       rng.randrange(q, 2_000_000), lo - 1, hi - 1)
+        else:
+            dur = pick(rng.randrange(q, 35_001), 35_000, 35_100, 35_001, 34_900,
+                       rng.randrange(35_000, 120_000), rng.randrange(100_000, 700_000))
+        marks = {t}
+        for off in (q, 35_000, 35_001, 35_100, 60_000, 60_100, 350_000, 350_100, lo, lo + q,
+                    hi - q, hi, witness.WITNESS_FAULT_US):
+            if off < dur and rng.random() < 0.7:
+                marks.add(t + off)
+        marks.update(t + rng.randrange(0, dur, q) for _ in range(rng.randrange(0, 6)))
+        samples += [(m, level, revs) for m in sorted(marks)]
+        t += dur
+        level = not level
+    if rng.random() < 0.1:                  # revs changes part-way, as at an open
+        k, new = rng.randrange(len(samples)), rng.randrange(0, 5)
+        samples = samples[:k] + [(now, dark, new) for now, dark, _ in samples[k:]]
+    return base, samples
+
+
+def test_witness_step_matches_the_oracle_on_random_scripts():
+    """bc_witness_step against witness.step on 2000 seeded level scripts:
+    the event (or none), the decoder's state, lit_for, dark_for and fault,
+    equal on every sample. revs 0 is the C spelling of None."""
+    so = lib()
+    rng = random.Random(20261220)
+    seen: set[tuple[int, int, str]] = set()
+    kinds: set[str] = set()
+    ev = CWitnessEvent()
+    for n in range(WITNESS_SCRIPTS):
+        base, script = _witness_script(rng)
+        w, c = WitnessState.reset(base), CWitness()
+        so.bc_witness_reset(byref(c), base)
+        assert witness_matches(c, w), n
+        for now, dark, revs in script:
+            w, want = witness.step(w, now, dark, revs or None)
+            got = so.bc_witness_step(byref(c), now, dark, revs, byref(ev))
+            where = (n, now, dark, revs)
+            assert got == (want is not None), where
+            if want is None:
+                assert ev.kind == 0, where
+            else:
+                assert (EVENT_KINDS[ev.kind], ev.start_us, ev.end_us) == \
+                    (want.kind, want.start_us, want.end_us), where
+                seen.add((revs, want.end_us - want.start_us, want.kind))
+                kinds.add(want.kind)
+            assert witness_matches(c, w), where
+            assert so.bc_witness_lit_for(byref(c), now) == witness.lit_for(w, now), where
+            assert so.bc_witness_dark_for(byref(c), now) == witness.dark_for(w, now), where
+            assert so.bc_witness_fault(byref(c), now, revs) == \
+                witness.fault(w, now, revs or None), where
+    assert kinds == {"dose", "dark_explains", "dark_other"}
+    # The window tables, at both edges, for every revs: the scripts reached them.
+    for r in (1, 2, 3, 4):
+        lo, hi = witness.MIN_DOSE_US[r], witness.T_FAULT_US[r]
+        for edge in ((r, lo - 100, "dark_other"), (r, lo, "dose"), (r, hi - 100, "dose"),
+                     (r, hi, "dark_explains")):
+            assert edge in seen, edge
+    lo = witness.MIN_DOSE_US[1]
+    assert (0, lo - 100, "dark_other") in seen and (0, lo, "dark_explains") in seen
+
+
+# --- Review Focus 5: the counters' widths, in C -------------------------------------------
+
+def _counts_from(outs: list[dict]) -> dict:
+    states = [m for o in outs for m in o["tx"] if m["type"] == "State"]
+    return {k: states[-1][k] for k in STATE_COUNTS}
+
+
+def test_u16_unwitnessed_saturates_in_c():
+    """Lit since 0 with the count explained (owed == owed_floor): the resync at
+    350.1 ms writes the count off into unwitnessed, which is a u16 on the
+    wire and in bc_state_t and stops at 65535 instead of wrapping. 65531 + 3
+    is the control: no saturation."""
+    ready = policy.RESYNC_LIT_US // policy.TICK_US + 1
+    base = replace(BridgeState.reset(), wit=WitnessState(False, None, 0, False), revs=1,
+                   owed_unknown=False)
+    for owed, before, after in ((3, 65534, 65535), (3, 65535, 65535), (15, 65530, 65535),
+                                (15, 0xFFF0 + 1, 65535), (3, 65531, 65534)):
+        final: list = []
+        state = replace(base, owed=owed, owed_floor=owed, unwitnessed=before)
+        outs = run_both({}, ready + 2, state=state, final=final)
+        oracle, c = final
+        assert (oracle.unwitnessed, c.unwitnessed) == (after, after), (owed, before)
+        assert c.owed == 0 and not c.anomaly and not c.has_owed_floor, (owed, before)
+        assert _counts_from(outs)["unwitnessed"] == after
+        assert outs[ready - 1]["tx"] == [] and outs[ready]["tx"], (owed, before)   # at 350.1 ms
+
+
+def test_witnessed_counts_past_2_16_saturates_at_2_32_and_last_witness_us_is_u64_in_c():
+    """The rest of Review Focus 5, in C: witnessed counts past 2^16 and stops
+    at 2^32 - 1, and last_witness_us holds a lit edge past the u32 wrap."""
+    proof = (witness.GLITCH_LIT_MAX_US + policy.TICK_US) // policy.TICK_US + 1
+    dark = {0: {"witness_high": True}, 2_000: {"witness_high": False}}   # 200 ms, revs 1
+    b = (1 << 32) + 1_000_000
+    for start, lit_since, before, after in ((b, b - 500_000, 0xFFFF, 0x10000),
+                                            (100_000, 0, 0xFFFF_FFFF, 0xFFFF_FFFF),
+                                            (100_000, 0, 0xFFFF_FFFE, 0xFFFF_FFFF)):
+        state = replace(BridgeState.reset(), wit=WitnessState(False, None, lit_since, False),
+                        revs=1, session=True, owed=2, owed_unknown=False, witnessed=before)
+        final: list = []
+        outs = run_both(dark, 2_000 + proof + 2, start_us=start, state=state, final=final)
+        oracle, c = final
+        edge = start + 200_000
+        assert (c.witnessed, c.owed, c.last_witness_us) == (after, 1, edge) == \
+            (oracle.witnessed, oracle.owed, oracle.last_witness_us)
+        assert _counts_from(outs) == {"owed": 1, "witnessed": after, "unwitnessed": 0,
+                                      "last_witness_us": edge}
 
 
 # --- decode fuzz ------------------------------------------------------------------------
@@ -698,7 +1014,8 @@ def fuzz_frames() -> list[bytes]:
         elif kind == 2:
             f = _cobs_encode(rng.randbytes(rng.randrange(0, 30))) + b"\x00"
         elif kind == 3:
-            ver = rng.choice([1, 1, 1, 0, 2, rng.randrange(256)])
+            # Mostly this version, so the stages past bad_version are reached.
+            ver = rng.choice([PROTOCOL_VERSION] * 3 + [0, 1, rng.randrange(256)])
             typ = rng.choice([*TYPES.values(), rng.randrange(256)])
             body = bytes([ver, typ]) + rng.randbytes(2) + rng.randbytes(rng.randrange(0, 16))
             f = _cobs_encode(_with_crc(body)) + b"\x00"
@@ -714,7 +1031,7 @@ def fuzz_frames() -> list[bytes]:
                     del f[rng.randrange(len(f))]
             f = bytes(f)
         else:                                       # long: COBS's 0xFF blocks, big inners
-            body = bytes([1, rng.choice(list(TYPES.values()))]) + rng.randbytes(
+            body = bytes([PROTOCOL_VERSION, rng.choice(list(TYPES.values()))]) + rng.randbytes(
                 rng.randrange(250, 520))
             f = _cobs_encode(_with_crc(body) if rng.random() < 0.5 else body) + b"\x00"
         out.append(f)
@@ -771,7 +1088,7 @@ def test_fuzzed_decode_under_sanitizers():
 
 
 def test_policy_vectors_under_sanitizers():
-    """The 41 scenarios through a sanitized bc_tick. The driver prints the
+    """The policy-v2.json scenarios through a sanitized bc_tick. The driver prints the
     run-length records in the same JSON form as the vector file."""
     if not _sanitizers_available():
         pytest.skip("this compiler cannot build with -fsanitize=address,undefined")
@@ -803,11 +1120,12 @@ def test_tickrun_takes_a_frame_longer_than_127_bytes():
     if not _sanitizers_available():
         pytest.skip("this compiler cannot build with -fsanitize=address,undefined")
     _make("sanitize")
-    long = _cobs_encode(_with_crc(bytes([1, TYPES["Session"], 0x34, 0x12]) + bytes(range(1, 256)) * 2)) + b"\0"
+    long = _cobs_encode(_with_crc(bytes([PROTOCOL_VERSION, TYPES["Session"], 0x34, 0x12])
+                                  + bytes(range(1, 256)) * 2)) + b"\0"
     assert len(long) > 500
     sc = {"name": "long frame", "ticks": 4, "tick_us": 100,
           "inputs": [{"i": 1, "frame_hex": long.hex()}]}
     got = tickrun(sc)
     assert got == c_run(sc)
-    assert any(m.get("type") == "Nack" and m.get("seq") == 0x1234
+    assert any(m.get("type") == "Nack" and m.get("seq") == 0x1234 and m["reason"] == "BAD_ARG"
                for rec in got for m in rec.get("tx", [])), got

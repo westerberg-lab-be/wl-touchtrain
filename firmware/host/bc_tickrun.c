@@ -1,5 +1,5 @@
 /*
- * bc_tickrun.c: one policy-v1.json scenario through bc_tick, for the
+ * bc_tickrun.c: one policy-v2.json scenario through bc_tick, for the
  * sanitizer run in tests/test_c_core.py. Input on stdin, one record a line:
  *
  *   N <ticks> <tick_us>
@@ -18,7 +18,8 @@
 #include "bridge_core.h"
 
 static const char *const reasons[] = {"", "BAD_VERSION", "NOT_OPEN", "NOT_ARMED",
-                                      "K_RANGE", "QUEUE_FULL", "BAD_ARG"};
+                                      "K_RANGE", "QUEUE_FULL", "BAD_ARG",
+                                      "JUICER_NOT_READY", "REVS_UNKNOWN"};
 static const char *const lights[] = {"OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"};
 
 #define B(x) ((x) ? "true" : "false")
@@ -41,10 +42,15 @@ static int msg_json(char *p, size_t cap, const bc_msg_t *m)
     case BC_T_STATE:
         return snprintf(p, cap,
                         "{\"type\":\"State\",\"armed\":%s,\"session\":%s,\"hb_ok\":%s,"
-                        "\"recorder_ok\":%s,\"witness_fault\":%s,\"light\":\"%s\"}",
+                        "\"recorder_ok\":%s,\"witness_fault\":%s,\"juicer_ready\":%s,"
+                        "\"witness_anomaly\":%s,\"light\":\"%s\",\"owed\":%u,"
+                        "\"witnessed\":%" PRIu32 ",\"unwitnessed\":%u,"
+                        "\"last_witness_us\":%" PRIu64 "}",
                         B(u->state.armed), B(u->state.session), B(u->state.hb_ok),
                         B(u->state.recorder_ok), B(u->state.witness_fault),
-                        lights[u->state.light]);
+                        B(u->state.juicer_ready), B(u->state.witness_anomaly),
+                        lights[u->state.light], u->state.owed, u->state.witnessed,
+                        u->state.unwitnessed, u->state.last_witness_us);
     default:
         return snprintf(p, cap, "{\"type\":\"?%u\"}", m->type);
     }
