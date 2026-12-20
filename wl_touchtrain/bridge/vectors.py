@@ -635,6 +635,26 @@ def _fixed_scenarios() -> list[_Scenario]:
                   [LIT, OPEN, Heartbeat(), Dose(1), CLOSE,
                    ("wait", (T0 + 300_000 + PROOF) - (T0 + 400)), OPEN],
                   witness=_dark(T0 + 100_000, 200_000)),
+        _scenario("open-on-the-resync-tick-reports-the-write-off-first",
+                  "Ruling N, a write-off. One pulse is owed when the session closes; the box "
+                  "goes dark for 600 ms from T0+100_000 (>= T_fault: it explains the pulse), "
+                  "lit edge L = T0+700_000. The next open arrives on the resync's tick, "
+                  "L + 350.1 ms: step 1 writes the pulse off (owed 0, unwitnessed 1), then "
+                  "the open resets the counters. The tick sends State(closed, owed 0, "
+                  "unwitnessed 1), the open's Ack, then State(open, 0, 0, 0).",
+                  T0 + 700_000 + RESYNC_LIT_US + TICK_US + 100_000,
+                  [LIT, OPEN, Heartbeat(), Dose(1), CLOSE,
+                   ("wait", (T0 + 700_000 + RESYNC_LIT_US + TICK_US) - (T0 + 400)), OPEN],
+                  witness=_dark(T0 + 100_000, 600_000)),
+        _scenario("open-on-the-resync-tick-reports-the-anomaly-first",
+                  "Ruling N, an anomaly. One pulse is owed when the session closes and the "
+                  "line stays lit, so nothing explains it. The next open arrives on the "
+                  "resync's tick, 350.1 ms after the pulse: step 1 latches the anomaly, then "
+                  "the open clears it. The tick sends State(closed, owed 1, anomaly), the "
+                  "open's Ack, then State(open, owed 1, no anomaly).",
+                  T0 + 200 + RESYNC_LIT_US + TICK_US + 100_000,
+                  [LIT, OPEN, Heartbeat(), Dose(1), CLOSE,
+                   ("wait", (T0 + 200 + RESYNC_LIT_US + TICK_US) - (T0 + 400)), OPEN]),
         _scenario("fault-dark-stops-sends-so-it-explains-only-prior-pulses",
                   "Ruling K. Dose(15); the box goes dark at T0+300 for 579.9 ms (>= T_fault: "
                   "a fault). From the fault the queue is discarded, so no pulse lands in "

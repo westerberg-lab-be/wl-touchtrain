@@ -2307,6 +2307,71 @@
   {
    "inputs": [
     {"barcode_edge":true,"i":0},
+    {"frame_hex":"04020201050101779400","i":3501,"rx":{"msg":{"open":true,"revs":1,"type":"Session"},"seq":1}},
+    {"frame_hex":"04020302039a5600","i":3502,"rx":{"msg":{"type":"Heartbeat"},"seq":2}},
+    {"frame_hex":"040205030401bba000","i":3503,"rx":{"msg":{"k":1,"type":"Dose"},"seq":3}},
+    {"frame_hex":"04020204010103220b00","i":3504,"rx":{"msg":{"open":false,"revs":0,"type":"Session"},"seq":4}},
+    {"i":4501,"witness_high":true},
+    {"barcode_edge":true,"i":10000},
+    {"i":10501,"witness_high":false},
+    {"frame_hex":"04020205050101865e00","i":14002,"rx":{"msg":{"open":true,"revs":1,"type":"Session"},"seq":5}}
+   ],
+   "name": "open-on-the-resync-tick-reports-the-write-off-first",
+   "outputs": [
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":0,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":false,"juicer_ready":false,"last_witness_us":0,"light":"RED_FAST","owed":0,"recorder_ok":true,"session":false,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":1,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":3501,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"seq":1,"t_mcu_us":350100,"type":"Ack"},{"armed":false,"hb_ok":false,"juicer_ready":true,"last_witness_us":0,"light":"RED_FAST","owed":0,"recorder_ok":true,"session":true,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":3502,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":2,"t_mcu_us":350200,"type":"Ack"},{"armed":true,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"GREEN_SLOW","owed":0,"recorder_ok":true,"session":true,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":3503,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":3,"t_mcu_us":350300,"type":"Ack"},{"armed":true,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"GREEN_SLOW","owed":1,"recorder_ok":true,"session":true,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":3504,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"seq":4,"t_mcu_us":350400,"type":"Ack"},{"armed":false,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"AMBER_IDLE","owed":1,"recorder_ok":true,"session":false,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":3505,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":3603,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":4501,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":true,"juicer_ready":false,"last_witness_us":0,"light":"AMBER_IDLE","owed":1,"recorder_ok":true,"session":false,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":4502,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":9501,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":true,"juicer_ready":false,"last_witness_us":0,"light":"AMBER_IDLE","owed":1,"recorder_ok":true,"session":false,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":true,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":9502,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":10852,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":true,"juicer_ready":false,"last_witness_us":0,"light":"AMBER_IDLE","owed":1,"recorder_ok":true,"session":false,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":10853,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":11102,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"AMBER_IDLE","owed":1,"recorder_ok":true,"session":false,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":11103,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":13502,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":false,"juicer_ready":true,"last_witness_us":0,"light":"RED_FAST","owed":1,"recorder_ok":true,"session":false,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":13503,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":14002,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":false,"juicer_ready":true,"last_witness_us":0,"light":"RED_FAST","owed":0,"recorder_ok":true,"session":false,"type":"State","unwitnessed":1,"witness_anomaly":false,"witness_fault":false,"witnessed":0},{"seq":5,"t_mcu_us":1400200,"type":"Ack"},{"armed":false,"hb_ok":false,"juicer_ready":true,"last_witness_us":0,"light":"RED_FAST","owed":0,"recorder_ok":true,"session":true,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":14003,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[]}
+   ],
+   "tick_us": 100,
+   "ticks": 15002,
+   "why": "Ruling N, a write-off. One pulse is owed when the session closes; the box goes dark for 600 ms from T0+100_000 (>= T_fault: it explains the pulse), lit edge L = T0+700_000. The next open arrives on the resync's tick, L + 350.1 ms: step 1 writes the pulse off (owed 0, unwitnessed 1), then the open resets the counters. The tick sends State(closed, owed 0, unwitnessed 1), the open's Ack, then State(open, 0, 0, 0)."
+  },
+  {
+   "inputs": [
+    {"barcode_edge":true,"i":0},
+    {"frame_hex":"04020201050101779400","i":3501,"rx":{"msg":{"open":true,"revs":1,"type":"Session"},"seq":1}},
+    {"frame_hex":"04020302039a5600","i":3502,"rx":{"msg":{"type":"Heartbeat"},"seq":2}},
+    {"frame_hex":"040205030401bba000","i":3503,"rx":{"msg":{"k":1,"type":"Dose"},"seq":3}},
+    {"frame_hex":"04020204010103220b00","i":3504,"rx":{"msg":{"open":false,"revs":0,"type":"Session"},"seq":4}},
+    {"frame_hex":"04020205050101865e00","i":7004,"rx":{"msg":{"open":true,"revs":1,"type":"Session"},"seq":5}}
+   ],
+   "name": "open-on-the-resync-tick-reports-the-anomaly-first",
+   "outputs": [
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":0,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":false,"juicer_ready":false,"last_witness_us":0,"light":"RED_FAST","owed":0,"recorder_ok":true,"session":false,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":1,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":3501,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"seq":1,"t_mcu_us":350100,"type":"Ack"},{"armed":false,"hb_ok":false,"juicer_ready":true,"last_witness_us":0,"light":"RED_FAST","owed":0,"recorder_ok":true,"session":true,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":3502,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":2,"t_mcu_us":350200,"type":"Ack"},{"armed":true,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"GREEN_SLOW","owed":0,"recorder_ok":true,"session":true,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":3503,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":3,"t_mcu_us":350300,"type":"Ack"},{"armed":true,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"GREEN_SLOW","owed":1,"recorder_ok":true,"session":true,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":3504,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"seq":4,"t_mcu_us":350400,"type":"Ack"},{"armed":false,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"AMBER_IDLE","owed":1,"recorder_ok":true,"session":false,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":3505,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":3603,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":7004,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":true,"juicer_ready":false,"last_witness_us":0,"light":"AMBER_IDLE","owed":1,"recorder_ok":true,"session":false,"type":"State","unwitnessed":0,"witness_anomaly":true,"witness_fault":false,"witnessed":0},{"seq":5,"t_mcu_us":700400,"type":"Ack"},{"armed":false,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"AMBER_IDLE","owed":1,"recorder_ok":true,"session":true,"type":"State","unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":7005,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]}
+   ],
+   "tick_us": 100,
+   "ticks": 8004,
+   "why": "Ruling N, an anomaly. One pulse is owed when the session closes and the line stays lit, so nothing explains it. The next open arrives on the resync's tick, 350.1 ms after the pulse: step 1 latches the anomaly, then the open clears it. The tick sends State(closed, owed 1, anomaly), the open's Ack, then State(open, owed 1, no anomaly)."
+  },
+  {
+   "inputs": [
+    {"barcode_edge":true,"i":0},
     {"frame_hex":"0402030103c90300","i":2500,"rx":{"msg":{"type":"Heartbeat"},"seq":1}},
     {"frame_hex":"04020202050101ab0f00","i":3501,"rx":{"msg":{"open":true,"revs":1,"type":"Session"},"seq":2}},
     {"frame_hex":"0402030303ab6500","i":3502,"rx":{"msg":{"type":"Heartbeat"},"seq":3}},

@@ -1089,6 +1089,43 @@ def test_a_tick_sends_four_messages_when_an_open_lands_on_a_proof_tick_after_a_c
     assert (tx[3]["session"], tx[3]["owed"], tx[3]["witnessed"]) == (True, 0, 0)
 
 
+def test_an_open_on_the_resync_tick_reports_the_write_off_and_the_anomaly_first():
+    """Ruling N's other two fields, in C against the oracle. One pulse is
+    owed when the session closes; the reopen lands on the resync's tick.
+    A write-off (a 600 ms dark explains the pulse): State(closed, owed 0,
+    unwitnessed 1) goes out before the open's Ack. An anomaly (lit
+    throughout, nothing explains it): State(closed, owed 1, anomaly) goes
+    out before the Ack, and the open clears it."""
+    t0 = policy.RESYNC_LIT_US // policy.TICK_US + 1            # lit long enough: ready
+    resync = policy.RESYNC_LIT_US // policy.TICK_US + 1        # ticks into a quiet lit run
+
+    def script(open_at: int, darks: dict[int, dict]) -> dict[int, dict]:
+        sc = {t0: {"frame": encode(Session(True, 1), seq=1)},
+              t0 + 1: {"frame": encode(Heartbeat(), seq=2)},
+              t0 + 2: {"frame": encode(Dose(1), seq=3)},           # the pulse rises
+              t0 + 3: {"frame": encode(Session(False), seq=4)},
+              open_at: {"frame": encode(Session(True, 1), seq=5)}}
+        for i, e in darks.items():
+            sc.setdefault(i, {}).update(e)
+        return sc
+
+    def counts(m: dict) -> tuple:
+        return (m["session"], m["owed"], m["witnessed"], m["unwitnessed"], m["witness_anomaly"])
+
+    lit_edge = t0 + 7_000                                       # 600 ms dark from t0 + 1000
+    write_off = lit_edge + resync
+    anomaly = t0 + 2 + resync
+    for open_at, darks, before, after in (
+            (write_off, {t0 + 1_000: {"witness_high": True}, lit_edge: {"witness_high": False}},
+             (False, 0, 0, 1, False), (True, 0, 0, 0, False)),
+            (anomaly, {}, (False, 1, 0, 0, True), (True, 1, 0, 0, False))):
+        outs = run_both(script(open_at, darks), open_at + 5)
+        tx = outs[open_at]["tx"]
+        assert [m["type"] for m in tx] == ["State", "Ack", "State"], open_at
+        assert tx[1]["seq"] == 5
+        assert (counts(tx[0]), counts(tx[2])) == (before, after), open_at
+
+
 # --- Review Focus 5: the counters' widths, in C -------------------------------------------
 
 def _counts_from(outs: list[dict]) -> dict:

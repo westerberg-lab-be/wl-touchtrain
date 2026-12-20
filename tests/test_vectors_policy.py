@@ -148,6 +148,8 @@ FIXED = {
     "pulse-sent-while-the-dark-end-is-proven-is-not-explained",
     "pulse-rising-on-the-lit-edge-tick-is-not-explained",
     "open-on-the-proof-tick-reports-the-old-session-first",
+    "open-on-the-resync-tick-reports-the-write-off-first",
+    "open-on-the-resync-tick-reports-the-anomaly-first",
     "fault-dark-stops-sends-so-it-explains-only-prior-pulses",
     "witness-fault-discards-queue-and-sends-nothing-more",
     "stuck-lit-resync-latches-the-anomaly", "not-ready-while-anomaly",
@@ -240,6 +242,14 @@ TASK3_COVERED = {
     "test_invariants_hold_on_every_tick_with_a_juicer": "busy-session-with-a-juicer",
 }
 DOSE_WINDOW = {r: f"dose-window-at-revs-{r}" for r in (1, 2, 3, 4)}
+# Ruling N: the test's three cases each have a scenario, so the C core is held
+# on each field the open resets (TASK3_COVERED names the first).
+RULING_N = {
+    "test_an_open_on_the_proof_tick_reports_the_old_session_first": (
+        "open-on-the-proof-tick-reports-the-old-session-first",
+        "open-on-the-resync-tick-reports-the-write-off-first",
+        "open-on-the-resync-tick-reports-the-anomaly-first"),
+}
 EXCLUDED = {
     # An injected decoder lit since before the reset: from reset() the line has
     # been dark since the reset, and the 350.1 ms resync that gates every Dose
@@ -325,11 +335,38 @@ def test_covers_the_policy_tests_and_the_review_focus():
     # Every test is covered or excluded, by name; neither list names a test that is gone.
     assert set(tests) == set(TASK3_COVERED) | set(EXCLUDED)
     assert set(TASK3_COVERED.values()) <= names
+    for test, scenarios in RULING_N.items():
+        assert test in tests and TASK3_COVERED[test] == scenarios[0]
+        assert set(scenarios) <= names
     assert {n for ns in REVIEW_FOCUS.values() for n in ns} <= names
     assert ADDED_IN_REVIEW <= names
     assert set(REVIEW_FOCUS) == {1, 2, 3, 4, 5}
     # The two other T_fault cases of the revs test have their own scenarios.
     assert {"witness-fault-with-revs-1-is-500ms", "witness-fault-with-revs-4-is-1400ms"} <= names
+
+
+def test_ruling_n_scenarios_send_the_old_sessions_state_before_the_opens_ack():
+    # Each scenario has exactly one tick whose tx is [State, Ack, State]: the
+    # closed session as it stood, the open's Ack, the open session.
+    want = {  # (session, owed, witnessed, unwitnessed, anomaly) before / after
+        "open-on-the-proof-tick-reports-the-old-session-first":
+            ((False, 0, 1, 0, False), (True, 0, 0, 0, False)),
+        "open-on-the-resync-tick-reports-the-write-off-first":
+            ((False, 0, 0, 1, False), (True, 0, 0, 0, False)),
+        "open-on-the-resync-tick-reports-the-anomaly-first":
+            ((False, 1, 0, 0, True), (True, 1, 0, 0, False)),
+    }
+    assert set(want) == set(RULING_N["test_an_open_on_the_proof_tick_reports_the_old_session_first"])
+    scs = {sc["name"]: sc for sc in load()["scenarios"]}
+
+    def counts(m):
+        return (m["session"], m["owed"], m["witnessed"], m["unwitnessed"], m["witness_anomaly"])
+
+    for name, (before, after) in want.items():
+        hits = [r["tx"] for r in scs[name]["outputs"]
+                if [m["type"] for m in r["tx"]] == ["State", "Ack", "State"]]
+        assert len(hits) == 1, name
+        assert (counts(hits[0][0]), counts(hits[0][2])) == (before, after), name
 
 
 def test_scenarios_exercise_every_answer_and_light():
