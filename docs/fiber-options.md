@@ -70,7 +70,7 @@ the line HIGH, and the fibre board's FET pulls it LOW only when light arrives.
 | Case | Dose fibre | Witness at the carrier |
 |---|---|---|
 | Normal | lit only while J6 is HIGH | LOW when lit (armed, idle), HIGH when dark |
-| Carrier off or booting | J6 high-impedance (R19's OE pull-down); the gate's pull-down holds it dark | — |
+| Carrier off or booting | J6 high-impedance (R30's OE pull-down, on `DOSE_OE`); the gate's pull-down holds it dark | — |
 | SMA cable unplugged | gate pulled down, so dark | carrier's 10 kΩ, so HIGH: a fault |
 | Fibre board unpowered | no LED supply, so dark | gate pulled down, FET off, so HIGH: a fault |
 | Fibre pulled or cut | — | dark, so HIGH: a fault |

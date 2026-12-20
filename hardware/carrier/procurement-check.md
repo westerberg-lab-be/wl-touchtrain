@@ -166,6 +166,24 @@ Send these with the order, besides U1's and J1's notes in §2.
   board's left edge (x 76.0), so the three faces are in one plane, flush with the edge. Hold
   them there while soldering: the leads float about ±0.3 mm in their holes, and a port set back
   from the edge does not seat on the box wall.
+- **The fibre ports' leads have a soldering limit, and the receivers' COMMON pins sit in GND
+  copper.** U17's and U18's COMMON pins (3 and 7) are joined to the GND pour on both outer
+  layers, with no relief, as above; U16, the transmitter, has no COMMON pin (its leads are on
+  tracks). Broadcom limits the lead soldering cycle to **260 °C for 10 s, measured 2.0 mm from
+  where the leads enter the case** (AV02-0176EN p.26, the HFBR-24x2Z receivers' absolute
+  maximum ratings, note a; p.19 gives the transmitter the same 260 °C and 10 s). Solder all
+  three, U16–U18, by **selective or wave soldering to that profile**, not by prolonged hand
+  soldering: a hand iron held long on a pad in a pour, to fill the hole, can exceed it.
+- **The job file's inner PadToPad and PadToTrack read 0.0; the board's inner clearance is
+  0.2 mm.** `carrier-job.gbrjob` lists 0.0 for both on the inner layers. The cause is KiCad's
+  job-file writer, not a rule: it takes the clearance of every pad on every layer other than
+  F.Cu and B.Cu as an "inner" clearance, and U15's footprint (KiCad's stock
+  `WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm`) has two paste-only apertures over its exposed pad, with
+  no copper and no net, for which no clearance rule applies, so it reports 0. Without those two
+  apertures the same board's job file reads 0.2 (checked 2026-12-20). The board's clearance on
+  every copper layer is 0.2 mm, which DRC enforces with no error. Quote the board at 0.2 mm.
+  The rules that go below it are on F.Cu only: 0.125 mm between U2's own pads and between U20's
+  (`sot553_pitch`), and 0.15 mm at the spark gaps (`camera_spark_gap`).
 - **No substitute for the SMA jacks** (J8, J12; Würth 60312002114503) except Cinch
   142-0701-201, which has the same hole pattern.
 - **Send a photo of U1, from above, before shipping**, with the silkscreen's corner mark in view.

@@ -1193,7 +1193,7 @@ vbus_min_v = 4.4                   # ruling R34's lower VBUS
 light_gate_series_ohm = 100.0      # s14.4 [call]
 light_gate_pulldown_kohm = 10.0    # s14.4 [call]: gate node = 2.62 V x 10k/10.1k = 2.59 V >= 2.5 V
 light_12v_bulk_uf = 10.0           # s14.4 [call]
-dose_series_ohm = 100.0            # Task 10: spec s6.5 / wl-juicer spec s2.1 "through 100 Ohm"
+dose_series_ohm = 100.0            # retired by R77 with J6 and its copper dose line. Task 10: spec s6.5 / wl-juicer spec s2.1 "through 100 Ohm"
 dose_in_pulldown_kohm = 10.0       # Task 10 [call]: DOSE_MCU (buffer A) pull-down
 fib_gate_pulldown_kohm = 47.0      # R81: R32, the gate pull-down, re-netted DOSE_BNC -> DOSE_5V (part-selection s17.5). It replaced dose_bnc_pulldown_kohm, retired with J6 and its copper analysis (carrier-fibre Task 3)
 # Fibre revision (R77, R79, R81, R82; part-selection s17).
@@ -1211,9 +1211,9 @@ witness_series_ohm = 100.0         # retired by R77 with R33 and the BAT54S D4. 
 barcode_series_ohm = 100.0         # Task 10 [call]: the house panel series value
 barcode_pulldown_kohm = 100.0      # Task 10 [call]: holds the barcode buffer input while Pi GPIO17 is an input
 witness_low_guard_v = 0.15         # Task 10 [call]: the guard band wl-juicer uses below V_IL (its spec s2.3)
-witness_k_age = 0.25               # ruling R38(b): the design case for the floor and the LOW; no primary source (part-selection s15.2)
+witness_k_age = 0.25               # retired by R77 with the copper witness. ruling R38(b): the design case for the floor and the LOW; no primary source (part-selection s15.2)
 witness_k_age_reported = 0.5       # R38(b): reported beside the design case, not designed to
-dose_r_tol_pct = 1.0               # R37: our dose resistors' tolerance in the bounded case (wl-juicer's R17, R18: wl_juicer.input_r_tol_pct)
+dose_r_tol_pct = 1.0               # retired by R77 with J6 and its copper dose line. R37: our dose resistors' tolerance in the bounded case (wl-juicer's R17, R18: wl_juicer.input_r_tol_pct)
 dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. R65: the header +5V is the CM5's 5 V input, "at least 4.75 V" in operation (CM5 datasheet s3.1); 0.25 V left for J8/J1 and the trace; bench-day step 13
 carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambient 25 +- 15 C (wl-juicer spec s6.4's lab figure)
 # Task 11, sensors sheet (part-selection s16). [call] unless a source is named.

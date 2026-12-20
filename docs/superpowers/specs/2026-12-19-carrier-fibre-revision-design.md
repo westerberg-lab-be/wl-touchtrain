@@ -24,7 +24,7 @@ difference.
   source to GND. 10 µF + 100 nF sit at the resistor (contract §2.1).
 - **The gate drive.** The gate is driven by the existing dose buffer, U-AHCT1G126 at 5 V, with
   **47 kΩ to GND at the gate** (the existing R32, re-netted from `DOSE_BNC` to `DOSE_5V`; ruling
-  R81). The buffer's OE pull-down (R19) leaves its output high-impedance at power-up, while the MCU
+  R81). The buffer's OE pull-down (R30, on `DOSE_OE`) leaves its output high-impedance at power-up, while the MCU
   is unpowered and while the pad is undriven. The gate's pull-down then holds the LED dark, as the
   contract's §4 requires through our power edges. It is 47 kΩ, not the contract's "≤ 100 kΩ" ceiling,
   because the gate node carries 7.6 µA in all: the buffer's Hi-Z leakage (2.5 µA), the `RWD_CMD`

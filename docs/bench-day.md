@@ -1043,7 +1043,7 @@ Refit R30. Run 10 RUN presses of step 10 again: no edge **[composed]**.
 ### 20. The witness pull-up lifted: the failure the pull-up prevents (fibre)
 
 **Cite.** Plan row 4's control (`plan:985-986`) and spec §16 (`spec:714`), re-made for fibre by
-ruling R85; wl-juicer's contract §2.2, "the failure the pull-up rule prevents".
+ruling R86; wl-juicer's contract §2.2, "the failure the pull-up rule prevents".
 
 **The copper control is retired.** It lifted R34 and watched an unplugged BNC float, which is how
 the line stood with a jack. On the fibre carrier a lifted 680 Ω leaves `WITNESS_IN` floating,

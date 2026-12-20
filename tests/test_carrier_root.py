@@ -9,7 +9,7 @@ sys.path.insert(0, str(REPO / "hardware" / "gen"))
 import gen_carrier  # noqa: E402
 
 
-def test_root_sheet_has_the_five_named_sheets_and_no_components():
+def test_root_sheet_has_the_six_named_sheets_and_no_components():
     text = gen_carrier.build().render(paper="A2")
     names = re.findall(r'\(property "Sheetname" "([^"]+)"', text)
     assert names == ["pi_mcu", "reward", "sensors", "scales", "power_light", "fibre"]

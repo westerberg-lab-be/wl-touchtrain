@@ -44,11 +44,10 @@ status:
     the B5 caliper (the PGA2350's underside against the header insulator);
     and the back box: a wall of at most 2.81 mm with the nut alone
     (otherwise HFBR-4411Z hardware), the wall rebate of floorplan.md
-    section 8, and six floor posts (H6, H8 to H12). Protocol 2's
-    witness-counted pacing
-    (docs/superpowers/specs/2026-12-16-protocol-2-witness-pacing-design.md;
-    strict acceptance, ruling R78) is designed and awaits approval;
-    wl-xcon's kiosk merge waits on it. Then order the carrier from PCBWay
+    section 8, and six floor posts (H6, H8 to H12). Protocol 2 (R78,
+    approved R80) is next to build; wl-xcon has merged the kiosk with a
+    real-pump refusal (its XC-746) that lifts when protocol 2 is built in.
+    Then order the carrier from PCBWay
     and bring it up (hardware/carrier/bringup.md, with R65's checks: J8's
     height, the jack row's support, R76's isolated BNC bulkheads, tails over
     the IO Board's parts). Then bench day (docs/bench-day.md, with the fibre
@@ -234,7 +233,15 @@ learnings:
       settings from the board's project file; a rail fed through passive parts
       has no driver ERC can see (a retyped copy of a stock symbol, pinned to the
       original by a test); and never stopping a process by name on a shared
-      machine.
+      machine. The fibre revision added: count an edge's millimetres before
+      giving it connectors; KiCad's bundled Python (3.9) is older than the
+      generators it runs (no tomllib); silk drawn to a part's face is silk on
+      the board edge; a join from the nearest end can skip an ESD clamp; a via
+      can starve a plane's thermal relief without breaking a clearance rule; a
+      wide track cannot end at a fine-pitch pin's centre; reserve the stitching
+      sites inside the search's own input; an In2 run's via can sit under a gap
+      in In1; Freerouting's item-order seed is a real search parameter; and a
+      via the search placed can take a label's only spot.
 
 tools:
   - name: kicad_sch

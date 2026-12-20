@@ -77,12 +77,18 @@ With a DMM, everything unpowered and the recorder not fitted:
    before first power" (part-selection §14.1, `:887-888`). The six were read from Pimoroni's
    pinout diagram, and the schematic draws them as one pin (`:879-886`), so this is the only
    check that all six are connected.
-2. **The rails are not shorted.** `+5V` (U3 pin 1), `+3V3` (U3 pin 5) and `+12V` (C1's
-   positive end) each to GND, and `+5V` to `+3V3`. Pass **[composed]**: none reads below
-   100 Ω once the capacitors have charged from the meter.
+2. **The rails are not shorted.** `+5V` (U3 pin 1), `+3V3` (U3 pin 5), `+12V` (C1's
+   positive end) and `+5V_FIB` (C28's `+5V_FIB` end, or U15 pin 6) each to GND, `+5V` to
+   `+3V3`, and `+5V_FIB` to `+5V`. Pass **[composed]**: none reads below 100 Ω once the
+   capacitors have charged from the meter. `+5V_FIB` is the fibre parts' own rail, made from
+   `+12V` by U15 (R82); it shares no copper with `+5V`.
 3. **`VBUS_HOST` is not `+5V`.** J2's VBUS (A4, B4, A9, B9) to U3 pin 1: open. "The module
    runs from the Pi's +5V, never from VBUS_HOST" (part-selection §14.3,
    `hardware/part-selection.md:910`; under R65 the Pi is the CM5 IO Board).
+   **The status USB-C's VBUS goes nowhere.** J14's VBUS pins (A4, B4, A9, B9) to U3 pin 1
+   (`+5V`) and to U3 pin 5 (`+3V3`): open, both. J14's VBUS pins are on no net (the netlist:
+   the MCP2221A runs from `+3V3`, R79), so a host's 5 V on the status cable has no way onto
+   the board.
 4. **J1's pin 1 against the IO Board's J8.** First on the carrier alone: J1 pins 2 and 4 read
    `+5V` (U3 pin 1); pins 6, 9, 14, 20, 25, 30, 34 and 39 read GND; pins 1 and 17 (the
    header's 3V3) are connected to nothing on the carrier (the netlist). Then, on the
@@ -139,8 +145,9 @@ Take the carrier off the IO Board again for step 3.
 
 **[composed]** from the netlist: `+5V` reaches the carrier only through J1 pins 2 and 4, and
 the module and the LDO run from it (part-selection §14.3, `:910`). The 12 V input J4
-(pin 1 `+12V` in, pin 2 GND) feeds only the light, through F1 and D1 (the netlist;
-part-selection §14.4).
+(pin 1 `+12V` in, pin 2 GND), through F1 and D1, feeds the light and U15, the fibre parts'
+regulator, which makes `+5V_FIB` for the reward LED and the two receivers (the netlist;
+part-selection §14.4; R82). With no 12 V, `+5V_FIB` is off and the fibre ports are dark.
 
 0. Look at U1 again: its GP0/GP1/GP2 corner is at the square pad and the silkscreen's corner mark
    (step 1). If not, stop: do not power the board.
@@ -157,7 +164,8 @@ part-selection §14.4).
    the line LOW" (`firmware/README.md:90-92`). With no firmware, nothing else drives them.
 5. Then add **12 V on J4**, current-limited to 0.5 A **[composed]**, with the light on J5.
    **Pass:** `+12V` at C1 is the supply less the drops of F1 and D1, "11.2–11.6 V from
-   12.0 V" (part-selection §14.4, `hardware/part-selection.md:937-939`). The light stays dark:
+   12.0 V" (part-selection §14.4, `hardware/part-selection.md:937-939`), and `+5V_FIB` at
+   U15 pin 6 is in step 4's range. The light stays dark:
    its three gates have 10 kΩ pull-downs (part-selection §14.4, the gate network row), and with
    no firmware nothing drives them.
 
@@ -171,6 +179,7 @@ part-selection §14.4).
 | `+3V3`, the carrier's (AP2112K) | U3 pin 5 | 3.3 V, "about ±1.5 %" (review.md O2, `:222`) |
 | the module's 3.3 V (its own regulator) | U1 pad B4 | 3.3 V, within about 0.1 V of `+3V3`: "the two differ by at most about 0.1 V" (`:222-223`) |
 | `+12V` | C1, positive end | 11.2-11.6 V from 12.0 V (part-selection §14.4, `:937-939`) |
+| `+5V_FIB` (TPS7B8150, R82) | U15 pin 6 | 4.925–5.075 V, with 12 V on J4: 5.0 V ± 1.5 % (TPS7B81-Q1 data sheet SBVS370F p.5, `datasheet-params.toml` `[tps7b8150]` `vout_tol_pct`) |
 
 O2 also asks for a capture of the rails' power-up: "Bench row worth adding (Task 14): scope
 both rails at power-up" (`:230`). It is bench-day step 4, on the recorder's own `+5V` (on the CM5 IO Board, its USB-C

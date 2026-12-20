@@ -589,8 +589,8 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 
 - Every clamp's signal pad goes to its connector pin by the shortest track, before any other
   part.
-- Its GND pad goes to GND through its own via, next to the pad. For the four jacks, that via is
-  beside the shell leg.
+- Its GND pad goes to GND through its own via, next to the pad. For the two SMA jacks (four
+  until R77 retired J6 and J7), that via is beside the shell leg.
 - The clamp sits between the connector and everything it protects. Do not route the
   protected line to the connector first and back to the clamp.
 
@@ -717,7 +717,13 @@ known" carries over):
 - **Three keyed cut-outs** (Broadcom's ST panel cut-out: Ø 9.80 mm with flats 8.0 mm apart).
   Their centres, in the carrier's frame: **y 156.03, 173.32 and 190.61**, each **5.1 mm above
   the carrier's top surface** (`[hfbr_st_port].port_axis_height_mm`, half the 10.2 mm
-  housing). In height the carrier is set by the HAT stack: its underside 16.09 mm above the IO
+  housing).
+  **The flats are horizontal**, parallel to the carrier: each cut-out spans ±4.0 mm in height
+  about its centre, from 1.1 mm to 9.1 mm above the carrier's top surface, and ±4.9 mm along
+  the wall. **The web below each cut-out**, down to the rebate (below), is about **1.0 mm**:
+  from the cut-out's lower flat, 1.1 mm above the board's top surface, to the rebate's top,
+  about 0.1 mm above it. Turned the other way (flats vertical), the round edge would come
+  down to 5.1 − 4.9 = 0.2 mm above the board and leave about 0.1 mm of wall over the rebate. In height the carrier is set by the HAT stack: its underside 16.09 mm above the IO
   Board's top (§2). The ports' corner is off the IO Board, so the posts under H6 and H8–H12
   must be cut to that same height from the box floor, and the cut-outs' height follows from
   them.
@@ -798,8 +804,15 @@ every scale-ADC part (U13, U14, X1, C22–C26, R58, R59:
 `test_the_regulator_has_its_copper_and_is_clear_of_the_scale_adcs`, ≥ 20 mm).
 - **Its copper room.** A 10 × 10 mm square about it holds only U15 and its two 10 µF
   capacitors, C27 (IN, +12V) and C28 (OUT). R82's 72.8 °C/W is TI's JEDEC high-K figure: the
-  thermal pad soldered to GND copper with vias into a buried plane. Task 7 pours GND on F.Cu
-  across the room and puts thermal vias from the pad into In1, the solid GND plane.
+  thermal pad soldered to GND copper with vias into a buried plane.
+- **The thermal pad's copper, as routed.** There are **no vias in the exposed pad.** The rule
+  `via_clear_of_smd_pads` keeps every via 0.2 mm off an SMD pad, the exposed pad included, and
+  it has no exception. The pad (1.0 × 1.6 mm) is joined to the **F.Cu GND pour** that covers
+  the room, and that pour reaches In1, the solid GND plane, through **10 GND vias 1.3–2.3 mm
+  from the pad's centre** (0.5–1.45 mm from its edge), set by `special()` around U15. That is
+  less than the JEDEC board's vias in the pad, so the real θJA is higher than 72.8 °C/W. R82
+  records the estimate (+10 to 20 °C/W, TJ about 130–140 °C at the worst case) and bench
+  step 4a's case-rise limit checks it.
 - **Its feeds.** +12V comes down from the 12 V entry (F1, D1 at y 118–127, ≥ 0.5 mm wide,
   rule `power_width`). `+5V_FIB` runs to R60 and to the two receivers' VCC pins.
 

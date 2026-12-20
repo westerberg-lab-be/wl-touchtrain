@@ -908,6 +908,14 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   - dropout at 12.6 V in is not an issue (7.5 V of headroom against 0.585 V);
   - the input PTC (MF-MSMF050/24X) holds 0.341 A at 66 °C (linear between its 60 °C and 85 °C
     rows); the light's 0.183 A (2.2 W at 12 V) plus 0.104 A is 0.287 A.
+- **The routed copper is not the JEDEC board** (the final review, 2026-12-20). The board has no
+  vias in U15's exposed pad: rule `via_clear_of_smd_pads` keeps every via 0.2 mm off an SMD pad,
+  and it has no exception. The pad sits in the room's F.Cu GND pour, which reaches In1 through
+  10 GND vias 1.3–2.3 mm from the pad's centre (`floorplan.md` §8). The reviewer's estimate is
+  10 to 20 °C/W more than 72.8 °C/W. At the worst case (12.6 V in, the LED lit continuously,
+  66 °C ambient) that is 0.80 W × 82.8 to 92.8 °C/W = 66 to 74 °C over ambient, so TJ is about
+  130 to 140 °C, still under the 150 °C operating limit. It is an estimate, not a measurement:
+  bench step 4a's case-rise limit (no more than 58 °C over ambient at 12 V, lit) checks it.
 - **Why:** design §2.4. A 12 V-fed linear stage costs 0.8 W and no inductor or switching noise on a
   board with a 10 µV load-cell front end.
 - **Limit:** the regulator's own VIN rating of 40 V covers the PTC's 24 V rating, but dissipation
@@ -1044,7 +1052,16 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   - **The status pull-up's VIL case is a bench item** (step 12c): with the status receiver lit, URx
     must be at most 0.2 × VDD − 0.15 V. On paper the 0.5 V VOL passes by 0.1 mV.
   - **The MCP2221A's RST is tied to `+3V3` through 10 k, not VBUS,** so a check that the port
-    re-enumerates after a CM5 USB power cycle is a bench row (step 12b).
+    re-enumerates after a CM5 USB power cycle is a bench row (step 12b). It stays as built (the
+    final review, 2026-12-20). **This departs from USB 2.0 §7.1.5.1**, which allows a device's
+    D+ pull-up only while VBUS is present: with RST on `+3V3`, the MCP2221A's internal D+
+    pull-up is live whenever the carrier is powered, whether or not the host's port gives VBUS.
+    **Why it stays:** the host is the same CM5 whose IO Board powers the carrier, so in normal
+    use the port and the pull-up come and go together; the MCP2221A data sheet's own option of
+    RST from the connector's VBUS (DS20005565C p.21, Fig. 1-8) would need J14's VBUS, which is
+    on no net. **The cost:** if the IO Board's 5 V stays up while the CM5 has the USB port
+    switched off, the pull-up drives about 2 mA into the unpowered host's D+. Step 12b checks
+    that the port re-enumerates after a CM5 USB power cycle.
 - **Why:** the contract's fail-safe case (an uncapped receiver reads room light as "armed, idle",
   §2.2, §4) and the margins above are thin enough that a calculation is not a check.
 - **Not chosen:** clear caps (they pass light); leaving step 20 as it was (it would pass for the

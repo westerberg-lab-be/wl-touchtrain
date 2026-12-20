@@ -29,17 +29,18 @@ How to fill a row:
 | 0 | R65: J6 open; CR2032 fitted | | | | |
 | 1 | Visual inspection; **U1's GP0/GP1/GP2 corner at the square pad, or do not power** | | | | |
 | 2.1 | The six PGA2350 GND pads (A1, B2, A10, B9, J1, J10) to GND | | | | |
-| 2.2 | The rails are not shorted | | | | |
+| 2.2 | The rails are not shorted: `+5V`, `+3V3`, `+12V` and `+5V_FIB` to GND; `+5V` to `+3V3`; `+5V_FIB` to `+5V` | | | | |
 | 2.3 | `VBUS_HOST` is not `+5V` | | | | |
+| 2.3 | J14's VBUS (A4, B4, A9, B9) to `+5V` and to `+3V3`: open, both | | | | |
 | 2.4 | J1 pin 1 meets the IO Board J8's pin 1 | | | | |
 | 2.5 | J8's plastic height, and the stack gap (B4) | | | | |
 | 2.6 | R65: no carrier tail touches an IO Board part | | | | |
 | 2.7 | R69/R70: support shim (washers, polyimide rings), the feeler checks at the support and the HAT standoffs; R66: the carrier's top-right corner deflection under a firm hand push on J8 (pass ≤ 0.2 mm) | | | | |
-| 2.8 | R76: each BNC bulkhead's shell to the box's panel and to mains earth (pass: open circuit, all four) | | | | |
+| 2.8 | R76: each BNC bulkhead's shell to the box's panel and to mains earth (pass: open circuit, both) | | | | |
 | 3 | First power from a bench supply: the current | | | | |
 | 3 | `DOSE_5V` (the reward LED's gate), `DOSE_OE` and `DOSE_MCU` LOW with no firmware | | | | |
-| 3 | 12 V on J4: `+12V` at C1, the light dark | | | | |
-| 4 | The rails: `+5V`, `+3V3`, the module's 3.3 V, `+12V` | | | | |
+| 3 | 12 V on J4: `+12V` at C1, `+5V_FIB` at U15 pin 6, the light dark | | | | |
+| 4 | The rails: `+5V`, `+3V3`, the module's 3.3 V, `+12V`, `+5V_FIB` (with 12 V on J4) | | | | |
 | 6 | Flashed (BOOTSEL or SWD), and the light red with no host | | | | |
 | 7 | USB: `1209:0001`, product string, serial; `/dev/wl-touchtrain-bridge`; `bench hello` | | | | |
 
@@ -84,10 +85,10 @@ How to fill a row:
 | 12 | `WITNESS_IN` LOW, wl-juicer armed and idle | | | | |
 | 12 | `WITNESS_IN` released HIGH, during a dose | | | | |
 | 12 | `WITNESS` polarity through the buffer | | | | |
-| 13 | `bench dose 3`: three decoded Doses and three `rwd_cmd` edges | | | | |
 | 12a | `WITNESS` HIGH with the receiver unpowered, the port capped, the fibre pulled; the cap-and-unplug rule | | | | |
 | 12b | The status port enumerates as CDC; wl-juicer's lines at 115200 8N1 with `cfg=<N>rev`; re-enumerates after a CM5 USB power cycle | | | | |
 | 12c | The status receiver lit: URx ≤ 0.2 VDD − 0.15 V | | | | |
+| 13 | `bench dose 3`: three decoded Doses and three `rwd_cmd` edges | | | | |
 | 13 | Scope: three 10 ms pulses ≥ 50 ms apart, `DOSE_OE` around them | | | | |
 | 13 | `+5V` at U4 VCC ≥ 4.5 V under load (R37) | | | | |
 | 13 | A close mid-pulse: the pulse completes, `DOSE_OE` falls with it (R24) | | | | |
