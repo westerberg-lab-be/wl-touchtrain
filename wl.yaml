@@ -18,7 +18,8 @@ status:
     Built and tested in this repository, not yet on hardware: the bridge frame
     codec (wl_touchtrain/bridge/protocol.py, protocol version 2: the bridge
     paces wl-juicer by its witness, counting doses owed against wl-juicer's
-    queue of 15 and accepting a Dose only while wl-juicer is ready, R78), the
+    queue of 15 and accepting a Dose only while wl-juicer is ready and
+    nothing is owed or queued, one reward at a time, R78 and R106), the
     witness decoder (wl_touchtrain/bridge/witness.py), the policy oracle and
     the version 2 vector files (the version 1 files frozen), the C core held
     to them (firmware/core/), the bridge firmware (firmware/target/: built for the
@@ -38,13 +39,14 @@ status:
     Its fabrication files are in hardware/carrier/fab/. It is not ordered or
     built. It is a HAT+ on the recorder, which ruling R65 made a CM5 on the
     official CM5 IO Board (NVMe in the IO Board's M.2), placed against the IO
-    Board's own KiCad files. The interface note for wl-xcon is at revision 7
+    Board's own KiCad files. The interface note for wl-xcon is at revision 8
     (protocol 2: the count, readiness, resync and the anomaly, and the
-    accounting a host can do from State), sent to wl-xcon for objections; the
+    accounting a host can do from State; revision 8 adds R106 after the
+    final review, and replaces revision 7, which wl-xcon reviewed); the
     counterpart note for wl-juicer is at revision 4 (short, against
     wl-juicer-build d0b9144: what the carrier sends and receives, by the
     contract's sections). The design rulings are recorded in docs/rulings.md,
-    protocol 2's as R89 to R105.
+    protocol 2's as R89 to R111.
   next: >-
     The carrier's PCBWay order waits for the owner's pre-order items
     (hardware/carrier/procurement-check.md section 7): the status and stock
@@ -54,7 +56,7 @@ status:
     and the back box: a wall of at most 2.81 mm with the nut alone
     (otherwise HFBR-4411Z hardware), the wall rebate of floorplan.md
     section 8, and seven floor posts (H6, H8 to H13). Protocol 2 is built
-    here; wl-xcon answers interface note revision 7, then builds its side,
+    here; wl-xcon answers interface note revision 8, then builds its side,
     which lifts its real-pump refusal (its XC-746). Then order the carrier
     from PCBWay
     and bring it up (hardware/carrier/bringup.md, with R65's checks: J8's
@@ -65,7 +67,7 @@ status:
     closed against the copper witness and retired with it: the fibre
     witness has no leakage floor of that kind (R77), and its pull-up is
     checked by bench rows 12a and 20.
-  describes: "49a93a8"
+  describes: "e6b19bf"
 
 # runs_on and requires are declared from the design
 # (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md); builds_on
