@@ -23,8 +23,8 @@
 #define CFG_TUD_MIDI 0
 #define CFG_TUD_VENDOR 0
 
-/* RX: host frames are 21 bytes at most. TX: 250 Scale frames a second plus
- * answers and State, 21 bytes each, with room for a few ms of host latency. */
+/* RX: host frames are 25 bytes at most. TX: 250 Scale frames a second plus
+ * answers and State, 25 bytes each, with room for a few ms of host latency. */
 #define CFG_TUD_CDC_RX_BUFSIZE 256
 #define CFG_TUD_CDC_TX_BUFSIZE 1024
 #define CFG_TUD_CDC_EP_BUFSIZE 64

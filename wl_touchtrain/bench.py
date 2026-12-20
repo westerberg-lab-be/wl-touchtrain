@@ -3,22 +3,29 @@
     python -m wl_touchtrain.bench [--port PATH] [--answer-timeout-ms MS] COMMAND ...
 
     hello [--hold S]              Hello; print HelloAck; heartbeat for S seconds
-    open [--hold S]               close, open, arm; hold until Ctrl-C (or S s); close
+    open --revs N [--hold S]      close, open, arm; hold until Ctrl-C (or S s); close
     close                         Session(open=False)
     code WORD [WORD ...]          strobe each word (0x0000-0xFFFF), in order;
-         [--repeat R] [--window W] with --session, inside an open session whose
-         [--session]                  scale stream is checked as scale-dump does
-    dose K [--hold S]             open, arm, Dose(K), wait for the K pulses, close
-    heartbeat-off [--dose K]      open, arm, stop heartbeats: time the disarm, probe
-                                  that Dose is Nacked, re-arm by close and open, close
-    scale-dump [--seconds S]      open, collect Scale frames, check the index run, close
-               [--out CSV]
+         [--repeat R] [--window W] with --session (which needs --revs N), inside an
+         [--session] [--revs N]       open session whose scale stream is checked as
+                                      scale-dump does
+    dose K --revs N [--hold S]    open, arm, Dose(K), wait for the K pulses, close
+    heartbeat-off --revs N        open, arm, stop heartbeats: time the disarm, probe
+                  [--dose K]      that Dose is Nacked, re-arm by close and open, close
+    scale-dump --revs N           open, collect Scale frames, check the index run, close
+               [--seconds S] [--out CSV]
+
+--revs N (1-4, no default) is the pellet's revolutions, carried by every open: the
+bridge Nacks an open without a valid one (REVS_UNKNOWN). Every command that opens a
+session needs it. A Dose is Nacked JUICER_NOT_READY unless wl-juicer's witness line
+has been lit for more than 60 ms and the count is known (after a bridge reset, lit
+for more than 350 ms), so a `dose` just after power-up may be refused: that is a fault.
 
 It is a host of docs/wl-xcon-interface-note.md, and keeps the contract that note
 sets for one:
 
 - Hello is the first frame after the port opens (§1). A HelloAck whose proto is
-  not 1, a `bad_version` answer, or no HelloAck at all refuses the device, and
+  not 2, a `bad_version` answer, or no HelloAck at all refuses the device, and
   nothing more is sent (§1).
 - Heartbeats go every 250 ms from the Hello on, session or not (§5), and stop
   only in `heartbeat-off`, on purpose.
@@ -147,7 +154,9 @@ def open_port(path: str) -> int:
 def _state_line(s: State) -> str:
     return (f"State armed={int(s.armed)} session={int(s.session)} hb_ok={int(s.hb_ok)} "
             f"recorder_ok={int(s.recorder_ok)} witness_fault={int(s.witness_fault)} "
-            f"light={s.light.name}")
+            f"light={s.light.name} owed={s.owed} witnessed={s.witnessed} "
+            f"unwitnessed={s.unwitnessed} last_witness_us={s.last_witness_us} "
+            f"juicer_ready={int(s.juicer_ready)} witness_anomaly={int(s.witness_anomaly)}")
 
 
 @dataclass
@@ -438,12 +447,14 @@ def _begin(link: Link) -> None:
 STRAGGLER_DRAIN_S = 0.05
 
 
-def _open_session(link: Link, before_open: Callable[[], None] | None = None) -> None:
+def _open_session(link: Link, revs: int,
+                  before_open: Callable[[], None] | None = None) -> None:
     """Close, open, heartbeat: the note's re-arm order (§4), used for every open.
     The close is always Acked, and makes the open legal even if a session was
     left open (an open while open is Nack(BAD_ARG), §3). `before_open` runs after
     the close's stragglers have drained and before the open is sent, so that
-    whatever it installs sees the new run from its index 0."""
+    whatever it installs sees the new run from its index 0. The open carries
+    `revs` (1-4); the close does not need one."""
     link.request(Session(False))
     link.session_open = False
     link.pump(STRAGGLER_DRAIN_S)
@@ -453,7 +464,7 @@ def _open_session(link: Link, before_open: Callable[[], None] | None = None) -> 
     # still have opened, and the clean-up's close must be sent (a close is
     # always Acked, note §3).
     link.session_open = True
-    link.request(Session(True))
+    link.request(Session(True, revs))
     link.request(Heartbeat())       # the first heartbeat after the open arms (§4)
     if not link.wait_for(lambda: bool(link.state and link.state.session
                                       and link.state.armed), STATE_WAIT_S):
@@ -488,7 +499,7 @@ def cmd_hello(link: Link, a) -> None:
 
 def cmd_open(link: Link, a) -> None:
     _begin(link)
-    _open_session(link)
+    _open_session(link, a.revs)
     link.log("session open and armed; holding "
              + (f"{a.hold} s" if a.hold is not None else "until Ctrl-C"))
     _hold(link, a.hold)
@@ -517,7 +528,7 @@ def cmd_code(link: Link, a) -> None:
 
     if a.session:
         run = _ScaleRun(link)
-        n = run.check(_session_with_scales(link, run, send_all))
+        n = run.check(_session_with_scales(link, run, a.revs, send_all))
         link.log(f"PASS code: {len(words)} code(s) strobed and Acked inside a session; "
                  f"{n} samples, index 0..{n - 1} with no gap")
     else:
@@ -533,7 +544,7 @@ def _drain_s(k: int) -> float:
 
 def cmd_dose(link: Link, a) -> None:
     _begin(link)
-    _open_session(link)
+    _open_session(link, a.revs)
     link.request(Dose(a.k))
     link.pump(_drain_s(a.k) + a.hold)
     if not (link.state and link.state.armed):
@@ -564,7 +575,7 @@ def cmd_heartbeat_off(link: Link, a) -> None:
     last heartbeat, is the row's pass, and the recorder's rwd_cmd count shows
     it (docs/bench-day.md, step 14)."""
     _begin(link)
-    _open_session(link)
+    _open_session(link, a.revs)
     link.stop_heartbeats()
     t_last = link.last_hb_sent
     link.log("heartbeats stopped")
@@ -591,7 +602,7 @@ def cmd_heartbeat_off(link: Link, a) -> None:
     link.request(Heartbeat())
     link.request(Dose(1), expect=NackReason.NOT_ARMED)
     link.log("heartbeats resumed; a late heartbeat did not re-arm")
-    _open_session(link)
+    _open_session(link, a.revs)
     link.log("re-armed by close, open and a heartbeat")
     _close_session(link)
     link.log("PASS heartbeat-off: disarmed on silence, Dose refused until close and open")
@@ -636,11 +647,12 @@ class _ScaleRun:
         return n
 
 
-def _session_with_scales(link: Link, run: _ScaleRun, body: Callable[[], None]) -> float:
+def _session_with_scales(link: Link, run: _ScaleRun, revs: int,
+                         body: Callable[[], None]) -> float:
     """Open and arm a session with `run` collecting its Scales from index 0, run
     `body`, close, and return the seconds the session was open."""
     try:
-        _open_session(link, before_open=lambda: setattr(link, "on_scale", run))
+        _open_session(link, revs, before_open=lambda: setattr(link, "on_scale", run))
         t_open = link.clock()
         body()
         elapsed = link.clock() - t_open
@@ -655,7 +667,7 @@ def _session_with_scales(link: Link, run: _ScaleRun, body: Callable[[], None]) -
 def cmd_scale_dump(link: Link, a) -> None:
     _begin(link)
     run = _ScaleRun(link, a.out)
-    elapsed = _session_with_scales(link, run, lambda: _hold(link, a.seconds))
+    elapsed = _session_with_scales(link, run, a.revs, lambda: _hold(link, a.seconds))
     n = run.check(elapsed)
     link.log(f"PASS scale-dump: {n} samples, index 0..{n - 1} with no gap")
 
@@ -699,11 +711,26 @@ def _under_1_s(text: str) -> float:
     return value
 
 
+def _revs(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not an integer: {text!r}") from None
+    if not 1 <= value <= 4:
+        raise argparse.ArgumentTypeError(f"revs={text} is outside 1-4")
+    return value
+
+
 def _positive(text: str) -> int:
     value = int(text)
     if value < 1:
         raise argparse.ArgumentTypeError(f"{text} is not at least 1")
     return value
+
+
+def _add_revs(sub: argparse.ArgumentParser, required: bool = True) -> None:
+    sub.add_argument("--revs", type=_revs, required=required, default=None, metavar="N",
+                     help="revolutions per pellet, 1-4: carried by the open, with no default")
 
 
 def parser() -> argparse.ArgumentParser:
@@ -721,6 +748,7 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("open", help="open and arm, hold, then close")
     s.add_argument("--hold", type=_seconds, default=None,
                    help="seconds to hold (default: until Ctrl-C)")
+    _add_revs(s)
     sub.add_parser("close", help="close the session")
     s = sub.add_parser("code", help="strobe code words")
     s.add_argument("words", type=_word, nargs="+", metavar="WORD")
@@ -728,25 +756,33 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--window", type=_positive, default=1,
                    help="codes outstanding at once (default 1: each waits for its Ack)")
     s.add_argument("--session", action="store_true",
-                   help="send them inside an open, armed session, and check its scale stream")
+                   help="send them inside an open, armed session, and check its scale stream "
+                        "(needs --revs)")
+    _add_revs(s, required=False)
     s = sub.add_parser("dose", help="open, arm, Dose(K), wait for the pulses, close")
     s.add_argument("k", type=_k, metavar="K")
     s.add_argument("--hold", type=_seconds, default=0.0,
                    help="seconds to stay open after the pulses")
+    _add_revs(s)
     s = sub.add_parser("heartbeat-off", help="stop heartbeats and check the disarm")
     s.add_argument("--dose", type=_k, default=None, metavar="K",
                    help="send Dose(K) --dose-after s into the silence, while still armed")
     s.add_argument("--dose-after", type=_under_1_s, default=0.5, metavar="S",
                    help="seconds after the last heartbeat (default %(default)s; under 1)")
+    _add_revs(s)
     s = sub.add_parser("scale-dump", help="collect Scale frames and check the index run")
     s.add_argument("--seconds", type=_seconds, default=None,
                    help="how long (default: until Ctrl-C)")
     s.add_argument("--out", default=None, help="write the samples here as CSV")
+    _add_revs(s)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+    p = parser()
+    args = p.parse_args(argv)
+    if args.command == "code" and args.session and args.revs is None:
+        p.error("code --session opens a session: --revs is required")
     out = sys.stdout
     previous = {}
     if threading.current_thread() is threading.main_thread():

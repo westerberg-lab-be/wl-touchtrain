@@ -897,6 +897,7 @@ static void bm_tick_begin(board_t *b)
         memset(&m, 0, sizeof m);
         m.type = BC_T_SESSION;
         m.u.session.open = f->open;
+        m.u.session.revs = 1;   /* protocol 2: an open needs revs 1-4 or it is Nacked */
         in.rx_len = bc_encode(&m, b->seq_no++, frame, sizeof frame);
         in.rx_frame = frame;
     }

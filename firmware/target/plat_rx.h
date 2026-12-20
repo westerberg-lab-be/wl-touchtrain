@@ -25,7 +25,7 @@
 #include <stdint.h>
 
 /* The longest frame handed to the tick, terminator included. The longest
- * valid frame is BC_FRAME_MAX (21) bytes. */
+ * valid frame is BC_FRAME_MAX (25) bytes. */
 #define PLAT_RX_FRAME_CAP 64u
 
 /* Frames that may wait between ticks. */

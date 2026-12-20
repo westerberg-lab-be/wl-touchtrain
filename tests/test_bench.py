@@ -8,6 +8,7 @@ answers matched by seq, and every Nack a fault.
 
 from __future__ import annotations
 
+import dataclasses
 import fcntl
 import os
 import signal
@@ -43,15 +44,15 @@ def test_hello_is_the_first_frame_and_prints_the_hello_ack(capsys):
         assert run(fake, "hello") == 0
     assert isinstance(fake.received[0][2], Hello)
     out = capsys.readouterr().out
-    assert "HelloAck proto=1 fw=0 board_rev=1" in out
+    assert "HelloAck proto=2 fw=0 board_rev=1" in out
     assert "PASS" in out
 
 
 def test_an_unknown_proto_is_refused_and_nothing_more_is_sent(capsys):
-    with FakeBridge(hello_proto=2) as fake:
-        assert run(fake, "dose", "3") == bench.EXIT_REFUSED
+    with FakeBridge(hello_proto=1) as fake:
+        assert run(fake, "dose", "--revs", "1", "3") == bench.EXIT_REFUSED
     assert fake.received_names() == ["Hello"]
-    assert "proto=2" in capsys.readouterr().out
+    assert "proto=1" in capsys.readouterr().out
 
 
 def test_hello_hold_keeps_heartbeats_at_250_ms(capsys):
@@ -69,7 +70,7 @@ def test_hello_hold_keeps_heartbeats_at_250_ms(capsys):
 
 def test_open_closes_first_opens_arms_and_closes_on_exit(capsys):
     with FakeBridge() as fake:
-        assert run(fake, "open", "--hold", "0.6") == 0
+        assert run(fake, "open", "--revs", "1", "--hold", "0.6") == 0
     names = fake.received_names()
     assert names[0] == "Hello"
     assert sessions(fake) == [False, True, False]
@@ -91,13 +92,16 @@ def test_open_on_a_port_a_previous_process_left_open_closes_first(capsys):
     fake = FakeBridge()
     # What the last process left: an open session with Dose(5) queued, armed by its
     # heartbeat, on the fake's clock, set before the fake's loop starts.
-    st = fake.state
-    for seq, msg in enumerate([Session(True), Heartbeat(), Dose(5)], start=1):
+    # The fake starts 0.5 s into its life (fake_bridge.py, preroll), so the line's
+    # last fall is long past and the first pulse would start on the Dose's own
+    # tick; a fall just now keeps all 5 queued, as before.
+    st = dataclasses.replace(fake.state, fall_us=fake._now_us())
+    for seq, msg in enumerate([Session(True, 1), Heartbeat(), Dose(5)], start=1):
         st, _ = policy_tick(st, PolicyInputs(fake._now_us(), (seq, msg)))
     fake.state = st
     assert st.session and st.armed and st.queued == 5
     with fake:
-        assert run(fake, "open", "--hold", "0.3") == 0
+        assert run(fake, "open", "--revs", "1", "--hold", "0.3") == 0
     assert sessions(fake) == [False, True, False]
     assert not [m for m in fake.answers if isinstance(m, Nack)]
     assert "PASS open" in capsys.readouterr().out
@@ -128,7 +132,7 @@ def test_code_with_session_floods_inside_an_open_session_and_checks_the_scales(c
     # firmware/README.md's tick-duration row: codes, a session and the scale
     # stream at once, from the one process that may hold the port.
     with FakeBridge(scale_hz=200) as fake:
-        assert run(fake, "code", "0xA5A5", "0x5A5A", "--repeat", "50", "--session") == 0
+        assert run(fake, "code", "0xA5A5", "0x5A5A", "--repeat", "50", "--session", "--revs", "1") == 0
     assert fake.strobed == [0xA5A5, 0x5A5A] * 50
     assert sessions(fake) == [False, True, False]
     out = capsys.readouterr().out
@@ -137,7 +141,7 @@ def test_code_with_session_floods_inside_an_open_session_and_checks_the_scales(c
 
 def test_code_with_session_faults_on_a_skipped_scale_index(capsys):
     with FakeBridge(scale_hz=200, skip_scale_index=3) as fake:
-        assert run(fake, "code", "1", "--repeat", "200", "--session") == bench.EXIT_FAULT
+        assert run(fake, "code", "1", "--repeat", "200", "--session", "--revs", "1") == bench.EXIT_FAULT
     assert "UNALIGNABLE" in capsys.readouterr().out
 
 
@@ -151,7 +155,7 @@ def test_a_code_outside_u16_is_a_usage_error():
 
 def test_dose_queues_k_pulses_and_waits_for_them_before_closing(capsys):
     with FakeBridge() as fake:
-        assert run(fake, "dose", "3") == 0
+        assert run(fake, "dose", "--revs", "1", "3") == 0
     assert fake.dose_rises == 3
     doses = [m for _, _, m in fake.received if isinstance(m, Dose)]
     assert doses == [Dose(3)]
@@ -163,13 +167,13 @@ def test_dose_queues_k_pulses_and_waits_for_them_before_closing(capsys):
 def test_dose_outside_1_to_15_is_a_usage_error(k):
     with FakeBridge() as fake:
         with pytest.raises(SystemExit):
-            run(fake, "dose", k)
+            run(fake, "dose", "--revs", "1", k)
     assert fake.received == []
 
 
 def test_heartbeat_off_disarms_within_a_second_and_dose_is_nacked_until_open(capsys):
     with FakeBridge() as fake:
-        assert run(fake, "heartbeat-off", "--dose", "3") == 0
+        assert run(fake, "heartbeat-off", "--revs", "1", "--dose", "3") == 0
     assert fake.dose_rises == 3          # sent 0.5 s into the silence: 3 pulses fit before 1 s
     out = capsys.readouterr().out
     assert "disarmed" in out
@@ -188,7 +192,7 @@ def test_heartbeat_off_dose_15_is_cut_short_by_the_loss(capsys):
     # Dose(15) goes 0.5 s into the silence, and 15 pulses need 0.95 s, so the
     # loss at 1 s must discard the rest (note §4; policy._disarm).
     with FakeBridge() as fake:
-        assert run(fake, "heartbeat-off", "--dose", "15") == 0
+        assert run(fake, "heartbeat-off", "--revs", "1", "--dose", "15") == 0
     i_dose = next(i for i, (_, _, m) in enumerate(fake.received) if m == Dose(15))
     t_hb = max(t for t, _, m in fake.received[:i_dose] if isinstance(m, Heartbeat))
     t_dose = fake.received[i_dose][0]
@@ -219,7 +223,7 @@ def test_heartbeat_off_dose_15_gives_exactly_the_bound(capsys):
     # 0.53 s leaves margin on both sides of the 1 s line for the fake's
     # coarse ticks, so the count is exact: 8, from _pulses_before.
     with FakeBridge() as fake:
-        assert run(fake, "heartbeat-off", "--dose", "15", "--dose-after", "0.53") == 0
+        assert run(fake, "heartbeat-off", "--revs", "1", "--dose", "15", "--dose-after", "0.53") == 0
     assert fake.dose_rises == bench._pulses_before(15, 0.53) == 8
     assert "at most 8 of its pulses" in capsys.readouterr().out
 
@@ -227,7 +231,7 @@ def test_heartbeat_off_dose_15_gives_exactly_the_bound(capsys):
 def test_scale_dump_counts_a_contiguous_run_and_writes_csv(tmp_path, capsys):
     csv = tmp_path / "scale.csv"
     with FakeBridge(scale_hz=200) as fake:
-        assert run(fake, "scale-dump", "--seconds", "0.6", "--out", str(csv)) == 0
+        assert run(fake, "scale-dump", "--revs", "1", "--seconds", "0.6", "--out", str(csv)) == 0
     rows = csv.read_text().splitlines()
     assert rows[0] == "t_host_s,index,ch0,ch1,status"
     idx = [int(r.split(",")[1]) for r in rows[1:]]
@@ -238,9 +242,85 @@ def test_scale_dump_counts_a_contiguous_run_and_writes_csv(tmp_path, capsys):
 
 def test_scale_dump_marks_a_skipped_index_unalignable(capsys):
     with FakeBridge(scale_hz=200, skip_scale_index=5) as fake:
-        assert run(fake, "scale-dump", "--seconds", "0.4") == bench.EXIT_FAULT
+        assert run(fake, "scale-dump", "--revs", "1", "--seconds", "0.4") == bench.EXIT_FAULT
     assert "UNALIGNABLE" in capsys.readouterr().out
     assert not fake.state.session
+
+
+# -- protocol 2: revs, the witness, State v2 ------------------------------
+
+@pytest.mark.parametrize("args", [
+    ("open", "--hold", "0.1"), ("dose", "3"), ("heartbeat-off",),
+    ("scale-dump", "--seconds", "0.1"), ("code", "1", "--session"),
+])
+def test_revs_is_required_and_has_no_default(args, capsys):
+    with FakeBridge() as fake:
+        with pytest.raises(SystemExit) as e:
+            run(fake, *args)
+        assert e.value.code == 2
+    assert fake.received == []
+    assert "--revs" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("revs", ["0", "5", "-1", "two"])
+def test_revs_outside_1_to_4_is_a_usage_error(revs):
+    with FakeBridge() as fake:
+        with pytest.raises(SystemExit) as e:
+            run(fake, "open", "--revs", revs, "--hold", "0.1")
+        assert e.value.code == 2
+    assert fake.received == []
+
+
+@pytest.mark.parametrize("revs", [1, 2, 3, 4])
+def test_the_open_carries_the_revs_and_the_close_does_not_need_it(revs):
+    with FakeBridge() as fake:
+        assert run(fake, "open", "--revs", str(revs), "--hold", "0.3") == 0
+    opens = [m for _, _, m in fake.received if isinstance(m, Session)]
+    assert opens == [Session(False), Session(True, revs), Session(False)]
+    assert fake.state.revs == revs
+
+
+def test_the_state_line_prints_every_field_of_state_v2(capsys):
+    with FakeBridge() as fake:
+        assert run(fake, "open", "--revs", "1", "--hold", "0.3") == 0
+    out = capsys.readouterr().out
+    assert ("owed=0 witnessed=0 unwitnessed=0 last_witness_us=0 "
+            "juicer_ready=1 witness_anomaly=0") in out
+    assert "armed=1" in out and "witness_fault=0" in out
+
+
+def test_the_fake_is_lit_and_past_its_resync_by_default():
+    with FakeBridge() as fake:
+        assert not fake.state.owed_unknown
+        assert fake.state.revs is None
+    assert FakeBridge(preroll_s=0).state.owed_unknown
+
+
+def test_a_dark_witness_script_nacks_the_dose_not_ready_and_still_closes(capsys):
+    with FakeBridge(witness=lambda t: True) as fake:
+        assert run(fake, "dose", "--revs", "1", "3") == bench.EXIT_FAULT
+    out = capsys.readouterr().out
+    assert "JUICER_NOT_READY" in out and "juicer_ready=0" in out
+    assert fake.dose_rises == 0
+    assert sessions(fake)[-1] is False
+
+
+def test_a_dose_is_accepted_once_the_witness_has_been_lit_long_enough():
+    # Dark for the first 0.6 s of the run, then lit: the Dose is Nacked while
+    # dark and accepted after the line has been lit for more than 60 ms.
+    with FakeBridge(preroll_s=0, witness=lambda t: t < 0.6) as fake:
+        with bench.Link.open(fake.path, out=open(os.devnull, "w")) as link:
+            link.hello()
+            link.start_heartbeats()
+            link.request(Session(True, 1))
+            link.session_open = True
+            link.request(Heartbeat())
+            early = link.send(Dose(1), expect=NackReason.JUICER_NOT_READY)
+            assert link.wait_answer(early).reason == NackReason.JUICER_NOT_READY
+            link.pump(1.2)              # lit for 0.6 s, past the 350 ms resync
+            late = link.request(Dose(1))
+            assert type(late).__name__ == "Ack"
+            link.request(Session(False))
 
 
 # -- answers: seq matching, Nacks, silence --------------------------------
@@ -289,7 +369,7 @@ def test_a_nack_that_overtakes_an_ack_is_credited_to_its_own_frame():
 
 def test_every_nack_is_a_fault_and_the_session_is_still_closed(capsys):
     with FakeBridge(force_nack={T_DOSE: NackReason.QUEUE_FULL}) as fake:
-        assert run(fake, "dose", "2") == bench.EXIT_FAULT
+        assert run(fake, "dose", "--revs", "1", "2") == bench.EXIT_FAULT
     out = capsys.readouterr().out
     assert "FAULT" in out and "QUEUE_FULL" in out
     assert sessions(fake)[-1] is False
@@ -360,7 +440,7 @@ def test_a_crash_after_the_open_still_closes_the_session(monkeypatch, capsys):
     monkeypatch.setattr(bench, "_hold", crash)
     with FakeBridge() as fake:
         with pytest.raises(RuntimeError, match="injected"):
-            run(fake, "open", "--hold", "5")
+            run(fake, "open", "--revs", "1", "--hold", "5")
         time.sleep(0.05)
         assert sessions(fake) == [False, True, False]
         assert not fake.state.session and not fake.state.armed
@@ -373,7 +453,7 @@ def test_a_csv_write_error_still_closes_the_session(monkeypatch):
     monkeypatch.setattr(bench._ScaleRun, "__call__", broken)
     with FakeBridge(scale_hz=200) as fake:
         with pytest.raises(OSError):
-            run(fake, "scale-dump", "--seconds", "1")
+            run(fake, "scale-dump", "--revs", "1", "--seconds", "1")
         time.sleep(0.05)
         assert sessions(fake)[-1] is False
         assert not fake.state.session
@@ -383,7 +463,7 @@ def test_an_open_whose_ack_is_lost_is_still_closed(capsys):
     # The bridge opened (and the heartbeat after would arm it), but its Ack
     # never came. The fault's clean-up must close it anyway.
     with FakeBridge(mute_open_ack=True) as fake:
-        assert run(fake, "--answer-timeout-ms", "80", "open", "--hold", "5") == bench.EXIT_FAULT
+        assert run(fake, "--answer-timeout-ms", "80", "open", "--revs", "1", "--hold", "5") == bench.EXIT_FAULT
         time.sleep(0.05)
         assert sessions(fake) == [False, True, False]
         assert not fake.state.session
@@ -414,7 +494,7 @@ def test_a_broken_stdout_after_the_open_still_closes_the_session(monkeypatch):
     monkeypatch.setattr(sys, "stdout", out)
     with FakeBridge() as fake:
         with pytest.raises(BrokenPipeError):
-            run(fake, "open", "--hold", "5")
+            run(fake, "open", "--revs", "1", "--hold", "5")
         time.sleep(0.05)
         assert out.broken
         assert sessions(fake) == [False, True, False]
@@ -433,7 +513,7 @@ def test_a_second_interrupt_during_the_close_does_not_abandon_it(monkeypatch):
     monkeypatch.setattr(bench, "_hold", first)
     monkeypatch.setattr(bench, "_close_session", second)
     with FakeBridge() as fake:
-        assert run(fake, "open", "--hold", "5") == bench.EXIT_INTERRUPTED
+        assert run(fake, "open", "--revs", "1", "--hold", "5") == bench.EXIT_INTERRUPTED
         time.sleep(0.05)
         assert sessions(fake) == [False, True, False]
         assert not fake.state.session
@@ -445,7 +525,7 @@ def test_a_signal_closes_the_session_before_exit(sig):
     with FakeBridge() as fake:
         proc = subprocess.Popen(
             [sys.executable, "-m", "wl_touchtrain.bench", "--port", fake.path,
-             "open", "--hold", "30"],
+             "open", "--revs", "1", "--hold", "30"],
             cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         try:
             deadline = time.monotonic() + 10
@@ -471,7 +551,7 @@ def test_refuses_to_start_when_another_process_holds_the_lock(capsys):
         holder = os.open(fake.path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         try:
             fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            assert run(fake, "dose", "3") == bench.EXIT_BUSY
+            assert run(fake, "dose", "--revs", "1", "3") == bench.EXIT_BUSY
         finally:
             os.close(holder)
     assert fake.received == []
