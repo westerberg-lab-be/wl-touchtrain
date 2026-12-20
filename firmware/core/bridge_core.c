@@ -640,8 +640,9 @@ static void disarm(bc_state_t *s)
 }
 
 /* Append to out->tx. At most BC_TX_MAX per tick by construction (one Code
- * Ack, one answer, one State); the bound check keeps a bug from writing past
- * the array, and tests/test_c_core.py checks n_tx on every tick. */
+ * Ack, ruling N's State before a reset, one answer, step 7's State); the
+ * bound check keeps a bug from writing past the array, and
+ * tests/test_c_core.py checks n_tx on every tick. */
 static bc_msg_t *tx(bc_outputs_t *out, uint8_t type)
 {
     if (out->n_tx >= BC_TX_MAX) {
@@ -670,10 +671,76 @@ static void send_nack(bc_outputs_t *out, uint16_t seq, uint8_t reason)
     }
 }
 
+/* The State as it stands (policy.py's _status): step 7's, and ruling N's
+ * before a reset. `witness_fault` is step 3's. */
+static void status(const bc_state_t *s, uint64_t now, bool witness_fault, bc_state_msg_t *st)
+{
+    memset(st, 0, sizeof *st);
+    st->armed = s->armed;
+    st->session = s->session;
+    st->hb_ok = s->has_last_hb && !elapsed(now, s->last_hb_us, BC_HEARTBEAT_TIMEOUT_US);
+    st->recorder_ok =
+        s->has_last_barcode && !elapsed(now, s->last_barcode_us, BC_RECORDER_TIMEOUT_US);
+    st->witness_fault = witness_fault;
+    st->juicer_ready = juicer_ready(s, now);
+    st->witness_anomaly = s->anomaly;
+    st->light = bc_light_for(st->session, st->hb_ok, st->recorder_ok, witness_fault, s->armed,
+                             s->hb_lost, s->anomaly);
+    st->owed = s->owed;
+    st->witnessed = s->witnessed;
+    st->unwitnessed = s->unwitnessed;
+    st->last_witness_us = s->last_witness_us;
+}
+
+static bool state_msg_eq(const bc_state_msg_t *a, const bc_state_msg_t *b)
+{
+    return a->armed == b->armed && a->session == b->session && a->hb_ok == b->hb_ok &&
+           a->recorder_ok == b->recorder_ok && a->witness_fault == b->witness_fault &&
+           a->juicer_ready == b->juicer_ready && a->witness_anomaly == b->witness_anomaly &&
+           a->light == b->light && a->owed == b->owed && a->witnessed == b->witnessed &&
+           a->unwitnessed == b->unwitnessed && a->last_witness_us == b->last_witness_us;
+}
+
+/* Send `st` as State and record it as the last one sent (_send_state). */
+static void send_state(bc_state_t *s, const bc_state_msg_t *st, uint64_t now, bc_outputs_t *out)
+{
+    bc_msg_t *m = tx(out, BC_T_STATE);
+    if (m != NULL) {
+        m->u.state = *st;
+    }
+    s->has_last_state = true;
+    s->last_state = *st;
+    s->last_state_us = now;
+}
+
+/* Ruling N (_report_before_reset): before an answer resets the session's
+ * counters, the State as it stands goes out if a field the reset destroys
+ * (witnessed, unwitnessed, last_witness_us, the anomaly) differs from the
+ * last State sent, or from its reset value before any. So a count step 1
+ * changed on this tick is never zeroed unseen. Other fields survive the
+ * open and go out in step 7's State. */
+static void report_before_reset(bc_state_t *s, uint64_t now, bool witness_fault,
+                                bc_outputs_t *out)
+{
+    bc_state_msg_t st;
+    bc_state_msg_t shown;
+    status(s, now, witness_fault, &st);
+    if (s->has_last_state) {
+        shown = s->last_state;
+    } else {
+        memset(&shown, 0, sizeof shown);
+    }
+    if (st.witnessed != shown.witnessed || st.unwitnessed != shown.unwitnessed ||
+        st.last_witness_us != shown.last_witness_us ||
+        st.witness_anomaly != shown.witness_anomaly) {
+        send_state(s, &st, now, out);
+    }
+}
+
 /* Answer one host frame (policy.py's _answer). Sets out's code word when
- * the frame is a Code. */
+ * the frame is a Code. `witness_fault` is step 3's, for ruling N's State. */
 static void answer(bc_state_t *s, const uint8_t *frame, size_t n, uint64_t now,
-                   bc_outputs_t *out)
+                   bool witness_fault, bc_outputs_t *out)
 {
     bc_frame_t f;
     int rc = bc_decode_frame(frame, n, &f);
@@ -712,6 +779,9 @@ static void answer(bc_state_t *s, const uint8_t *frame, size_t n, uint64_t now,
             } else if (s->session) {            /* never restart the ADC silently */
                 send_nack(out, seq, BC_NACK_BAD_ARG);
             } else {
+                /* Ruling N: the closing session's counts as they stand go
+                 * out before the reset below. */
+                report_before_reset(s, now, witness_fault, out);
                 s->session = true;
                 s->armed = false;
                 s->hb_lost = false;
@@ -776,15 +846,6 @@ static void answer(bc_state_t *s, const uint8_t *frame, size_t n, uint64_t now,
     }
 }
 
-static bool state_msg_eq(const bc_state_msg_t *a, const bc_state_msg_t *b)
-{
-    return a->armed == b->armed && a->session == b->session && a->hb_ok == b->hb_ok &&
-           a->recorder_ok == b->recorder_ok && a->witness_fault == b->witness_fault &&
-           a->juicer_ready == b->juicer_ready && a->witness_anomaly == b->witness_anomaly &&
-           a->light == b->light && a->owed == b->owed && a->witnessed == b->witnessed &&
-           a->unwitnessed == b->unwitnessed && a->last_witness_us == b->last_witness_us;
-}
-
 void bc_tick(bc_state_t *s, const bc_inputs_t *in, bc_outputs_t *out)
 {
     const uint64_t now = in->now_us;
@@ -832,7 +893,7 @@ void bc_tick(bc_state_t *s, const bc_inputs_t *in, bc_outputs_t *out)
 
     /* 5. This tick's host frame. */
     if (in->rx_frame != NULL) {
-        answer(s, in->rx_frame, in->rx_len, now, out);
+        answer(s, in->rx_frame, in->rx_len, now, witness_fault, out);
     }
     out->strobe = out->has_code_word;
 
@@ -854,30 +915,10 @@ void bc_tick(bc_state_t *s, const bc_inputs_t *in, bc_outputs_t *out)
 
     /* 7. State, on change or after BC_STATE_PERIOD_US. */
     bc_state_msg_t st;
-    memset(&st, 0, sizeof st);
-    st.armed = s->armed;
-    st.session = s->session;
-    st.hb_ok = s->has_last_hb && !elapsed(now, s->last_hb_us, BC_HEARTBEAT_TIMEOUT_US);
-    st.recorder_ok =
-        s->has_last_barcode && !elapsed(now, s->last_barcode_us, BC_RECORDER_TIMEOUT_US);
-    st.witness_fault = witness_fault;
-    st.juicer_ready = juicer_ready(s, now);
-    st.witness_anomaly = s->anomaly;
-    st.light = bc_light_for(st.session, st.hb_ok, st.recorder_ok, st.witness_fault, s->armed,
-                            s->hb_lost, s->anomaly);
-    st.owed = s->owed;
-    st.witnessed = s->witnessed;
-    st.unwitnessed = s->unwitnessed;
-    st.last_witness_us = s->last_witness_us;
+    status(s, now, witness_fault, &st);
     if (!s->has_last_state || !state_msg_eq(&st, &s->last_state) ||
         elapsed(now, s->last_state_us, BC_STATE_PERIOD_US)) {
-        bc_msg_t *m = tx(out, BC_T_STATE);
-        if (m != NULL) {
-            m->u.state = st;
-        }
-        s->has_last_state = true;
-        s->last_state = st;
-        s->last_state_us = now;
+        send_state(s, &st, now, out);
     }
 
     out->dose_mcu = s->pulse_high;

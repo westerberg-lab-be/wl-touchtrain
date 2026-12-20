@@ -215,9 +215,10 @@ size_t bc_encode(const bc_msg_t *m, uint16_t seq, uint8_t *out, size_t cap);
 #define BC_BOARD_REV 1u
 #endif
 
-/* The most frames one tick sends: the Ack of the Code handed last tick, the
- * answer to this tick's frame, and State. */
-#define BC_TX_MAX 3u
+/* The most frames one tick sends: the Ack of the Code handed last tick,
+ * ruling N's State before an open resets the counters, the answer to this
+ * tick's frame, and step 7's State. */
+#define BC_TX_MAX 4u
 
 /* ---- The witness decoder (witness.py) --------------------------------------- */
 
@@ -364,7 +365,10 @@ void bc_reset(bc_state_t *s);
  *      fault (with the revs before this tick's frame), the pulses not
  *      started are discarded (ruling K);
  *   4. the Ack for a Code handed on the previous tick goes out;
- *   5. the tick's host frame, if any, is decoded and answered;
+ *   5. the tick's host frame, if any, is decoded and answered. A valid
+ *      open first sends the State as it stands, if a field it resets
+ *      (witnessed, unwitnessed, last_witness_us, the anomaly) differs from
+ *      the last State sent (ruling N), then resets them;
  *   6. the dose pulse generator steps; a rising edge adds 1 to owed;
  *   7. State goes out if it changed or 1 s has passed since the last one.
  * So a Dose is answered before the pulse generator steps on the same tick. */

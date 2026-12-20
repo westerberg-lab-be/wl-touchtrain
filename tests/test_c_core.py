@@ -33,7 +33,7 @@ import pytest
 from wl_touchtrain.bridge import policy, witness
 from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
 from wl_touchtrain.bridge.protocol import (
-    PROTOCOL_VERSION, DecodeError, Dose, Heartbeat, LightPattern, NackReason, Session,
+    PROTOCOL_VERSION, Code, DecodeError, Dose, Heartbeat, LightPattern, NackReason, Session,
     State, _cobs_encode, crc16_ccitt_false, decode_frame, encode,
 )
 from wl_touchtrain.bridge.vectors import msg_to_json
@@ -45,7 +45,9 @@ BUILD = HOST / "build"
 VECTORS = ROOT / "docs" / "bridge-vectors"
 SO = "dylib" if sys.platform == "darwin" else "so"
 
-TX_MAX = 3
+# The most frames one tick sends: a Code's Ack, ruling N's State before an
+# open's reset, the frame's answer, and step 7's State.
+TX_MAX = 4
 TYPES = {"Hello": 0x01, "Session": 0x02, "Heartbeat": 0x03, "Code": 0x04, "Dose": 0x05,
          "Ack": 0x80, "HelloAck": 0x81, "Scale": 0x82, "State": 0x83, "Nack": 0x8F}
 TYPE_NAMES = {v: k for k, v in TYPES.items()}
@@ -344,6 +346,56 @@ def in_flight(state) -> int:
     return state.queued + (1 if state.pulse_high else 0)
 
 
+class HostAccount:
+    """Ruling N, as the host sees it: no counter change is invisible. From the
+    State stream alone, the host's sum is the counts of every session it has
+    reopened (witnessed + unwitnessed as last reported before the open's
+    Ack), plus the current session's, plus owed. A pulse adds 1 to owed, a
+    dose witnessed moves 1 to witnessed, a write-off moves owed to
+    unwitnessed, so after every tick that sum less the pulses sent is
+    constant from the first State after a reset. A saturated counter breaks
+    the sum, so the check stops there."""
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self.base, self.off, self.high = None, False, False
+        self.closed = self.wu = self.owed = self.sends = 0
+
+    def tick(self, where, tx: list[dict], dose_mcu: bool, open_seq: int | None) -> None:
+        if self.off:
+            return
+        self.sends += dose_mcu and not self.high
+        self.high = dose_mcu
+        answers = [m for m in tx if m["type"] in ("Ack", "Nack")]
+        opened = (open_seq is not None and answers and answers[-1]["type"] == "Ack"
+                  and answers[-1]["seq"] == open_seq)       # the frame's answer is last
+        for m in tx:
+            if opened and m is answers[-1]:
+                self.closed, self.wu = self.closed + self.wu, 0
+            elif m["type"] == "State":
+                if m["unwitnessed"] == 0xFFFF or m["witnessed"] == 0xFFFF_FFFF:
+                    self.off = True
+                    return
+                self.wu, self.owed = m["witnessed"] + m["unwitnessed"], m["owed"]
+                if self.base is None:
+                    self.base = self.closed + self.wu + self.owed - self.sends
+        if self.base is not None:
+            assert self.closed + self.wu + self.owed - self.sends == self.base, \
+                (where, self.closed, self.wu, self.owed, self.sends, self.base)
+
+
+def open_seq_of(frame: bytes | None) -> int | None:
+    """The seq of `frame` if it is a Session open, else None."""
+    if frame is None:
+        return None
+    got = decode_frame(frame)
+    if isinstance(got, DecodeError) or not (isinstance(got[1], Session) and got[1].open):
+        return None
+    return got[0]
+
+
 def committed(state) -> int:
     """Protocol 2's cap quantity (ruling I): pulses queued, not started, plus
     owed. A HIGH pulse is in owed from its leading edge."""
@@ -438,13 +490,15 @@ def c_run(sc: dict) -> list[dict]:
     br = CBridge()
     base, level = 0, False
     records: list[dict] = []
-    prev_raw, prev = None, None
+    prev_raw, prev, cur = None, None, None
+    account = HostAccount()
     for i in range(sc["ticks"]):
         r = inputs.get(i)
         frame, edge, drdy = None, False, False
         if r is not None:
             if r.get("reset"):
                 br.reset()
+                account.reset()
                 base = i
             level = r.get("witness_high", level)
             if "frame_hex" in r:
@@ -459,6 +513,7 @@ def c_run(sc: dict) -> list[dict]:
                 records.append({"i": i, **cur})
                 prev = cur
             prev_raw = raw
+        account.tick((sc["name"], i), cur["tx"], cur["dose_mcu"], open_seq_of(frame))
     assert br.max_tx <= TX_MAX
     return records
 
@@ -690,10 +745,12 @@ def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
     On every tick, both states hold at most IN_FLIGHT_MAX pulses, and queued +
     owed is at most DOSE_QUEUE; `peak`, if given, receives the most either
     held. `state`, if given, is the state both start from instead of reset();
-    `final`, if given, receives the two final states (oracle, C)."""
+    `final`, if given, receives the two final states (oracle, C). The host's
+    accounting (HostAccount, ruling N) holds on every tick."""
     s, br = BridgeState.reset(), CBridge()
     if state is not None:
         s, br.state = state, cstate_from(state)
+    account = HostAccount()
     base, offset, level, outs = 0, start_us, False, []
     peak = peak if peak is not None else [0]
     for i in range(ticks):
@@ -701,6 +758,7 @@ def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
         if e.get("reset"):                  # the clock restarts at 0
             s = BridgeState.reset()
             br.reset()
+            account.reset()
             base, offset = i, 0
         level = e.get("witness_high", level)
         frame = e.get("frame")
@@ -716,6 +774,7 @@ def run_both(script: dict[int, dict], ticks: int, start_us: int = 0,
         assert committed(s) <= policy.DOSE_QUEUE, ("oracle", i, now, s.queued, s.owed)
         assert committed(br.state) <= policy.DOSE_QUEUE, ("C", i, now, br.state.queued)
         assert got == want, (i, now, got, want)
+        account.tick(i, got["tx"], got["dose_mcu"], open_seq_of(frame))
         outs.append(got)
         peak[0] = max(peak[0], in_flight(s), in_flight(br.state))
     assert br.max_tx <= TX_MAX
@@ -1000,6 +1059,34 @@ def test_a_dose_with_only_a_late_pulse_owed_counts_nothing():
     assert c.last_send_us == oracle.last_send_us == 201_000
     assert (c.witnessed, c.owed, c.has_owed_floor, c.owed_floor) == (0, 1, True, 0)
     assert (oracle.witnessed, oracle.owed, oracle.owed_floor) == (0, 1, 0)
+
+
+# --- ruling N: an open reports the closing session's last counts first ----------------------
+
+def test_a_tick_sends_four_messages_when_an_open_lands_on_a_proof_tick_after_a_code():
+    """BC_TX_MAX is 4, and it is reached. A Code on the tick before, and an
+    open on the tick a dose of the closed session is proven: the Code's Ack
+    (step 4), the State as it stood (ruling N), the open's Ack, and the open
+    session's State. C and the oracle agree, and the host's accounting
+    holds (run_both)."""
+    t0 = policy.RESYNC_LIT_US // policy.TICK_US + 1           # lit long enough: ready
+    lit_edge = t0 + 3_000
+    proof = lit_edge + witness.GLITCH_LIT_MAX_US // policy.TICK_US + 1   # 35.1 ms later
+    script = {t0: {"frame": encode(Session(True, 1), seq=1)},
+              t0 + 1: {"frame": encode(Heartbeat(), seq=2)},
+              t0 + 2: {"frame": encode(Dose(1), seq=3)},
+              t0 + 3: {"frame": encode(Session(False), seq=4)},
+              t0 + 1_000: {"witness_high": True},                # 200 ms dose while closed
+              lit_edge: {"witness_high": False},
+              proof - 1: {"frame": encode(Code(0x1234), seq=5)},
+              proof: {"frame": encode(Session(True, 1), seq=6)}}
+    outs = run_both(script, proof + 5)
+    tx = outs[proof]["tx"]
+    assert len(tx) == TX_MAX == 4
+    assert [m["type"] for m in tx] == ["Ack", "State", "Ack", "State"]
+    assert tx[0]["seq"] == 5 and tx[2]["seq"] == 6
+    assert (tx[1]["session"], tx[1]["owed"], tx[1]["witnessed"]) == (False, 0, 1)
+    assert (tx[3]["session"], tx[3]["owed"], tx[3]["witnessed"]) == (True, 0, 0)
 
 
 # --- Review Focus 5: the counters' widths, in C -------------------------------------------

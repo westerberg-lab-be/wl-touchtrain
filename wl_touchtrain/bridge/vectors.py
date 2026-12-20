@@ -624,6 +624,17 @@ def _fixed_scenarios() -> list[_Scenario]:
                    CLOSE], hb_every=HB,
                   witness=[(T0 + 300, True), (T0 + 200_000, False), (T0 + 220_000, True),
                            (T0 + 480_200, False)]),
+        _scenario("open-on-the-proof-tick-reports-the-old-session-first",
+                  "Ruling N. One pulse is owed when the session closes; the box doses it "
+                  "while closed (dark 200 ms from T0+100_000, lit edge L = T0+300_000). The "
+                  "next open arrives on the very tick the dose is proven, L + 35.1 ms: step "
+                  "1 counts it (owed 0, witnessed 1), then the open resets the counters. "
+                  "The State as it stood goes out first, so the tick sends State(closed, "
+                  "owed 0, witnessed 1), the open's Ack, then State(open, 0, 0, 0).",
+                  T0 + 300_000 + PROOF + 100_000,
+                  [LIT, OPEN, Heartbeat(), Dose(1), CLOSE,
+                   ("wait", (T0 + 300_000 + PROOF) - (T0 + 400)), OPEN],
+                  witness=_dark(T0 + 100_000, 200_000)),
         _scenario("fault-dark-stops-sends-so-it-explains-only-prior-pulses",
                   "Ruling K. Dose(15); the box goes dark at T0+300 for 579.9 ms (>= T_fault: "
                   "a fault). From the fault the queue is discarded, so no pulse lands in "

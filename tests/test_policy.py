@@ -1169,6 +1169,66 @@ def test_counters_reset_at_open():
             assert getattr(closed, name) == getattr(quiet, name), name
 
 
+def _open_on_a_counting_tick(witness, open_at: int, *, dose_at: int = T0 + 200) -> Trace:
+    """Open (revs 1), arm, Dose(1) at `dose_at`, close one tick later with the
+    pulse owed; the session reopens at `open_at`, the tick on which the
+    witness changes the closed session's counters."""
+    script = [LIT, OPEN, Heartbeat(), ("wait", dose_at - (T0 + 200)), Dose(1), CLOSE,
+              ("wait", open_at - (dose_at + 2 * TICK_US)), OPEN]
+    trace = run(script, until_us=open_at + 2 * TICK_US, witness=witness)
+    assert trace.seq_at[open_at] and isinstance(trace.sent[trace.seq_at[open_at]], Session)
+    return trace
+
+
+def _counts(m: State) -> tuple:
+    return (m.session, m.owed, m.witnessed, m.unwitnessed, m.witness_anomaly)
+
+
+def test_an_open_on_the_proof_tick_reports_the_old_session_first():
+    # Ruling N. Step 1 changes the closed session's counters on the tick an
+    # open arrives; the open (step 5) then zeroes witnessed, unwitnessed,
+    # last_witness_us and the anomaly. The State as it stood before the reset
+    # goes out first, so the host sees the old session's last counts: the
+    # tick's tx is [State(old), Ack(open), State(new)].
+    # A dose: dark 200 ms from T0+100_000, lit edge L, proven at L + 35.1 ms.
+    lit_edge = T0 + 300_000
+    proof = lit_edge + PROOF
+    trace = _open_on_a_counting_tick(dark(T0 + 100_000, 200_000), proof)
+    tx = trace.outs[trace.times.index(proof)].tx
+    assert [type(m) for m in tx] == [State, Ack, State]
+    assert _counts(tx[0]) == (False, 0, 1, 0, False) and tx[0].last_witness_us == lit_edge
+    assert _counts(tx[2]) == (True, 0, 0, 0, False) and tx[2].last_witness_us == 0
+    check_host_accounting(trace)     # no count invisible to the host
+    # A write-off: a 600 ms dark (>= T_fault: it explains the pulse), then the
+    # resync 350.1 ms into the lit run moves owed 1 to unwitnessed.
+    lit_edge = T0 + 700_000
+    resync = lit_edge + RESYNC_LIT_US + TICK_US
+    trace = _open_on_a_counting_tick(dark(T0 + 100_000, 600_000), resync)
+    tx = trace.outs[trace.times.index(resync)].tx
+    assert [type(m) for m in tx] == [State, Ack, State]
+    assert _counts(tx[0]) == (False, 0, 0, 1, False)
+    assert _counts(tx[2]) == (True, 0, 0, 0, False)
+    check_host_accounting(trace)     # no count invisible to the host
+    # An anomaly: lit throughout, so nothing explains the pulse; the resync
+    # 350.1 ms after it latches the anomaly on the open's tick.
+    resync = T0 + 200 + RESYNC_LIT_US + TICK_US
+    trace = _open_on_a_counting_tick((), resync)
+    tx = trace.outs[trace.times.index(resync)].tx
+    assert [type(m) for m in tx] == [State, Ack, State]
+    assert _counts(tx[0]) == (False, 1, 0, 0, True) and tx[0].light == LightPattern.AMBER_IDLE
+    assert _counts(tx[2]) == (True, 1, 0, 0, False)
+    # Control: an open on a quiet tick sends no extra State.
+    trace = _open_on_a_counting_tick((), T0 + 100_000)
+    tx = trace.outs[trace.times.index(T0 + 100_000)].tx
+    assert [type(m) for m in tx] == [Ack, State]
+    # Control: only what the open resets triggers it. The open at T0 is the
+    # resync's tick, when juicer_ready turns true: that flag survives the
+    # open and is in its State, so no extra State goes out.
+    trace = run([LIT, OPEN])
+    tx = trace.outs[trace.times.index(T0)].tx
+    assert [type(m) for m in tx] == [Ack, State] and tx[1].juicer_ready
+
+
 def test_unwitnessed_saturates_at_65535():
     # Review Focus 5. Lit since 0, three owed and explained (floor 3): the
     # resync at 350.1 ms adds 3 to 65534 and stops at 65535.
@@ -1253,7 +1313,39 @@ def test_invariants_hold_on_every_tick_with_a_juicer():
     assert max(st.witnessed for st in trace.bridge) > 0
 
 
+def check_host_accounting(trace: Trace) -> None:
+    """Ruling N: no counter change is invisible to the host. The host's view,
+    from the State stream alone: the counts of each session it has closed
+    (witnessed + unwitnessed, as last reported before the open's Ack), plus
+    the open session's, plus owed. Each pulse sent adds 1 to owed; a dose
+    witnessed moves 1 from owed to witnessed; a write-off moves owed to
+    unwitnessed. So after every tick, that sum less the pulses sent is
+    constant, from the first State after a reset. Saturated counters break
+    the sum, so the check stops at one."""
+    opens = {seq for seq, m in trace.sent.items() if isinstance(m, Session) and m.open}
+    base, mcu_was, high_was = None, None, False
+    closed = wu = owed = sends = 0
+    for t, mcu, o in zip(trace.times, trace.mcu, trace.outs):
+        if mcu_was is not None and mcu < mcu_was:      # an MCU reset: start over
+            base, closed, wu, owed, sends = None, 0, 0, 0, 0
+        mcu_was = mcu
+        sends += o.dose_mcu and not high_was
+        high_was = o.dose_mcu
+        for m in o.tx:
+            if isinstance(m, Ack) and m.seq in opens and trace.seq_at.get(t) == m.seq:
+                closed, wu = closed + wu, 0
+            elif isinstance(m, State):
+                if m.unwitnessed == 0xFFFF or m.witnessed == 0xFFFF_FFFF:
+                    return
+                wu, owed = m.witnessed + m.unwitnessed, m.owed
+                if base is None:
+                    base = closed + wu + owed - sends
+        if base is not None:
+            assert closed + wu + owed - sends == base, (t, closed, wu, owed, sends, base)
+
+
 def check_invariants(trace: Trace) -> None:
+    check_host_accounting(trace)
     dose_seqs = {seq for seq, m in trace.sent.items() if isinstance(m, Dose)}
     prev = None
     for t, mcu, s, o in zip(trace.times, trace.mcu, trace.bridge, trace.outs):

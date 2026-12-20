@@ -39,7 +39,13 @@ Within one tick, in this order:
 5. the tick's host frame, if any, is answered. A Dose is accepted only if
    juicer_ready, and only if queued + owed + k <= DOSE_QUEUE, where queued
    is the pulses not yet started: a HIGH pulse is counted once, in owed
-   (ruling I);
+   (ruling I). An answer that resets the session's counters (a valid open:
+   witnessed, unwitnessed, last_witness_us, the anomaly) first sends the
+   State as it stands, if those four differ from the last State sent
+   (ruling N), so the closing session's last counts, which step 1 may have
+   changed on this very tick, always reach the host. The tick's tx is then:
+   the Code Ack (step 4), that State, the frame's answer, and step 7's
+   State;
 6. the dose pulse generator steps. A rising edge adds 1 to owed and is
    the resync timer's last send (last_send_us);
 7. State goes out if it changed or 1 s has passed since the last one.
@@ -230,8 +236,49 @@ def _nack_for(err: DecodeError) -> NackReason | None:
     return NackReason.BAD_ARG
 
 
-def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg]) -> int | None:
-    """Answer one host frame. Returns a code word to hand to the PIO, or None."""
+def _status(w: SimpleNamespace, now: int, witness_fault: bool) -> State:
+    """The State as it stands: step 7's, and ruling N's before a reset.
+    `witness_fault` is step 3's."""
+    hb_ok = w.last_hb_us is not None and now - w.last_hb_us < HEARTBEAT_TIMEOUT_US
+    recorder_ok = (w.last_barcode_us is not None
+                   and now - w.last_barcode_us < RECORDER_TIMEOUT_US)
+    light = light_for(w.session, hb_ok, recorder_ok, witness_fault,
+                      armed=w.armed, hb_lost=w.hb_lost, witness_anomaly=w.anomaly)
+    return State(w.armed, w.session, hb_ok, recorder_ok, witness_fault,
+                 juicer_ready(w, now), w.anomaly, light, w.owed, w.witnessed,
+                 w.unwitnessed, w.last_witness_us)
+
+
+def _send_state(w: SimpleNamespace, status: State, now: int, tx: list[Msg]) -> None:
+    tx.append(status)
+    w.last_state, w.last_state_us = status, now
+
+
+# What an open resets, as State shows it (ruling E). The rest of State
+# survives the open and goes out in step 7's State.
+_RESET_AT_OPEN = ("witnessed", "unwitnessed", "last_witness_us", "witness_anomaly")
+
+
+def _report_before_reset(w: SimpleNamespace, now: int, witness_fault: bool,
+                         tx: list[Msg]) -> None:
+    """Ruling N: before an answer resets the session's counters, the State
+    as it stands goes out if any field the reset destroys differs from the
+    last State sent (before any, from its reset value: 0, or no anomaly).
+    Without it, a dose witnessed, a write-off or an anomaly latched by step
+    1 on the open's own tick would be zeroed unseen. A flag that changed on
+    this tick (juicer_ready at a resync, say) survives the open and is in
+    step 7's State, so it alone sends nothing extra."""
+    status = _status(w, now, witness_fault)
+    shown = ((0, 0, 0, False) if w.last_state is None
+             else tuple(getattr(w.last_state, f) for f in _RESET_AT_OPEN))
+    if tuple(getattr(status, f) for f in _RESET_AT_OPEN) != shown:
+        _send_state(w, status, now, tx)
+
+
+def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg],
+            witness_fault: bool) -> int | None:
+    """Answer one host frame. Returns a code word to hand to the PIO, or None.
+    `witness_fault` is step 3's, for ruling N's State."""
     if isinstance(rx, DecodeError):
         reason = _nack_for(rx)
         if reason is not None:
@@ -247,6 +294,9 @@ def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg]) -> int | None:
         elif w.session:                     # never restart the ADC silently
             tx.append(Nack(seq, NackReason.BAD_ARG))
         else:
+            # Ruling N: the closing session's counts as they stand go out
+            # before the reset below. The open itself changes nothing yet.
+            _report_before_reset(w, now, witness_fault, tx)
             w.session, w.armed, w.hb_lost = True, False, False
             w.opened_us = now
             w.sample_index = 0
@@ -327,7 +377,8 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
         tx.append(Ack(w.code_ack_seq, now))
         w.code_ack_seq = None
 
-    code_word = _answer(w, inp.rx, now, tx) if inp.rx is not None else None
+    code_word = (_answer(w, inp.rx, now, tx, witness_fault)
+                 if inp.rx is not None else None)
 
     if w.pulse_high and now - w.rise_us >= DOSE_HIGH_US:
         w.pulse_high = False
@@ -340,21 +391,13 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
         w.owed += 1                         # sent: wl-juicer times from this edge
         w.last_send_us = now
 
-    hb_ok = w.last_hb_us is not None and now - w.last_hb_us < HEARTBEAT_TIMEOUT_US
-    recorder_ok = (w.last_barcode_us is not None
-                   and now - w.last_barcode_us < RECORDER_TIMEOUT_US)
-    light = light_for(w.session, hb_ok, recorder_ok, witness_fault,
-                      armed=w.armed, hb_lost=w.hb_lost, witness_anomaly=w.anomaly)
-    status = State(w.armed, w.session, hb_ok, recorder_ok, witness_fault,
-                   juicer_ready(w, now), w.anomaly, light, w.owed, w.witnessed,
-                   w.unwitnessed, w.last_witness_us)
+    status = _status(w, now, witness_fault)
     if (w.last_state is None or status != w.last_state
             or now - w.last_state_us >= STATE_PERIOD_US):
-        tx.append(status)
-        w.last_state, w.last_state_us = status, now
+        _send_state(w, status, now, tx)
 
     out = Outputs(tx=tx, code_word=code_word, strobe=code_word is not None,
                   dose_mcu=w.pulse_high, dose_oe=w.armed or w.pulse_high,
                   adc_run=w.session,
-                  light=light, scale_index=scale_index)
+                  light=status.light, scale_index=scale_index)
     return BridgeState(**vars(w)), out

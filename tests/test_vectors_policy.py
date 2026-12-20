@@ -147,6 +147,7 @@ FIXED = {
     "floor-follows-owed-down-a-loss-after-the-dark-is-an-anomaly",
     "pulse-sent-while-the-dark-end-is-proven-is-not-explained",
     "pulse-rising-on-the-lit-edge-tick-is-not-explained",
+    "open-on-the-proof-tick-reports-the-old-session-first",
     "fault-dark-stops-sends-so-it-explains-only-prior-pulses",
     "witness-fault-discards-queue-and-sends-nothing-more",
     "stuck-lit-resync-latches-the-anomaly", "not-ready-while-anomaly",
@@ -209,6 +210,8 @@ TASK3_COVERED = {
         "pulse-sent-while-the-dark-end-is-proven-is-not-explained",
     "test_a_pulse_rising_on_the_lit_edge_tick_is_not_explained":
         "pulse-rising-on-the-lit-edge-tick-is-not-explained",
+    "test_an_open_on_the_proof_tick_reports_the_old_session_first":      # ruling N
+        "open-on-the-proof-tick-reports-the-old-session-first",
     "test_a_fault_dark_stops_sends_so_it_explains_only_the_pulses_sent_before_it":
         "fault-dark-stops-sends-so-it-explains-only-prior-pulses",
     "test_a_witness_fault_discards_the_queue_and_sends_nothing_more":   # ruling K
