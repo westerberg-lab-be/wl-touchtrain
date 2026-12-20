@@ -1170,6 +1170,25 @@ def _dark_since_0(**fields) -> BridgeState:
                    **fields)
 
 
+def test_a_dose_is_refused_while_a_pulse_is_queued_and_nothing_is_owed():
+    """R106's `queued == 0` term, in C as in the oracle
+    (`test_a_dose_is_refused_while_pulses_are_queued`). Injected: lit since 0
+    (1 s), open and armed, the count known and `owed` 0, no anomaly, but one
+    pulse queued behind the 50 ms LOW (the last fell 10 ms ago). A Dose on
+    that tick is JUICER_NOT_READY in both; with nothing queued it is Acked.
+    From reset() this state lasts at most the tick its Dose is Acked on, so
+    no vector holds it."""
+    now = 1_000_000
+    state = replace(BridgeState.reset(), wit=WitnessState(False, None, 0, False), revs=1,
+                    session=True, armed=True, last_hb_us=now, owed_unknown=False, owed=0,
+                    queued=1, fall_us=now - 10_000)
+    script = {0: {"frame": encode(Dose(1), seq=7)}}
+    for queued, answer in ((1, {"type": "Nack", "seq": 7, "reason": "JUICER_NOT_READY"}),
+                           (0, {"type": "Ack", "seq": 7, "t_mcu_us": now})):
+        outs = run_both(script, 2, start_us=now, state=replace(state, queued=queued))
+        assert answer in outs[0]["tx"], (queued, outs[0]["tx"])
+
+
 def test_a_pulse_rising_on_the_lit_edge_tick_is_late():
     """`late` is `last_send_us >= ev.end_us`, with equality. The line comes
     back lit at 200 ms, the lit edge E, and on that same tick the queued
