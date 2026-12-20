@@ -14,6 +14,10 @@ State machine, per tick (`dark` is the filtered level):
         the interval ended at `lit_start_us`: emit its event, go lit.
   lit,  line dark                -> a new dark interval starts now;
         `prev_lit_long` records whether the lit run just ended was > 35 ms.
+
+reset() starts a dark interval at the reset time. If the line is lit at reset,
+the first lit run closes it as one zero-length Event("dark_other", t, t), on
+the tick that proves the run longer than 35 ms. Task 3 relies on this.
 """
 from __future__ import annotations
 
@@ -106,5 +110,13 @@ def dark_for(w: WitnessState, now_us: int) -> int:
 
 
 def fault(w: WitnessState, now_us: int, revs: int | None) -> bool:
+    """True when the dark has lasted the fault time, measured up to the open
+    lit edge while a lit run is pending (so a dark that turns out to be a dose
+    just under T_fault never reads as a fault in the proving window). Counts
+    across glitches; a dark that reached T_fault stays a fault through a
+    pending lit run."""
     limit = WITNESS_FAULT_US if revs is None else T_FAULT_US[revs]
-    return dark_for(w, now_us) >= limit
+    if not w.dark:
+        return False
+    end = now_us if w.lit_start_us is None else w.lit_start_us
+    return end - w.dark_start_us >= limit
