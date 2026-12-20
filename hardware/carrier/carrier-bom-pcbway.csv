@@ -1,7 +1,7 @@
 "Line#","Qty","Designator","MPN","Manufacturer","Description","Package","Type"
 "1","4","C1,C27,C28,C29","CL32B106KBJNNNE","Samsung Electro-Mechanics","10uF 50V X7R; 1210, 50 V X7R. Murata GRM32ER71H106KA12L is discontinued","C_1210_3225Metric","SMD"
 "2","6","C2,C3,C8,C15,C16,C18","CL10B105KA8NNNC","Samsung Electro-Mechanics","1uF X7R; 0603, 25 V","C_0603_1608Metric","SMD"
-"3","15","C4,C5,C6,C7,C9,C11,C12,C13,C14,C20,C21,C22,C30,C31,C32","CL10B104KB8NNNC","Samsung Electro-Mechanics","100nF X7R; 0603, 50 V","C_0603_1608Metric","SMD"
+"3","16","C4,C5,C6,C7,C9,C11,C12,C13,C14,C20,C21,C22,C30,C31,C32,C34","CL10B104KB8NNNC","Samsung Electro-Mechanics","100nF X7R; 0603, 50 V","C_0603_1608Metric","SMD"
 "4","1","C10","CC0603FRNPO9BN220","YAGEO","22pF C0G 1%; TIA Cf: C0G and 1 % are the design, do not substitute X7R","C_0603_1608Metric","SMD"
 "5","1","C17","CL10B224KO8NNNC","Samsung Electro-Mechanics","220nF X7R; 0603, 16 V","C_0603_1608Metric","SMD"
 "6","1","C19","GRM1885C1H103JA01D","Murata Electronics","10nF C0G; 0603 C0G, 50 V","C_0603_1608Metric","SMD"

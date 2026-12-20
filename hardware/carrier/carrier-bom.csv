@@ -1,7 +1,7 @@
 "Reference","Value","Footprint","MPN","Manufacturer","Qty","BOM Comments"
 "C1,C27-C29","10uF 50V X7R","Capacitor_SMD:C_1210_3225Metric","CL32B106KBJNNNE","Samsung Electro-Mechanics","4","1210, 50 V X7R. Murata GRM32ER71H106KA12L is discontinued"
 "C2,C3,C8,C15,C16,C18","1uF X7R","Capacitor_SMD:C_0603_1608Metric","CL10B105KA8NNNC","Samsung Electro-Mechanics","6","0603, 25 V"
-"C4-C7,C9,C11-C14,C20-C22,C30-C32","100nF X7R","Capacitor_SMD:C_0603_1608Metric","CL10B104KB8NNNC","Samsung Electro-Mechanics","15","0603, 50 V"
+"C4-C7,C9,C11-C14,C20-C22,C30-C32,C34","100nF X7R","Capacitor_SMD:C_0603_1608Metric","CL10B104KB8NNNC","Samsung Electro-Mechanics","16","0603, 50 V"
 "C10","22pF C0G 1%","Capacitor_SMD:C_0603_1608Metric","CC0603FRNPO9BN220","YAGEO","1","TIA Cf: C0G and 1 % are the design, do not substitute X7R"
 "C17","220nF X7R","Capacitor_SMD:C_0603_1608Metric","CL10B224KO8NNNC","Samsung Electro-Mechanics","1","0603, 16 V"
 "C19","10nF C0G","Capacitor_SMD:C_0603_1608Metric","GRM1885C1H103JA01D","Murata Electronics","1","0603 C0G, 50 V"

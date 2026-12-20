@@ -44,7 +44,7 @@ status:
     the B5 caliper (the PGA2350's underside against the header insulator);
     and the back box: a wall of at most 2.81 mm with the nut alone
     (otherwise HFBR-4411Z hardware), the wall rebate of floorplan.md
-    section 8, and six floor posts (H6, H8 to H12). Protocol 2 (R78,
+    section 8, and seven floor posts (H6, H8 to H13). Protocol 2 (R78,
     approved R80) is next to build; wl-xcon has merged the kiosk with a
     real-pump refusal (its XC-746) that lifts when protocol 2 is built in.
     Then order the carrier from PCBWay
@@ -240,8 +240,11 @@ learnings:
       can starve a plane's thermal relief without breaking a clearance rule; a
       wide track cannot end at a fine-pitch pin's centre; reserve the stitching
       sites inside the search's own input; an In2 run's via can sit under a gap
-      in In1; Freerouting's item-order seed is a real search parameter; and a
-      via the search placed can take a label's only spot.
+      in In1; Freerouting's item-order seed is a real search parameter; a
+      via the search placed can take a label's only spot; and a mating check
+      added for one connector must cover every connector (two USB-C plugs
+      overlapped at a 10.8 mm pitch after the BNC row's check); and the
+      build's clean-up must judge a join as KiCad does (copper overlap).
 
 tools:
   - name: kicad_sch

@@ -265,6 +265,14 @@ def test_mcp2221a_is_self_powered_at_3v3(nl, refs, built):
     assert MCP["vusb_bypass_uf_min"] <= uf <= MCP["vusb_bypass_uf_max"], uf
     assert across(nl, c) == {"+3V3", "GND"}
     assert nl.comps[u][0] == "MCP2221A-I/SL" and MCP["vdd_min_v"] <= 3.3 <= MCP["vdd_max_v"]
+    # The final review: VDD has its own 100 nF X7R ("locally bypassed with a high-quality
+    # ceramic capacitor", s1.6, p.16), so the 470 nF serves VUSB alone. Both on the joined node;
+    # placement puts each at its own pin (test_routing's track check).
+    cv = refs["USBSER_C_VDD"]
+    assert nl.comps[cv] == ("100nF X7R", "Device:C")
+    assert built[0].sch.footprints[cv] == "Capacitor_SMD:C_0603_1608Metric"
+    assert across(nl, cv) == {"+3V3", "GND"}
+    assert cv != c and {x for x, _ in nl.nets["+3V3"]} >= {u, c, cv}
 
 
 def test_mcp2221a_unused_pins_are_handled(nl, refs):

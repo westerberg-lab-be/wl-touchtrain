@@ -644,6 +644,27 @@ note = "Exact order code and lifecycle UNVERIFIED"
 # Connectors
 # ---------------------------------------------------------------------------
 
+[phoenix_mc_st_3v81]
+part = "Phoenix Contact MC 1,5/n-ST-3,81 plugs (1803581 for J9, 1803633 for J10): the mating plugs' bodies"
+document = "Phoenix Contact electronic catalogue, MC 1,5/...-ST-... (module 1840366), 3 pages"
+retrieved = "2026-12-06"
+sha256 = "5f83abcfba35dd171cd956d34167445349a90f13a85765820ec8b59cabc2d75b"   # phoenix-mc-1803zzz.pdf
+body_extra_mm = 4.6              # p.3, dimensional drawing: width "a + 4,6", a = (n - 1) x 3.81 (p.1, column a)
+body_beyond_pin1_mm = 2.3        # p.3: 2.3 from the body's end to pin 1's centre
+height_mm = 11.1                 # p.3
+depth_mm = 15.5                  # p.3
+feeds = ["the bottom row's mated-plug test (final review)"]
+
+[phoenix_1757019]
+part = "Phoenix Contact 1757019, MSTB 2,5/2-ST-5,08 plug (J11's)"
+document = "Phoenix Contact product data sheet, 1757019, 31 pages"
+retrieved = "2026-12-06"
+sha256 = "d849479aae649d6f29d39bc74374e21010f4d3eb83d2be192786813591a6685d"   # phoenix-1757019.pdf
+width_mm = 10.16                 # p.4, Dimensions: Width [w]; two positions at 5.08, 2.54 beyond each pin
+height_mm = 15.0                 # p.4, Height [h]
+length_mm = 18.3                 # p.4, Length [l]
+feeds = ["the bottom row's mated-plug test (final review)"]
+
 [phoenix_1556854]
 part = "Phoenix Contact 1556854, SACC-DSIV-M12FS-8CON-L180, front module"
 document = "Phoenix Contact online-catalog PDF"
@@ -845,7 +866,13 @@ url = "https://www.usb.org/sites/default/files/USB%20Type-C%20Spec%20R2.0%20-%20
 sha256 = "87d15160bf8bd25129b27e0b7c5e261ed0b1806b3b0d3a7b5d8b1eb783dc9981"
 rd_kohm = 5.1                    # Table 4-25, Sink CC Termination (Rd): resistor to GND, 5.1 kOhm
 rd_tolerance_pct = 10.0          # Table 4-25: +-10 % can detect power capability; +-20 % cannot
-feeds = ["Task 9 pi_mcu"]
+# The plug, for the bottom row's mating check (the final review): Figure 3-3 cont., p.47, Section
+# A-A "12.35 MAX." (the overmold's width) and Section C-C "6.5 MAX." (its thickness); and s3.10.2
+# (Informative), Figure 3-79, p.136: side-by-side receptacles at least 12.85 mm apart, centre to centre
+plug_overmold_max_w_mm = 12.35   # p.47
+plug_overmold_max_t_mm = 6.5     # p.47
+side_by_side_pitch_min_mm = 12.85   # p.136
+feeds = ["Task 9 pi_mcu", "the bottom row's mated-plug test (final review)"]
 
 [ap2112k_3v3]
 part = "Diodes AP2112K-3.3TRG1, 600 mA LDO, SOT25 (SOT-23-5), +5V -> +3V3"

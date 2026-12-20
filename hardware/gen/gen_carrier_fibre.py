@@ -39,9 +39,12 @@ receiver is (VCC on +5V_FIB with 100 nF, COMMON on GND). DATA is 1.8 kOhm 1 % to
 (design.fib_status_pullup_ohm; part-selection s17.4) straight into URx of an MCP2221A: no
 inverter, because mark (idle) is dark (contract s10.5). URx is a Schmitt input with VIH = 0.8 x
 VDD (DS20005565C p.58, D041), and the pull-up and VDD share +3V3. The chip runs self-powered at
-3.3 V (s1.6.2.3, p.18, Figure 1-5): VDD (1) and VUSB (11) both on +3V3, VSS on GND, one 0.47 uF
-ceramic across them (the VUSB bypass is "between 0.22 and 0.47 uF", s1.6.2.1, p.17; the top of
-the range keeps 0.22 uF after X7R derating). Pins, DS20005565C Table 1-1 (p.3):
+3.3 V (s1.6.2.3, p.18, Figure 1-5): VDD (1) and VUSB (11) both on +3V3, VSS on GND. VUSB has its
+own 0.47 uF ceramic, placed at pin 11 (the VUSB bypass is "between 0.22 and 0.47 uF", s1.6.2.1,
+p.17; the top of the range keeps 0.22 uF after X7R derating), and VDD a 100 nF X7R at pin 1 ("locally
+bypassed with a high-quality ceramic capacitor", s1.6, p.16, which gives no value: the board's
+100 nF part, [call]). Until the final review one 0.47 uF sat at VDD and served both. Pins,
+DS20005565C Table 1-1 (p.3):
   - URx (5) STATUS_RX; D+ (13) and D- (12) USB_STAT_DP and USB_STAT_DM.
   - ~RST (4): 10 kOhm to +3V3 (s1.11.2, p.21: "tie the RST pin to VDD through a resistor
     (1 - 10 k)").
@@ -111,6 +114,7 @@ R_WIT_PU = f'{ohm(D["fib_witness_pullup_ohm"])} 1%'                           # 
 R_STAT_PU = f'{ohm(D["fib_status_pullup_ohm"])} 1%'                          # "1.8k 1%"
 R_10K = "10k"
 C_USBSER = "470nF X7R"                                                        # VUSB bypass, 0.22-0.47 uF
+C_USBSER_VDD = "100nF X7R"                                  # VDD's local bypass (s1.6, p.16), [call]
 assert MCP["vusb_bypass_uf_min"] <= 0.47 <= MCP["vusb_bypass_uf_max"]
 C_BULK_50V = "{:g}uF 50V X7R"                                                 # the 1210 part
 C_HF = f'{D["fib_rx_bypass_nf"]:g}nF X7R'                     # the receivers' bypass
@@ -207,6 +211,9 @@ def build() -> tuple[Sheet, dict]:
     refs["USBSER"] = u
     x_pu = X_U + 25.4
     refs["USBSER_C"] = s.two_pin("Device", "C", "C", C_USBSER, x_pu, Y_STAT - 12.7, "+3V3", "GND", FP_C)
+    # the final review: VDD's own 100 nF (placed at pin 1; the 470 nF at VUSB, pin 11)
+    refs["USBSER_C_VDD"] = s.two_pin("Device", "C", "C", C_USBSER_VDD, x_pu + 60.96, Y_STAT - 12.7,
+                                     "+3V3", "GND", FP_C)
     refs["USBSER_RST_PU"] = s.two_pin("Device", "R", "R", R_10K, x_pu + 15.24, Y_STAT - 12.7,
                                       "+3V3", "USBSER_RST", FP_R)
     refs["USBSER_I2C_PU"] = s.two_pin("Device", "R", "R", R_10K, x_pu + 30.48, Y_STAT - 12.7,
@@ -242,7 +249,7 @@ def build() -> tuple[Sheet, dict]:
         "Witness Rx: HFBR-2412TZ on +5V_FIB, 100 nF pin 2 to pin 3 (leads <= 20 mm); DATA 680R 1 % to +3V3 -> WITNESS_IN -> U6.",
         "Dark, unpowered or pulled reads HIGH at WITNESS: a fault. No 12 V: LED dark, receiver off (HIGH).",
         "Status (R79): HFBR-2412TZ DATA -> 1.8k 1 % to +3V3 -> MCP2221A URx, no inverter (mark = dark).",
-        "MCP2221A self-powered at 3.3 V: VDD and VUSB on +3V3, 0.47 uF; RST, SDA, SCL 10k to +3V3; UTx, GP0-3 no-connect (outputs by default).",
+        "MCP2221A self-powered at 3.3 V: VDD and VUSB on +3V3, 0.47 uF at VUSB, 100 nF at VDD; RST, SDA, SCL 10k to +3V3; UTx, GP0-3 no-connect.",
         "Its USB-C is J2's: Rd 5.1k on CC1, CC2, TPD2E2U06 on D+/D-, VBUS pins no-connect (DS20005565C s1.6.2.3).",
     ], X_NOTE, Y_NOTE)
     return s, refs

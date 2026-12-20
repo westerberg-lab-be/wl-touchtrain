@@ -226,12 +226,12 @@ def test_the_route_was_searched_on_this_board_and_carries_nothing():
 def test_the_stamp_leaves_out_what_the_bom_notes_say_and_nothing_else():
     """Rewording a note keeps the stamp. Losing the property, renaming it, or changing any
     other property (an MPN, a value) does not. Every part has a note, and all are found; the
-    fourteen footprints with none (twelve mounting holes since R84's bottom-row posts, two spark
-    gaps) are on no BOM."""
+    fifteen footprints with none (thirteen mounting holes since the final review's H13; twelve
+    after R84's bottom-row posts; two spark gaps) are on no BOM."""
     text = PLACED.read_text()
     bare = _without_notes(text)
     assert bare.count('(property "BOM Comments" ""\n') == text.count('(property "BOM Comments"')
-    assert len(re.findall(r'\n\t\(footprint "', text)) - text.count('(property "BOM Comments"') == 14
+    assert len(re.findall(r'\n\t\(footprint "', text)) - text.count('(property "BOM Comments"') == 15
     for old, new, same in (("ORIENTATION: module pad A1", "ORIENTATION: pad A1", True),
                            ('(property "BOM Comments" "0603', '(property "Comments" "0603', False),
                            ('(property "MPN" "ESQ-120-23-G-D"', '(property "MPN" "X"', False),
@@ -407,7 +407,9 @@ def test_the_spark_gap_stubs_are_as_floorplan_prescribes(facts):
     from test_placement import _attach_local_x, _board_point
     import gen_carrier_pcb as gen
     rot = {"SG1": 180.0, "SG2": 0.0}
-    j11 = {"SG1": (140.5, 195.0), "SG2": (145.58, 195.0)}     # R84: J11 moved with the bottom row
+    # R84: J11 moved with the bottom row; the final review 1.26 mm further right (ROW_SHIFT),
+    # from (140.5, 195.0) and (145.58, 195.0)
+    j11 = {"SG1": (141.76, 195.0), "SG2": (146.84, 195.0)}
     for ref, sg in facts["spark_gaps"].items():
         at = (*sg["pos"], rot[ref])
         line = _board_point(at, _attach_local_x("1"))
@@ -497,6 +499,22 @@ def test_each_receivers_bypass_track_is_at_most_20_mm(facts):
         assert b["gnd_pin"] == f"{f[rx]}.3 GND", b
         for leg in ("vcc_mm", "gnd_mm"):
             assert b[leg] is not None and b[leg] <= BYPASS_LEAD_MAX, (rx, leg, b)
+
+
+MCP_BYPASS_MAX = 5.0       # mm: the final review's bound for the MCP2221A's capacitors
+
+
+def test_each_mcp2221a_capacitor_has_its_own_short_track_to_its_pin(facts):
+    """The final review: the 470 nF at VUSB (pin 11; DS20005565C s1.6.2.1, p.17) and the
+    100 nF at VDD (pin 1; s1.6, p.16, "locally bypassed"), each joined to its own pin by at
+    most 5 mm of track, measured as the receivers' bypass is (a plane does not count)."""
+    f = _fibre_refs()
+    u = f["USBSER"]
+    assert sorted(facts["mcp_bypass"]) == sorted((f["USBSER_C"], f["USBSER_C_VDD"]))
+    for cap, pin in (("USBSER_C", "11"), ("USBSER_C_VDD", "1")):
+        m = facts["mcp_bypass"][f[cap]]
+        assert m["pin"] == f"{u}.{pin}", m
+        assert m["mm"] is not None and m["mm"] <= MCP_BYPASS_MAX, (cap, m)
 
 
 def test_the_judge_measures_the_outline_the_placement_draws(facts):
@@ -629,7 +647,9 @@ def _runs_with(net: str, *lines) -> list[dict]:
 
 # Task 7 fix round 1: 1.5 mm left and 2.5 mm down of where they were, and on ADC_SCLK, to stay in
 # clear In2 on the fibre revision's board (the old lines met a CAM_FRAME via, and ADC_MISO has an
-# In2 run of its own now)
+# In2 run of its own now). The final review: on ADC_MOSI, at the same places, because the final
+# route gave ADC_SCLK an In2 run of its own (the judge reported it as a third run). ADC_MOSI has
+# no In2 copper and no via on the board.
 @pytest.mark.parametrize("second, whole", [
     (((141.55, 108.55), (141.55, 124.5)), True),    # ends 0.07 mm apart, copper overlapping
     (((133.5, 108.6), (133.5, 124.5)), True),       # a tee on the middle of the first
@@ -640,8 +660,8 @@ def test_pieces_whose_copper_overlaps_are_one_in2_run(second, whole):
     are one run over the 30 mm cap. Joined by their ends only, as the judge once did, they were
     two runs under it (and LC_DRDY's one 26.3 mm run was reported as 2.657 and 23.565). The net
     is one with no In2 run of its own on the board (ADC_MISO, until the fibre revision's search
-    gave it one, Task 7 fix round 1)."""
-    runs = _runs_with("ADC_SCLK", ((125.5, 108.5), (141.5, 108.5)), second)
+    gave it one, Task 7 fix round 1; then ADC_SCLK, until the final route gave it one)."""
+    runs = _runs_with("ADC_MOSI", ((125.5, 108.5), (141.5, 108.5)), second)
     if whole:
         (r,) = runs
         assert r["pieces"] == 2 and r["length"] > IN2_RUN_CAP, r
@@ -673,12 +693,13 @@ def test_every_in2_run_lies_in_floorplans_window(facts):
 
 def test_the_window_check_catches_a_run_whose_edge_leaves_it():
     """The negative check: a track with its centre line inside the window and 0.05 mm of its
-    copper outside is caught; one that stops on the line is not. ADC_SCLK has no In2 run of
-    its own on the board (ADC_MISO, the net here until Task 7 fix round 1, has one now), and
-    y 100.5 is clear In2 to the window's edge (at y 100 the track met GND copper there)."""
-    (r,) = _runs_with("ADC_SCLK", ((118.0, 100.5), (121.95, 100.5)))
+    copper outside is caught; one that stops on the line is not. ADC_MOSI has no In2 run of
+    its own on the board (ADC_MISO, the net here until Task 7 fix round 1, has one now, and so
+    has ADC_SCLK, the net here until the final route), and y 100.5 is clear In2 to the window's
+    edge (at y 100 the track met GND copper there)."""
+    (r,) = _runs_with("ADC_MOSI", ((118.0, 100.5), (121.95, 100.5)))
     assert _outside([r]) == [r], r
-    (r,) = _runs_with("ADC_SCLK", ((118.0, 100.5), (121.9, 100.5)))
+    (r,) = _runs_with("ADC_MOSI", ((118.0, 100.5), (121.9, 100.5)))
     assert _outside([r]) == [], r
 
 
@@ -708,8 +729,10 @@ def test_no_in2_run_cuts_a_feed_below_the_power_width(facts):
     feeds serve two 4.7 k pull-ups and two bypass capacitors. Growth is still bounded, at 10 mm."""
     pl = facts["in2_planes"]
     # +3V3: 37 on the first board; 43 since the fibre revision (Task 7's search, with U19, R61 to
-    # R65 and the regulator room's vias on the pour)
-    for net, n_items in (("+3V3", 43), ("+12V", 3)):
+    # R65 and the regulator room's vias on the pour); 42 on the final route (seed 2 and wl-pcbr,
+    # the final review): 41 vias and J13.1, against 42 and J13.1, one via fewer at x 99 to 109,
+    # y 177 to 188, where R84's USB-C pitch moved J2's parts
+    for net, n_items in (("+3V3", 42), ("+12V", 3)):
         for which in ("feed_wide_without_in2_tracks", "feed_wide"):
             f = pl[which][net]
             assert f["width_mm"] == 0.5 and f["items"] == n_items and f["source_pieces"] >= 1, f
@@ -751,21 +774,26 @@ def test_the_in1_measure_catches_a_run_that_clips_a_neighbours_antipad():
     neighbour's antipad must fail, by an area under 1e-3 mm^2, the size of the real one the
     first board had (ADC_MOSI's exit from (110.85, 107.9) across the cusp beside CODE6's via,
     about 4e-4 mm^2). That via went with the first board's search (Task 7 fix round 1: ADC_MOSI's
-    U13-to-U14 leg is special F.Cu copper now). Here an ADC_MOSI run starts in ADC_MOSI's own
-    via at (104.28, 91.843), so the own-via exemption takes the hole round it (the run's raw
-    uncovered area is ~0.12 mm^2), and passes 0.597 mm from CODE15's via at (104.39, 93.248):
-    its 0.1 mm half width reaches 0.003 mm into that via's 0.5 mm In1 antipad. LC_DRDY, the
-    other In2 run here, is covered."""
-    a, c = (104.28, 91.84), (103.648, 93.526)
+    U13-to-U14 leg is special F.Cu copper now). Here a CODE9 run, 1.8006 mm long, starts in
+    CODE9's own via at (97.2882, 99.7922), so the own-via exemption takes the hole round it (the
+    run's raw uncovered area is ~0.12 mm^2), and passes 0.597 mm from CODE12_MCU's via at
+    (98.204, 101.149), on its right: its 0.1 mm half width reaches 0.003 mm into that via's
+    0.5 mm In1 antipad. CODE9 has no In2 run of its own, and its via no other hole within 2 mm
+    but that one. (Until the final review the run was ADC_MOSI's, from its via at
+    (104.28, 91.843) past CODE15's at (104.39, 93.248), the same length, gap and side; the final
+    route has no ADC_MOSI via, and no via pair at that offset, so the run was turned about the
+    new via, not moved.) The board's own In2 runs are covered."""
+    a, c = (97.2882, 99.7922), (97.682, 101.549)
     r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(PCB), "--in1-over",
-                        "ADC_MOSI", f"{a[0]},{a[1]}", f"{c[0]},{c[1]}"],
+                        "CODE9", f"{a[0]},{a[1]}", f"{c[0]},{c[1]}"],
                        check=True, capture_output=True, text=True)
     d = json.loads(r.stdout[r.stdout.index("{"):])
-    e = d["ADC_MOSI"]
+    e = d["CODE9"]
     assert 0 < e["uncovered_mm2"] < 1e-3, e
     assert e["at"] == [[list(a), list(c)]], e
     assert e["own_via_radius_mm"] == [0.5] and e["raw_mm2"] > 0.1, e     # the exemption ran
     assert d["LC_DRDY"]["uncovered_mm2"] == 0, d
+    assert d["ADC_MISO"]["uncovered_mm2"] == 0 and d["ADC_SCLK"]["uncovered_mm2"] == 0, d
 
 
 # --- The connector labels on the assembled board ---------------------------------------------

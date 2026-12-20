@@ -24,6 +24,23 @@ box (R76).
 **Lesson:** for every connector people plug into, check the mated plug and the hand or tool
 that turns it, not the connector's own footprint.
 
+### A lesson fixed for one connector was not applied to the next
+
+The mating lesson above was paid for with the BNC row, and its check covered the jacks only.
+R84 then put a second USB-C (J14) beside J2 at a 10.8 mm pitch, its courtyard 0.16 mm from
+J2's, and every placement test passed. Two USB-C plugs need 12.85 mm (USB Type-C r2.0
+§3.10.2, Figure 3-79): their overmolds overlapped by 1.55 mm, so the kiosk PC could use one
+port at a time. The final whole-branch review found it by reading the spec. Spreading them
+cost a new post (H13), because one post 10 mm from both could reach a 12.26 mm pitch at most,
+and moved U2, D14 and R21.
+
+**Now:** `test_bottom_row_plugs_mate_side_by_side` checks the mated plug of every bottom-row
+connector against its neighbours along the edge (the spec's overmold for USB-C, each terminal
+plug's body from its own data sheet). It fails at the old pitch.
+
+**Lesson:** when a check is added for a failure, add it for every part of that kind on the
+board, and to the placement brief for parts still to come, not only for the part that failed.
+
 ### Count an edge's millimetres before choosing it
 
 The fibre revision's placement brief put three threaded-ST ports "on the top edge, where J6 and
@@ -201,6 +218,11 @@ lay under no In1 (R74a, 0.0005 mm^2). The judge's exception covers only the run'
 net's via (`vblock_in2`). The fill between the two antipads then survives. Applied to every via
 of an In2 net, the rule cost ADC_MOSI its route, so it covers only the In2 run's own vias.
 
+wl-pcbr's search does not have that rule. On the final review's route, ADC_SCLK's In2 run
+entered its via up the side facing X1.1's +3V3 fanout via, 0.84 mm away, and clipped the cusp
+between the two antipads by 0.000361 mm^2. `pcbr_finish.IN2_EXITS` redraws that exit 0.15 mm
+farther off after the search, with the same ends and the same length.
+
 **Lesson:** a clearance that is legal by itself can still remove the copper between two holes.
 Leave room for the fill's own minimum width too.
 
@@ -236,8 +258,45 @@ depend on the labels. The session that the route file came from is committed as
 needed, and no DSN has to lie beside the session: the route file records the DSN's body less
 its path line.
 
+The final review's search then put a GND stitching via under the LIGHT label: `fix_vias`
+covered Freerouting's vias only, and the stitching is placed after it. `stitch_points` now
+keeps label boxes free too, so the stitching sites reserved in the DSN avoid them as well.
+
 **Lesson:** when something is kept out of a stamp on purpose, still check it after the
-search, and fix what the search did to it.
+search, and fix what the search did to it, for every source of copper, not only the one that
+hit it first.
+
+### The build's model of a join must be KiCad's, or its warnings are left behind
+
+`trim_stubs` drew back dead ends only on the nets wl-pcbr re-joined, and it called an end joined
+only when it lay within the other track's half-width. On the final review's route KiCad found
+four dangling tracks: a +5V stub and an ADC_MISO track on nets wl-pcbr never touched, a CODE10
+track laid along itself, and an ADC_MOSI track Freerouting ran along the special copper, from
+an end 0.16 mm off that copper's centre line, which KiCad joins because the copper overlaps.
+A broader rule tried first (drop any track laid along another, judged by overlap) left 20
+connections open, and a narrower form of it still left two new dangling tracks.
+
+**Now:** the build trims every net but the plane nets (their fanout vias join through pours the
+model does not have; trimming +12V took D1 off J5), and a special track covers an end whose
+copper overlaps it. Each is argued in `route_carrier.py`, where it is made:
+
+- Trimming every non-plane net is sound because trimming only removes copper, and only while
+  the net's pads stay joined as they were. On a net with no pour, the model joins copper the
+  way KiCad does. It cannot hide an open, because removing copper joins nothing. kicad-cli
+  DRC's unconnected count on the built board grades the result.
+- Counting an overlapping end as joined to special copper is sound because every track is at
+  least MIN_W wide. So an end within half of MIN_W of the special copper's edge overlaps it,
+  and KiCad joins it. The model gains no join KiCad lacks. A wider reach only frees fewer
+  ends, so less copper is trimmed.
+
+**To reinstate on the next route search:** a via keepout round each connector label in the DSN
+(`fix_vias` and `stitch_points` keep label boxes clear after the search, but Freerouting does
+not see them). It was tried on the final review's route and taken out: it changes the DSN, so
+it needs a new search, and that route was accepted as it stood. With it, the search cannot put
+a via where `fix_vias` must move it.
+
+**Lesson:** a clean-up pass that decides what is connected must decide it as the checker does,
+and be tried on one case before it is widened.
 
 ## Shared machines
 

@@ -314,6 +314,18 @@ def judge(path: Path) -> dict:
                   "gnd_pin": f"{r}.3 {g3.GetNetname()}",
                   "gnd_mm": gnd.path_mm(f"{c}.{cp['GND']}", [f"{r}.3"])}
     facts["rx_bypass"] = byp
+    # the MCP2221A's capacitors (the final review), measured as the receivers' are: the track
+    # path from each capacitor's +3V3 pad to its own pin (the 470 nF to VUSB, the 100 nF to VDD)
+    v33, u = Net(b, "+3V3"), FIB["USBSER"]
+    mb = {}
+    for cap, pin in (("USBSER_C", "11"), ("USBSER_C_VDD", "1")):      # [mcp2221a].pins_sl
+        c = FIB[cap]
+        if not b.FindFootprintByReference(c):
+            mb[c] = {"pin": f"{u}.{pin}", "mm": None}
+            continue
+        cp = {p.GetNetname(): p.GetNumber() for p in b.FindFootprintByReference(c).Pads()}
+        mb[c] = {"pin": f"{u}.{pin}", "mm": v33.path_mm(f"{u}.{pin}", [f"{c}.{cp['+3V3']}"])}
+    facts["mcp_bypass"] = mb
 
     # the reward LED's switched loop (a routing note, not a rule): each leg's track path
     tx, res, q = FIB["TX"], FIB["TX_R"], FIB["TX_Q"]

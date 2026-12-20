@@ -135,7 +135,20 @@ IN2_VIA_CLEARANCE = 0.23
 # (net, the search's corners, the corners laid.) A search that gives other copper stops here.
 # The first board's entry, ADC_MOSI's exit from (110.85, 107.9), went with that board's search:
 # the fibre revision (Task 7) searched again, and the judge grades the new exits.
-IN2_EXITS: list = []
+# The fibre revision's final route (seed 2, after the final review) has one: ADC_SCLK's run
+# enters its via at (120.0, 88.05) up x = 119.95, and that via stands 0.84 mm from X1.1's
+# +3V3 fanout via at (120.612, 88.625), down and right of it. The run's right edge clipped
+# the cusp between the two holes by 0.000361 mm^2. Redrawn 0.15 mm left, back to x = 119.95 by
+# y 88.1, and the same last 0.07 mm into the via, which the build trims as a corner fragment
+# inside the via's pad, as before. Its ends and its length (7.043 mm) are unchanged. The cusp is
+# now 0.15 mm farther off, and judge_carrier finds In1 whole over it. Other shapes were measured:
+# x = 119.7 is also whole, and x = 120.0, straight up into the via, clips 0.0026 mm^2. A last leg
+# drawn to the via's centre put copper at y 87.95, outside IN2_AREA.
+IN2_EXITS: list = [
+    ("ADC_SCLK", [(117.0, 93.85), (119.95, 90.9), (119.95, 88.1), (120.0, 88.05)],
+                 [(117.0, 93.85), (119.8, 91.05), (119.8, 88.25), (119.95, 88.1),
+                  (120.0, 88.05)]),
+]
 
 
 def redraw_exits(tracks: list) -> list:

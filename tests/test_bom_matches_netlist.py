@@ -362,3 +362,18 @@ def test_the_swd_header_is_lead_free_solderable_on_its_unchanged_footprint(bom_p
     assert raw["J3"]["Footprint"] == "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
     for row in _rows(RAW_BOM) + _rows(ORDER_BOM):
         assert not row.get("MPN", row.get("Order Code", "")).startswith("TSW-"), row
+
+
+def test_the_mcp2221a_vdd_capacitor_is_ordered_as_the_boards_100nf_part(bom_parts):
+    """The final review added a 100 nF X7R at the MCP2221A's VDD (gen_carrier_fibre's
+    USBSER_C_VDD). It is the board's existing 100 nF line (CL10B104KB8NNNC), not a new MPN, in
+    every BOM; the 470 nF at VUSB keeps its own line."""
+    import gen_carrier_fibre
+    refs = gen_carrier_fibre.build()[1]
+    cv, c = refs["USBSER_C_VDD"], refs["USBSER_C"]
+    raw = _by_ref(_rows(RAW_BOM), "Reference", "Value")
+    order = _by_ref([r for r in _rows(ORDER_BOM) if r["Reference"] != "--"], "Reference", "Value")
+    assert bom_parts[cv]["value"] == "100nF X7R"
+    assert raw[cv]["MPN"] == order[cv]["Order Code"] == "CL10B104KB8NNNC"
+    assert raw[c]["MPN"] == order[c]["Order Code"] == "CL10B474KO8NNNC"
+    assert int(order[cv]["Qty"]) == len(_expand(order[cv]["Reference"]))

@@ -10272,7 +10272,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "b1a1da88-5c5e-48b6-a97c-1cd53a835cd0")
+			(tstamps "652fc495-22c3-41f4-99ce-cf82778a02b0")
 			(units
 				(unit
 					(name "A")
@@ -10344,7 +10344,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "99922719-7287-4b8b-bafb-c1845c66d62e")
+			(tstamps "631d40fb-6beb-4691-9871-80fc6a044100")
 			(units
 				(unit
 					(name "A")
@@ -10416,7 +10416,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "bcbfaf36-5acd-4f67-8d7b-aa7caa2b1de5")
+			(tstamps "0e9c3845-4492-41e5-bf69-05100afeb0f9")
 			(units
 				(unit
 					(name "A")
@@ -10488,7 +10488,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "dd9c0657-2f83-4579-bf83-84642fe51d70")
+			(tstamps "055dfb9b-eabd-495e-8a29-e82e7ea2eeae")
 			(units
 				(unit
 					(name "A")
@@ -10560,7 +10560,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "c8eba42d-bcbc-4f3c-a4bc-b0f7b2dd15c1")
+			(tstamps "e70de52f-8c04-4183-9618-1a18d95feb81")
 			(units
 				(unit
 					(name "A")
@@ -10632,7 +10632,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "35d9f0f5-d52c-4a0f-927d-db724db553b9")
+			(tstamps "8a6ee584-d4c7-485f-9f95-c644e6a90f40")
 			(units
 				(unit
 					(name "A")
@@ -10704,7 +10704,79 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "896d7ff4-83a7-4f8f-b436-2c4c5aec23d5")
+			(tstamps "74da5909-1fee-4504-aaa8-dd44ec17f5c0")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C34")
+			(value "100nF X7R")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(fields
+				(field
+					(name "MPN") "CL10B104KB8NNNC")
+				(field
+					(name "Manufacturer") "Samsung Electro-Mechanics")
+				(field
+					(name "BOM Comments") "0603, 50 V")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "MPN")
+				(value "CL10B104KB8NNNC")
+			)
+			(property
+				(name "Manufacturer")
+				(value "Samsung Electro-Mechanics")
+			)
+			(property
+				(name "BOM Comments")
+				(value "0603, 50 V")
+			)
+			(property
+				(name "Sheetname")
+				(value "fibre")
+			)
+			(property
+				(name "Sheetfile")
+				(value "sheets/fibre.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/fibre/")
+				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
+			)
+			(tstamps "12d6da6b-8131-4a05-93fd-fbab79fac101")
 			(units
 				(unit
 					(name "A")
@@ -10777,7 +10849,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "bb1812c7-2471-47a2-b81f-0bbd668efe25")
+			(tstamps "98233781-2a4b-459b-8ff9-cb33c9a3ec82")
 			(units
 				(unit
 					(name "A")
@@ -10891,7 +10963,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "c0875e4d-01da-49cc-a011-7248c038933c")
+			(tstamps "d44082c7-26e1-4923-a70d-c0d73f76a5a6")
 			(units
 				(unit
 					(name "A")
@@ -10966,7 +11038,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "232a18bc-f737-4726-9edb-3f749ceee5a3")
+			(tstamps "30ab7aab-164f-4184-8a94-0b960ecf8ae2")
 			(units
 				(unit
 					(name "A")
@@ -11038,7 +11110,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "d604ce11-6862-487d-a393-cadf75469855")
+			(tstamps "d212137a-30eb-436a-b216-ed9723d834bd")
 			(units
 				(unit
 					(name "A")
@@ -11110,7 +11182,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "083fe875-538a-4f38-9875-eb1fdf177da6")
+			(tstamps "0c8bee05-d845-4967-9b20-79eaa08bbff8")
 			(units
 				(unit
 					(name "A")
@@ -11182,7 +11254,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "f71db8be-6fa4-4517-8eea-8e675d59bbd2")
+			(tstamps "82edcf50-7447-445a-9ab9-3bdce76794f2")
 			(units
 				(unit
 					(name "A")
@@ -11254,7 +11326,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "42df8ed5-5984-42c1-8c9c-190da9a1a0dd")
+			(tstamps "1ccebdce-66a3-41c4-a267-a2c74818cf09")
 			(units
 				(unit
 					(name "A")
@@ -11326,7 +11398,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "f1a194b8-0c09-4338-9a51-7013737d36b5")
+			(tstamps "06144bbf-6a25-4de6-8530-c1a4ad8bc605")
 			(units
 				(unit
 					(name "A")
@@ -11398,7 +11470,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "9323a971-8087-4445-ac3f-dba3ccc216b6")
+			(tstamps "2b896ce9-85b3-4128-9c00-7a34312af83f")
 			(units
 				(unit
 					(name "A")
@@ -11470,7 +11542,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "3c3d9428-06f5-4b11-a564-6fdd05ea6925")
+			(tstamps "cba8c388-ad5d-402e-ac30-08e38ddd3f3e")
 			(units
 				(unit
 					(name "A")
@@ -11542,7 +11614,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "99432173-65c5-406c-899c-a9de63372d44")
+			(tstamps "067980c8-914c-428f-9653-9429ac94d186")
 			(units
 				(unit
 					(name "A")
@@ -11625,7 +11697,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "6af95588-6351-4599-868c-9e8dee0d3544")
+			(tstamps "e309a72f-e175-46cb-ac39-c841fcb31135")
 			(units
 				(unit
 					(name "A")
@@ -11711,7 +11783,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "64a13801-b695-45b3-b118-2ac64857b6e0")
+			(tstamps "5c0f466f-120a-4a9e-9e91-2d7438dc60d7")
 			(units
 				(unit
 					(name "A")
@@ -11797,7 +11869,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "3fcf5875-ddf5-459c-83e5-780cdfbdb35f")
+			(tstamps "1cf5fb7f-8c74-40d5-844e-23cda09365c1")
 			(units
 				(unit
 					(name "A")
@@ -11887,7 +11959,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "7c84e204-0f75-44f4-a463-30a68268cc8c")
+			(tstamps "d62e0731-06ce-4118-9460-4c6cd76896ec")
 			(units
 				(unit
 					(name "A")
@@ -11996,7 +12068,7 @@
 				(names "/fibre/")
 				(tstamps "/9a3aef6c-4ab0-4cd4-98a2-9717493fe8ce/")
 			)
-			(tstamps "3ea68ccc-0504-496f-b08a-e1c1d564df57")
+			(tstamps "ea6aed69-f0bd-4424-a13d-48ab7cbc263f")
 			(units
 				(unit
 					(name "A")
@@ -14349,6 +14421,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "C34")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
 				(ref "C5")
 				(pin "1")
 				(pintype "passive")
@@ -15794,6 +15871,11 @@
 			)
 			(node
 				(ref "C33")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C34")
 				(pin "2")
 				(pintype "passive")
 			)

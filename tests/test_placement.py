@@ -390,6 +390,72 @@ def test_every_bottom_row_connector_is_near_a_support(fps, pads):
         assert d <= BOTTOM_ROW_SUPPORT_MM, f"{ref} is {d:.1f} mm from its nearest support"
 
 
+# The bottom row's mating plugs (the final review), each as its width along the edge, centred as
+# its connector's pins are. USB-C: the spec's largest overmold (Figure 3-3 cont., p.47), centred on
+# the receptacle. The terminal blocks: each mating plug's body from its own data sheet. MC 1,5/n-ST-
+# 3,81 is a + 4.6 wide, a = (n - 1) x 3.81, from 2.3 mm before pin 1 (phoenix-mc-1803zzz.pdf p.3);
+# MSTB 2,5/2-ST-5,08 is 10.16 wide, 2.54 mm beyond each pin (phoenix-1757019.pdf p.4).
+_USBC = _PARAMS0["usb_typec"]
+USBC_PITCH_MIN_MM = _USBC["side_by_side_pitch_min_mm"]
+_MC = _PARAMS0["phoenix_mc_st_3v81"]
+_MSTB = _PARAMS0["phoenix_1757019"]
+
+
+def _plug_span(f) -> tuple[float, float]:
+    """The x extent of the plug mated on bottom-row connector `f` (every one faces the bottom
+    edge at rot 0, the plug pushed in along +y)."""
+    lib = f["lib_id"].split(":")[1]
+    x, _y, rot = f["at"]
+    assert rot == 0, f["lib_id"]
+    if lib.startswith("USB_C_Receptacle_GCT_USB4105"):
+        w = _USBC["plug_overmold_max_w_mm"]
+        return x - w / 2, x + w / 2
+    m = re.match(r"PhoenixContact_MC_1,5_(\d+)-G-3\.81_", lib)
+    if m:
+        w = (int(m.group(1)) - 1) * 3.81 + _MC["body_extra_mm"]
+        return x - _MC["body_beyond_pin1_mm"], x - _MC["body_beyond_pin1_mm"] + w
+    if lib.startswith("PhoenixContact_MSTBA_2,5_2-G-5,08"):
+        pitch = 5.08
+        return x + pitch / 2 - _MSTB["width_mm"] / 2, x + pitch / 2 + _MSTB["width_mm"] / 2
+    raise AssertionError(f"no plug model for {lib}")
+
+
+def _plug_overlaps(fps) -> list:
+    spans = sorted((_plug_span(fps[r]) + (r,) for r in BOTTOM_ROW))
+    return [(a[2], b[2], round(a[1] - b[0], 3)) for a, b in zip(spans, spans[1:]) if a[1] > b[0]]
+
+
+def test_bottom_row_plugs_mate_side_by_side(fps):
+    """The final review. With a plug mated on every bottom-row connector at once, no two plug
+    bodies overlap along the edge. Height is not modelled: every body spans the board's top
+    surface level (the USB-C overmold is 6.5 mm thick about the receptacle's centre line, the
+    terminal plugs 11.1 and 15 mm tall above the board), so checking only along the edge can
+    find more clashes than there are, never fewer. A courtyard check (DRC) does not see this:
+    the old pitch's courtyards were 0.16 mm apart while the plugs overlapped."""
+    assert set(BOTTOM_ROW) == {"J14", "J2", "J10", "J11", "J9"}
+    assert _USBC["plug_overmold_max_t_mm"] == 6.5
+    assert _plug_overlaps(fps) == []
+    spans = {r: _plug_span(fps[r]) for r in BOTTOM_ROW}
+    assert round(spans["J2"][1] - spans["J2"][0], 3) == 12.35
+    assert round(spans["J10"][1] - spans["J10"][0], 3) == 31.27     # 8-pos: 7 x 3.81 + 4.6
+    assert round(spans["J9"][1] - spans["J9"][0], 3) == 12.22       # 3-pos: 2 x 3.81 + 4.6
+    assert round(spans["J11"][1] - spans["J11"][0], 3) == 10.16
+
+
+def test_the_plug_check_fails_at_the_old_usb_c_pitch(fps):
+    """The negative control: the receptacles where R84 put them, J14 at x 87.0 and J2 at 97.8
+    (10.8 mm apart), give two full-size USB-C plugs 1.55 mm of overlap; and J2's plug and J10's,
+    with J10 pushed 0.3 mm left, overlap too."""
+    old = {**fps, "J14": {**fps["J14"], "at": (87.0, *fps["J14"]["at"][1:])},
+           "J2": {**fps["J2"], "at": (97.8, *fps["J2"]["at"][1:])},
+           "J10": {**fps["J10"], "at": (106.5, *fps["J10"]["at"][1:])}}
+    assert _plug_overlaps(old) == [("J14", "J2", 1.55)]
+    x10 = fps["J10"]["at"][0]
+    gap = _plug_span(fps["J10"])[0] - _plug_span(fps["J2"])[1]
+    near = {**fps, "J10": {**fps["J10"], "at": (x10 - gap - 0.3, *fps["J10"]["at"][1:])}}
+    assert [(a, b) for a, b, _o in _plug_overlaps(near)] == [("J2", "J10")]
+
+
 def test_the_status_usb_c_is_on_the_bottom_edge_beside_j2(fps, pads, outline):
     """[call] Both USB cables go to the kiosk PC (the IO Board's ports face the same way), so
     the status USB-C (R79) sits on the bottom edge, in the row with J2 and next to it: its
@@ -402,7 +468,11 @@ def test_the_status_usb_c_is_on_the_bottom_edge_beside_j2(fps, pads, outline):
     (ax, ay, arot), (bx, by, brot) = fps[j]["at"], fps["J2"]["at"]
     assert (ay, arot) == (by, brot)
     lo, hi = sorted((ax, bx))
-    assert hi - lo <= 12.0
+    # The final review: side-by-side USB-C receptacles at least 12.85 mm apart (USB Type-C r2.0
+    # s3.10.2, Figure 3-79, p.136), and no further than 13.0, still beside J2. Until then
+    # `hi - lo <= 12.0`, which put the plugs 1.55 mm into each other
+    # (test_bottom_row_plugs_mate_side_by_side).
+    assert USBC_PITCH_MIN_MM <= hi - lo <= 13.0, hi - lo
     between = [r for r, f in fps.items() if r not in (j, "J2")
                and lo < f["at"][0] < hi and abs(f["at"][1] - ay) < 4.0]
     assert between == [], between
