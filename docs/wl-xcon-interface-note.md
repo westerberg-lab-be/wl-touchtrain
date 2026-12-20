@@ -1,6 +1,22 @@
 # wl-touchtrain → wl-xcon interface note: the USB bridge, protocol version 2
 
-**Written 2026-12-06. Protocol version 2. Note revision 7** (2026-12-20: **protocol 2, the
+**Written 2026-12-06. Protocol version 2. Note revision 8** (2026-12-21: **strict acceptance is
+one reward at a time** (ruling R106). `juicer_ready`, and so the gate on `Dose`, now also needs
+nothing owed and nothing queued: a `Dose` while an earlier one's pulses are queued or owed is
+`Nack(JUICER_NOT_READY)`. Revision 7 said strict acceptance bounded what a fault can leave in
+wl-juicer to the last reward's `k`; it did not, since the line reads ready with doses owed
+during a stalled start and in the configuration frame's lit terminator. R106 makes the bound
+true (§4, "Ready"). The contract's acceptance and cap rows, §1's restart case, §2's
+`juicer_ready` bit, §3's `JUICER_NOT_READY` and `QUEUE_FULL` rows, §4's Ready, cap, anomaly,
+restarts and accounting, §5's constants, "Why it is built this way" and Status change to match;
+`QUEUE_FULL` can no longer occur. Wording fixes: §2 says `owed` reads 0 while the count is
+unknown; §3 and §4 that after a reset a `Dose` meets `NOT_OPEN` and `NOT_ARMED` before
+`JUICER_NOT_READY`; §1 and §4 that a pulse HIGH at a close is owed until witnessed or written
+off. Status gains a known gap, a `State` lost unseen when the bridge's transmit ring is full
+(R110). `policy-v2.json` changed (85 scenarios); `protocol-v2.json` and every byte did not. The
+new rulings are R106–R111 in `docs/rulings.md`. Revision 7 was reviewed by wl-xcon (sha256
+`8bd1d64c…`) and not merged, and no bridge or host has run protocol 2, so this behaviour change
+is still protocol 2, not version 3 (§1). Revision 7, 2026-12-20: **protocol 2, the
 bridge paces wl-juicer by its witness** (design
 [`2026-12-16-protocol-2-witness-pacing-design.md`](superpowers/specs/2026-12-16-protocol-2-witness-pacing-design.md),
 approved as ruling R80, strict as R78). Bytes changed, so the protocol version is 2, and a
@@ -49,7 +65,7 @@ The conformance test is
 below was read from this repository's codec (`wl_touchtrain/bridge/protocol.py`), and the vector
 file is generated from that codec (`python -m wl_touchtrain.bridge.vectors --protocol`). A test
 holds the file to the codec byte for byte. The bridge's behaviour is
-[`docs/bridge-vectors/policy-v2.json`](bridge-vectors/policy-v2.json): 82 scenarios, tick by
+[`docs/bridge-vectors/policy-v2.json`](bridge-vectors/policy-v2.json): 85 scenarios, tick by
 tick, generated from the policy oracle (`wl_touchtrain/bridge/policy.py`,
 `python -m wl_touchtrain.bridge.vectors --policy`). Where this note and the vectors disagree, the
 vectors are right and this note has a bug. `protocol-v1.json` and `policy-v1.json` are protocol
@@ -89,8 +105,8 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 | Answer deadline | the bridge answers every host frame within **20 ms** of the host's `write()`. The host's fault threshold is a wl-xcon setting, larger, and unmeasured (§3). Answers are matched by `seq` |
 | Heartbeat | host sends every **250 ms**. At **≥ 1 s** without one the MCU disarms and clears its queue; a pulse already started completes (§4) |
 | Dose pulse | **10 ms HIGH, then ≥ 50 ms LOW**, one per dose. The bridge carries **dose counts only**; volume comes from wl-juicer's calibration (§4) |
-| Dose cap | `Dose(k)` is refused when the pulses queued and not yet started, plus `owed`, plus `k`, would pass **15**, wl-juicer's own queue depth. `owed` is the pulses sent less the doses wl-juicer's witness has shown (§4) |
-| Dose acceptance | **strict** (ruling R78): only while the witness has been lit for more than **60 ms**, the count is known and no anomaly is latched; otherwise `Nack(JUICER_NOT_READY)` (§4) |
+| Dose cap | `Dose(k)` is refused when the pulses queued and not yet started, plus `owed`, plus `k`, would pass **15**, wl-juicer's own queue depth. `owed` is the pulses sent less the doses wl-juicer's witness has shown. Since R106 acceptance needs both at 0, so the cap is never reached (§4) |
+| Dose acceptance | **strict, one reward at a time** (rulings R78, R106): only while the witness has been lit for more than **60 ms**, the count is known, **nothing is owed or queued**, and no anomaly is latched; otherwise `Nack(JUICER_NOT_READY)` (§4) |
 | Revolutions per dose | `Session(open=True)` carries `revs`, 1–4, from wl-juicer's calibration; any other value is `Nack(REVS_UNKNOWN)` (§3, §4) |
 | Re-arm after heartbeat loss | heartbeats resumed, then `Session(open=False)`, then `Session(open=True)`. wl-xcon may do it automatically (§4) |
 | Newly opened port | `Hello`, then `Session(open=False)` before the first `Session(open=True)`: the port can find a session left open, even armed (§1, §4) |
@@ -165,23 +181,28 @@ without a reset finds whatever the last process left:
 - **a session left open and armed**, with up to 15 of the previous process's pulses in its
   queue, counting one that may be HIGH, if heartbeats resumed within 1 s (a fast restart, or
   a second process). A host that then heartbeats and doses without an open inherits that
-  session and its queue: its own `Dose` is `Ack`ed on top of pulses it never sent.
+  session and its queue: its own `Dose` is refused while those pulses are queued or owed
+  (R106), and `Ack`ed after them, in a session it never opened.
 
-The close discards the pulses not yet started; a pulse already HIGH completes and is
-witnessed (§4). The close does not clear `owed`: the pulses already sent are in wl-juicer, and
-the bridge keeps counting them (§4). `HelloAck` cannot say which case the host is in, and the
-rule does not ask it to: the host closes unconditionally. `State`, which arrives on change and
-at 1 Hz, reports `session`, `armed` and `owed` for the log. The reference host is this
-repository's bench client: `_open_session` in `wl_touchtrain/bench.py` sends the close before
-every open, and every open carries the `--revs` it was given. The tests are
-the restart tests in `tests/test_policy.py` and, for the bench client,
-`test_open_on_a_port_a_previous_process_left_open_closes_first` in `tests/test_bench.py`.
+The close discards the pulses not yet started; a pulse already HIGH completes and is in
+`owed` until witnessed or written off (§4). The close does not clear `owed`: the pulses
+already sent are in wl-juicer, and the bridge keeps counting them (§4). `HelloAck` cannot say
+which case the host is in, and the rule does not ask it to: the host closes unconditionally.
+`State`, which arrives on change and at 1 Hz, reports `session`, `armed` and `owed` for the
+log. The reference host is this repository's bench client: `_open_session` in
+`wl_touchtrain/bench.py` sends the close before every open, and every open carries the
+`--revs` it was given. The tests are the restart tests in `tests/test_policy.py` and, for the
+bench client, `test_open_on_a_port_a_previous_process_left_open_closes_first` in
+`tests/test_bench.py`.
 
 **What a version is.** Protocol version 2 is the frame layout, the type and enum values, and the
 behaviour in §3–§5 and §7. Any change to those is version 3. Version 2 changed bytes (the
 `Session` and `State` payloads, two `Nack` reasons, the version byte) and behaviour (§4's pacing),
 so it is a new version and not a note revision. Clarifying this note without changing the bytes
-or the behaviour is a note revision.
+or the behaviour is a note revision. One exception is recorded: version 2 had been reviewed but
+not merged, and no bridge or host had run it, when revision 8 changed its §4 acceptance (R106).
+That change stays in version 2, and wl-xcon reviews revision 8 in place of revision 7. Once a
+bridge or host runs version 2, the rule holds without exception.
 
 ---
 
@@ -233,7 +254,7 @@ carried and ignored; the bench client sends 0.
 
 | Field | Meaning |
 |---|---|
-| `owed` | pulses sent (from each pulse's leading edge) less the doses witnessed. 0–15. It is kept across a close and an open |
+| `owed` | pulses sent (from each pulse's leading edge) less the doses witnessed. 0–15. It is kept across a close and an open. After a bridge reset it reads 0, and is not meaningful, while the count is unknown (until the first resync, §4; `juicer_ready` is 0 meanwhile) |
 | `witnessed` | doses wl-juicer's witness showed, while something was owed, since the last open. Saturates at 2³²−1 |
 | `unwitnessed` | doses written off by resyncs since the last open: "delivered or not". Saturates at 65535 |
 | `last_witness_us` | the lit edge of the last dose counted in `witnessed`, on the MCU's microsecond clock, the same as `Ack.t_mcu_us` (§6). 0 before the first since the open |
@@ -247,7 +268,7 @@ carried and ignored; the bench client sends 0.
 | 2 | `hb_ok` | a host heartbeat arrived within the last 1 s |
 | 3 | `recorder_ok` | a `barcode_out` edge arrived within the last 2.5 s |
 | 4 | `witness_fault` | wl-juicer's witness has been dark for at least `T_fault` at the current `revs`, or 1.45 s before any open since the bridge's reset (§4) |
-| 5 | `juicer_ready` | a `Dose` would pass the readiness check now: the witness lit for more than 60 ms, the count known, no anomaly (§4) |
+| 5 | `juicer_ready` | a `Dose` would pass the readiness check now: the witness lit for more than 60 ms, the count known, `owed` 0, no pulse queued, no anomaly (§4, R106). So it is 0 from the tick a `Dose` is `Ack`ed until every pulse of it has been witnessed or written off |
 | 6 | `witness_anomaly` | a resync found doses owed that no dark explains; latched until the next open (§4) |
 | 7 | — | always 0. A set bit is `bad_arg` |
 
@@ -352,8 +373,8 @@ duplicate on the record.
 | `Heartbeat` | the 1 s heartbeat deadline is renewed, and an open session not yet armed is armed, unless its heartbeat loss has latched (§4) | — | — |
 | `Code(word)` | the word was put on GPIO0–15 and strobed, and **the strobe has fallen** | — | — |
 | `Dose(k)` | **k pulses are queued.** This is not delivery: see §4 | `NOT_OPEN`, `NOT_ARMED` | fault. No dose is issued. wl-xcon should never send a `Dose` the bridge cannot take |
-| | | `JUICER_NOT_READY` | fault. No dose is issued. The witness was not lit for more than 60 ms, the count was unknown, or the anomaly was latched (§4). `State.juicer_ready` is 0 in each case, and `State.witness_anomaly` is 1 in the third |
-| | | `QUEUE_FULL` | fault: wl-xcon's pacing (§4) has broken |
+| | | `JUICER_NOT_READY` | fault. No dose is issued. The witness was not lit for more than 60 ms, the count was unknown, an earlier `Dose`'s pulses were still owed or queued (R106), or the anomaly was latched (§4). `State.juicer_ready` is 0 in each case, and `State.witness_anomaly` is 1 in the last |
+| | | `QUEUE_FULL` | cannot occur since R106: a `Dose` is accepted only with nothing queued or owed (§4). If it ever came, fault: the bridge's count has broken |
 | | | `K_RANGE` | fault: host bug |
 | any malformed frame (below) | — | `BAD_VERSION`, `BAD_ARG`, `K_RANGE` | fault: host bug or corrupted link |
 
@@ -391,8 +412,9 @@ interleaved with answers, so the host reads the port continuously.
 
 **An MCU reset** leaves it closed and disarmed, with the dose line LOW from the reset on. A
 pulse HIGH at the reset is cut by the hardware pull-down, and that one dose is ambiguous (§4).
-The count is unknown after a reset, so every `Dose` is `Nack(JUICER_NOT_READY)` until the first
-resync (§4). USB
+The count is unknown after a reset, so every `Dose` that passes the session checks
+(`NOT_OPEN`, then `NOT_ARMED`: the reset closed the session) is `Nack(JUICER_NOT_READY)` until
+the first resync (§4). USB
 re-enumerates, so the port closes under wl-xcon. That is a fault. Recovery is a new `Hello`, the
 close §1 requires, and a new `Session(open=True)`, after which the scale index restarts at 0
 (§7).
@@ -466,9 +488,11 @@ counts once, in `owed` (R97). The bridge's own queue is bounded by the same 15, 
 queue depth (wl-juicer design spec §3.1: "Dose queue depth 15. Saturates — never wraps"). The
 bridge drains its queue at up to one pulse per 60 ms. wl-juicer drains at the pump's rate: one
 dose per 346.7 ms at one revolution (2.88 doses/s), and 1.56, 1.06 and 0.81 doses/s at two,
-three and four (the same §3.1, since wl-juicer's Step 9n, `3edcce1`). A host that keeps its own
-`queued + owed + k` at 15 or fewer never sees `QUEUE_FULL`. It knows `owed` from `State`, and
-`queued` from its `Ack`s and the accounting below.
+three and four (the same §3.1, since wl-juicer's Step 9n, `3edcce1`). **Since R106 the cap is
+never reached:** a `Dose` is accepted only with `queued` and `owed` both 0 (Ready, below), and
+`k` is at most 15, so `queued + owed` never passes the last accepted `k`. The check stays in
+the bridge, last in the order below, as wl-juicer's depth in the bridge's own terms; a host never
+sees `QUEUE_FULL`.
 
 ### How the bridge reads the witness
 
@@ -513,17 +537,31 @@ measured to the lit edge, so a dose that ends just under `T_fault` never shows a
 that reached `T_fault` stays a fault until its lit run is proven (R96). On an open's own tick the
 fault is computed with the previous `revs`; the new `revs` applies from the next tick.
 
-### Ready: strict acceptance (ruling R78)
+### Ready: strict acceptance, one reward at a time (rulings R78, R106)
 
-A `Dose` is accepted only while all three hold, and `State.juicer_ready` reports them together:
+A `Dose` is accepted only while all of these hold, and `State.juicer_ready` reports them
+together:
 
 - the witness has been **lit for more than 60 ms** (draft §9 rule 2: armed and idle now);
 - the count is **known**: after a bridge reset it is unknown until the first resync (below);
+- **nothing is owed**: `owed` is 0, so every pulse sent has been witnessed or written off;
+- **nothing is queued**: no pulse of an earlier `Dose` is waiting to start;
 - **no anomaly** is latched (below).
 
-Otherwise the answer is `Nack(JUICER_NOT_READY)`, and nothing is queued. So a request is never
-added while a dose is under way, and what a fault can leave in the box is at most the last
-reward's `k` (R78). "Ready" is not proof that wl-juicer's queue is empty (draft §9 rule 2).
+Otherwise the answer is `Nack(JUICER_NOT_READY)`, and nothing is queued. **So a `Dose` is
+accepted only while the box reads armed and idle and nothing the bridge sent is outstanding:
+one reward at a time.** The line alone is not enough. It reads lit for more than 60 ms with
+doses still owed during a stalled start (lit for up to about 195 ms with a dose commanded), and
+in the configuration frame's lit terminator before a re-arm, while the box still holds earlier
+requests (draft §9 rule 2). The `owed` and `queued` conditions refuse a `Dose` then.
+
+**What a fault can leave in the box is at most the last accepted `Dose`'s `k`** (R78's premise,
+made true by R106). From that `Dose`'s `Ack`, `queued + owed` is `k`, it only falls, and no
+other `Dose` is accepted until both are 0. `State.juicer_ready` is 0 from the tick a `Dose` is
+`Ack`ed (its first pulse is owed on that tick, or it is queued) until the last of its pulses is
+witnessed or written off and the line has been lit for more than 60 ms. "Ready" is still not
+proof that wl-juicer's own queue is empty (draft §9 rule 2): what a run before a bridge reset
+left there is the unknown count's to cover (Restarts, below).
 
 **`Dose(k)` is answered as follows.** These checks run in order, and the first that applies is
 the answer:
@@ -533,8 +571,8 @@ the answer:
 | `Nack(K_RANGE)` | `k` is outside 1–15 (§3, malformed frames). Nothing is queued |
 | `Nack(NOT_OPEN)` | no session is open. Nothing is queued |
 | `Nack(NOT_ARMED)` | a session is open but not armed: no heartbeat has arrived since the open, or the heartbeat deadline has passed (below). Nothing is queued. This holds even while a started pulse is still finishing |
-| `Nack(JUICER_NOT_READY)` | the session is armed but the bridge is not ready (above). Nothing is queued |
-| `Nack(QUEUE_FULL)` | `queued + owed + k > 15`. **Nothing of this `Dose` is queued, and the pulses already queued are kept** |
+| `Nack(JUICER_NOT_READY)` | the session is armed but the bridge is not ready (above), including while an earlier `Dose`'s pulses are queued or owed. Nothing of this `Dose` is queued, and the pulses already queued are kept |
+| `Nack(QUEUE_FULL)` | `queued + owed + k > 15`. Cannot occur since R106 (above). Nothing of this `Dose` would be queued, and the pulses already queued kept |
 | `Ack` | all k pulses are queued |
 
 **An `Ack` means queued, not delivered.** The `k` pulses are in the bridge's queue, and a close,
@@ -573,11 +611,16 @@ end 35.1 ms later. Each resync forgets it.
 
 The anomaly does not disarm. A close keeps it; the next `Session(open=True)` clears it (R93).
 The `owed` it found unexplained is kept across that open, so a later resync with no explaining
-dark latches it again.
+dark latches it again. **Since R106 that `owed` also refuses every `Dose` after the open**
+(`JUICER_NOT_READY`) until those doses are witnessed or written off: a dark that explains them
+(the box disarmed and re-armed, or power-cycled) and the resync after it, or a bridge reset,
+whose first resync sets the count to 0.
 
 **Why 350 ms:** a re-arm with doses held can stay lit for up to about 320 ms before its first dose
 goes dark (draft §6, §9). **What it guarantees** (draft §9 rule 4): a stuck-lit witness stops the
 bridge within 15 pulses of the failure, or after the first if pulses are more than 350 ms apart.
+Since R106 it stops sooner: within the one reward whose pulses are never witnessed, since no
+`Dose` is accepted while they are owed.
 
 ### A witness fault stops sending (draft §9 rule 3; R99)
 
@@ -616,7 +659,8 @@ boot all leave the line LOW (spec §6.5).
 and at a witness fault. Every edge the bridge sends is a full 10 ms pulse, so wl-juicer's input
 sees each one unambiguously, and **wl-juicer counts that dose**. The pulse is in `owed` from its
 leading edge. wl-xcon's reconciliation should expect it: a dose `Ack`ed before the loss or the
-close whose pulse had started is sent, and is witnessed when wl-juicer delivers it. The doses
+close whose pulse had started is sent, and is in `owed` until it is witnessed when wl-juicer
+delivers it, or written off. The doses
 still queued on the bridge are not sent. The next pulse after a re-arm still waits 50 ms LOW
 from that pulse's fall.
 
@@ -659,8 +703,10 @@ are still in `owed`, which the new process reads from its first `State`.
 ### Restarts
 
 - **A bridge reset.** wl-juicer may still hold requests the previous run sent, so the count is
-  **unknown**, and every `Dose` is `Nack(JUICER_NOT_READY)` until the first resync: lit for more
-  than 350 ms with nothing sent since the reset (design §4.5). Requests a previous run left in the
+  **unknown**, and every `Dose` that passes the session checks (`NOT_OPEN`, `NOT_ARMED`: the
+  reset closed the session) is `Nack(JUICER_NOT_READY)` until the first resync: lit for more
+  than 350 ms with nothing sent since the reset (design §4.5). `State.owed` reads 0 meanwhile,
+  and means nothing until that resync. Requests a previous run left in the
   box have drained by then, or the line stays dark. That resync sets `owed` to 0 and adds nothing
   to `unwitnessed`. Doses witnessed before it are not counted. So the bridge does not report
   what became of the doses owed before a reset: the host's last `State` before it says how many
@@ -673,7 +719,8 @@ are still in `owed`, which the new process reads from its first `State`.
   `revs` for the decoder.
 - **A new open** zeroes `witnessed`, `unwitnessed` and `last_witness_us` and clears the anomaly
   (R93). It keeps `owed`, whether the count is known, and that lowest `owed`. Its first `Dose` is
-  still bounded by the cap and by readiness.
+  still refused until it is ready: with `owed` kept, until those doses are witnessed or written
+  off (R106).
 - **The open's own tick** (R102). Within a tick the bridge steps the witness before it answers
   the tick's frame (`wl_touchtrain/bridge/policy.py`, its docstring's step order). So a dose
   proven, a write-off or an anomaly latched on the tick a valid open arrives belongs to the
@@ -714,13 +761,15 @@ own `Ack`s is this.
 - **Which outstanding dose was uncertain is unknowable.** The witness carries no identity.
 
 **The candidate set for a write-off** is every dose sent since the last `State` that showed
-`owed == 0`, the clean slate, excluding those `Ack`ed but cleared. `State` goes out on every change,
-so the host sees each `owed == 0` moment. It is **not** "the last `owed` doses in `Ack` order": a
-fault that holds wl-juicer's queue breaks first-in-first-out. The dose in progress at a stall is
-ended and abandoned, and is never witnessed, while the requests queued behind it are delivered
-after the re-arm and witnessed (draft §6, Step 9p). The bridge's own queue is first in, first out:
-it sends pulses in the order it `Ack`ed them, and a clearing discards the ones not yet started,
-the latest `Ack`ed.
+`owed == 0` with the count known, the clean slate, excluding those `Ack`ed but cleared (after a
+reset `owed` reads 0 before the count is known, §2; that is not a clean slate). `State` goes out
+on every change, so the host sees each `owed == 0` moment. Since R106 one `Dose` at most is
+accepted between two such moments, so the set is the pulses of that `Dose` that were sent. It is
+**not** "the last `owed` doses in `Ack` order": a fault that holds wl-juicer's queue breaks
+first-in-first-out. The dose in progress at a stall is ended and abandoned, and is never
+witnessed, while the requests queued behind it are delivered after the re-arm and witnessed
+(draft §6, Step 9p). The bridge's own queue is first in, first out: it sends pulses in the order
+it `Ack`ed them, and a clearing discards the ones not yet started, the latest `Ack`ed.
 
 What wl-xcon does with that set is wl-xcon's rule, not this note's. This note gives what is
 needed to apply one.
@@ -810,7 +859,8 @@ in `State.light`. The rule, first match wins:
 | Heartbeat timeout (MCU) | 1 s |
 | Answer deadline (the bridge's guarantee, from the host's `write()`) | 20 ms |
 | Dose pulse | 10 ms HIGH, ≥ 50 ms LOW |
-| Dose cap | `queued + owed + k` ≤ 15 |
+| Dose cap | `queued + owed + k` ≤ 15; never reached since R106 |
+| Dose acceptance | witness lit for more than 60 ms, count known, nothing owed or queued, no anomaly (R106) |
 | Recorder-silent timeout | 2.5 s |
 | Witness: longest lit pulse that does not end a dark | 35 ms (a dark ends on a lit run longer than 35 ms) |
 | Witness: ready | lit for more than 60 ms |
@@ -1057,10 +1107,14 @@ of its note. Rulings R77, R79 and R82 of this repository.
   recorder's pins and the bus is free, not only that the bytes arrived.
 - **The cap counts what wl-juicer may hold** (R97). wl-juicer drops requests past 15 with no trace on
   the witness. Counting `owed` from each pulse's leading edge until its dose is witnessed keeps
-  the bridge from ever sending a 16th (design §1, §4.1).
-- **Strict acceptance** (R78). Each reward is one `Dose(k)`, so strict refuses only a reward
-  earned while the last is being delivered, and then visibly, and it bounds what a fault can
-  leave in wl-juicer's queue to the last reward's `k`.
+  the bridge from ever sending a 16th (design §1, §4.1). Since R106 one reward at a time keeps
+  it well below that, and the cap is never reached.
+- **Strict acceptance, one reward at a time** (R78, R106). Each reward is one `Dose(k)`, and a
+  `Dose` is accepted only when the line reads armed and idle and nothing the bridge sent is owed
+  or queued. So it refuses only a reward earned while the last is still being delivered or not
+  yet accounted for, and then visibly, and what a fault can leave in wl-juicer's queue is at
+  most the last reward's `k`. A lit line alone would not do it: it also reads ready during a
+  stalled start and a configuration frame's terminator, with doses owed (R106).
 - **A write-off is a count, not a list** (R95). The witness carries no identity, so no byte could say
   which request was uncertain. The bridge reports how many, and when; §4's accounting is
   everything a host can know.
@@ -1072,7 +1126,7 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 7 (2026-12-20).
+As of note revision 8 (2026-12-21).
 
 **Built and tested** (this repository, under `pytest`):
 
@@ -1087,14 +1141,16 @@ As of note revision 7 (2026-12-20).
 - the policy oracle, `wl_touchtrain/bridge/policy.py` with `light.py`: every rule of §3–§5 and
   §7's index counting, as one pure function of state and inputs;
 - its scenario vectors, `docs/bridge-vectors/policy-v2.json`, generated from the oracle and held
-  to it by a test: 62 named scenarios and 20 seeded ones, each seeded one against a simulated
+  to it by a test: 65 named scenarios and 20 seeded ones, each seeded one against a simulated
   wl-juicer driven by the dose line (`tests/test_vectors_policy.py`). The invariants checked on
-  every tick include `queued + owed` ≤ 15 and the dose line HIGH only inside a pulse of an
-  `Ack`ed `Dose` (R94);
+  every tick include `queued + owed` ≤ 15, the dose line HIGH only inside a pulse of an
+  `Ack`ed `Dose` (R94), and, since R106, nothing owed or queued at each `Dose`'s `Ack` and
+  never more than the last accepted `k` between them;
 - the protocol 1 vector files, `protocol-v1.json` and `policy-v1.json`, frozen: a test pins
   their hashes;
 - the C core, `firmware/core/bridge_core.c`: built for the host and held to both version 2 vector
-  files, to a random differential run against the oracle and of its witness decoder against
+  files, to two random differential runs against the oracle (one with heartbeat losses and a
+  witness that follows the dose line, R111) and one of its witness decoder against
   `witness.py`, and to a decode fuzz, also under AddressSanitizer and UBSan
   (`tests/test_c_core.py`). Cross-compiled for the RP2350's Cortex-M33, it calls no float or
   allocator routine and has no recursion;
@@ -1111,7 +1167,10 @@ As of note revision 7 (2026-12-20).
   the restart cases are pinned against the oracle (`tests/test_policy.py`, ruling R62). Every
   open carries `--revs N` (1–4, no default). Before a `Dose` it waits up to 1.5 s for
   `State.juicer_ready` (R101), and never retries a `Nack`. It prints a latched `witness_anomaly` as a
-  `WARN` line, and `--strict-witness` makes it a fault. One test runs `dose 3` against a fake
+  `WARN` line, and `--strict-witness` makes it a fault once the run's own open is `Ack`ed; one
+  carried in from before that open, which clears it, stays a `WARN` (R108). A `State` showing
+  `witness_fault` during a `dose` run fails it, since the fault discarded the queue (R99, R109).
+  One test runs `dose 3` against a fake
   wl-juicer whose witness follows the dose line, and ends with `owed` 0, `witnessed` 3 and no
   anomaly.
 
@@ -1129,6 +1188,12 @@ version 3 change, not a note revision (§1):
   record lacks a code that the host was told was strobed, and only the recorder shows it. The
   refusal is never expected (the PIO is done with a word 5 µs after the put, and the core hands
   at most one per 100 µs tick), so it stays a known gap.
+- **A `State` dropped at the bridge's transmit ring is invisible** (R110). The firmware drops a
+  frame when its 32-frame ring is full and spends no header `seq` on it
+  (`firmware/target/plat_tx.c`), so the host cannot see the loss. The counters are cumulative
+  and the next `State` repairs them, except across an open: the closing session's last counts
+  (§4, R102) are in one `State` only. The core puts at most four frames in the ring a tick and
+  the host reads continuously, so it fills only if the host stops reading.
 
 **The valid frame vectors are codec-valid, not behaviour-valid.** A frame in
 `protocol-v2.json` decodes, but it is not necessarily a frame the bridge would accept in every
