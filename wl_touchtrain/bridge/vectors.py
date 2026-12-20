@@ -4,10 +4,13 @@ that do not import this package (wl-xcon's DIO Hardware form, the C core).
     python -m wl_touchtrain.bridge.vectors --protocol
     python -m wl_touchtrain.bridge.vectors --policy
 
-write docs/bridge-vectors/protocol-v1.json (the codec) and policy-v1.json
+write docs/bridge-vectors/protocol-v2.json (the codec) and policy-v2.json
 (the policy tick's scenarios). The output is deterministic: fixed inputs,
 fixed random seeds, sorted keys. Re-running it on an unchanged codec and
 policy reproduces the files byte for byte, and tests hold them to that.
+
+The paths follow PROTOCOL_VERSION. protocol-v1.json and policy-v1.json are
+frozen: nothing here writes them, and a test pins their hashes.
 """
 
 from __future__ import annotations
@@ -64,8 +67,12 @@ def _valid_messages() -> list[tuple[Msg, int]]:
     fixed: list[tuple[Msg, int]] = [
         (Hello(), 0),
         (Hello(), 0xFFFF),
-        (Session(True), 1),
-        (Session(False), 2),
+        (Session(True, 1), 1),
+        (Session(False, 0), 2),
+        (Session(True, 4), 22),
+        (Session(True, 5), 23),
+        (Session(True, 255), 24),
+        (Session(False, 3), 25),
         (Heartbeat(), 3),
         (Code(0x0000), 4),
         (Code(0xFFFF), 5),
@@ -73,9 +80,9 @@ def _valid_messages() -> list[tuple[Msg, int]]:
         (Code(0x0100), 7),
         (Dose(1), 8),
         (Dose(15), 9),
-        (HelloAck(1, 0, 0), 0),
-        (HelloAck(1, 0xFFFFFFFF, 0xFF), 1),
-        (HelloAck(1, 0x00010000, 1), 2),
+        (HelloAck(2, 0, 0), 0),
+        (HelloAck(2, 0xFFFFFFFF, 0xFF), 1),
+        (HelloAck(2, 0x00010000, 1), 2),
         (Ack(0, 0), 3),
         (Ack(0xFFFF, U64_MAX), 4),
         (Ack(9, 1_234_567), 5),
@@ -85,10 +92,15 @@ def _valid_messages() -> list[tuple[Msg, int]]:
         (Scale(1, I32_MAX, I32_MIN, 0x01), 14),
         (Scale(2, -1, 1, 0x02), 15),
         (Scale(3, 0x7FFFFF, -0x800000, 0x04), 16),
-        *[(State(i % 2 == 0, i % 3 == 0, True, i != 2, i == 3, p), 17 + i)
+        *[(State(i % 2 == 0, i % 3 == 0, True, i != 2, i == 3, i % 2 == 1, i == 2, p,
+                 i, 1000 * i, i, 1_000_000 * i), 17 + i)
           for i, p in enumerate(LightPattern)],
-        (State(False, False, False, False, False, LightPattern.OFF), 21),
-        (State(True, True, True, True, True, LightPattern.RED_FAST), 0xFFFF),
+        (State(False, False, False, False, False, False, False, LightPattern.OFF,
+               0, 0, 0, 0), 21),
+        (State(True, True, True, True, True, True, True, LightPattern.RED_FAST,
+               15, U32_MAX, 0xFFFF, U64_MAX), 0xFFFF),
+        (State(True, True, True, True, False, True, False, LightPattern.GREEN_SLOW,
+               15, 0, 0xFFFF, (1 << 32) + 1), 26),
     ]
     rng = random.Random(SEED)
     seeded: list[tuple[Msg, int]] = []
@@ -134,20 +146,20 @@ def _invalid_frames() -> list[tuple[bytes, str, str]]:
         (_cobs_encode(b"\x01\x05\x01\x00\x00") + b"\x00", "short",
          "5 inner bytes; the minimum is 6 (4 header + 2 CRC)"),
         (_flip_inner(dose1, 4), "crc", "Dose(1) with one payload bit flipped"),
-        (_raw(1, 0x05, 1, b"\x01", crc_xor=0x8000), "crc", "Dose(1) with one CRC bit flipped"),
+        (_raw(2, 0x05, 1, b"\x01", crc_xor=0x8000), "crc", "Dose(1) with one CRC bit flipped"),
         (_raw(0, 0x03, 1, b""), "bad_version", "version byte 0"),
-        (_raw(2, 0x05, 1, b"\x01"), "bad_version", "version byte 2"),
-        (_raw(1, 0x00, 1, b""), "unknown_type", "type 0x00 is not assigned"),
-        (_raw(1, 0x84, 1, b""), "unknown_type", "type 0x84 is not assigned"),
-        (_raw(1, 0x01, 1, b"\x00"), "bad_length", "Hello with a 1-byte payload; Hello has none"),
-        (_raw(1, 0x05, 1, b""), "bad_length", "Dose with no payload; Dose has 1 byte"),
-        (_raw(1, 0x82, 1, bytes(12)), "bad_length", "Scale with 12 payload bytes; Scale has 13"),
-        (_raw(1, 0x05, 1, b"\x00"), "bad_arg", "Dose k = 0; k is 1..15"),
-        (_raw(1, 0x05, 1, b"\x10"), "bad_arg", "Dose k = 16; k is 1..15"),
-        (_raw(1, 0x02, 1, b"\x02"), "bad_arg", "Session byte 2; open is 0 or 1"),
-        (_raw(1, 0x8F, 1, b"\x01\x00\x00"), "bad_arg", "Nack reason 0 is not assigned"),
-        (_raw(1, 0x83, 1, bytes([0x20, 0x01])), "bad_arg", "State flag bit 5 set; bits 5-7 are 0"),
-        (_raw(1, 0x83, 1, bytes([0x00, 0x04])), "bad_arg", "State light 4 is not assigned"),
+        (_raw(1, 0x05, 1, b"\x01"), "bad_version", "version byte 1, protocol 1"),
+        (_raw(2, 0x00, 1, b""), "unknown_type", "type 0x00 is not assigned"),
+        (_raw(2, 0x84, 1, b""), "unknown_type", "type 0x84 is not assigned"),
+        (_raw(2, 0x01, 1, b"\x00"), "bad_length", "Hello with a 1-byte payload; Hello has none"),
+        (_raw(2, 0x05, 1, b""), "bad_length", "Dose with no payload; Dose has 1 byte"),
+        (_raw(2, 0x82, 1, bytes(12)), "bad_length", "Scale with 12 payload bytes; Scale has 13"),
+        (_raw(2, 0x05, 1, b"\x00"), "bad_arg", "Dose k = 0; k is 1..15"),
+        (_raw(2, 0x05, 1, b"\x10"), "bad_arg", "Dose k = 16; k is 1..15"),
+        (_raw(2, 0x02, 1, b"\x02\x01"), "bad_arg", "Session open byte 2; open is 0 or 1"),
+        (_raw(2, 0x8F, 1, b"\x01\x00\x00"), "bad_arg", "Nack reason 0 is not assigned"),
+        (_raw(2, 0x83, 1, bytes([0x80, 0x01]) + bytes(15)), "bad_arg", "State flag bit 7 set; bit 7 is 0"),
+        (_raw(2, 0x83, 1, bytes([0x00, 0x04]) + bytes(15)), "bad_arg", "State light 4 is not assigned"),
     ]
 
 
@@ -314,14 +326,15 @@ def _fixed_scenarios() -> list[_Scenario]:
     # The protocol file's pre-CRC failures, then post-CRC failures, each with
     # its own seq so the Nack visibly carries the frame's.
     malformed = [f for f, kind, _ in _invalid_frames() if kind in ("cobs", "short", "crc")] + [
-        _raw(0, 0x03, 101, b""), _raw(2, 0x05, 102, b"\x01"),
-        _raw(1, 0x00, 103, b""), _raw(1, 0x84, 104, b""),
-        _raw(1, 0x01, 105, b"\x00"), _raw(1, 0x05, 106, b""),
-        _raw(1, 0x05, 107, b"\x00"), _raw(1, 0x05, 108, b"\x10"),
-        _raw(1, 0x02, 109, b"\x02"), _raw(1, 0x83, 110, bytes([0x20, 0x01])),
+        _raw(0, 0x03, 101, b""), _raw(1, 0x05, 102, b"\x01"),
+        _raw(2, 0x00, 103, b""), _raw(2, 0x84, 104, b""),
+        _raw(2, 0x01, 105, b"\x00"), _raw(2, 0x05, 106, b""),
+        _raw(2, 0x05, 107, b"\x00"), _raw(2, 0x05, 108, b"\x10"),
+        _raw(2, 0x02, 109, b"\x02\x01"), _raw(2, 0x83, 110, bytes([0x80, 0x01]) + bytes(15)),
         encode(Ack(1, 2), seq=111),
-        encode(State(True, True, True, True, False, LightPattern.GREEN_SLOW), seq=112),
-        encode(Scale(0, 0, 0, 0), seq=113), encode(HelloAck(1, 0, 1), seq=114),
+        encode(State(True, True, True, True, False, False, False, LightPattern.GREEN_SLOW,
+                     0, 0, 0, 0), seq=112),
+        encode(Scale(0, 0, 0, 0), seq=113), encode(HelloAck(2, 0, 1), seq=114),
         encode(Nack(1, NackReason.BAD_ARG), seq=115)]
     return [
         _scenario("reset-state-is-disarmed",

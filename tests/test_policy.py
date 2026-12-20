@@ -218,10 +218,10 @@ def test_adc_restart_refused_while_open():                # Review Focus 5
 
 def test_hello_is_answered_by_helloack_alone():
     trace = run([Hello()])
-    assert trace.answers == [HelloAck(1, 0, 1)]
+    assert trace.answers == [HelloAck(2, 0, 1)]
     s = BridgeState.reset(fw=0x00010203, board_rev=7)
     _, o = tick(s, Inputs(0, (5, Hello())))
-    assert [m for m in o.tx if isinstance(m, ANSWERS)] == [HelloAck(1, 0x00010203, 7)]
+    assert [m for m in o.tx if isinstance(m, ANSWERS)] == [HelloAck(2, 0x00010203, 7)]
 
 
 def test_every_seq_bearing_frame_gets_exactly_one_answer_with_its_seq():
@@ -258,7 +258,8 @@ def test_close_when_closed_is_acked():
 
 
 def test_mcu_to_host_types_received_are_bad_arg():
-    trace = run([Ack(1, 2), State(False, False, False, False, False, LightPattern.OFF),
+    trace = run([Ack(1, 2), State(False, False, False, False, False, False, False,
+                       LightPattern.OFF, 0, 0, 0, 0),
                  Scale(0, 0, 0, 0), HelloAck(1, 0, 0), Nack(1, NackReason.BAD_ARG)])
     assert trace.tx_nacks == [NackReason.BAD_ARG] * 5
     assert [m.seq for m in trace.answers] == [1, 2, 3, 4, 5]
@@ -455,7 +456,7 @@ def test_mcu_reset_mid_pulse_leaves_line_low_closed_and_index_restarts():
     assert not trace.adc_run[t_reset]
     answers = [m for t, o in zip(trace.times, trace.outs) if t >= t_reset for m in o.tx
                if isinstance(m, ANSWERS)]
-    assert answers[:2] == [HelloAck(1, 0, 1), Nack(5, NackReason.NOT_OPEN)]
+    assert answers[:2] == [HelloAck(2, 0, 1), Nack(5, NackReason.NOT_OPEN)]
     assert answers[2] == Ack(6, 300)                       # the MCU clock restarted
     after = [o.scale_index for t, o in zip(trace.times, trace.outs)
              if t > t_reset + 200 and o.scale_index is not None]
@@ -471,12 +472,14 @@ def test_state_is_sent_on_the_first_tick_on_change_and_at_1hz():
     ts = [t for t, _ in trace.states]
     assert ts == [0, 1_000_000, 2_000_000]
     first = trace.states[0][1]
-    assert first == State(False, False, False, False, False, LightPattern.RED_FAST)
+    assert first == State(False, False, False, False, False, False, False,
+                     LightPattern.RED_FAST, 0, 0, 0, 0)
 
 
 def test_state_reports_flags_and_light():
     trace = run([Session(True), Heartbeat()], heartbeats_every_us=250_000, until_us=1_000)
-    assert trace.states[-1][1] == State(True, True, True, True, False, LightPattern.GREEN_SLOW)
+    assert trace.states[-1][1] == State(True, True, True, True, False, False, False,
+                                      LightPattern.GREEN_SLOW, 0, 0, 0, 0)
 
 
 def test_light_host_silent_is_red_even_idle_then_amber_with_heartbeats():
@@ -576,7 +579,7 @@ def test_a_restart_inside_1s_finds_the_session_armed_and_its_pulses_running():
     st = _state_before(trace, 52_000)
     assert st.session and st.armed                      # A's session, armed
     assert trace.dose_mcu[52_000]                       # A's pulse is HIGH as B arrives
-    assert _answer_at(trace, 52_000) == HelloAck(1, 0, 1)
+    assert _answer_at(trace, 52_000) == HelloAck(2, 0, 1)
     assert _answer_at(trace, 52_100) == Nack(trace.seq_at[52_100], NackReason.BAD_ARG)
     # Left alone, the rest of A's queue runs under B: all five pulses rise.
     assert len(rising_edges(trace.dose_mcu)) == 5

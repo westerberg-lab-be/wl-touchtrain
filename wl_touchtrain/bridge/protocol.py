@@ -21,7 +21,7 @@ import struct
 from dataclasses import dataclass
 from enum import IntEnum
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 
 
 class NackReason(IntEnum):
@@ -31,6 +31,8 @@ class NackReason(IntEnum):
     K_RANGE = 4
     QUEUE_FULL = 5
     BAD_ARG = 6
+    JUICER_NOT_READY = 7
+    REVS_UNKNOWN = 8
 
 
 class LightPattern(IntEnum):
@@ -49,6 +51,7 @@ class Hello:
 @dataclass(frozen=True)
 class Session:
     open: bool
+    revs: int = 0
 
 
 @dataclass(frozen=True)
@@ -101,7 +104,13 @@ class State:
     hb_ok: bool
     recorder_ok: bool
     witness_fault: bool
+    juicer_ready: bool
+    witness_anomaly: bool
     light: LightPattern
+    owed: int
+    witnessed: int
+    unwitnessed: int
+    last_witness_us: int
 
 
 Msg = (Hello | Session | Heartbeat | Code | Dose | HelloAck | Ack | Nack
@@ -127,7 +136,8 @@ T_ACK, T_HELLO_ACK, T_SCALE, T_STATE, T_NACK = 0x80, 0x81, 0x82, 0x83, 0x8F
 
 _HEADER = struct.Struct("<BBH")
 _MIN_INNER = _HEADER.size + 2  # header + crc, empty payload
-_STATE_FLAGS = ("armed", "session", "hb_ok", "recorder_ok", "witness_fault")
+_STATE_FLAGS = ("armed", "session", "hb_ok", "recorder_ok", "witness_fault",
+                "juicer_ready", "witness_anomaly")
 
 
 def crc16_ccitt_false(data: bytes) -> int:
@@ -189,7 +199,7 @@ def _pack(msg: Msg) -> tuple[int, bytes]:
     if isinstance(msg, Hello):
         return T_HELLO, b""
     if isinstance(msg, Session):
-        return T_SESSION, bytes([1 if msg.open else 0])
+        return T_SESSION, bytes([1 if msg.open else 0, _u(msg.revs, 8, "revs")])
     if isinstance(msg, Heartbeat):
         return T_HEARTBEAT, b""
     if isinstance(msg, Code):
@@ -217,7 +227,10 @@ def _pack(msg: Msg) -> tuple[int, bytes]:
         for bit, name in enumerate(_STATE_FLAGS):
             if getattr(msg, name):
                 flags |= 1 << bit
-        return T_STATE, bytes([flags, LightPattern(msg.light)])
+        return T_STATE, struct.pack(
+            "<BBBIHQ", flags, LightPattern(msg.light), _u(msg.owed, 8, "owed"),
+            _u(msg.witnessed, 32, "witnessed"), _u(msg.unwitnessed, 16, "unwitnessed"),
+            _u(msg.last_witness_us, 64, "last_witness_us"))
     raise ValueError(f"not a message: {msg!r}")
 
 
@@ -236,7 +249,7 @@ def _bad_arg(what: str) -> DecodeError:
 
 
 def _build_session(f):
-    return Session(bool(f[0])) if f[0] in (0, 1) else _bad_arg(f"session byte {f[0]}")
+    return Session(bool(f[0]), f[1]) if f[0] in (0, 1) else _bad_arg(f"session byte {f[0]}")
 
 
 def _build_dose(f):
@@ -251,19 +264,20 @@ def _build_nack(f):
 
 
 def _build_state(f):
-    flags, light = f
-    if flags & ~0x1F:
+    flags, light, owed, witnessed, unwitnessed, last_witness_us = f
+    if flags & ~0x7F:
         return _bad_arg(f"state flags {flags:#04x}")
     try:
         pattern = LightPattern(light)
     except ValueError:
         return _bad_arg(f"light pattern {light}")
-    return State(*(bool(flags >> i & 1) for i in range(5)), pattern)
+    return State(*(bool(flags >> i & 1) for i in range(7)), pattern, owed, witnessed,
+                 unwitnessed, last_witness_us)
 
 
 _TABLE = {
     T_HELLO: (struct.Struct("<"), lambda f: Hello()),
-    T_SESSION: (struct.Struct("<B"), _build_session),
+    T_SESSION: (struct.Struct("<BB"), _build_session),
     T_HEARTBEAT: (struct.Struct("<"), lambda f: Heartbeat()),
     T_CODE: (struct.Struct("<H"), lambda f: Code(f[0])),
     T_DOSE: (struct.Struct("<B"), _build_dose),
@@ -271,7 +285,7 @@ _TABLE = {
     T_ACK: (struct.Struct("<HQ"), lambda f: Ack(*f)),
     T_NACK: (struct.Struct("<HB"), _build_nack),
     T_SCALE: (struct.Struct("<IiiB"), lambda f: Scale(*f)),
-    T_STATE: (struct.Struct("<BB"), _build_state),
+    T_STATE: (struct.Struct("<BBBIHQ"), _build_state),
 }
 
 

@@ -223,7 +223,14 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
                      and now - w.witness_since_us >= WITNESS_FAULT_US)
     light = light_for(w.session, hb_ok, recorder_ok, witness_fault,
                       armed=w.armed, hb_lost=w.hb_lost)
-    status = State(w.armed, w.session, hb_ok, recorder_ok, witness_fault, light)
+    status = State(w.armed, w.session, hb_ok, recorder_ok, witness_fault,
+                   False,  # juicer_ready  # Task 3
+                   False,  # witness_anomaly  # Task 3
+                   light,
+                   0,  # owed  # Task 3
+                   0,  # witnessed  # Task 3
+                   0,  # unwitnessed  # Task 3
+                   0)  # last_witness_us  # Task 3
     if (w.last_state is None or status != w.last_state
             or now - w.last_state_us >= STATE_PERIOD_US):
         tx.append(status)

@@ -1,0 +1,781 @@
+{
+ "generated_by": "python -m wl_touchtrain.bridge.vectors --protocol",
+ "invalid": [
+  {
+   "frame_hex": "040205010401dbce",
+   "kind": "cobs",
+   "why": "no 0x00 terminator"
+  },
+  {
+   "frame_hex": "04020005010401dbce00",
+   "kind": "cobs",
+   "why": "a 0x00 inside the frame"
+  },
+  {
+   "frame_hex": "050100",
+   "kind": "cobs",
+   "why": "COBS code byte runs past the end of the frame"
+  },
+  {
+   "frame_hex": "00",
+   "kind": "short",
+   "why": "empty frame: the terminator alone"
+  },
+  {
+   "frame_hex": "04010501010100",
+   "kind": "short",
+   "why": "5 inner bytes; the minimum is 6 (4 header + 2 CRC)"
+  },
+  {
+   "frame_hex": "040205010103dbce00",
+   "kind": "crc",
+   "why": "Dose(1) with one payload bit flipped"
+  },
+  {
+   "frame_hex": "040205010401db4e00",
+   "kind": "crc",
+   "why": "Dose(1) with one CRC bit flipped"
+  },
+  {
+   "frame_hex": "0103030103a1ee00",
+   "kind": "bad_version",
+   "why": "version byte 0"
+  },
+  {
+   "frame_hex": "040105010401092000",
+   "kind": "bad_version",
+   "why": "version byte 1, protocol 1"
+  },
+  {
+   "frame_hex": "0202020103995a00",
+   "kind": "unknown_type",
+   "why": "type 0x00 is not assigned"
+  },
+  {
+   "frame_hex": "040284010303bd00",
+   "kind": "unknown_type",
+   "why": "type 0x84 is not assigned"
+  },
+  {
+   "frame_hex": "0402010101030b1400",
+   "kind": "bad_length",
+   "why": "Hello with a 1-byte payload; Hello has none"
+  },
+  {
+   "frame_hex": "040205010369b100",
+   "kind": "bad_length",
+   "why": "Dose with no payload; Dose has 1 byte"
+  },
+  {
+   "frame_hex": "0402820101010101010101010101010103c94800",
+   "kind": "bad_length",
+   "why": "Scale with 12 payload bytes; Scale has 13"
+  },
+  {
+   "frame_hex": "040205010103fade00",
+   "kind": "bad_arg",
+   "why": "Dose k = 0; k is 1..15"
+  },
+  {
+   "frame_hex": "040205010410cbcc00",
+   "kind": "bad_arg",
+   "why": "Dose k = 16; k is 1..15"
+  },
+  {
+   "frame_hex": "0402020105020124c100",
+   "kind": "bad_arg",
+   "why": "Session open byte 2; open is 0 or 1"
+  },
+  {
+   "frame_hex": "04028f01020101036f1d00",
+   "kind": "bad_arg",
+   "why": "Nack reason 0 is not assigned"
+  },
+  {
+   "frame_hex": "04028301038001010101010101010101010101010103093e00",
+   "kind": "bad_arg",
+   "why": "State flag bit 7 set; bit 7 is 0"
+  },
+  {
+   "frame_hex": "04028301010204010101010101010101010101010103f7e600",
+   "kind": "bad_arg",
+   "why": "State light 4 is not assigned"
+  }
+ ],
+ "note": "docs/wl-xcon-interface-note.md",
+ "protocol_version": 2,
+ "valid": [
+  {
+   "frame_hex": "0302010103985e00",
+   "inner_hex": "02010000985e",
+   "msg": {
+    "type": "Hello"
+   },
+   "seq": 0
+  },
+  {
+   "frame_hex": "070201ffff974300",
+   "inner_hex": "0201ffff9743",
+   "msg": {
+    "type": "Hello"
+   },
+   "seq": 65535
+  },
+  {
+   "frame_hex": "04020201050101779400",
+   "inner_hex": "0202010001017794",
+   "msg": {
+    "open": true,
+    "revs": 1,
+    "type": "Session"
+   },
+   "seq": 1
+  },
+  {
+   "frame_hex": "04020202010103bb2c00",
+   "inner_hex": "020202000000bb2c",
+   "msg": {
+    "open": false,
+    "revs": 0,
+    "type": "Session"
+   },
+   "seq": 2
+  },
+  {
+   "frame_hex": "04020216050104588e00",
+   "inner_hex": "020216000104588e",
+   "msg": {
+    "open": true,
+    "revs": 4,
+    "type": "Session"
+   },
+   "seq": 22
+  },
+  {
+   "frame_hex": "04020217050105cde800",
+   "inner_hex": "020217000105cde8",
+   "msg": {
+    "open": true,
+    "revs": 5,
+    "type": "Session"
+   },
+   "seq": 23
+  },
+  {
+   "frame_hex": "040202180501ff767200",
+   "inner_hex": "0202180001ff7672",
+   "msg": {
+    "open": true,
+    "revs": 255,
+    "type": "Session"
+   },
+   "seq": 24
+  },
+  {
+   "frame_hex": "04020219010403601900",
+   "inner_hex": "0202190000036019",
+   "msg": {
+    "open": false,
+    "revs": 3,
+    "type": "Session"
+   },
+   "seq": 25
+  },
+  {
+   "frame_hex": "0402030303ab6500",
+   "inner_hex": "02030300ab65",
+   "msg": {
+    "type": "Heartbeat"
+   },
+   "seq": 3
+  },
+  {
+   "frame_hex": "04020404010103a7c600",
+   "inner_hex": "020404000000a7c6",
+   "msg": {
+    "type": "Code",
+    "word": 0
+   },
+   "seq": 4
+  },
+  {
+   "frame_hex": "0402040505ffff1cad00",
+   "inner_hex": "02040500ffff1cad",
+   "msg": {
+    "type": "Code",
+    "word": 65535
+   },
+   "seq": 5
+  },
+  {
+   "frame_hex": "04020406050180768900",
+   "inner_hex": "0204060001807689",
+   "msg": {
+    "type": "Code",
+    "word": 32769
+   },
+   "seq": 6
+  },
+  {
+   "frame_hex": "040204070104015a4d00",
+   "inner_hex": "0204070000015a4d",
+   "msg": {
+    "type": "Code",
+    "word": 256
+   },
+   "seq": 7
+  },
+  {
+   "frame_hex": "0402050804014a5000",
+   "inner_hex": "02050800014a50",
+   "msg": {
+    "k": 1,
+    "type": "Dose"
+   },
+   "seq": 8
+  },
+  {
+   "frame_hex": "04020509040fb48600",
+   "inner_hex": "020509000fb486",
+   "msg": {
+    "k": 15,
+    "type": "Dose"
+   },
+   "seq": 9
+  },
+  {
+   "frame_hex": "030281010202010101010362e000",
+   "inner_hex": "0281000002000000000062e0",
+   "msg": {
+    "board_rev": 0,
+    "fw": 0,
+    "proto": 2,
+    "type": "HelloAck"
+   },
+   "seq": 0
+  },
+  {
+   "frame_hex": "040281010902ffffffffffd16400",
+   "inner_hex": "0281010002ffffffffffd164",
+   "msg": {
+    "board_rev": 255,
+    "fw": 4294967295,
+    "proto": 2,
+    "type": "HelloAck"
+   },
+   "seq": 1
+  },
+  {
+   "frame_hex": "0402810202020102010401d54800",
+   "inner_hex": "02810200020000010001d548",
+   "msg": {
+    "board_rev": 1,
+    "fw": 65536,
+    "proto": 2,
+    "type": "HelloAck"
+   },
+   "seq": 2
+  },
+  {
+   "frame_hex": "04028003010101010101010101010397ef00",
+   "inner_hex": "028003000000000000000000000097ef",
+   "msg": {
+    "seq": 0,
+    "t_mcu_us": 0,
+    "type": "Ack"
+   },
+   "seq": 3
+  },
+  {
+   "frame_hex": "040280040dffffffffffffffffffff04a000",
+   "inner_hex": "02800400ffffffffffffffffffff04a0",
+   "msg": {
+    "seq": 65535,
+    "t_mcu_us": 18446744073709551615,
+    "type": "Ack"
+   },
+   "seq": 4
+  },
+  {
+   "frame_hex": "0402800502090487d6120101010103b18a00",
+   "inner_hex": "02800500090087d6120000000000b18a",
+   "msg": {
+    "seq": 9,
+    "t_mcu_us": 1234567,
+    "type": "Ack"
+   },
+   "seq": 5
+  },
+  {
+   "frame_hex": "04028f0605020101fb0100",
+   "inner_hex": "028f0600020101fb00",
+   "msg": {
+    "reason": "BAD_VERSION",
+    "seq": 258,
+    "type": "Nack"
+   },
+   "seq": 6
+  },
+  {
+   "frame_hex": "04028f0706020102c99a00",
+   "inner_hex": "028f0700020102c99a",
+   "msg": {
+    "reason": "NOT_OPEN",
+    "seq": 258,
+    "type": "Nack"
+   },
+   "seq": 7
+  },
+  {
+   "frame_hex": "04028f080602010311ef00",
+   "inner_hex": "028f080002010311ef",
+   "msg": {
+    "reason": "NOT_ARMED",
+    "seq": 258,
+    "type": "Nack"
+   },
+   "seq": 8
+  },
+  {
+   "frame_hex": "04028f0906020104a73500",
+   "inner_hex": "028f0900020104a735",
+   "msg": {
+    "reason": "K_RANGE",
+    "seq": 258,
+    "type": "Nack"
+   },
+   "seq": 9
+  },
+  {
+   "frame_hex": "04028f0a0602010554cb00",
+   "inner_hex": "028f0a0002010554cb",
+   "msg": {
+    "reason": "QUEUE_FULL",
+    "seq": 258,
+    "type": "Nack"
+   },
+   "seq": 10
+  },
+  {
+   "frame_hex": "04028f0b06020106665100",
+   "inner_hex": "028f0b000201066651",
+   "msg": {
+    "reason": "BAD_ARG",
+    "seq": 258,
+    "type": "Nack"
+   },
+   "seq": 11
+  },
+  {
+   "frame_hex": "04028f0c06020107932600",
+   "inner_hex": "028f0c000201079326",
+   "msg": {
+    "reason": "JUICER_NOT_READY",
+    "seq": 258,
+    "type": "Nack"
+   },
+   "seq": 12
+  },
+  {
+   "frame_hex": "04028f0d060201082d7d00",
+   "inner_hex": "028f0d000201082d7d",
+   "msg": {
+    "reason": "REVS_UNKNOWN",
+    "seq": 258,
+    "type": "Nack"
+   },
+   "seq": 13
+  },
+  {
+   "frame_hex": "0402820c0101010101010101010101010103c71200",
+   "inner_hex": "02820c0000000000000000000000000000c712",
+   "msg": {
+    "ch0": 0,
+    "ch1": 0,
+    "index": 0,
+    "status": 0,
+    "type": "Scale"
+   },
+   "seq": 12
+  },
+  {
+   "frame_hex": "0402820d05ffffffff01010980ffffff7f07f72200",
+   "inner_hex": "02820d00ffffffff00000080ffffff7f07f722",
+   "msg": {
+    "ch0": -2147483648,
+    "ch1": 2147483647,
+    "index": 4294967295,
+    "status": 7,
+    "type": "Scale"
+   },
+   "seq": 13
+  },
+  {
+   "frame_hex": "0402820e0201010105ffffff7f0101058001582c00",
+   "inner_hex": "02820e0001000000ffffff7f0000008001582c",
+   "msg": {
+    "ch0": 2147483647,
+    "ch1": -2147483648,
+    "index": 1,
+    "status": 1,
+    "type": "Scale"
+   },
+   "seq": 14
+  },
+  {
+   "frame_hex": "0402820f0202010106ffffffff01010104028b1800",
+   "inner_hex": "02820f0002000000ffffffff01000000028b18",
+   "msg": {
+    "ch0": -1,
+    "ch1": 1,
+    "index": 2,
+    "status": 2,
+    "type": "Scale"
+   },
+   "seq": 15
+  },
+  {
+   "frame_hex": "040282100203010104ffff7f01010680ff04c44100",
+   "inner_hex": "0282100003000000ffff7f00000080ff04c441",
+   "msg": {
+    "ch0": 8388607,
+    "ch1": -8388608,
+    "index": 3,
+    "status": 4,
+    "type": "Scale"
+   },
+   "seq": 16
+  },
+  {
+   "frame_hex": "04028311020f01010101010101010101010101010103c6a300",
+   "inner_hex": "028311000f00000000000000000000000000000000c6a3",
+   "msg": {
+    "armed": true,
+    "hb_ok": true,
+    "juicer_ready": false,
+    "last_witness_us": 0,
+    "light": "OFF",
+    "owed": 0,
+    "recorder_ok": true,
+    "session": true,
+    "type": "State",
+    "unwitnessed": 0,
+    "witness_anomaly": false,
+    "witness_fault": false,
+    "witnessed": 0
+   },
+   "seq": 17
+  },
+  {
+   "frame_hex": "04028312062c0101e8030102010440420f010101010363fe00",
+   "inner_hex": "028312002c0101e8030000010040420f000000000063fe",
+   "msg": {
+    "armed": false,
+    "hb_ok": true,
+    "juicer_ready": true,
+    "last_witness_us": 1000000,
+    "light": "GREEN_SLOW",
+    "owed": 1,
+    "recorder_ok": true,
+    "session": false,
+    "type": "State",
+    "unwitnessed": 1,
+    "witness_anomaly": false,
+    "witness_fault": false,
+    "witnessed": 1000
+   },
+   "seq": 18
+  },
+  {
+   "frame_hex": "0402831306450202d0070102020480841e0101010103947f00",
+   "inner_hex": "02831300450202d0070000020080841e0000000000947f",
+   "msg": {
+    "armed": true,
+    "hb_ok": true,
+    "juicer_ready": false,
+    "last_witness_us": 2000000,
+    "light": "AMBER_IDLE",
+    "owed": 2,
+    "recorder_ok": false,
+    "session": false,
+    "type": "State",
+    "unwitnessed": 2,
+    "witness_anomaly": true,
+    "witness_fault": false,
+    "witnessed": 2000
+   },
+   "seq": 19
+  },
+  {
+   "frame_hex": "04028314063e0303b80b01020304c0c62d0101010103783900",
+   "inner_hex": "028314003e0303b80b00000300c0c62d00000000007839",
+   "msg": {
+    "armed": false,
+    "hb_ok": true,
+    "juicer_ready": true,
+    "last_witness_us": 3000000,
+    "light": "RED_FAST",
+    "owed": 3,
+    "recorder_ok": true,
+    "session": true,
+    "type": "State",
+    "unwitnessed": 3,
+    "witness_anomaly": false,
+    "witness_fault": true,
+    "witnessed": 3000
+   },
+   "seq": 20
+  },
+  {
+   "frame_hex": "04028315010101010101010101010101010101010103671e00",
+   "inner_hex": "028315000000000000000000000000000000000000671e",
+   "msg": {
+    "armed": false,
+    "hb_ok": false,
+    "juicer_ready": false,
+    "last_witness_us": 0,
+    "light": "OFF",
+    "owed": 0,
+    "recorder_ok": false,
+    "session": false,
+    "type": "State",
+    "unwitnessed": 0,
+    "witness_anomaly": false,
+    "witness_fault": false,
+    "witnessed": 0
+   },
+   "seq": 21
+  },
+  {
+   "frame_hex": "180283ffff7f030fffffffffffffffffffffffffffff367900",
+   "inner_hex": "0283ffff7f030fffffffffffffffffffffffffffff3679",
+   "msg": {
+    "armed": true,
+    "hb_ok": true,
+    "juicer_ready": true,
+    "last_witness_us": 18446744073709551615,
+    "light": "RED_FAST",
+    "owed": 15,
+    "recorder_ok": true,
+    "session": true,
+    "type": "State",
+    "unwitnessed": 65535,
+    "witness_anomaly": true,
+    "witness_fault": true,
+    "witnessed": 4294967295
+   },
+   "seq": 65535
+  },
+  {
+   "frame_hex": "0402831a042f010f01010104ffff0101010201010103525a00",
+   "inner_hex": "02831a002f010f00000000ffff0100000001000000525a",
+   "msg": {
+    "armed": true,
+    "hb_ok": true,
+    "juicer_ready": true,
+    "last_witness_us": 4294967297,
+    "light": "GREEN_SLOW",
+    "owed": 15,
+    "recorder_ok": true,
+    "session": true,
+    "type": "State",
+    "unwitnessed": 65535,
+    "witness_anomaly": false,
+    "witness_fault": false,
+    "witnessed": 0
+   },
+   "seq": 26
+  },
+  {
+   "frame_hex": "0a028fd6a2ab23050a3300",
+   "inner_hex": "028fd6a2ab23050a33",
+   "msg": {
+    "reason": "QUEUE_FULL",
+    "seq": 9131,
+    "type": "Nack"
+   },
+   "seq": 41686
+  },
+  {
+   "frame_hex": "0a028f8b7d4cb207965500",
+   "inner_hex": "028f8b7d4cb2079655",
+   "msg": {
+    "reason": "JUICER_NOT_READY",
+    "seq": 45644,
+    "type": "Nack"
+   },
+   "seq": 32139
+  },
+  {
+   "frame_hex": "090204c29d95e8caf300",
+   "inner_hex": "0204c29d95e8caf3",
+   "msg": {
+    "type": "Code",
+    "word": 59541
+   },
+   "seq": 40386
+  },
+  {
+   "frame_hex": "090204e6ffbaee608d00",
+   "inner_hex": "0204e6ffbaee608d",
+   "msg": {
+    "type": "Code",
+    "word": 61114
+   },
+   "seq": 65510
+  },
+  {
+   "frame_hex": "140282b368d7f3baa317a1043afe6dce2f06830700",
+   "inner_hex": "0282b368d7f3baa317a1043afe6dce2f068307",
+   "msg": {
+    "ch0": 973381911,
+    "ch1": 802057726,
+    "index": 2746938327,
+    "status": 6,
+    "type": "Scale"
+   },
+   "seq": 26803
+  },
+  {
+   "frame_hex": "08020597540ed63700",
+   "inner_hex": "020597540ed637",
+   "msg": {
+    "k": 14,
+    "type": "Dose"
+   },
+   "seq": 21655
+  },
+  {
+   "frame_hex": "09020473452289874300",
+   "inner_hex": "0204734522898743",
+   "msg": {
+    "type": "Code",
+    "word": 35106
+   },
+   "seq": 17779
+  },
+  {
+   "frame_hex": "0e0280d90bedb422ca8686d36b6a03f2e300",
+   "inner_hex": "0280d90bedb422ca8686d36b6a00f2e3",
+   "msg": {
+    "seq": 46317,
+    "t_mcu_us": 29954903770581538,
+    "type": "Ack"
+   },
+   "seq": 3033
+  },
+  {
+   "frame_hex": "080205ef880398c700",
+   "inner_hex": "0205ef880398c7",
+   "msg": {
+    "k": 3,
+    "type": "Dose"
+   },
+   "seq": 35055
+  },
+  {
+   "frame_hex": "0a028f2325996405809c00",
+   "inner_hex": "028f2325996405809c",
+   "msg": {
+    "reason": "QUEUE_FULL",
+    "seq": 25753,
+    "type": "Nack"
+   },
+   "seq": 9507
+  },
+  {
+   "frame_hex": "080205f62208b45900",
+   "inner_hex": "0205f62208b459",
+   "msg": {
+    "k": 8,
+    "type": "Dose"
+   },
+   "seq": 8950
+  },
+  {
+   "frame_hex": "0a028ff3db302e02982700",
+   "inner_hex": "028ff3db302e029827",
+   "msg": {
+    "reason": "NOT_OPEN",
+    "seq": 11824,
+    "type": "Nack"
+   },
+   "seq": 56307
+  },
+  {
+   "frame_hex": "0902049ef197983c3f00",
+   "inner_hex": "02049ef197983c3f",
+   "msg": {
+    "type": "Code",
+    "word": 39063
+   },
+   "seq": 61854
+  },
+  {
+   "frame_hex": "110280f40908e28e1b2261a37ffabb990500",
+   "inner_hex": "0280f40908e28e1b2261a37ffabb9905",
+   "msg": {
+    "seq": 57864,
+    "t_mcu_us": 13545279168956210062,
+    "type": "Ack"
+   },
+   "seq": 2548
+  },
+  {
+   "frame_hex": "090204530d8c4d7c6700",
+   "inner_hex": "0204530d8c4d7c67",
+   "msg": {
+    "type": "Code",
+    "word": 19852
+   },
+   "seq": 3411
+  },
+  {
+   "frame_hex": "0902044466068d736b00",
+   "inner_hex": "02044466068d736b",
+   "msg": {
+    "type": "Code",
+    "word": 36102
+   },
+   "seq": 26180
+  },
+  {
+   "frame_hex": "090204e3a68bf2631400",
+   "inner_hex": "0204e3a68bf26314",
+   "msg": {
+    "type": "Code",
+    "word": 62091
+   },
+   "seq": 42723
+  },
+  {
+   "frame_hex": "1102805f1a12334a408bee3b29acd0083700",
+   "inner_hex": "02805f1a12334a408bee3b29acd00837",
+   "msg": {
+    "seq": 13074,
+    "t_mcu_us": 15036438593265156170,
+    "type": "Ack"
+   },
+   "seq": 6751
+  },
+  {
+   "frame_hex": "090204b6044c475c7600",
+   "inner_hex": "0204b6044c475c76",
+   "msg": {
+    "type": "Code",
+    "word": 18252
+   },
+   "seq": 1206
+  },
+  {
+   "frame_hex": "1102806f7ba4e2d1dd3a3ac90f4a248e0900",
+   "inner_hex": "02806f7ba4e2d1dd3a3ac90f4a248e09",
+   "msg": {
+    "seq": 58020,
+    "t_mcu_us": 2614919890581773777,
+    "type": "Ack"
+   },
+   "seq": 31599
+  }
+ ]
+}

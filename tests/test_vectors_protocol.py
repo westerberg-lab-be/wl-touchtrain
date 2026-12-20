@@ -12,7 +12,7 @@ from wl_touchtrain.bridge.vectors import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-VECTORS = ROOT / "docs" / "bridge-vectors" / "protocol-v1.json"
+VECTORS = ROOT / "docs" / "bridge-vectors" / "protocol-v2.json"
 
 
 def load():
@@ -47,12 +47,20 @@ def test_valid_vectors_cover_every_type_and_the_boundaries():
     assert {m["word"] for m in msgs if m["type"] == "Code"} >= {0, 0xFFFF}
     assert {m["k"] for m in msgs if m["type"] == "Dose"} >= {1, 15}
     assert {m["open"] for m in msgs if m["type"] == "Session"} == {True, False}
+    assert {m["revs"] for m in msgs if m["type"] == "Session"} >= {0, 1, 4, 5, 255}
+    states = [m for m in msgs if m["type"] == "State"]
+    assert 15 in {m["owed"] for m in states}
+    assert 0xFFFF in {m["unwitnessed"] for m in states}
+    assert (1 << 64) - 1 in {m["last_witness_us"] for m in states}
+    assert {m["juicer_ready"] for m in states} == {True, False}
+    assert {m["witness_anomaly"] for m in states} == {True, False}
     scales = [m for m in msgs if m["type"] == "Scale"]
     for ch in ("ch0", "ch1"):
         assert {-(1 << 31), (1 << 31) - 1} <= {m[ch] for m in scales}
     assert {0, (1 << 32) - 1} <= {m["index"] for m in scales}
     assert {m["reason"] for m in msgs if m["type"] == "Nack"} == {
-        "BAD_VERSION", "NOT_OPEN", "NOT_ARMED", "K_RANGE", "QUEUE_FULL", "BAD_ARG"}
+        "BAD_VERSION", "NOT_OPEN", "NOT_ARMED", "K_RANGE", "QUEUE_FULL", "BAD_ARG",
+        "JUICER_NOT_READY", "REVS_UNKNOWN"}
     assert {m["light"] for m in msgs if m["type"] == "State"} == {
         "OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"}
 
