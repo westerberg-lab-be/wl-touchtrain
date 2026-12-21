@@ -1450,6 +1450,11 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
 - **Cost if wrong:** a host link that overflows loses a `State` unseen. Cumulative counters
   repair at the next `State`, except across an open, whose closing counts (R102) are in one
   `State` only.
+- **What a host may do meanwhile** (wl-xcon's rule, 2026-12-21, given while reviewing note r8):
+  if the last `State` before an open showed `owed > 0`, and the new session's first `State`
+  shows those doses resolved without a `State` that resolved them, the host counts every dose
+  in the write-off candidate set (R95) as uncertain, in the same safe direction as R95. The
+  header-`seq` fix stays on the backlog, so that a host can tell a real loss from a quiet tick.
 - **Superseded by:** —
 
 ### R111 — A C/oracle differential with random heartbeat loss and a live witness
