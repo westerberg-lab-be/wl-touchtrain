@@ -156,6 +156,12 @@ git add spike/phase0/README.md spike/phase0/results/first-light
 git commit -m "Phase 0: first light on the built PC, results as recorded"
 ```
 
+> **Built 2026-12-23, differently in places (Tasks 3 and 4).** The firmware is C (`pico/main.c`, `pico/tap.c`), not
+> MicroPython, and the piezo is on the ADC because of erratum E9. An impact counts only while the coil is on (40 ms),
+> so the return stroke is not taken for one. The tap command carries a threshold and a blanking time, and its reply the
+> baseline, peak and longest sampling gap. The host reads the kernel's events without python-evdev, and pings five
+> times before each tap. `spike/phase0/README.md` is current; the text below is the original.
+
 ### Task 3: Touch latency rig [agent, then human wiring]
 
 **Files:**

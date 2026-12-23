@@ -4,5 +4,6 @@ __pycache__/
 .pytest_cache/
 firmware/host/build/
 firmware/target/build*/
+spike/phase0/pico/build/
 *.kicad_prl
 /build/
