@@ -130,7 +130,7 @@ set a shorter one. Until the limit passes, the last animal seen still reads as p
   drinker was not recognized, since that one may be the earner.
 - **When every drinker is named and the earner is not among them,** wl-xcon shows the water apart, as
   uncertain, with the drinkers named: toward no animal's daily minimum, and as possibly drunk against
-  an upper limit (the PI's "Show it apart", 2026-12-23, as wl-xcon relayed it). That crediting is
+  an upper limit ("Show it apart", asked by wl-xcon and confirmed by the user here, 2026-12-23). That crediting is
   wl-xcon's to build.
 - **Until the drinking judgement is validated** (kiosk design §8.2), `judges_drinking` is false and
   every answer is `not_judged`, `judge_off`, sent as soon as `dose_end` comes.
