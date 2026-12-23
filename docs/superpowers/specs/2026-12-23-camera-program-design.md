@@ -37,8 +37,8 @@ is already held to its Python model. wl-xcon keeps testing against the Python st
 
 | From | What | How |
 |---|---|---|
-| wl-xeyes | The `Camera` interface, the simulated, file and pushed cameras, the picture record | The few source files we need, from its public repository at a pinned commit, behind one thin file of ours. Its whole library would bring the eye tracker along. When the lab's shared camera library (`xcore`, planned by wl-xcamacq) exists, we use that |
-| wl-xcamacq | The model folder's rules (nothing has a default, a wrong field is refused by name), its pinned ONNX Runtime 1.32.0, its export tool's approach | Followed, not linked: its work is not published yet, and its folder fits whole-picture models, not face crops |
+| wl-xeyes | The `Camera` interface, the simulated, file and pushed cameras, the picture record | The few source files we need, from its public repository at a pinned commit, behind one thin file of ours. Its whole library would bring the eye tracker along. When the lab's shared camera library (`xcore`, planned by wl-xspectator) exists, we use that |
+| wl-xspectator | The model folder's rules (nothing has a default, a wrong field is refused by name), its pinned ONNX Runtime 1.32.0, its export tool's approach | Followed, not linked: its work is not published yet, and its folder fits whole-picture models, not face crops |
 | This repository | The feed, its rules for who drank, its example file and tests | Written again in C++, held to the Python |
 
 ## 4. How it works
