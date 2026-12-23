@@ -45,6 +45,9 @@ where the two differ, this note holds.
 - **`unanswered` lists every reward of this session that has had no `drank`,** each as `n`, `at` (its
   `dose`'s) and `end_at` (its `dose_end`'s `at`, or null if it has not ended). It is `[]` when there are
   none, and never absent. Section 4 says why.
+  - Leave out a reward wl-xcon has already settled itself, and ignore a later answer to it.
+  - **Settle in order: never leave out a reward while an earlier one is still listed.** The earlier one's
+    time would no longer be cut short by it, and could take its drink.
 - `n` is wl-xcon's reward number, from 1. A reward of several pump doses is one number.
 - `dose.at` is when the reward was sent. **`n` and `dose.at` together name the reward** within its
   `session`: the same pair again is a resend, and the same `n` with another `at` is another reward.
@@ -124,7 +127,8 @@ where the two differ, this note holds.
 | `nobody`, or `not_judged` for any reason but the next row's | the animal that earned it |
 | `several` with `unknown_drinker` false, and the earner not in `animals` | none: show the water apart as uncertain, with the drinkers named. It counts toward no animal's daily minimum, and as possibly drunk against an upper limit |
 
-A manual press has no earner, so where the table says the earner it is unattributed. If no answer comes,
+A manual press has no earner, so where the table says the earner it is unattributed. **A press with two
+or more drinkers is wl-xcon's to decide:** the last row's rule was made for an earned reward. If no answer comes,
 treat the reward as `not_judged` and record that no answer came. Allow a second more than `answer_ms`.
 
 ## 4. Reconnecting
