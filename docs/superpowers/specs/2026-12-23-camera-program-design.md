@@ -89,8 +89,14 @@ The camera's exposure signal reaches the recorder, one edge a picture. From wl-x
   the join can also compare the times and the totals. It gives each time on the computer's running clock and in UTC, with
   the boot's ID, since the running clock starts again at a restart.
 
-**This program supplies the log; it does not make the join.** That belongs with wl-xpreproc, which reads the recorder's
-files, and is to be agreed with it.
+**This program supplies the log; wl-xpreproc makes the join** (agreed in principle 2026-12-23; its design and date are to
+come). At its asking the log also has:
+
+- a row for each run's start and stop, with the time, the frame rate and the exposure;
+- between runs, a pause of at least 1 s with no exposures, so that a run's first edge stands out.
+
+Whether the camera's time marks the exposure's start or its end, and whether it can expose without counting, only the real
+camera can show.
 
 ## 6. What is kept
 
@@ -175,4 +181,4 @@ Then it waits for wl-xeyes' camera driver, the camera, and animals.
 
 - **wl-xeyes:** a mark for an incomplete picture, in its interface and its simulated camera (its XY-095, planned); and a
   picture file that need not name an eye, since its file and pushed cameras refuse one without.
-- **wl-xpreproc:** the join of §5, from our log and the recorder's edges.
+- **wl-xpreproc:** the join of §5. It sees the log's format before it is fixed.

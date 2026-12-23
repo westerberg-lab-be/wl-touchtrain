@@ -454,9 +454,13 @@ send and its `Ack`'s arrival, so the round trip bounds the delay. On the kiosk's
 
     bench code 0xA5A5 0x5A5A --repeat 500
 
-**Record** the round-trip line the client prints at the end. No pass line: the delay is taken as half the smallest
-round trip, give or take that half, and the numbers go to wl-xpreproc. Repeat it with wl-xcon as the sender once it
-drives the bridge, since its own send path is the one that counts.
+**Record** the round-trip line the client prints at the end. No pass line: the delay from send to strobe is taken as half
+the smallest round trip, give or take that half.
+
+**Repeat it with wl-xcon as the sender** once it drives the bridge, since its own path is the one that counts. For each code
+record the time before the emit, the `Ack`'s arrival, and wl-xcon's `mono`. `mono` is read after the emit returns, so the
+strobe may come before it, and the correction may then have the other sign. Keep every value, not only the summary: the fit
+needs the spread.
 
 ### 8. Scales
 
