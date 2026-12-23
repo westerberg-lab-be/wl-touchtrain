@@ -18,18 +18,19 @@ The lab builds it (spec D13, changed 2026-12-23; it was a Minisforum UM890 Pro).
 |---|---|---|---|
 | Graphics card | Gigabyte GV-N3050WF2OCV2-6GD, RTX 3050 6 GB | 319.00 | 1953341 |
 | Processor, cooler included | AMD Ryzen 5 9600, 100-100000718BOX | 219.90 | 100107850 |
-| Motherboard | MSI PRO B850M-P WIFI | 179.90 | 100140540 |
+| Motherboard | ASUS PRIME B850M-A WIFI, 90MB1LN0-M0EAY0 | 169.90 | 100127345 |
 | Memory, 2 × 8 GB DDR5-5600 | Corsair CMK16GX5M2B5600Z40 | 319.00 | 1946033 |
 | Drive, 1 TB | WD SN7100, WDS100T4X0E | 199.90 | 100116698 |
-| Power supply | be quiet! Pure Power 12, 550 W | 79.90 | 100095261 |
+| Power supply | Seasonic Core GC-650, SRP-CGC651-A5A32SF | 77.90 | 100143116 |
 | Second network port | Intel I210-T1 | 59.90 | 1152944 |
-| Case for the bench | DeepCool MACUBE 110 (one left) | 34.99 | 1664564 |
-| **Total,** without the €6.99 delivery | | **1,412.49** | |
+| Case for the bench | Fractal Design Core 1100, FD-CA-CORE-1100-BL | 44.99 | 1126512 |
+| **Total,** without the €6.99 delivery | | **1,410.49** | |
 
-- **Checked:** NVIDIA's 615.71.09 driver lists the card (PCI ID 2584). The board has one x16 slot and three x1 slots
-  (Alternate's page and a search result; MSI's own page refused to be read).
-- **Not checked:** the power supply's length (the case takes 160 mm), and whether the board's BIOS as shipped knows the
-  processor. That the two-slot card covers only one x1 slot is assumed.
+- **ASUS, Seasonic and Fractal** are the user's choice of makes for the board, supply and case (2026-12-23).
+- **Checked:** NVIDIA's 615.71.09 driver lists the card (PCI ID 2584). The board has one x16 slot
+  and one spare at its far end, x1 (ASUS's manual E26022; the shop's page lists more). The I210 takes the spare, so a third
+  wired port would be a USB adapter or a two-port card in its place. The supply (140 mm) and the card (191 mm) fit the case, which takes 185 mm and 350 mm.
+- **Not checked:** whether the board's BIOS as shipped knows the processor.
 - **The case is for the bench.** The kiosk's back box is not designed, and has to hold and cool this computer.
 - The network card is not needed for phase 0.
 
