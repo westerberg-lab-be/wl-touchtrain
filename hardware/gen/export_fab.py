@@ -34,7 +34,7 @@ It writes into `hardware/carrier/fab/`:
 
 The Gerber and drill steps, the fixed stamps and the zip are wl-sync's (hardware/gen/
 export_fab.py at a49ee29). wl-pcbr took that module over (wl_pcbr/export_fab.py), and wl.yaml
-`tools:` follows it there, reconciled at b0f0358. wl-pcbr's fixes since a49ee29 are all to code
+`tools:` follows it there, reconciled at 9b1dc19 (since b0f0358, only comments changed). wl-pcbr's fixes since a49ee29 are all to code
 this file does not have: the hand-kept parts map (two Specs on one MPN, PENDING and NO MPN
 markers), the KINDS descriptions, and the back-side check for an assembly drawing. KiCad stamps each file with the time
 it was written, and this rewrites the stamps to a fixed one (STAMP), so the same board gives

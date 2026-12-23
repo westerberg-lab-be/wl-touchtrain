@@ -102,7 +102,7 @@ status:
 # revised by the PI 2026-09-19; the hardware is this repo's to design. S13
 # section 3 then puts both lines where wl-juicer's own spec wired them.
 # wl-juicer's manifest calls that line an electrical contract, to be written in
-# an interface note of the kind wl-xshook keeps, so no requires edge is expected
+# an interface note of the kind wl-xtilt keeps, so no requires edge is expected
 # for it here either.
 
 runs_on: [kiosk/host, kiosk/sync]
@@ -321,7 +321,7 @@ tools:
     forked_from:
       package: wl-pcbr
       at: wl_pcbr/export_fab.py
-      commit: b0f0358299b1ce3a0d82fba6322158a0babc8257
+      commit: 9b1dc19b70cf3d94e444568ef0e48575b6a00bf3
   - name: count_drc
     at: hardware/gen/count_drc.py
     topics: [kicad, drc, routing]
