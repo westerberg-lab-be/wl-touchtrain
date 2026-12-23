@@ -767,16 +767,17 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 - **Why:** R74 asked for small plane cuts, not a length. The 20 mm limit had refused complete
   routes of 24.82 and 26.69 mm.
 - **Cost if wrong:** longer cuts in the +3V3 pour.
+- **ADC_SCLK's In2 exit** (the final whole-branch review; the controller's ruling: a real
+  fault, fixed in the copper, with the measure and its zero threshold unchanged). wl-pcbr's
+  finish took ADC_SCLK down In2 for 7.043 mm, into its via at (120.0, 88.05) up x = 119.95.
+  That via stands 0.84 mm from X1.1's +3V3 fanout via at (120.612, 88.625). In1 is not
+  filled in the cusp between their two antipads, and the run's right edge clipped it by
+  0.000361 mm^2, failing condition 3. `pcbr_finish.IN2_EXITS` now redraws the run's last
+  two legs 0.15 mm left, through (119.8, 91.05) and (119.8, 88.25), rejoining x = 119.95 by
+  y 88.1 inside the window. It keeps the same ends and the same length, and no other copper
+  moves. The judge finds In1 whole over it. It is the same repair as ADC_MOSI's exit beside
+  CODE6's via on the first board.
 - **Superseded by:** **R74b**, in how condition 2 is measured.
-  - **ADC_SCLK's In2 exit** (the final whole-branch review; the controller's ruling: a real
-    fault, fixed in the copper, with the measure and its zero threshold unchanged). wl-pcbr's
-    finish took ADC_SCLK down In2 for 7.043 mm, into its via at (120.0, 88.05) up x = 119.95.
-    That via stands 0.84 mm from X1.1's +3V3 fanout via at (120.612, 88.625). In1 is not
-    filled in the cusp between their two antipads, and the run's right edge clipped it by
-    0.000361 mm^2, failing condition 3. `pcbr_finish.IN2_EXITS` now redraws the run's last
-    two legs 0.15 mm left, through (119.8, 91.05) and (119.8, 88.25), rejoining x = 119.95 by
-    y 88.1 inside the window. It keeps the same ends and the same length, and no other copper moves. The judge finds In1 whole over it. It is
-    the same repair as ADC_MOSI's exit beside CODE6's via on the first board.
 
 ### R74b — Condition 2 is measured by the width of the feed, not its length
 - **Decided** (by the controller, 2026-12-12), **after the first complete board failed the old
@@ -1142,6 +1143,20 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
   `test_the_status_usb_c_is_on_the_bottom_edge_beside_j2`, `hi - lo <= 12.0` becomes
   `12.85 <= hi - lo <= 13.0`. Added: `test_bottom_row_plugs_mate_side_by_side` and its
   negative control, `test_the_plug_check_fails_at_the_old_usb_c_pitch`.
+- **Test literals the same wave moved** (954acd6; each follows the board, and no bound was
+  loosened):
+  - the +3V3 items on the In2 pour, 43 to 42
+    (`test_no_in2_run_cuts_a_feed_below_the_power_width`);
+  - the footprints with no BOM note, 14 to 15, for H13
+    (`test_the_stamp_leaves_out_what_the_bom_notes_say_and_nothing_else`);
+  - J11's pins in the spark-gap test, 1.26 mm right with the row, to (141.76, 195.0) and
+    (146.84, 195.0) (`test_the_spark_gap_stubs_are_as_floorplan_prescribes`);
+  - the In2 negative controls' net, ADC_SCLK to ADC_MOSI at the same coordinates, because the
+    final route gave ADC_SCLK an In2 run (`test_pieces_whose_copper_overlaps_are_one_in2_run`,
+    `test_the_window_check_catches_a_run_whose_edge_leaves_it`);
+  - the In1 clip control, ADC_MOSI's run past CODE15's via to CODE9's run from
+    (97.2882, 99.7922) to (97.682, 101.549) past CODE12_MCU's via, at the same length, gap and
+    side (`test_the_in1_measure_catches_a_run_that_clips_a_neighbours_antipad`).
 - **Not chosen:** option A, which moved H10 to about (101.4, 194.5) to serve both J2 and J10.
   It would have displaced R20 as well as U2 and D14. B fitted, so A was not built.
 - **Cost if wrong:** a seventh box-floor post, and two labels at the smallest legend PCBWay

@@ -656,7 +656,7 @@ def _runs_with(net: str, *lines) -> list[dict]:
     (((141.9, 108.5), (141.9, 124.5)), False),      # a real gap: two runs
 ])
 def test_pieces_whose_copper_overlaps_are_one_in2_run(second, whole):
-    """The negative check: two ADC_SCLK pieces that touch without sharing an end, 16 mm each,
+    """The negative check: two ADC_MOSI pieces that touch without sharing an end, 16 mm each,
     are one run over the 30 mm cap. Joined by their ends only, as the judge once did, they were
     two runs under it (and LC_DRDY's one 26.3 mm run was reported as 2.657 and 23.565). The net
     is one with no In2 run of its own on the board (ADC_MISO, until the fibre revision's search
@@ -730,8 +730,8 @@ def test_no_in2_run_cuts_a_feed_below_the_power_width(facts):
     pl = facts["in2_planes"]
     # +3V3: 37 on the first board; 43 since the fibre revision (Task 7's search, with U19, R61 to
     # R65 and the regulator room's vias on the pour); 42 on the final route (seed 2 and wl-pcbr,
-    # the final review): 41 vias and J13.1, against 42 and J13.1, one via fewer at x 99 to 109,
-    # y 177 to 188, where R84's USB-C pitch moved J2's parts
+    # the final review): 41 vias and J13.1, against 42 and J13.1, one via fewer: C33's fanout,
+    # which the final review replaced with a track to its own pin when C33 moved to VUSB (R88)
     for net, n_items in (("+3V3", 42), ("+12V", 3)):
         for which in ("feed_wide_without_in2_tracks", "feed_wide"):
             f = pl[which][net]

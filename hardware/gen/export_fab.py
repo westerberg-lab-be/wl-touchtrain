@@ -33,7 +33,10 @@ It writes into `hardware/carrier/fab/`:
 - the PCBWay BOM again, and the DRC report.
 
 The Gerber and drill steps, the fixed stamps and the zip are wl-sync's (hardware/gen/
-export_fab.py at a49ee29, declared in wl.yaml `tools:`): KiCad stamps each file with the time
+export_fab.py at a49ee29). wl-pcbr took that module over (wl_pcbr/export_fab.py), and wl.yaml
+`tools:` follows it there, reconciled at b0f0358. wl-pcbr's fixes since a49ee29 are all to code
+this file does not have: the hand-kept parts map (two Specs on one MPN, PENDING and NO MPN
+markers), the KINDS descriptions, and the back-side check for an assembly drawing. KiCad stamps each file with the time
 it was written, and this rewrites the stamps to a fixed one (STAMP), so the same board gives
 the same bytes and a stale output shows in a diff. Its BOM side (a hand-kept LCSC map) is
 not used: this board's BOM is the schematic's own MPN properties, as above.

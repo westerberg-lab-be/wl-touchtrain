@@ -1,13 +1,16 @@
 """Counts for comparing routed carrier boards (how Task 13 chose between routers).
 
-Forked from wl-sync's hardware/breakout/bakeoff/count_drc.py at a49ee29 (wl.yaml `tools:`),
-where it compared the breakout's routing candidates. Kept: the per-layer track count, the
-via count, the inner-layer signal length, the rule areas and the staged DRC counted by class
-and by the rule a clearance names. Changed for the carrier: the stage is
-hardware/carrier/'s project, rules and library tables; the plane nets are the carrier's
-(GND, +3V3, +12V); the breakout's split at J45 and its optocoupler field, places on that
-board, are gone. Added: the track length per layer, the DRC classes split by severity, and
-the count of unconnected items, which the breakout's candidates never had.
+Forked from wl-sync's hardware/breakout/bakeoff/count_drc.py at a49ee29, where it compared
+the breakout's routing candidates. wl-pcbr took that tool over (wl_pcbr/count_drc.py), and
+wl.yaml `tools:` follows it there, reconciled at b0f0358: its warning for a missing library
+table is carried; its caller-supplied regions, plane nets and names are not, being fixed
+here. Kept: the per-layer track count, the via count, the inner-layer signal length, the
+rule areas and the staged DRC counted by class and by the rule a clearance names. Changed
+for the carrier: the stage is hardware/carrier/'s project, rules and library tables; the
+plane nets are the carrier's (GND, +3V3, +12V); the breakout's split at J45 and its
+optocoupler field, places on that board, are gone. Added: the track length per layer, the
+DRC classes split by severity, and the count of unconnected items, which the breakout's
+candidates never had.
 
 Run with KiCad's Python from the repository root, on any candidate boards:
 
@@ -45,6 +48,8 @@ def staged_drc(board: Path) -> dict:
         for name in ("carrier.kicad_pro", "carrier.kicad_dru", "fp-lib-table", "sym-lib-table"):
             if (CARRIER / name).exists():
                 shutil.copyfile(CARRIER / name, c / name)
+            else:    # from wl-pcbr c7fc8f5
+                print(f"count_drc: no {name} in {CARRIER}; DRC runs without it", file=sys.stderr)
         pcb = c / "carrier.kicad_pcb"
         shutil.copyfile(board, pcb)
         out = c / "drc.json"

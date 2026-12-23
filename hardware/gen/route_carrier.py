@@ -117,7 +117,6 @@ POWER_NETS = ("+12V", "VIN_12V_RAW", "VIN_12V_FUSED", "+5V",
               "+5V_FIB", "FIB_LED_A", "FIB_LED_K")
 POWER_W = 0.5                   # power_width
 MIN_W = 0.2                     # the board setup's minimum track width
-PLANE_NETS = ("GND", "+3V3")
 PLANE_W = 0.3
 LAYERS = {"F.Cu": pcbnew.F_Cu, "B.Cu": pcbnew.B_Cu, "In2.Cu": pcbnew.In2_Cu}
 # Ruling R74 (floorplan s5): only the U14 crossing nets may use In2, and only to cross the code
@@ -2678,8 +2677,11 @@ def build(out_dir: Path = ROUTED, pcbr: bool = True, rip: tuple = ()) -> Path:
     # route files stays open, and so does any open this could make. kicad-cli DRC counts
     # unconnected items on the board built here, and the build is graded on that count.
     # Trimming can only add to the count. It cannot remove from it.
-    loose = trim_stubs(board, cop.tracks + cop.vias, loose,
-                       {it["net"] for it in loose} - set(PLANE_NETS))
+    # Only on the finished board: `leftovers` reads the pieces of the untrimmed one, and trimmed
+    # it would hand wl-pcbr other connections than routes/pcbr.json was searched for.
+    if pd:
+        loose = trim_stubs(board, cop.tracks + cop.vias, loose,
+                           {it["net"] for it in loose} - set(PLANE_NETS))
     loose = redraw_at_jacks(list(loose))
     items += [(via_text if "at" in it else seg_text)(it, codes, False) for it in loose]
     # the planes and pours (s5)

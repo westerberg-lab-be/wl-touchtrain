@@ -48,6 +48,13 @@ status:
     contract's sections). The design rulings are recorded in docs/rulings.md,
     protocol 2's as R89 to R111.
   next: >-
+    Phase 0 has not been run (docs/superpowers/plans/2026-12-06-phase0-spike.md):
+    it measures the host's direct display and the touch panel's latency, needs
+    the UM890 Pro and the Beetronics 19TS7M, and was meant to come before any
+    other purchase. Owed to wl-xcon (its XC-681), whose kiosk mode waits on it:
+    the identity stream's format, with one "who drank it" answer per dose
+    (R73), and the panel's axis ranges, mapping and contact size, which need
+    phase 0.
     The carrier's PCBWay order waits for the owner's pre-order items
     (hardware/carrier/procurement-check.md section 7): the status and stock
     of TPS7B8150QDRVRQ1, HFBR-1414TZ, HFBR-2412TZ, MCP2221A-I/SL and
@@ -56,18 +63,18 @@ status:
     and the back box: a wall of at most 2.81 mm with the nut alone
     (otherwise HFBR-4411Z hardware), the wall rebate of floorplan.md
     section 8, and seven floor posts (H6, H8 to H13). Protocol 2 is built
-    here; wl-xcon answers interface note revision 8, then builds its side,
-    which lifts its real-pump refusal (its XC-746). Then order the carrier
-    from PCBWay
-    and bring it up (hardware/carrier/bringup.md, with R65's checks: J8's
-    height, the jack row's support, R76's isolated BNC bulkheads, tails over
-    the IO Board's parts). Then bench day (docs/bench-day.md, with the fibre
+    here, and wl-xcon has no objection to interface note revision 8; it
+    builds its side next, which lifts its real-pump refusal (its XC-746).
+    Then order the carrier from PCBWay and bring it up
+    (hardware/carrier/bringup.md, with R65's checks: J8's height, the jack
+    row's support, R76's isolated BNC bulkheads, tails over the IO Board's
+    parts). Then bench day (docs/bench-day.md, with the fibre
     rows 4a, 4b and 12a to 12c, and protocol 2's count rows in 13a), with
     results in docs/next-session.md. B8 is
     closed against the copper witness and retired with it: the fibre
     witness has no leakage floor of that kind (R77), and its pull-up is
     checked by bench rows 12a and 20.
-  describes: "e6b19bf"
+  describes: "00c4ca5"
 
 # runs_on and requires are declared from the design
 # (docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md); builds_on
@@ -253,7 +260,7 @@ learnings:
       wide track cannot end at a fine-pitch pin's centre; reserve the stitching
       sites inside the search's own input; an In2 run's via can sit under a gap
       in In1; Freerouting's item-order seed is a real search parameter; a
-      via the search placed can take a label's only spot; and a mating check
+      via the search placed can take a label's only spot; a mating check
       added for one connector must cover every connector (two USB-C plugs
       overlapped at a 10.8 mm pitch after the BNC row's check); and the
       build's clean-up must judge a join as KiCad does (copper overlap).
@@ -304,9 +311,9 @@ tools:
       Gerber zip; keeps this repository's BOM from the schematic's MPN properties in place
       of wl-sync's hand-kept LCSC map.
     forked_from:
-      package: wl-sync
-      at: hardware/gen/export_fab.py
-      commit: a49ee29aa32b450192996dac60505ea4941e5253
+      package: wl-pcbr
+      at: wl_pcbr/export_fab.py
+      commit: b0f0358299b1ce3a0d82fba6322158a0babc8257
   - name: count_drc
     at: hardware/gen/count_drc.py
     topics: [kicad, drc, routing]
@@ -316,6 +323,6 @@ tools:
       a clearance names. Run over each router's board to choose between them (Task 13);
       the breakout's J45 and optocoupler places are dropped.
     forked_from:
-      package: wl-sync
-      at: hardware/breakout/bakeoff/count_drc.py
-      commit: a49ee29aa32b450192996dac60505ea4941e5253
+      package: wl-pcbr
+      at: wl_pcbr/count_drc.py
+      commit: b0f0358299b1ce3a0d82fba6322158a0babc8257

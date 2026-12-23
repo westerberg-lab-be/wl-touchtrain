@@ -224,7 +224,7 @@ The extension exists because the board's through-hole parts have to go somewhere
 None of them may sit over `COOLER_ZONE`, and none within 1 mm, in plan, of an IO Board part
 (§2).
 
-There are twelve holes, all NPTH:
+There are thirteen holes, all NPTH:
 
 - the four HAT holes, on the IO Board's own HAT holes (`test_the_pi_mounting_holes_are_on_the_pi_5_grid`);
 - **H5 at (111, 79), which carries the jack row's left end**, on the IO Board's corner hole H7

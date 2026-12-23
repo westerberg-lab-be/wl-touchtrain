@@ -308,7 +308,7 @@ FIXED_FIBRE: dict[str, tuple[float, float, float]] = {
     FIB["TX_R"]: (93.4, 158.5, 180),
     # the gate pull-down: its DOSE_5V pad 1.84 mm from Q4's gate pad (1), clear of R60 below
     "R32": (95.0, 155.55, 0),
-    # The final review: J14 2.06 mm further left than R84 put it, the most that keeps it
+    # The final review: J14 0.8 mm further left than R84 put it (R88), the most that keeps it
     # within 10 mm of H6 (9.98 mm) and its pads nearer the bottom edge than the left, so the
     # receptacles stand 12.86 mm apart; its TPD2E2U06 0.55 mm left with it
     FIB["JUSB_STAT"]: (86.2, 165.4 + DY, 0),
