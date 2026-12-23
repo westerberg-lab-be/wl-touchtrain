@@ -1,7 +1,7 @@
 #!/bin/bash
 # Turns a fresh Fedora 44 into the kiosk's computer. From a checkout: sudo deploy/host/install.sh
 # Safe to run again. It ends with what is left for a person to do. README.md has the whole sequence.
-# With --kiosk-only it leaves out general.sh: the graphics driver, and no sleep.
+# The graphics driver and no sleep come first, from wl-stack's stacks/wl-kiosk-host.md.
 set -euo pipefail
 cd "$(dirname "$0")"
 die() { echo "$*" >&2; exit 1; }
@@ -12,7 +12,9 @@ die() { echo "$*" >&2; exit 1; }
 person=${SUDO_USER:-}
 [ -n "$person" ] && [ "$person" != root ] || die "Run it with sudo from your own account, which it gives access to the kiosk's devices."
 
-[ "${1:-}" = --kiosk-only ] || ./general.sh
+# --kiosk-only, which that stack passes, once left those two out. It still works, and changes nothing.
+[ $# = 0 ] || [ "$*" = --kiosk-only ] || die "Unknown: $*"
+[ -n "$(modinfo -F signer nvidia 2>/dev/null)" ] || die "No signed graphics driver. Do wl-stack's stacks/wl-kiosk-host.md first: this is its last part."
 
 mapfile -t tools < <(grep -v '^#' packages.txt)
 dnf -y install "${tools[@]}"

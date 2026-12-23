@@ -6,7 +6,7 @@ no() { echo "NOT OK   $1"; bad=1; }
 is() { local what=$1; shift; if "$@" >/dev/null 2>&1; then ok "$what"; else no "$what"; fi; }
 
 gpu=$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null)
-[[ $gpu == *"RTX 3050"* ]] && ok "graphics card: $gpu" || no "graphics card: ${gpu:-nvidia-smi gives nothing}"
+[[ $gpu == *"RTX 5050"* ]] && ok "graphics card: $gpu" || no "graphics card: ${gpu:-nvidia-smi gives nothing}"
 
 vulkan=$(vulkaninfo 2>/dev/null)
 for ext in VK_KHR_display VK_EXT_acquire_drm_display VK_EXT_display_control VK_EXT_present_timing; do

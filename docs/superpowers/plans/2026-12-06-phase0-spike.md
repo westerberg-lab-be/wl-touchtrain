@@ -2,10 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Host changed 2026-12-23 (spec D13):** a PC the lab builds, with an NVIDIA RTX 3050 6 GB, replaces the
+> **Host changed 2026-12-23 (spec D13):** a PC the lab builds, with an NVIDIA RTX 5050 8 GB, replaces the
 > Minisforum UM890 Pro. The steps below are updated; the parts are in `spike/phase0/README.md`.
 
-**Goal:** Measure, before anything else is bought, whether the built PC (RTX 3050 6 GB) on Fedora 44
+**Goal:** Measure, before anything else is bought, whether the built PC (RTX 5050 8 GB) on Fedora 44
 gives `wlx-display` a timing-valid direct path at 60 Hz, and what the Beetronics 19TS7M's touch
 latency is on that host, with a written verdict for D11 and D13.
 
@@ -52,7 +52,7 @@ round-trip pings over USB serial.
 5. **The card's power management clocks down during the run.** Lock the clocks as wl-xcon's RUN-ME says
    (`nvidia-smi -lgc`), and record the setting for each run.
 6. **The screen is plugged into the motherboard,** so the processor's own graphics drive it. The cable goes
-   to the graphics card, and `wlx-display list` must name the RTX 3050.
+   to the graphics card, and `wlx-display list` must name the RTX 5050.
 
 ## Who executes what
 
@@ -97,7 +97,7 @@ round-trip pings over USB serial.
   2. Set BIOS "Restore on AC power loss = Power On".
   3. Run `sudo systemctl set-default multi-user.target`, then reboot.
   4. Install NVIDIA's driver as wl-stack `catalog/nvidia-driver.md` says, with its Secure Boot step at the
-     console. Expected: `nvidia-smi` names the RTX 3050. Record the driver version.
+     console. Expected: `nvidia-smi` names the RTX 5050. Record the driver version.
   5. Run `vulkaninfo 2>/dev/null | grep -E "VK_KHR_display|VK_EXT_display_control|VK_EXT_present_timing|VK_EXT_acquire_drm_display"`. Expected: all four listed.
   6. Run `loginctl show-seat seat0 -p ActiveSession`. Expected: empty.
   7. Run `evtest`. Expected: the Beetronics device is listed. Record its name and whether
@@ -282,7 +282,7 @@ git commit -m "Phase 0: touch latency on bare glass and through a 4 mm pane, wit
 
 - [ ] **Step 2: Update spec §15**
 
-  Strike the RTX 3050 and Beetronics unknowns that the spike resolved, and add a link to the
+  Strike the RTX 5050 and Beetronics unknowns that the spike resolved, and add a link to the
   report.
 
 - [ ] **Step 3: Send the `xcon` session the first-light folder path and the D13 verdict.** They asked to measure before trusting.

@@ -1,4 +1,4 @@
-# The tools the kiosk computer needs. The graphics driver is install.sh's own step.
+# The tools the kiosk computer needs. The graphics driver comes from wl-stack.
 chrony
 python3-pyserial
 evtest

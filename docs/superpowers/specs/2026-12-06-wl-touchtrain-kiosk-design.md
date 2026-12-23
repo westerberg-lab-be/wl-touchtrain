@@ -62,7 +62,7 @@ That second requirement is what drives the spout design (§9).
 | D10 | Mount: an **adapter plate replaces one removable quad-cage panel**, and the kiosk body bolts to it from outside (KS-1 style) | hang-on front, docking cart |
 | D11 | Touch panel: **Beetronics 19TS7M**, 19.5″ PCAP, sealed IP65/IK08 metal monitor, chosen over the Elo 2094L open frame after cost research | Elo 2094L + front pane, IR frame, SAW |
 | D12 | Compute: an **x86 mini-PC host plus a separate Raspberry Pi recorder**, the reduced sync module running wl-xsync unforked | single Pi 5; PC + new USB timer |
-| D13 | Host: **a PC the lab builds** (Ryzen 5 9600, NVIDIA RTX 3050 6 GB, micro-ATX; parts in `spike/phase0/README.md`) running **Fedora 44**, to be proven first in a throwaway spike (§13, Phase 0). *Changed 2026-12-23 by the user; it was the Minisforum UM890 Pro (Radeon 780M)* | Minisforum UM890 Pro; Ubuntu 26.04; DeskMini X600 |
+| D13 | Host: **a PC the lab builds** (Ryzen 5 9600, NVIDIA RTX 5050 8 GB, micro-ATX; parts in `spike/phase0/README.md`) running **Fedora 44**, to be proven first in a throwaway spike (§13, Phase 0). *Changed 2026-12-23 by the user; it was the Minisforum UM890 Pro (Radeon 780M), and the card an RTX 3050 6 GB until later that day* | Minisforum UM890 Pro; Ubuntu 26.04; DeskMini X600 |
 | D14 | Reservoir measured by **wl-juicer's mass module** (designed, not built); the kiosk adds a weighed drip catch | the kiosk's own load cells; reservoir only |
 | D15 | Face camera: **machine-vision camera with a hardware exposure output** wired to the recorder | Pi Global Shutter camera; USB webcam |
 | D16 | **Local status light** as proposed in §10 | add a buzzer; two states |
@@ -291,7 +291,7 @@ request edge. Do not issue a new dose while earlier ones are unwitnessed.
   - A single Pi 5 risks lost codes (§3.2), and its Vulkan direct-display timing is untested.
   - A PC with a new USB timer abandons wl-xsync.
   - **The host is a built PC with an NVIDIA card (D13, 2026-12-23),** the make `wlx-display` is proven on (an RTX
-    4080 SUPER, driver 615.71.09). That driver lists the RTX 3050 6 GB (PCI ID 2584), but the engine has not
+    4080 SUPER, driver 615.71.09). That driver lists the RTX 5050 (PCI ID 2D83), but the engine has not
     run on one: Phase 0 measures. Its board, an ASUS Pro WS B850M-ACE SE, has a 10 Gb
     and a 2.5 Gb port, remote management on a third, and a spare x4 slot for one more; and it is larger and warmer than the mini PC.
   - On the UM890 Pro, the earlier choice: RADV supports `VK_KHR_display`, `VK_EXT_display_control` and (from
@@ -769,7 +769,7 @@ declaring an edge before a design exists puts a guess into the graph.
   list, whether its controller is plain HID multitouch under Fedora (the vendor claims
   "all Linux distributions"), and whether it reports contact size (`ABS_MT_TOUCH_MAJOR`),
   which wl-xcon's touch trial would use (Phase 0 plan, Task 1 step 7).
-- **Direct display on the RTX 3050:** proven on another NVIDIA card, not on this one (Phase 0).
+- **Direct display on the RTX 5050:** proven on another NVIDIA card, not on this one (Phase 0).
 - **The built PC's heat and size in the back box** (§7): neither is measured or drawn.
 - **USB bridge jitter in practice**, and the clock-map residual.
 - **Face-ID accuracy on these animals**, enrollment effort, and drift (LXBI retrained 3–4

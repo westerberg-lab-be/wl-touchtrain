@@ -1,6 +1,6 @@
 #!/bin/bash
 # install.sh in a real Fedora 44, in containers: tests/run.sh. Needs Docker; changes nothing here.
-# Not covered, because a container has no kernel, graphics card or Secure Boot: building and loading the driver.
+# The graphics driver is wl-stack's, and faked here: a container has no kernel, graphics card or Secure Boot.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The kiosk is an x86 computer, so its package lists are; the rest runs as this computer does, which is faster.

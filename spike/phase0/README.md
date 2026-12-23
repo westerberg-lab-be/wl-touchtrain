@@ -17,25 +17,29 @@ does at €385.00 (90MB1MN0-M0EAY0) and its Dutch one at €479.00, both in stoc
 
 | Part | Model | € with VAT | Product number |
 |---|---|---|---|
-| Graphics card | Gigabyte GV-N3050WF2OCV2-6GD, RTX 3050 6 GB | 319.00 | 1953341 |
+| Graphics card | ASUS PRIME-RTX5050-O8G, RTX 5050 8 GB | 499.00 | 100141236 |
 | Processor, cooler included | AMD Ryzen 5 9600, 100-100000718BOX | 219.90 | 100107850 |
 | Motherboard | ASUS Pro WS B850M-ACE SE, 90MB1MN0-M0EAY0 | 385.00 | 100181981 (alternate.de) |
 | Memory, 2 × 8 GB DDR5-5600 | Corsair CMK16GX5M2B5600Z40 | 319.00 | 1946033 |
 | Drive, 1 TB | WD SN7100, WDS100T4X0E | 199.90 | 100116698 |
 | Power supply | Seasonic Core GC-650, SRP-CGC651-A5A32SF | 77.90 | 100143116 |
 | Case for the bench | Fractal Design Core 1100, FD-CA-CORE-1100-BL | 44.99 | 1126512 |
-| **Total,** without the €6.99 delivery | | **1,565.69** | |
+| **Total,** without the €6.99 delivery | | **1,745.69** | |
 
 - **ASUS, Seasonic and Fractal** are the user's choice of makes for the board, supply and case (2026-12-23).
-- **Checked:** NVIDIA's 615.71.09 driver lists the card (PCI ID 2584). The board has two
+- **Checked:** NVIDIA's 615.71.09 driver lists the card (PCI ID 2D83). The board has two
   network ports, Realtek 10 Gb and Intel 2.5 Gb, a third for its remote-management chip only, and a spare x4 slot (ASUS's
-  specification page). The supply (140 mm) and the card (191 mm) fit the case, which takes 185 mm and 350 mm.
+  specification page). The supply (140 mm) and the card (268 mm) fit the case, which takes 185 mm and 350 mm.
+  The card needs one 8-pin plug and ASUS advises a 550 W supply; ours gives 650 W.
 - **Checked:** the 10 Gb port, if it is the RTL8127A as reported: Linux has its driver from 6.16.
-- **Not checked:** whether the board's BIOS as shipped knows the processor.
+- **Not checked:** whether the board's BIOS as shipped knows the processor; whether the card, 2.5 slots thick, leaves the
+  spare slot free.
+- **Buy one card only** until phase 0 has shown direct display and `VK_EXT_present_timing` on it. *(Chosen by the user
+  2026-12-23, who asked for more than the RTX 3050 first listed; no RTX 40 card is sold new at Alternate.)*
 - **The case is for the bench.** The kiosk's back box is not designed, and has to hold and cool this computer.
 - **Optional:** an Intel I210-T1 (€59.90, 1152944) in the spare slot, if the host needs a third network.
 - **At bring-up:** the board's management chip has its own VGA output, which Linux may see as another graphics card.
-  Turn it off with the board's VGA switch, or check that `wlx-display list` names the RTX 3050. Give the management
+  Turn it off with the board's VGA switch, or check that `wlx-display list` names the RTX 5050. Give the management
   port a password of our own before it is ever cabled. ASUS lists only Windows as supported.
 
 ## The touch-timing rig: one DigiKey order
@@ -137,7 +141,7 @@ Check each, and paste the output into `results/bringup.txt`:
 
 | Command | Expect |
 |---|---|
-| `nvidia-smi` | names the RTX 3050; note the driver version |
+| `nvidia-smi` | names the RTX 5050; note the driver version |
 | the `vulkaninfo` line below | all four names |
 | `loginctl show-seat seat0 -p ActiveSession` then `loginctl show-session <that number> -p Type` | `Type=tty`, or no session |
 | `sudo evtest` | lists the Beetronics. Choose it: is `ABS_MT_POSITION_X` there? `ABS_MT_TOUCH_MAJOR`? With what ranges? Touch with a fingertip, then a thumb |
@@ -158,7 +162,7 @@ Follow the first-light part of wl-xcon's `display/RUN-ME.txt`, at the commit its
 - Its script expects wl-xcon at `~/wl-build-e/wl-xcon` and a Python environment at `~/wl-build-e/venv`. Clone it there,
   then `python3 -m venv ~/wl-build-e/venv`, `~/wl-build-e/venv/bin/pip install -e ~/wl-build-e/wl-xcon`, and
   `cargo build --release` in its `display/`.
-- Run `wlx-display list` first and keep its output as `list.txt`. It must name the RTX 3050.
+- Run `wlx-display list` first and keep its output as `list.txt`. It must name the RTX 5050.
 
 Copy the results folder to `results/first-light/` and run `sha256sum -c SHA256SUMS` in it. **Stop and report** if
 `on_time_not_shown_next_count` or `shown_at_another_refresh` is above 0. Do not try other settings.
