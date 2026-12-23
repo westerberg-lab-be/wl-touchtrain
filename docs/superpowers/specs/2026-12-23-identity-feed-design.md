@@ -1,7 +1,8 @@
 # The kiosk's identity feed to wl-xcon: design
 
 **Written 2026-12-23. Approved by the user the same day** (in the question dialog).
-**Revised the same day** after wl-xcon's review of `09ef068` (its objection A1 and suggestions B1 to B10). The format in which this repository's camera service
+**Revised the same day** after wl-xcon's review of `09ef068` (its objection A1 and suggestions B1 to B10);
+wl-xcon has no objection at `5272ca3`, and `unknown_drinker` is the addition it asked for then. The format in which this repository's camera service
 tells wl-xcon who is at the screen and who drank each reward (wl-xcon's XC-681 and XC-645; our
 kiosk design §8 and §14; ruling R73). No camera exists yet: every time below is a placeholder until
 it is measured.
@@ -63,14 +64,14 @@ whether the source is alive. This design gives each one a message.
 |---|---|---|
 | `hello` | `proto` 1, `service`, `model`, `judges_drinking`, `unknown_animals`, `stale_ms`, `answer_ms` | the reply to `hello` |
 | `reading` | `seen`, `animal`, `confidence`, `at`, `run`, `frame`; sometimes `animals`, `jpeg` | **every camera frame the service processes** |
-| `drank` | `n`, `dose_at`, `result`, `animal`, `animals`, `confidence`, `reason`, `run`, `frames` (first, last) | once per reward |
+| `drank` | `n`, `dose_at`, `result`, `animal`, `animals`, `unknown_drinker`, `confidence`, `reason`, `run`, `frames` (first, last) | once per reward |
 | `error` | `reason` | before the service closes the connection |
 
 Example:
 
     {"type":"dose","n":41,"at":812345000000000}
     {"type":"dose_end","n":41,"at":812345310000000,"given":"yes"}
-    {"type":"drank","n":41,"dose_at":812345000000000,"result":"animal","animal":"m07","animals":["m07"],"confidence":0.97,"reason":null,"run":"20270301T081502Z-3f9a","frames":[9120,9211]}
+    {"type":"drank","n":41,"dose_at":812345000000000,"result":"animal","animal":"m07","animals":["m07"],"unknown_drinker":false,"confidence":0.97,"reason":null,"run":"20270301T081502Z-3f9a","frames":[9120,9211]}
 
 ### 4.1 Readings
 
@@ -81,8 +82,9 @@ Example:
   most every 2 s, since the PI asked to see who is at the kiosk (wl-xcon's kiosk design §2). The first
   reading of an unknown face also carries one, but never more than one picture a second in all.
 - `frame` is the camera's own frame count. `run` names one unbroken count: a new string, never used
-  before, each time the count restarts, the service restarts or the PC reboots. Together they let an offline reader match a reading to its exposure edge on `cam_frame_beh`. `at` is when the
-  frame reached the PC, not when it was exposed.
+  before, each time the count restarts, the service restarts or the PC reboots. Together they let an
+  offline reader match a reading to its exposure edge on `cam_frame_beh`. `at` is when the frame
+  reached the PC, not when it was exposed.
 - A staff assertion stays wl-xcon's. The service sends only what the camera saw.
 
 ### 4.2 A stopped camera
@@ -124,8 +126,12 @@ set a shorter one. Until the limit passes, the last animal seen still reads as p
   `not_enrolled` (an unknown face drank), `cut_short` or `restarted`.
 - **If two animals drink from one reward,** the answer is `not_judged` with `several`, so the earner is
   credited and the record shows why (user, 2026-12-23). Not chosen: naming whoever drank longest.
-  `animals` names those seen drinking. **Open:** what to credit when the earner is not one of them;
-  wl-xcon is asking the PI. The message is the same either way.
+  `animals` names the recognized animals seen drinking, and `unknown_drinker` is true if any other
+  drinker was not recognized, since that one may be the earner.
+- **When every drinker is named and the earner is not among them,** wl-xcon shows the water apart, as
+  uncertain, with the drinkers named: toward no animal's daily minimum, and as possibly drunk against
+  an upper limit (the PI's "Show it apart", 2026-12-23, as wl-xcon relayed it). That crediting is
+  wl-xcon's to build.
 - **Until the drinking judgement is validated** (kiosk design §8.2), `judges_drinking` is false and
   every answer is `not_judged`, `judge_off`, sent as soon as `dose_end` comes.
 - The service applies its own validated threshold for drinking, and never changes an answer it sent.
@@ -165,4 +171,3 @@ different answer; a reused `n` never gets the old one; and a group with a new an
 - Whether the chosen camera's frame count includes frames it dropped. Matching frames to exposure
   edges depends on it, so it becomes a requirement when the camera is chosen.
 - What a picture costs a trial frame on wl-xcon's side, which it will measure.
-- wl-xcon's check of this revision, before either side builds on it.
