@@ -1,18 +1,37 @@
 # Phase 0: what to buy
 
 The plan is [`2026-12-06-phase0-spike.md`](../../docs/superpowers/plans/2026-12-06-phase0-spike.md). Prices were
-looked up on 2026-12-23. In the first table, "shop page" was read that day; "search" is a search engine's copy of a page and
-may be old. **Check every price before ordering.**
+read from the shops' pages on 2026-12-23. **Check every price before ordering.**
 
-## The two that matter
+## The touchscreen
 
-| Part | Price | Where | Source |
+Beetronics 19TS7M: €569.00 ex VAT, €688.49 with, from <https://www.beetronics.be/19-inch-touchscreen> (100+ in stock,
+free delivery, 30-day returns). It comes with its stand, power supply, and USB-C and USB-A cables. No HDMI or
+DisplayPort cable is listed.
+
+## The computer: one Alternate order
+
+The lab builds it (spec D13, changed 2026-12-23; it was a Minisforum UM890 Pro). Read from alternate.be's pages that day,
+**with VAT**; all in stock.
+
+| Part | Model | € with VAT | Product number |
 |---|---|---|---|
-| Beetronics 19TS7M touchscreen | €569.00 ex VAT, €688.49 with | <https://www.beetronics.be/19-inch-touchscreen>: 100+ in stock, free delivery, 30-day returns | shop page |
-| Minisforum UM890 Pro, 32 GB / 1 TB | €1,049 to €1,169; whether VAT is included was not seen | <https://minisforumpc.eu/products/minisforum-um890-pro-mini-pc> or <https://www.amazon.nl/dp/B0D9YM6R98> | search; **stock unclear** |
+| Graphics card | Gigabyte GV-N3050WF2OCV2-6GD, RTX 3050 6 GB | 319.00 | 1953341 |
+| Processor, cooler included | AMD Ryzen 5 9600, 100-100000718BOX | 219.90 | 100107850 |
+| Motherboard | MSI PRO B850M-P WIFI | 179.90 | 100140540 |
+| Memory, 2 × 8 GB DDR5-5600 | Corsair CMK16GX5M2B5600Z40 | 319.00 | 1946033 |
+| Drive, 1 TB | WD SN7100, WDS100T4X0E | 199.90 | 100116698 |
+| Power supply | be quiet! Pure Power 12, 550 W | 79.90 | 100095261 |
+| Second network port | Intel I210-T1 | 59.90 | 1152944 |
+| Case for the bench | DeepCool MACUBE 110 (one left) | 34.99 | 1664564 |
+| **Total,** without the €6.99 delivery | | **1,412.49** | |
 
-The touchscreen comes with its stand, power supply, and USB-C and USB-A cables. No HDMI or DisplayPort
-cable is listed.
+- **Checked:** NVIDIA's 615.71.09 driver lists the card (PCI ID 2584). The board has one x16 slot and three x1 slots
+  (Alternate's page and a search result; MSI's own page refused to be read).
+- **Not checked:** the power supply's length (the case takes 160 mm), and whether the board's BIOS as shipped knows the
+  processor. That the two-slot card covers only one x1 slot is assumed.
+- **The case is for the bench.** The kiosk's back box is not designed, and has to hold and cool this computer.
+- The network card is not needed for phase 0.
 
 ## The touch-timing rig: one DigiKey order
 
@@ -50,5 +69,3 @@ a USB keyboard, a breadboard and wires.
 - **The driver board replaces** the separate MOSFET and flyback diode. It has the diode, and takes 3 V logic.
 - **Added,** because the plan uses them without listing them: the glass pane (Task 4) and the solenoid's supply
   (it draws 0.8 A, too much for the Pico's USB).
-- **Fedora 44 ships Mesa 26.1.3 or later,** by its package index, so the plan's Mesa >= 26.1 should hold.
-  `rpm -q mesa-vulkan-drivers` at bring-up decides.

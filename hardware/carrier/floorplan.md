@@ -173,7 +173,7 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
     lifting the carrier for a USB recovery boot; J5 and J16.
 - **MIPI connectors: accepted (R55, carried over).** The carrier covers the IO Board's two
   MIPI FPC connectors, J5 and J16, as it covered the Pi 5's. The kiosk uses neither: the
-  display is on the UM890 host (spec §6, D11), and wl-sync uses no MIPI on any of its boards.
+  display is on the kiosk host (spec §6, D11), and wl-sync uses no MIPI on any of its boards.
   Fitting a flex there later means lifting the carrier.
 - **The PGA2350 on headers (ruling R57).** The module cannot sit on the carrier: Pimoroni's
   drawing shows parts on its underside. It stands on four Samtec HTSW dual-row headers

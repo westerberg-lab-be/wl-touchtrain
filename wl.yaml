@@ -54,7 +54,7 @@ status:
   next: >-
     Phase 0 has not been run (docs/superpowers/plans/2026-12-06-phase0-spike.md):
     it measures the host's direct display and the touch panel's latency, needs
-    the UM890 Pro and the Beetronics 19TS7M, and was meant to come before any
+    the host the lab builds (an RTX 3050 PC, the design's D13) and the Beetronics 19TS7M, and was meant to come before any
     other purchase. Owed to wl-xcon (its XC-681), whose kiosk mode waits on it:
     the panel's axis ranges, mapping and contact size, which need phase 0.
     (Its other half, the identity feed's format, is docs/identity-feed-note.md.)
@@ -134,6 +134,13 @@ third_party:
       generators, the schematic and board generators and the bench client.
       The lab's one version since 2026-12-20 (wl-orchestrator's
       learnings/python-version.md), and what the tests here run on.
+  - name: nvidia-driver
+    where: kiosk/host
+    why: >-
+      The kiosk host is a PC the lab builds with an NVIDIA RTX 3050 6 GB (the design's
+      D13, 2026-12-23), and wl-xcon's display engine draws on it directly. Its
+      VK_EXT_present_timing was seen in 615.71.09 on another card; no floor is
+      declared until phase 0 has run on this one.
   - name: pytest
     where: dws
     why: >-

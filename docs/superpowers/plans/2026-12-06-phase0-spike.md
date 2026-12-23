@@ -2,7 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Measure, before anything else is bought, whether the Minisforum UM890 Pro on Fedora 44
+> **Host changed 2026-12-23 (spec D13):** a PC the lab builds, with an NVIDIA RTX 3050 6 GB, replaces the
+> Minisforum UM890 Pro. The steps below are updated; the parts are in `spike/phase0/README.md`.
+
+**Goal:** Measure, before anything else is bought, whether the built PC (RTX 3050 6 GB) on Fedora 44
 gives `wlx-display` a timing-valid direct path at 60 Hz, and what the Beetronics 19TS7M's touch
 latency is on that host, with a written verdict for D11 and D13.
 
@@ -12,7 +15,7 @@ rig: a Raspberry Pi Pico 2 fires a solenoid tapper at the glass and timestamps t
 piezo disc, and a host script reads evdev on `CLOCK_MONOTONIC` and aligns the two clocks by
 round-trip pings over USB serial.
 
-**Tech Stack:** Fedora 44, Mesa ≥ 26.1 (RADV); wl-xcon `display/` (Rust) and
+**Tech Stack:** Fedora 44, NVIDIA's driver from RPM Fusion; wl-xcon `display/` (Rust) and
 `tools/display_first_light.sh`; MicroPython on the Pico 2 (spike only); Python 3.12 with
 `python-evdev` and `pyserial` on the host.
 
@@ -25,13 +28,14 @@ round-trip pings over USB serial.
   Only `spike/phase0/REPORT.md` and the raw result files survive the spike.
 - **No compositor or display manager while measuring.** `wlx-display direct` must own
   `/dev/dri/card*` as DRM master (spec §3.1, §7).
-- **Mesa ≥ 26.1** is required for `VK_EXT_present_timing` on `VK_KHR_display` (spec §4.2).
+- **NVIDIA's driver must offer `VK_EXT_present_timing`** on `VK_KHR_display`. 615.71.09 does on the RTX 4080
+  SUPER (wl-xcon's 2026-10-07 vulkan-spike report). Record the version used.
 - **Touch stamps on `CLOCK_MONOTONIC`**, via `EVIOCSCLOCKID` (spec §6.5 condition 2).
 - **60 Hz** is the panel's refresh. The engine takes it as given (spec §3.1).
 - **No number is reported beyond what the result files contain.** These are driver timestamps,
   not light, unless a photodiode was used, and the report says which.
 - **The gate** (spec §13): a timing-valid direct display is measured, and touch works with
-  measured latency. If the display fails, the report recommends the fallback in the spec (a small
+  measured latency. If the display fails, the report recommends the fallback in the spec (a larger
   NVIDIA card). It does not try alternatives itself.
 
 ## Review Focus
@@ -45,9 +49,10 @@ round-trip pings over USB serial.
    touch. The tip must be conductive rubber, grounded to the host's USB ground through the Pico.
 4. **Clock alignment drifts over a run.** Ping alignment is repeated every 2 s and the fit is
    linear, not a single offset.
-5. **The 780M's power management clocks down during the run** (the AMD analogue of the
-   NVIDIA clock lock in wl-xcon's RUN-ME). The report records
-   `power_dpm_force_performance_level` for each run.
+5. **The card's power management clocks down during the run.** Lock the clocks as wl-xcon's RUN-ME says
+   (`nvidia-smi -lgc`), and record the setting for each run.
+6. **The screen is plugged into the motherboard,** so the processor's own graphics drive it. The cable goes
+   to the graphics card, and `wlx-display list` must name the RTX 3050.
 
 ## Who executes what
 
@@ -75,7 +80,7 @@ round-trip pings over USB serial.
 
 - [ ] **Step 1: Write the buy list into the README**
 
-  - Minisforum UM890 Pro (32 GB / 1 TB);
+  - the built PC's parts (spec D13);
   - Beetronics 19TS7M;
   - Raspberry Pi Pico 2;
   - a 5 V push-pull solenoid of about 10 mm stroke, with a 1N4148 flyback diode and a logic-level
@@ -91,7 +96,8 @@ round-trip pings over USB serial.
   1. Install Fedora 44.
   2. Set BIOS "Restore on AC power loss = Power On".
   3. Run `sudo systemctl set-default multi-user.target`, then reboot.
-  4. Check the Mesa version with `rpm -q mesa-vulkan-drivers`. It must be ≥ 26.1.
+  4. Install NVIDIA's driver as wl-stack `catalog/nvidia-driver.md` says, with its Secure Boot step at the
+     console. Expected: `nvidia-smi` names the RTX 3050. Record the driver version.
   5. Run `vulkaninfo 2>/dev/null | grep -E "VK_KHR_display|VK_EXT_display_control|VK_EXT_present_timing|VK_EXT_acquire_drm_display"`. Expected: all four listed.
   6. Run `loginctl show-seat seat0 -p ActiveSession`. Expected: empty.
   7. Run `evtest`. Expected: the Beetronics device is listed. Record its name and whether
@@ -110,7 +116,7 @@ git add spike/phase0/README.md spike/phase0/results/bringup.txt
 git commit -m "Phase 0: buy list and host bring-up record"
 ```
 
-### Task 2: Display first light on the UM890 [human-led]
+### Task 2: Display first light on the built PC [human-led]
 
 **Files:**
 - Modify: `spike/phase0/README.md` (add the sitting)
@@ -120,13 +126,12 @@ git commit -m "Phase 0: buy list and host bring-up record"
 - Consumes: wl-xcon `display/` and `tools/display_first_light.sh`, at the commit the `xcon`
   session names as current. Ask it before the sitting, and record the hash in the README.
 
-- [ ] **Step 1: Write the sitting into the README, following wl-xcon `display/RUN-ME.txt`'s first-light section, with three changes**
+- [ ] **Step 1: Write the sitting into the README, following wl-xcon `display/RUN-ME.txt`'s first-light section, with two additions**
 
-  1. Instead of `nvidia-smi -lgc`, set
-     `echo high | sudo tee /sys/class/drm/card*/device/power_dpm_force_performance_level`, and
-     record its value before and after.
-  2. Build `wlx-display` with `cargo build --release` in wl-xcon's `display/`.
-  3. Run `wlx-display list` first, and save its output as `list.txt`.
+  Its `nvidia-smi -lgc` clock lock applies here, with a clock this card supports.
+
+  1. Build `wlx-display` with `cargo build --release` in wl-xcon's `display/`.
+  2. Run `wlx-display list` first, and save its output as `list.txt`.
 
 - [ ] **Step 2: [human] Run `wlx-display list`, then `bash <wl-xcon>/tools/display_first_light.sh`, at the text console or over SSH**
 
@@ -148,7 +153,7 @@ git commit -m "Phase 0: buy list and host bring-up record"
 
 ```bash
 git add spike/phase0/README.md spike/phase0/results/first-light
-git commit -m "Phase 0: first light on the UM890 Pro, results as recorded"
+git commit -m "Phase 0: first light on the built PC, results as recorded"
 ```
 
 ### Task 3: Touch latency rig [agent, then human wiring]
@@ -271,7 +276,7 @@ git commit -m "Phase 0: touch latency on bare glass and through a 4 mm pane, wit
 
 - [ ] **Step 2: Update spec §15**
 
-  Strike the RADV and Beetronics unknowns that the spike resolved, and add a link to the
+  Strike the RTX 3050 and Beetronics unknowns that the spike resolved, and add a link to the
   report.
 
 - [ ] **Step 3: Send the `xcon` session the first-light folder path and the D13 verdict.** They asked to measure before trusting.
@@ -280,5 +285,5 @@ git commit -m "Phase 0: touch latency on bare glass and through a 4 mm pane, wit
 
 ```bash
 git add spike/phase0/REPORT.md docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md
-git commit -m "Phase 0 report: display and touch on the UM890 Pro and Beetronics 19TS7M"
+git commit -m "Phase 0 report: display and touch on the built PC and Beetronics 19TS7M"
 ```
