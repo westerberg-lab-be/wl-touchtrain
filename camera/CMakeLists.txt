@@ -29,12 +29,16 @@ FetchContent_Declare(
   SOURCE_SUBDIR include)
 FetchContent_MakeAvailable(nlohmann_json)
 
-add_library(kiosk STATIC src/answers.cpp src/feed.cpp)
+add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/service.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(kiosk PUBLIC Threads::Threads)
 target_include_directories(kiosk PUBLIC include)
 target_include_directories(kiosk SYSTEM PUBLIC ${nlohmann_json_SOURCE_DIR}/include)
 target_compile_options(kiosk PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
-# For the tests: the same questions to C++ as to the Python.
-add_executable(feed-check src/feed_check.cpp)
-target_link_libraries(feed-check PRIVATE kiosk)
-target_compile_options(feed-check PRIVATE -Wall -Wextra -Wpedantic -Werror)
+# For the tests: the same questions to C++ as to the Python, and the service on frames a test pushes.
+foreach(tool feed service)
+  add_executable(${tool}-check src/${tool}_check.cpp)
+  target_link_libraries(${tool}-check PRIVATE kiosk)
+  target_compile_options(${tool}-check PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endforeach()

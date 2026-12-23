@@ -71,20 +71,20 @@ op an event, each replying with the answers due.
 
 ### Task 3: The service, and a scripted camera
 
-**Files:** create `camera/include/kiosk/service.hpp`, `camera/src/service.cpp`, `camera/src/kiosk_camera.cpp`,
-`tests/test_camera_service.py`.
+**Files:** create `camera/include/kiosk/service.hpp`, `camera/src/service.cpp`, `camera/src/service_check.cpp`,
+`camera/linux/`, `tests/test_camera_service.py`.
 
 **Interfaces:**
 - Consumes: Tasks 1 and 2.
 - Produces: `struct Frame { feed::Reading reading; Look look; std::shared_ptr<const std::string> jpeg; }`;
   `class Source { model(), animals(), judges_drinking(), std::optional<Frame> next(); }`, which returns nothing at least twice a second while
   there is no frame and throws when it fails; `class Service(Source&, path, clock)` with `start, wait, stop`.
-- `kiosk-camera --frames-from-stdin --socket PATH` (tests only: one JSON frame a line).
+- `service-check SOCKET`: a test tool of its own, one JSON frame a line, so that the kiosk's program holds no test code.
 
 - [ ] Write the test file: it takes every test of `tests/test_identity_service.py` that needs only a source and a socket, and runs it with a
-  `serve` fixture that drives `kiosk-camera` in place of `Service`. List by name, with a reason, any that cannot run so, and
+  `serve` fixture that drives `service-check` in place of `Service`. List by name, with a reason, any that cannot run so, and
   assert that the list and the tests run make up the whole file, so a new Python test cannot be missed.
-- [ ] Run. Expected: fails, no `kiosk-camera`. Write it. Run again. Expected: pass.
+- [ ] Run. Expected: fails, no `service-check`. Write it. Run again. Expected: pass.
 - [ ] Run it in Linux too: `docker run` on Fedora 44, since sockets differ (docs/learnings.md).
 - [ ] Commit.
 
@@ -122,8 +122,8 @@ modify `camera/CMakeLists.txt`.
 
 ### Task 6: The program whole, and its unit
 
-**Files:** create `camera/settings.example.toml`, `deploy/host/files/wl-kiosk-camera.service`, `tests/test_camera_program.py`;
-modify `camera/src/kiosk_camera.cpp`, `deploy/host/install.sh`, `deploy/host/tests/inside.sh`, `wl.yaml`, `README.md`.
+**Files:** create `camera/src/kiosk_camera.cpp`, `camera/settings.example.toml`, `deploy/host/files/wl-kiosk-camera.service`, `tests/test_camera_program.py`;
+modify `deploy/host/install.sh`, `deploy/host/tests/inside.sh`, `wl.yaml`, `README.md`.
 
 **Interfaces, produced:** `kiosk-camera --settings FILE`; `class Recognizer { virtual Seen see(const Picture&) = 0; }`, with a scripted form
 here; `Seen { reading parts, look parts, training-worthy }`.

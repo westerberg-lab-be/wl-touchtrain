@@ -532,7 +532,9 @@ It also powers the wl-juicer status isolator's host side if that cable lands on 
     source. [call]
   - The private link's addresses lie outside `198.18.77.0/24`, the isolated lab network's range.
   - **Open (2026-12-23):** the isolated lab network has no route out, so NIC 1 cannot be on it and reach
-    the tailnet through it. The host may need a third connection, or no tailnet; see §15.
+    the tailnet through it. The host may need a third connection, or no tailnet; see §15. wl-works (2026-12-23, its reading, not decided)
+    could poll the host over the isolated network from its server's port there; the host could start nothing towards
+    wl.works on it, and updates would still need another way out. The cage room's survey comes first.
 - **Sound:** a small sealed transducer behind the funnel wall (XBI practice), driven from host
   audio, for feedback tones. Its onset is not on the clock. Tasks needing timed sound are
   refused on the kiosk until it is (S6 Absent).

@@ -15,7 +15,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 #: Another place for the build, for a machine that shares these files with one of another kind.
-BUILD = Path(os.environ.get("KIOSK_CAMERA_BUILD", ROOT / "camera" / "build"))
+BUILD = Path(os.environ.get("KIOSK_CAMERA_BUILD", ROOT / "camera" / "build"))        # and KIOSK_CAMERA_CMAKE holds more options for it
 
 
 def _tool(name: str) -> str | None:
@@ -31,7 +31,8 @@ def _build() -> None:
     BUILD.mkdir(parents=True, exist_ok=True)
     with open(BUILD / ".tests-lock", "w") as lock:              # several pytest runs may want it at once
         fcntl.flock(lock, fcntl.LOCK_EX)
-        for step in ([cmake, "-S", ROOT / "camera", "-B", BUILD, "-G", "Ninja", f"-DCMAKE_MAKE_PROGRAM={ninja}"],
+        for step in ([cmake, "-S", ROOT / "camera", "-B", BUILD, "-G", "Ninja", f"-DCMAKE_MAKE_PROGRAM={ninja}",
+                      *os.environ.get("KIOSK_CAMERA_CMAKE", "").split()],
                      [cmake, "--build", BUILD]):
             done = subprocess.run(step, capture_output=True, text=True)
             assert done.returncode == 0, (done.stdout + done.stderr)[-6000:]

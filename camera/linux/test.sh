@@ -1,0 +1,22 @@
+#!/bin/bash
+# The camera program's tests in Fedora 44, the kiosk's system, three builds at once: as it ships, with the address and undefined-
+# behavior sanitizers, and with the thread sanitizer. camera/linux/test.sh [pytest arguments]. Needs Docker; changes nothing here.
+# It runs as this computer does: on an ARM Mac that is not the kiosk's x86.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+docker build -q -t wl-kiosk-camera-test camera/linux >/dev/null
+[ $# -gt 0 ] || set -- tests/test_camera_*.py
+one() { # name, CMake option, pytest arguments
+    local name=$1 option=$2; shift 2
+    # ptrace and an unconfined profile: the thread sanitizer turns off address randomization for itself.
+    docker run --rm --security-opt seccomp=unconfined -v "$PWD:/w:ro" -w /w -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/w \
+        -e KIOSK_CAMERA_BUILD=/tmp/build -e KIOSK_CAMERA_CMAKE="$option" -e TSAN_OPTIONS=halt_on_error=1 \
+        wl-kiosk-camera-test python3 -m pytest -q -p no:cacheprovider -n 3 "$@" >"$out/$name" 2>&1 && echo "ok ($name): $(tail -1 "$out/$name")" ||
+        { echo "FAILED ($name)"; tail -60 "$out/$name"; return 1; }
+}
+out=$(mktemp -d); pids=()
+one plain "" "$@" & pids+=($!)
+one memory -DKIOSK_SANITIZE=ON "$@" & pids+=($!)
+one threads -DKIOSK_SANITIZE_THREADS=ON "$@" & pids+=($!)
+bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
+rm -r "$out"; exit $bad
