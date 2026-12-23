@@ -5,6 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "kiosk/keep.hpp"
 #include "kiosk/pictures.hpp"
 #include "kiosk/when.hpp"
 
@@ -25,10 +26,11 @@ xeyes::CameraFacts facts(double rate_hz, double exposure_ms) {
   return f;
 }
 
-/// The simulated camera, with faults it has no name for: one that does not open, and pictures cut short.
+/// The simulated camera, with faults it has no name for: one that does not open, pictures cut short, and a count that begins again.
 class Odd final : public xeyes::Camera {
  public:
-  Odd(xeyes::SimCamera& inner, int fail_opens, std::uint64_t short_every) : Camera(inner.facts()), inner_(inner), fail_opens_(fail_opens), short_every_(short_every) {}
+  Odd(xeyes::SimCamera& inner, int fail_opens, std::uint64_t short_every, std::uint64_t wrap_at)
+      : Camera(inner.facts()), inner_(inner), fail_opens_(fail_opens), short_every_(short_every), wrap_at_(wrap_at) {}
   xeyes::CameraReport report() const override { return inner_.report(); }
 
  private:
@@ -44,15 +46,17 @@ class Odd final : public xeyes::Camera {
   void do_arm() override { inner_.arm(); }
   xeyes::Next do_next(std::chrono::nanoseconds wait) noexcept override {
     auto next = inner_.next(wait);
-    if (auto* image = std::get_if<xeyes::Image>(&next); image && short_every_ && image->header.frame % short_every_ == short_every_ - 1)
-      image->pixels = image->pixels.first(100);
+    if (auto* image = std::get_if<xeyes::Image>(&next)) {
+      if (short_every_ && image->header.frame % short_every_ == short_every_ - 1) image->pixels = image->pixels.first(100);
+      if (wrap_at_) image->header.frame %= wrap_at_;
+    }
     return next;
   }
   void do_stop() noexcept override { inner_.stop(); }
 
   xeyes::SimCamera& inner_;
   int fail_opens_;
-  std::uint64_t short_every_;
+  std::uint64_t short_every_, wrap_at_;
 };
 
 }  // namespace
@@ -67,20 +71,39 @@ int main(int, char** argv) {
     if (config.contains("die_at")) faults.die_at = config["die_at"].get<std::uint64_t>();
     if (config.contains("freeze_at")) faults.freeze_at = config["freeze_at"].get<std::uint64_t>();
     std::vector<std::vector<std::uint8_t>> images;
-    for (std::uint8_t k = 0; k < 10; ++k) images.emplace_back(32 * 24, k);  // each picture is its number's last digit
+    for (std::uint8_t k = 0; k < 10; ++k) images.emplace_back(32 * 24, 20 * k);  // each picture shows its number's last digit
     xeyes::SimCamera simulated(facts(30, 1), images, 30, faults);
-    Odd camera(simulated, config.value("fail_opens", 0), config.value("short_every", 0U));
+    Odd camera(simulated, config.value("fail_opens", 0), config.value("short_every", 0U), config.value("wrap_at", 0U));
 
     kiosk::Storage storage;
+    if (config.contains("stall_s")) storage.post([&] { std::this_thread::sleep_for(seconds(config["stall_s"])); });
+    std::unique_ptr<kiosk::Keeper> keeper;
     kiosk::Pictures pictures(camera, storage, argv[1],
-                             {config["rate_hz"], config["exposure_ms"], seconds(config["pause_s"]), seconds(config["silent_s"]), seconds(config["ring_s"])});
+                             {config["rate_hz"], config["exposure_ms"], seconds(config["pause_s"]), seconds(config["silent_s"]), seconds(config["ring_s"])},
+                             [&](const kiosk::PicturePtr& p) { if (keeper) keeper->picture(p); });
+    if (config.contains("keep")) {
+      const json& k = config["keep"];
+      keeper = std::make_unique<kiosk::Keeper>(
+          storage, argv[1], kiosk::KeepSettings{k["quality"], k["training"], k["training_per_s"], k["reward_per_s"], k["unsure_per_s"], seconds(k["before_s"]),
+                                                seconds(k["after_s"]), k["min_free_gb"], k["most_waiting"]},
+          [&](std::int64_t from, std::int64_t to) { return pictures.between(from, to); });
+    }
     pictures.start();
-    const std::int64_t end = kiosk::monotonic_ns() + seconds(config["seconds"]).count();
+    const std::int64_t begun = kiosk::monotonic_ns(), end = begun + seconds(config["seconds"]).count();
+    auto events = config.value("events", json::array());  // rewards, each told at `t` of its time `at`, in s from the start
     kiosk::PicturePtr last;
     while (kiosk::monotonic_ns() < end) {
-      const auto got = pictures.newest(last, std::chrono::milliseconds(50));
+      while (!events.empty() && kiosk::monotonic_ns() >= begun + seconds(events[0]["t"]).count()) {
+        const json e = events[0];
+        events.erase(0);
+        const std::int64_t at = begun + seconds(e["at"]).count();
+        if (e["do"] == "dose") keeper->dose({e["n"], at});
+        if (e["do"] == "dose_end") keeper->dose_end({e["n"], at, "yes"});
+      }
+      const auto got = pictures.newest(last, std::chrono::milliseconds(20));
       if (!got) continue;
       last = got;
+      for (const std::string why : config.value("offer", json::array())) keeper->offer(got, why == "unsure" ? kiosk::Why::unsure : kiosk::Why::training);
       std::cout << json{{"run", got->run}, {"frame", got->frame}, {"at", got->at}, {"pixel", got->pixels.at(5)},
                         {"held", pictures.between(0, end * 2).size()}}
                 << std::endl;

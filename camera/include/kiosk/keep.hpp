@@ -1,0 +1,86 @@
+#pragma once
+
+#include <atomic>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "kiosk/feed.hpp"
+#include "kiosk/pictures.hpp"
+#include "kiosk/storage.hpp"
+
+/// Which pictures are kept on the disk (the design's §6). It never deletes one, and never makes its caller wait for the disk.
+namespace kiosk {
+
+/// The picture as a JPEG file's bytes. Throws `std::runtime_error`.
+std::string jpeg(const Picture& picture, int quality);
+
+enum class Why { training, reward, unsure };
+
+struct KeepSettings {
+  int quality;    ///< JPEG's, 1 to 100
+  bool training;  ///< whether training pictures are kept
+  double training_per_s, reward_per_s, unsure_per_s;
+  std::chrono::nanoseconds before, after;  ///< how long before a reward, and after its end, its pictures are kept
+  double min_free_gb;                      ///< with less than this free on the disk, no picture is kept
+  int most_waiting;                        ///< pictures the disk may be behind by: more are left out
+};
+
+class Keeper {
+ public:
+  using Between = std::function<std::vector<PicturePtr>(std::int64_t from, std::int64_t to)>;
+
+  /// Pictures go to `folder`/<day>/<run>-<frame>.jpg, and a line for each to `folder`/<day>/kept.csv. `between` gives the pictures still
+  /// held, for the time before a reward.
+  Keeper(Storage& storage, std::string folder, KeepSettings settings, Between between);
+
+  // From any thread.
+  /// Every picture as it comes: kept if a reward is on.
+  void picture(const PicturePtr& p);
+  void offer(const PicturePtr& p, Why why);
+  void dose(const feed::Dose& d);
+  void dose_end(const feed::DoseEnd& e);
+
+ private:
+  struct Reward {
+    std::int64_t n, at;
+    std::optional<std::int64_t> end_at;
+  };
+  /// Lets one through so often, by the pictures' own times.
+  struct Pace {
+    std::int64_t gap;
+    std::optional<std::int64_t> due{};
+    bool take(std::int64_t at);
+  };
+  /// The storage thread's own.
+  struct Disk {
+    std::string day;
+    std::unique_ptr<LineFile> list;
+    bool full = false, failed = false;
+    std::atomic<int> waiting{0};
+  };
+
+  void consider(const PicturePtr& p);
+  std::int64_t until(const Reward& r) const;
+  void keep(const PicturePtr& p, Why why, std::optional<std::int64_t> reward);
+  static void write(Disk& disk, const std::string& folder, const KeepSettings& settings, const Picture& p, const std::string& row);
+
+  Storage& storage_;
+  const std::string folder_;
+  const KeepSettings settings_;
+  const Between between_;
+  const std::shared_ptr<Disk> disk_ = std::make_shared<Disk>();
+
+  std::mutex lock_;
+  Pace training_, reward_, unsure_;
+  std::deque<Reward> rewards_;  ///< those whose pictures are not all in, by time
+  std::int64_t considered_ = -1;  ///< the newest picture looked at for a reward
+  bool slow_ = false;
+};
+
+}  // namespace kiosk

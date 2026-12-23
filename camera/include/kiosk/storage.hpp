@@ -38,8 +38,9 @@ class Storage {
 /// A new file, written whole lines at a time. After a failure it writes nothing more, and has said so.
 class LineFile {
  public:
-  /// Makes the folder too. Never replaces a file: `append` adds to one, otherwise one already there is a failure.
-  LineFile(const std::string& path, bool append);
+  /// Makes the folder too. Never replaces a file: `append` adds to one, otherwise one already there is a failure. `header` is the
+  /// first line of a file that is empty.
+  LineFile(const std::string& path, bool append, const std::string& header = {});
   ~LineFile();
   LineFile(const LineFile&) = delete;
   LineFile& operator=(const LineFile&) = delete;

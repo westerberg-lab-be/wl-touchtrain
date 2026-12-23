@@ -114,7 +114,7 @@ void Pictures::one_run() {
   camera_.arm();
   storage_.post([log, path = folder_ + "/" + day_name(utc) + "/" + run + ".csv"] { log->emplace(path, false); });
   put(log, "# " + json{{"start", start}}.dump());
-  put(log, "frame,camera_ns,mono_ns,utc_ns,complete");
+  put(log, "frame,camera_ns,mono_ns,utc_ns,exposure_ns,complete");
 
   std::int64_t taken = 0;
   const std::string why = take(log, run, taken);
@@ -128,6 +128,7 @@ void Pictures::one_run() {
 /// Takes pictures until something ends the run, and says what.
 std::string Pictures::take(const Log& log, const std::string& run, std::int64_t& taken) {
   auto last = std::chrono::steady_clock::now();
+  std::int64_t frame = -1;
   while (!stopping()) {
     const auto next = camera_.next(kLook);
     if (const auto* lost = std::get_if<xeyes::Lost>(&next)) return "lost: " + std::string(lost->why);
@@ -138,12 +139,15 @@ std::string Pictures::take(const Log& log, const std::string& run, std::int64_t&
       continue;
     }
     last = std::chrono::steady_clock::now();
+    const auto& h = image->header;
+    const auto count = static_cast<std::int64_t>(h.frame);
+    if (count <= frame) return "the count went from " + std::to_string(frame) + " to " + std::to_string(count);
+    frame = count;
     ++taken;
     said_.clear();  // it works again, so the next failure is news
-    const auto& h = image->header;
     auto picture = std::make_shared<Picture>();
     picture->run = run;
-    picture->frame = static_cast<std::int64_t>(h.frame);
+    picture->frame = frame;
     picture->camera_ns = h.camera_ns;
     picture->at = arrival(h);
     picture->utc_ns = utc_ns() - (monotonic_ns() - picture->at);
@@ -154,7 +158,7 @@ std::string Pictures::take(const Log& log, const std::string& run, std::int64_t&
     // wl-xeyes' interface does not yet say that a picture is whole (its XY-095), so only one that is not can be told.
     const bool cut = image->pixels.size() < xeyes::pixel_bytes(h);
     put(log, std::to_string(picture->frame) + "," + std::to_string(picture->camera_ns) + "," + std::to_string(picture->at) + "," +
-                 std::to_string(picture->utc_ns) + "," + (cut ? "0" : ""));
+                 std::to_string(picture->utc_ns) + "," + std::to_string(picture->exposure_ns) + "," + (cut ? "0" : ""));
     if (cut) continue;
     picture->pixels.resize(static_cast<std::size_t>(picture->width) * static_cast<std::size_t>(picture->height));
     xeyes::to_eight(image->pixels, h.format, h.bits, picture->pixels);

@@ -14,6 +14,7 @@ class Picture:
     camera_ns: int
     mono_ns: int
     utc_ns: int
+    exposure_ns: int
     complete: bool | None
 
 
@@ -26,11 +27,12 @@ class Log:
 
 
 def read_log(path: Path) -> Log:
-    lines = path.read_text().splitlines()
+    # A power cut can leave the last line half written: only one that ends in a newline counts.
+    lines = path.read_bytes().rpartition(b"\n")[0].decode().split("\n")
     first, last = json.loads(lines[0].removeprefix("# ")), None
     if lines[-1].startswith("# "):
         last = json.loads(lines.pop().removeprefix("# "))
     rows = csv.DictReader(lines[1:])
-    return Log(path, first["start"], [Picture(int(r["frame"]), int(r["camera_ns"]), int(r["mono_ns"]), int(r["utc_ns"]),
+    return Log(path, first["start"], [Picture(int(r["frame"]), int(r["camera_ns"]), int(r["mono_ns"]), int(r["utc_ns"]), int(r["exposure_ns"]),
                                               {"": None, "0": False, "1": True}[r["complete"]]) for r in rows],
                last and last["stop"])

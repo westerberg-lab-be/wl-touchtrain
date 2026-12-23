@@ -48,11 +48,15 @@ void Storage::work() {
   }
 }
 
-LineFile::LineFile(const std::string& path, bool append) : path_(path) {
+LineFile::LineFile(const std::string& path, bool append, const std::string& header) : path_(path) {
   std::error_code failed;
   std::filesystem::create_directories(std::filesystem::path(path).parent_path(), failed);
   fd_ = ::open(path.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC | (append ? O_APPEND : O_EXCL), 0660);
-  if (fd_ < 0) give_up();
+  if (fd_ < 0) {
+    give_up();
+  } else if (!header.empty() && lseek(fd_, 0, SEEK_END) == 0) {
+    line(header);
+  }
 }
 
 LineFile::~LineFile() {

@@ -1,0 +1,86 @@
+"""Which pictures are kept, and that keeping them stops nothing else (camera/src/keep.cpp)."""
+
+import csv
+
+import pytest
+
+from test_camera_log import MS, S, play
+
+KEEP = {"quality": 90, "training": True, "training_per_s": 2.0, "reward_per_s": 5.0, "unsure_per_s": 0.1, "before_s": 0.5, "after_s": 1.0,
+        "min_free_gb": 0.001, "most_waiting": 60}
+RATE = {"rate_hz": 50.0, "ring_s": 2.0}
+
+
+def kept(folder):
+    rows = [r for p in sorted(folder.glob("*/kept.csv")) for r in csv.DictReader(p.open())]
+    for r in rows:
+        r["at"], r["path"] = int(r["mono_ns"]), next(folder.glob("*")) / f"{r['run']}-{int(r['frame']):08d}.jpg"
+    return rows
+
+
+def files(folder):
+    return sorted(folder.glob("*/*.jpg"))
+
+
+def test_training_pictures_come_twice_a_second(tmp_path):
+    _, [log], _ = play(tmp_path, **RATE, seconds=2.2, keep=KEEP, offer=["training"])
+    rows = kept(tmp_path)
+    assert len(rows) in (4, 5) and {r["why"] for r in rows} == {"training"} and {r["reward"] for r in rows} == {""}
+    assert all(b["at"] - a["at"] >= 480 * MS for a, b in zip(rows, rows[1:]))
+    assert [r["path"] for r in rows] == files(tmp_path)
+    by_frame = {p.frame: p for p in log.pictures}
+    assert all(by_frame[int(r["frame"])].mono_ns == r["at"] for r in rows)
+
+
+def test_no_training_pictures_with_training_off(tmp_path):
+    play(tmp_path, **RATE, keep={**KEEP, "training": False}, offer=["training"])
+    assert files(tmp_path) == [] and kept(tmp_path) == []
+
+
+def test_unsure_pictures_come_once_in_ten_seconds_and_share_a_file(tmp_path):
+    play(tmp_path, **RATE, keep=KEEP, offer=["training", "unsure"])
+    rows = kept(tmp_path)
+    assert [r["why"] for r in rows].count("unsure") == 1
+    assert len(files(tmp_path)) == len(rows) - 1        # its picture was a training one too
+
+
+@pytest.mark.parametrize("told_late_s", [0.0, 0.4])
+def test_a_rewards_pictures_begin_before_it_and_end_after_it(tmp_path, told_late_s):
+    events = [{"t": 1.0 + told_late_s, "do": "dose", "n": 7, "at": 1.0}, {"t": 1.5, "do": "dose_end", "n": 7, "at": 1.5}]
+    play(tmp_path, **RATE, seconds=3.2, keep=KEEP, events=events)
+    rows = kept(tmp_path)
+    assert {(r["why"], r["reward"]) for r in rows} == {("reward", "7")}
+    first, last = rows[0]["at"], rows[-1]["at"]
+    assert 1.7 * S <= last - first <= 2.0 * S           # 0.5 s before, 0.5 s of reward, 1 s after
+    assert all(180 * MS <= b["at"] - a["at"] <= 320 * MS for a, b in zip(rows, rows[1:]))
+
+
+def test_a_reward_whose_end_never_came_does_not_keep_pictures_for_ever(tmp_path):
+    """It counts as ended after 30 s, as in who drank; here, at once, by a dose from long ago."""
+    play(tmp_path, **RATE, keep=KEEP, events=[{"t": 0.2, "do": "dose", "n": 1, "at": -31.5}])
+    assert files(tmp_path) == []
+
+
+def test_a_full_disk_stops_the_pictures_and_nothing_else(tmp_path):
+    got, [log], said = play(tmp_path, **RATE, keep={**KEEP, "min_free_gb": 1e9}, offer=["training"])
+    assert files(tmp_path) == [] and said.count("keeping no pictures") == 1
+    assert len(got) > 20 and log.stop["why"] == "asked to stop"
+
+
+def test_a_slow_disk_loses_pictures_not_memory_or_log_lines(tmp_path):
+    keep = {**KEEP, "training_per_s": 50.0, "most_waiting": 5}
+    got, [log], said = play(tmp_path, **RATE, keep=keep, offer=["training"], stall_s=0.8, seconds=1.2)
+    frames = [p.frame for p in log.pictures]
+    assert frames == list(range(len(frames))) and len(got) > 30
+    assert 5 <= len(files(tmp_path)) < 35 and said.count("the disk is too slow") == 1
+
+
+def test_a_kept_picture_is_the_picture(tmp_path):
+    image = pytest.importorskip("PIL.Image")
+    play(tmp_path, **RATE, keep=KEEP, offer=["training"])
+    for r in kept(tmp_path):
+        with image.open(r["path"]) as jpeg:
+            assert jpeg.size == (32, 24) and jpeg.mode == "L"
+            want = 20 * (int(r["frame"]) % 10)
+            assert all(abs(v - want) <= 3 for v in jpeg.tobytes())
+    assert not list(tmp_path.glob("*/*.part"))

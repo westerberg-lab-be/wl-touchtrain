@@ -42,9 +42,12 @@ add_library(xeyes_camera STATIC ${wl_xeyes_SOURCE_DIR}/src/camera.cpp ${wl_xeyes
 target_include_directories(xeyes_camera SYSTEM PUBLIC ${wl_xeyes_SOURCE_DIR}/include)
 target_compile_definitions(xeyes_camera PRIVATE XEYES_COMMIT="${XEYES_COMMIT}")
 
-add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/pictures.cpp src/service.cpp src/storage.cpp src/when.cpp)
+add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/keep.cpp src/pictures.cpp src/service.cpp src/storage.cpp src/when.cpp)
 find_package(Threads REQUIRED)
-target_link_libraries(kiosk PUBLIC Threads::Threads xeyes_camera)
+find_path(TURBOJPEG_INCLUDE turbojpeg.h REQUIRED)  # Fedora: turbojpeg-devel; macOS: brew install jpeg-turbo
+find_library(TURBOJPEG turbojpeg REQUIRED)
+target_link_libraries(kiosk PUBLIC Threads::Threads xeyes_camera PRIVATE ${TURBOJPEG})
+target_include_directories(kiosk SYSTEM PRIVATE ${TURBOJPEG_INCLUDE})
 target_include_directories(kiosk PUBLIC include)
 target_include_directories(kiosk SYSTEM PUBLIC ${nlohmann_json_SOURCE_DIR}/include)
 target_compile_options(kiosk PRIVATE -Wall -Wextra -Wpedantic -Werror)

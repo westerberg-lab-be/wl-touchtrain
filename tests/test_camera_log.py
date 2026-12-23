@@ -29,7 +29,7 @@ def play(folder, **config):
     run = start(folder, **config)
     out, said = run.communicate(timeout=60)
     assert run.returncode == 0, said.decode()
-    logs = sorted((read_log(p) for p in folder.glob("*/*.csv")), key=lambda k: k.start["mono_ns"])
+    logs = sorted((read_log(p) for p in folder.glob("*/2*.csv")), key=lambda k: k.start["mono_ns"])
     return [json.loads(line) for line in out.splitlines()], logs, said.decode()
 
 
@@ -39,6 +39,7 @@ def test_the_log_tells_which_exposure_each_picture_was(tmp_path):
     assert len(frames) > 50 and frames == [k for k in range(frames[-1] + 1) if k % 7 != 6]
     assert all(p.camera_ns == p.frame * 10 * MS for p in log.pictures)      # 100 a second
     assert all(a.mono_ns < b.mono_ns for a, b in zip(log.pictures, log.pictures[1:]))
+    assert {p.exposure_ns for p in log.pictures} == {2 * MS}
     assert log.stop["why"] == "asked to stop" and log.stop["pictures"] == len(frames)
 
 
@@ -81,7 +82,7 @@ def test_a_slow_reader_gets_the_newest_and_costs_the_log_nothing(tmp_path):
     assert 4 <= len(got) <= 12 and min(steps) >= 5
     by_frame = {p.frame: p for p in log.pictures}
     for g in got:
-        assert g["pixel"] == g["frame"] % 10            # the simulated picture says its number
+        assert g["pixel"] == 20 * (g["frame"] % 10)            # the simulated picture says its number
         assert g["at"] == by_frame[g["frame"]].mono_ns
 
 
@@ -94,6 +95,24 @@ def test_an_incomplete_picture_is_logged_and_not_looked_at(tmp_path):
 def test_a_camera_that_does_not_open_is_tried_again(tmp_path):
     got, [log], said = play(tmp_path, fail_opens=2, seconds=2.5)
     assert got and log.pictures[0].frame == 0 and said.count("not plugged in") == 1     # said once, not each time
+
+
+def test_a_count_that_goes_back_ends_the_run(tmp_path):
+    """A camera that counts in 16 bits would start again after 36 minutes: within a run a number always means one picture."""
+    _, logs, _ = play(tmp_path, wrap_at=30, seconds=1.6)
+    assert [p.frame for p in logs[0].pictures] == list(range(30)) and logs[0].stop["why"] == "the count went from 29 to 0"
+    assert logs[1].pictures[0].frame == 0
+
+
+def test_a_half_written_last_line_is_dropped(tmp_path):
+    _, [log], _ = play(tmp_path)
+    whole = log.path.read_bytes()
+    end = whole.rindex(b"\n#") + 1                       # where the stop line begins
+    for cut in (end + 20, end - 1, end - 30):            # in the stop line, just short of a newline, in a row
+        log.path.write_bytes(whole[:cut])
+        torn = read_log(log.path)
+        rows = whole[:cut].count(b"\n") - 2
+        assert torn.stop is None and torn.pictures == log.pictures[:rows] and torn.start == log.start
 
 
 def test_a_setting_the_camera_refuses_ends_the_program(tmp_path):
