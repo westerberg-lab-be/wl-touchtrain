@@ -381,3 +381,14 @@ front of the screen, and the side boards had screw holes that met no other board
 **Now:** the tests also ask whether the animal sees the whole picture, and whether each screw meets wood.
 
 **Lesson:** draw the whole assembly and look at it before believing its tests, then turn what you saw into a test.
+
+## The camera program (2026-12-23)
+
+- **A pause after each run is not a pause before each run.** The promise between two runs broke when the program itself was
+  restarted (14 ms instead of 1 s). A promise about time between things has to be tested across a restart.
+- **A test of a full disk needs a full disk.** One that only raised the "keep this much free" setting passed, while a real full disk
+  ended the picture log for good. In Docker, `--tmpfs /small:size=2m` gives a test a disk it can fill.
+- **Take back half a line when a write fails** (`ftruncate`), and try the next: a log that closes at its first error loses months.
+- **Growing memory is not always a leak.** Resident memory climbed in steps because lines queued while `fsync` ran; with an `fsync` that
+  does nothing (`LD_PRELOAD`) it was flat over 100,000 pictures. Find which one it is before setting a test's limit.
+- **`sys.exit("")` ends with status 1.** Any string does, an empty one too.

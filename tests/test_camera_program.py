@@ -105,7 +105,7 @@ def test_a_morning_with_a_lost_camera_in_the_middle(program, path, tmp_path):  #
 def test_a_reward_told_in_the_hello_keeps_its_pictures_too(program, path, tmp_path):  # noqa: F811
     from wl_xarcade.faceid.feed import Unanswered
     run = program()
-    time.sleep(1.0)
+    time.sleep(2.0)
     at = time.monotonic_ns() - S // 2
     Host(path, HostHello("s1", "cage4", ("m07",), (Unanswered(3, at, at + 1),))).close()
     time.sleep(0.3)
@@ -144,3 +144,117 @@ def test_a_setting_that_makes_no_sense_is_refused_by_name(tmp_path, path, name, 
     {"steps": [{"at_ms": 0, "confidence": 95}]}, {"steps": [{"at_ms": 0, "stalled": True}]}, {"steps": [{"at_ms": 0}], "speed": 2}])
 def test_a_script_that_makes_no_sense_is_refused(tmp_path, path, script):  # noqa: F811
     assert "recognition.script" in refused(tmp_path, settings(tmp_path, path, script=script))
+
+
+def rows_and_logs(tmp_path):
+    rows = [r for p in (tmp_path / "pictures").glob("*/kept.csv") for r in csv.DictReader(p.open())]
+    return rows, sorted((read_log(p) for p in (tmp_path / "pictures").glob("*/2*.csv")), key=lambda k: k.start["mono_ns"])
+
+
+def of_reward(logs, at, end_at):
+    """Five a second from 1 s before to 3 s after its end: the first picture in each fifth of a second."""
+    first = {}
+    for p in (p for k in logs for p in k.pictures if at - S <= p.mono_ns <= end_at + 3 * S):
+        first.setdefault(p.mono_ns // (S // 5), p.mono_ns)
+    return list(first.values())
+
+
+def check_rewards(tmp_path, rewards):
+    rows, logs = rows_and_logs(tmp_path)
+    for n, (at, end_at) in rewards.items():
+        got = [int(r["mono_ns"]) for r in rows if r["reward"] == str(n)]
+        assert min(got) < at and got == of_reward(logs, at, end_at), n
+
+
+def test_two_rewards_close_together_each_have_all_their_pictures(program, path, tmp_path):  # noqa: F811
+    from wl_xarcade.faceid.feed import Unanswered
+    run = program()
+    time.sleep(2.5)
+    rewards = {}
+    host = Host(path, HostHello("s1", "cage4", ("m07",)))
+    for n in (1, 2):
+        at = time.monotonic_ns()
+        rewards[n] = (at, at + S // 10)
+        host.send(Dose(n, at))
+        time.sleep(0.1)
+        host.send(DoseEnd(n, at + S // 10, "yes"))
+        time.sleep(1.4)
+    host.close()
+    # wl-xcon was away, and tells both again: nothing is written twice.
+    Host(path, HostHello("s1", "cage4", ("m07",), tuple(Unanswered(n, *t) for n, t in rewards.items()))).close()
+    time.sleep(0.4)
+    end(run)
+    check_rewards(tmp_path, rewards)
+
+
+def test_two_rewards_told_together_in_the_hello_each_have_all_their_pictures(program, path, tmp_path):  # noqa: F811
+    from wl_xarcade.faceid.feed import Unanswered
+    run = program()
+    time.sleep(6.0)
+    now = time.monotonic_ns()
+    rewards = {1: (now - 35 * S // 10, now - 34 * S // 10), 2: (now - 4 * S // 10, now - 3 * S // 10)}
+    Host(path, HostHello("s1", "cage4", ("m07",), tuple(Unanswered(n, *t) for n, t in rewards.items()))).close()
+    time.sleep(0.5)
+    end(run)
+    check_rewards(tmp_path, rewards)
+
+
+def test_the_pause_holds_when_the_program_is_started_again(program, path, tmp_path):  # noqa: F811
+    for _ in range(2):
+        run = program()
+        time.sleep(1.6)
+        end(run)
+    _, (first, second) = rows_and_logs(tmp_path)
+    assert second.start["mono_ns"] - first.stop["mono_ns"] >= S
+
+
+def test_a_disk_that_hangs_does_not_keep_the_program_alive(program, path, tmp_path):  # noqa: F811
+    """Or the system would never start it again. The disk hangs on a pipe that nobody reads."""
+    for day in (time.time(), time.time() + 3600):
+        folder = tmp_path / "pictures" / time.strftime("%Y-%m-%d", time.gmtime(day))
+        if not folder.exists():
+            folder.mkdir(parents=True)
+            os.mkfifo(folder / "kept.csv")
+    run = program(pictures__training=True)
+    time.sleep(2.0)
+    run.terminate()
+    _, said = run.communicate(timeout=14)               # systemd gives it 15 s
+    assert run.returncode != 0 and b"did not end" in said
+
+
+@pytest.mark.skipif("KIOSK_SMALL_DISK" not in os.environ, reason="needs a small disk of its own (camera/linux/test.sh)")
+def test_a_disk_that_was_full_costs_rows_and_not_the_log(program, path, tmp_path):  # noqa: F811
+    import shutil
+    import tempfile
+    small = tempfile.mkdtemp(dir=os.environ["KIOSK_SMALL_DISK"])
+    try:
+        run = program(pictures__folder=small, camera__rate_hz=500.0, camera__exposure_ms=1.0)
+        host = Host(path, HostHello("s1", "cage4", ("m07",)))
+        time.sleep(1.5)
+        with open(small + "/filler", "wb", buffering=0) as filler:
+            for size in (65536, 1):
+                try:
+                    while True:
+                        filler.write(bytes(size))
+                except OSError:
+                    pass
+        time.sleep(1.0)
+        full = host.next(Reading).frame
+        os.unlink(small + "/filler")
+        time.sleep(1.0)
+        said = end(run)
+        host.close()
+        import pathlib
+        [log] = [read_log(p) for p in pathlib.Path(small).glob("*/2*.csv")]
+        frames = [p.frame for p in log.pictures]
+        assert max(b - a for a, b in zip(frames, frames[1:])) > 100 and frames[0] == 0 and frames[-1] > full
+        assert log.stop["pictures"] > len(frames) and said.count("No space left") == 1
+    finally:
+        shutil.rmtree(small)
+
+
+def test_the_example_script_runs(program, path, tmp_path):  # noqa: F811
+    program(recognition__script=str(ROOT / "camera" / "scripted.example.json"))
+    host = Host(path, HostHello("s1", "cage4", ("m07",)))
+    assert host.next(Reading).seen == "nobody"
+    host.close()

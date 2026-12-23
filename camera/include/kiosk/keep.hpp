@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -45,11 +46,15 @@ class Keeper {
   void offer(const PicturePtr& p, Why why);
   void dose(const feed::Dose& d);
   void dose_end(const feed::DoseEnd& e);
+  /// Its rewards are those wl-xcon could not tell of while it was away.
+  void hello(const feed::HostHello& h);
 
  private:
+  /// One reward's pictures. Each has its own, so that of two close together neither takes the other's; a picture may be in both.
   struct Reward {
     std::int64_t n, at;
     std::optional<std::int64_t> end_at;
+    std::int64_t slot = std::numeric_limits<std::int64_t>::min();  ///< the last slot of time with a picture in it
   };
   /// Lets one through so often, by the pictures' own times.
   struct Pace {
@@ -65,6 +70,9 @@ class Keeper {
     std::atomic<int> waiting{0};
   };
 
+  void add(std::int64_t n, std::int64_t at);
+  void ended(std::int64_t n, std::int64_t at);
+  void look_back();
   void consider(const PicturePtr& p);
   std::int64_t until(const Reward& r) const;
   void keep(const PicturePtr& p, Why why, std::optional<std::int64_t> reward);
@@ -77,9 +85,8 @@ class Keeper {
   const std::shared_ptr<Disk> disk_ = std::make_shared<Disk>();
 
   std::mutex lock_;
-  Pace training_, reward_, unsure_;
-  std::deque<Reward> rewards_;  ///< those whose pictures are not all in, by time
-  std::int64_t considered_ = -1;  ///< the newest picture looked at for a reward
+  Pace training_, unsure_;
+  std::deque<Reward> rewards_;  ///< the last ones, kept a while after their pictures are in: they may be told again
   bool slow_ = false;
 };
 

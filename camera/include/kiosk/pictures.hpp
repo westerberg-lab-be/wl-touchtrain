@@ -60,7 +60,7 @@ class Pictures {
   std::vector<PicturePtr> between(std::int64_t from, std::int64_t to) const;
 
  private:
-  using Log = std::shared_ptr<std::optional<LineFile>>;  ///< touched only by the storage thread
+  using Log = std::shared_ptr<LineFile>;  ///< touched only by the storage thread
 
   void work();
   void one_run();

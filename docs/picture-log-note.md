@@ -28,16 +28,16 @@ frame,camera_ns,mono_ns,utc_ns,exposure_ns,complete
 | `mono_ns`, `utc_ns` | when the picture was in this computer's memory, on both clocks |
 | `exposure_ns` | this picture's exposure, as the camera reports it |
 | `complete` | `0`: part of it is missing. Empty: not known, which is every other picture until wl-xeyes' interface can say (its XY-095). `1` is for then |
-| `pictures` | how many rows there are: missing pictures are not in it. The camera's own last count is not known here, so pictures lost after the last row show only on the recorder |
-| `why` | why the run ended: `asked to stop`, `lost: …`, `ended: …`, `no picture for 5 s` |
+| `pictures` | how many pictures reached the program: those that never came are not in it. More than there are rows means that the disk refused some. The camera's own last count is not known here, so pictures lost after the last row show only on the recorder |
+| `why` | why the run ended: `asked to stop`, `lost: …`, `ended: …`, `no picture for 5 s`, `the count went from 65535 to 0`. A program that ends by a fault of its own also says `asked to stop` |
 
-- **A number left out** is a picture that never arrived. Its exposure was made, so its edge should be there.
+- **A number left out** is a picture that never arrived, or a row the disk refused. Its exposure was made, so its edge should be there.
 - **No last line:** the program or the computer was cut off. The camera may have gone on, so edges after the last row are
   expected.
 - **A half-written last line,** one with no newline at its end, is what a power cut leaves. A reader drops it.
-- **Between two runs** there are no exposures for at least 1 s.
-- **If the disk refuses,** the file stops there with no last line, and the camera and the
-  program go on: edges after the last row are expected then too.
+- **Between two runs** there are no exposures for at least 1 s, also when the program or the computer was started again.
+- **If the disk refuses,** full or too slow, rows are left out and the camera goes on. The same file goes on when the disk does, so the
+  numbers show how many are missing. If it never does, there is no last line.
 
 **Only the real camera can show:** whether it ever makes an exposure without counting it, which edge of its signal marks the
 exposure's start, and whether a run's first exposure can come before `start`'s time (the simulated camera's does).

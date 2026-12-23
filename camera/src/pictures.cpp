@@ -1,6 +1,8 @@
 #include "kiosk/pictures.hpp"
 
+#include <algorithm>
 #include <cstdio>
+#include <limits>
 #include <stdexcept>
 
 #include <nlohmann/json.hpp>
@@ -25,10 +27,24 @@ json now() { return {{"mono_ns", monotonic_ns()}, {"utc_ns", utc_ns()}}; }
 
 /// When it reached this computer. A camera times it by the steady clock, which is not everywhere the one we keep.
 std::int64_t arrival(const xeyes::ImageHeader& h) {
+#ifdef __linux__
+  return h.arrived_ns ? h.arrived_ns : monotonic_ns();  // the same clock
+#endif
   const std::int64_t mono = monotonic_ns();
   if (h.arrived_ns == 0) return mono;
   const auto steady = std::chrono::nanoseconds(std::chrono::steady_clock::now().time_since_epoch()).count();
   return mono - (steady - h.arrived_ns);
+}
+
+/// UTC less the clock we keep. Of three looks the quickest: this thread may be put aside between reading one clock and the other.
+std::int64_t utc_ahead() {
+  std::int64_t best = 0, shortest = std::numeric_limits<std::int64_t>::max();
+  for (int k = 0; k < 3; ++k) {
+    const std::int64_t before = monotonic_ns(), utc = utc_ns(), took = monotonic_ns() - before;
+    if (took < shortest) best = utc - before - took / 2;
+    shortest = std::min(shortest, took);
+  }
+  return best;
 }
 
 std::string seconds(std::chrono::nanoseconds time) {
@@ -81,6 +97,8 @@ void Pictures::complain(const std::string& what) {
 }
 
 void Pictures::work() {
+  // The program that ran before this one may have stopped a moment ago, and its last run needs the pause after it too.
+  rest(settings_.pause);
   while (!stopping()) {
     try {
       one_run();
@@ -93,7 +111,7 @@ void Pictures::work() {
 }
 
 void Pictures::put(const Log& log, std::string line) {
-  storage_.post([log, line = std::move(line)] { (*log)->line(line); });
+  storage_.post([log, line = std::move(line)] { log->line(line); });
 }
 
 void Pictures::one_run() {
@@ -110,11 +128,9 @@ void Pictures::one_run() {
   start.update({{"rate_hz", facts.rate_hz}, {"exposure_ms", facts.exposure_ms}, {"width", facts.width}, {"height", facts.height},
                 {"camera", {{"maker", maybe(report.maker)}, {"model", maybe(report.model)}, {"serial", maybe(report.serial)},
                             {"firmware", maybe(report.firmware)}, {"time_stamp_marks", maybe(report.time_stamp_marks)}}}});
-  const Log log = std::make_shared<std::optional<LineFile>>();
+  const Log log = std::make_shared<LineFile>(folder_ + "/" + day_name(utc) + "/" + run + ".csv", false,
+                                             "# " + json{{"start", start}}.dump() + "\nframe,camera_ns,mono_ns,utc_ns,exposure_ns,complete");
   camera_.arm();
-  storage_.post([log, path = folder_ + "/" + day_name(utc) + "/" + run + ".csv"] { log->emplace(path, false); });
-  put(log, "# " + json{{"start", start}}.dump());
-  put(log, "frame,camera_ns,mono_ns,utc_ns,exposure_ns,complete");
 
   std::int64_t taken = 0;
   const std::string why = take(log, run, taken);
@@ -150,7 +166,7 @@ std::string Pictures::take(const Log& log, const std::string& run, std::int64_t&
     picture->frame = frame;
     picture->camera_ns = h.camera_ns;
     picture->at = arrival(h);
-    picture->utc_ns = utc_ns() - (monotonic_ns() - picture->at);
+    picture->utc_ns = picture->at + utc_ahead();
     picture->exposure_ns = h.exposure_ns;
     if (h.gain_mdb != xeyes::kGainUnknown) picture->gain_db = h.gain_mdb / 1000.0;
     picture->width = h.width;

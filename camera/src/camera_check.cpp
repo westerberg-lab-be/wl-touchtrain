@@ -75,7 +75,7 @@ int main(int, char** argv) {
     xeyes::SimCamera simulated(facts(30, 1), images, 30, faults);
     Odd camera(simulated, config.value("fail_opens", 0), config.value("short_every", 0U), config.value("wrap_at", 0U));
 
-    kiosk::Storage storage;
+    kiosk::Storage storage(config.value("most_jobs", std::size_t{100'000}));
     if (config.contains("stall_s")) storage.post([&] { std::this_thread::sleep_for(seconds(config["stall_s"])); });
     std::unique_ptr<kiosk::Keeper> keeper;
     kiosk::Pictures pictures(camera, storage, argv[1],
@@ -89,7 +89,7 @@ int main(int, char** argv) {
           [&](std::int64_t from, std::int64_t to) { return pictures.between(from, to); });
     }
     pictures.start();
-    const std::int64_t begun = kiosk::monotonic_ns(), end = begun + seconds(config["seconds"]).count();
+    const std::int64_t begun = kiosk::monotonic_ns() + seconds(config["pause_s"]).count(), end = begun + seconds(config["seconds"]).count();
     auto events = config.value("events", json::array());  // rewards, each told at `t` of its time `at`, in s from the start
     kiosk::PicturePtr last;
     while (kiosk::monotonic_ns() < end) {

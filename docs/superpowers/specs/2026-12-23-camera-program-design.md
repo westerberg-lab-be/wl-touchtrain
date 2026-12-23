@@ -104,7 +104,7 @@ camera can show.
 |---|---|---|
 | Training pictures | while `training` is on in the settings, and a face is there | up to 2 a second |
 | Reward pictures | from 1 s before each reward until 3 s after it ends, judging on or off | up to 5 a second |
-| Unsure faces | after training | up to 1 every 10 s |
+| Unsure faces | while `training` is off | up to 1 every 10 s |
 | The log | always | one line a picture, no image |
 
 Whole pictures, as JPEG, under `/var/lib/wl-kiosk/pictures/<day>/`, each named by its run and number. At a **guessed**

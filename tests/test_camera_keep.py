@@ -1,6 +1,7 @@
 """Which pictures are kept, and that keeping them stops nothing else (camera/src/keep.cpp)."""
 
 import csv
+from datetime import datetime, timezone
 
 import pytest
 
@@ -32,6 +33,14 @@ def by_timetable(times, gap):
     return want
 
 
+def by_slots(times, gap):
+    """The first picture in each slot of the clock."""
+    first = {}
+    for at in times:
+        first.setdefault(at // gap, at)
+    return list(first.values())
+
+
 def test_training_pictures_come_twice_a_second(tmp_path):
     got, [log], _ = play(tmp_path, **RATE, seconds=2.2, keep=KEEP, offer=["training"])
     rows = kept(tmp_path)
@@ -47,11 +56,32 @@ def test_no_training_pictures_with_training_off(tmp_path):
     assert files(tmp_path) == [] and kept(tmp_path) == []
 
 
-def test_unsure_pictures_come_once_in_ten_seconds_and_share_a_file(tmp_path):
-    play(tmp_path, **RATE, keep=KEEP, offer=["training", "unsure"])
+def test_unsure_pictures_come_once_in_ten_seconds(tmp_path):
+    play(tmp_path, **RATE, keep={**KEEP, "training": False}, offer=["unsure"])
+    assert [r["why"] for r in kept(tmp_path)] == ["unsure"] and len(files(tmp_path)) == 1
+
+
+def test_no_unsure_pictures_while_training_keeps_them_anyway(tmp_path):
+    play(tmp_path, **RATE, keep=KEEP, offer=["unsure"])
+    assert files(tmp_path) == []
+
+
+def test_a_picture_kept_for_two_reasons_is_one_file_with_two_rows(tmp_path):
+    keep = {**KEEP, "training_per_s": 50.0, "reward_per_s": 50.0}
+    play(tmp_path, **RATE, keep=keep, offer=["training"], events=[{"t": 0.3, "do": "dose", "n": 1, "at": 0.3}])
     rows = kept(tmp_path)
-    assert [r["why"] for r in rows].count("unsure") == 1
-    assert len(files(tmp_path)) == len(rows) - 1        # its picture was a training one too
+    both = {r["frame"] for r in rows if r["why"] == "training"} & {r["frame"] for r in rows if r["why"] == "reward"}
+    assert len(both) > 10 and len(files(tmp_path)) == len({r["frame"] for r in rows})
+
+
+def test_a_row_a_power_cut_left_half_written_is_dropped(tmp_path):
+    day = tmp_path / f"{datetime.now(timezone.utc):%Y-%m-%d}"
+    day.mkdir()
+    whole = "run,frame,mono_ns,utc_ns,why,reward\nold,1,2,3,training,\n"
+    (day / "kept.csv").write_text(whole + "old,2,3")
+    play(tmp_path, **RATE, keep=KEEP, offer=["training"])
+    text = (day / "kept.csv").read_text()
+    assert text.startswith(whole) and "old,2" not in text and text.count("run,frame") == 1 and text.count("\n") > 3
 
 
 @pytest.mark.parametrize("told_late_s", [0.0, 0.4])
@@ -62,7 +92,7 @@ def test_a_rewards_pictures_begin_before_it_and_end_after_it(tmp_path, told_late
     assert {(r["why"], r["reward"]) for r in rows} == {("reward", "7")}
     first, last = rows[0]["at"], rows[-1]["at"]
     assert 1.7 * S <= last - first <= 2.0 * S           # 0.5 s before, 0.5 s of reward, 1 s after
-    assert [r["at"] for r in rows] == by_timetable([p.mono_ns for p in log.pictures if first <= p.mono_ns <= last], 200 * MS)
+    assert [r["at"] for r in rows] == by_slots([p.mono_ns for p in log.pictures if first <= p.mono_ns <= last], 200 * MS)
 
 
 def test_a_reward_whose_end_never_came_does_not_keep_pictures_for_ever(tmp_path):
@@ -79,7 +109,7 @@ def test_a_full_disk_stops_the_pictures_and_nothing_else(tmp_path):
 
 def test_a_slow_disk_loses_pictures_not_memory_or_log_lines(tmp_path):
     keep = {**KEEP, "training_per_s": 50.0, "most_waiting": 5}
-    got, [log], said = play(tmp_path, **RATE, keep=keep, offer=["training"], stall_s=0.8, seconds=1.2)
+    got, [log], said = play(tmp_path, **RATE, keep=keep, offer=["training"], stall_s=1.8, seconds=1.2)
     frames = [p.frame for p in log.pictures]
     assert frames == list(range(len(frames))) and len(got) > 30
     assert 5 <= len(files(tmp_path)) < 35 and said.count("the disk is too slow") == 1

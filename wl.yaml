@@ -45,8 +45,10 @@ status:
     final review, and replaces revision 7, which wl-xcon reviewed); the
     identity feed for wl-xcon (docs/identity-feed-note.md, revision 1: who is
     at the screen and who drank each reward) is built with a scripted
-    stand-in for the camera (wl_xarcade/faceid/); no camera, face model
-    or drinking judgement exists yet. The
+    stand-in for the camera (wl_xarcade/faceid/), and in C++ in the kiosk's
+    camera program (camera/), which also logs and keeps pictures: its camera is
+    simulated and what it sees is scripted. No camera, face model or drinking
+    judgement exists yet. The
     counterpart note for wl-juicer is at revision 4 (short, against
     wl-juicer-build d0b9144: what the carrier sends and receives, by the
     contract's sections). The design rulings are recorded in docs/rulings.md,
@@ -215,6 +217,29 @@ third_party:
       oracle's vectors, and the firmware's platform C (tests/test_plat.py). Any
       C11 compiler works; Apple's clang serves on macOS. Its AddressSanitizer
       and UBSan run the decode fuzz and the policy vectors.
+  - name: g++
+    where: dws
+    why: >-
+      Builds the kiosk's camera program (camera/), which is C++20: GCC in Fedora 44, as
+      on the kiosk, and Apple's clang on macOS both do.
+  - name: libjpeg-turbo
+    constraint: ">=3"
+    where: dws
+    why: >-
+      The camera program writes its pictures as JPEG with the TurboJPEG 3 functions (tj3*),
+      which 2.x does not have. Fedora's turbojpeg-devel; on macOS, brew's jpeg-turbo.
+  - name: nlohmann-json
+    constraint: "==3.12.0"
+    where: dws
+    why: >-
+      The camera program's messages and log. camera/CMakeLists.txt fetches it by hash, as
+      wl-xeyes does at the commit pinned above. Nothing to install.
+  - name: tomlplusplus
+    constraint: "==3.5.1"
+    where: dws
+    why: >-
+      Reads the camera program's settings. Fetched by hash, as wl-xeyes does. Nothing to
+      install.
   - name: make
     where: dws
     why: Runs firmware/host/Makefile, which tests/test_c_core.py and tests/test_plat.py invoke.

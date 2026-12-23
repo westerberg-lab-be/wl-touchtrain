@@ -8,7 +8,9 @@ identity feed exactly as the Python service does.
 
 **Architecture:** A library `kiosk` in `camera/` with four pieces (feed, answers, service, camera), and one program on it. The Python
 in `wl_xarcade/faceid/` is the reference: the same example file, the same service tests and random event sequences drive both.
-Recognition is an interface here, with a scripted form; part 2 (its own plan) adds the networks and the enrolling tool.
+Recognition is an interface here, with a scripted form; part 2 (its own plan) adds the networks and the enrolling tool. Part 2 also
+owes, from the design's section 4: the second copy of the drinking judgement, unheard, with its answers in the log; and a confidence of
+0 until several pictures agree. (Found by this part's final review.)
 
 **Tech stack:** C++20, CMake ≥ 3.28, nlohmann/json 3.12.0, libjpeg-turbo, wl-xeyes camera sources at a pinned commit, pytest.
 

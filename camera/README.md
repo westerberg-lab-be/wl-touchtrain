@@ -19,7 +19,9 @@ camera/build/kiosk-camera --settings my-settings.toml
 ```
 
 `settings.example.toml` holds every setting, and none has a default. On the kiosk: `sudo cmake --install camera/build`, put the settings in
-`/etc/wl-kiosk/camera.toml`, and start `wl-kiosk-camera`, which `deploy/host/install.sh` installs and leaves off.
+`/etc/wl-kiosk/camera.toml` and the script they name (`scripted.example.json` is one) in `/etc/wl-kiosk/scripted.json`, and start
+`wl-kiosk-camera`, which `deploy/host/install.sh` installs and leaves off. The pictures' list, `kept.csv`, has a row for each reason a
+picture was kept: one near two rewards has a row for each.
 
 ## Files
 

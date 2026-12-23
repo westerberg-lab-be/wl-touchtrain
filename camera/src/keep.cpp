@@ -24,11 +24,19 @@ const char* name_of(Why why) { return why == Why::training ? "training" : why ==
 
 std::int64_t gap(double per_s) { return static_cast<std::int64_t>(1e9 / per_s); }
 
+constexpr std::int64_t kRemembered = 600 * kSecond;  // how long a reward may be told again
+
+std::int64_t plus(std::int64_t a, std::int64_t b) {
+  std::int64_t sum = 0;
+  return __builtin_add_overflow(a, b, &sum) ? std::numeric_limits<std::int64_t>::max() : sum;
+}
+
 /// All of it or nothing: under another name until it is whole.
 void write_whole(const std::string& path, const std::string& bytes) {
   const std::string part = path + ".part";
   std::FILE* file = std::fopen(part.c_str(), "wbe");
   bool good = file && std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size();
+  if (file) good = std::fflush(file) == 0 && ::fsync(fileno(file)) == 0 && good;  // before its name, or a power cut leaves the name alone
   if (file) good = std::fclose(file) == 0 && good;
   if (good && std::rename(part.c_str(), path.c_str()) == 0) return;
   const int why = errno;
@@ -54,7 +62,7 @@ std::string jpeg(const Picture& p, int quality) {
 
 Keeper::Keeper(Storage& storage, std::string folder, KeepSettings settings, Between between)
     : storage_(storage), folder_(std::move(folder)), settings_(settings), between_(std::move(between)),
-      training_{gap(settings.training_per_s)}, reward_{gap(settings.reward_per_s)}, unsure_{gap(settings.unsure_per_s)} {}
+      training_{gap(settings.training_per_s)}, unsure_{gap(settings.unsure_per_s)} {}
 
 bool Keeper::Pace::take(std::int64_t at) {
   if (due && at < *due) return false;
@@ -65,47 +73,68 @@ bool Keeper::Pace::take(std::int64_t at) {
 
 void Keeper::offer(const PicturePtr& p, Why why) {
   const std::lock_guard hold(lock_);
-  if (why == Why::training && !settings_.training) return;
+  if (settings_.training != (why == Why::training)) return;  // unsure faces are for after training, which keeps them anyway
   if ((why == Why::training ? training_ : unsure_).take(p->at)) keep(p, why, {});
 }
 
 void Keeper::picture(const PicturePtr& p) {
   const std::lock_guard hold(lock_);
+  std::erase_if(rewards_, [&](const Reward& r) { return plus(until(r), kRemembered) < p->at; });
   consider(p);
 }
 
 void Keeper::dose(const feed::Dose& d) {
   const std::lock_guard hold(lock_);
-  for (const auto& r : rewards_)
-    if (r.n == d.n && r.at == d.at) return;  // told again
-  rewards_.push_back({d.n, d.at, {}});
-  // The time before it, and all since, if it was told late.
-  for (const auto& p : between_(d.at - settings_.before.count(), std::numeric_limits<std::int64_t>::max())) consider(p);
+  add(d.n, d.at);
+  look_back();
 }
 
 void Keeper::dose_end(const feed::DoseEnd& e) {
   const std::lock_guard hold(lock_);
+  ended(e.n, e.at);
+}
+
+void Keeper::hello(const feed::HostHello& h) {
+  const std::lock_guard hold(lock_);
+  for (const auto& u : h.unanswered) {
+    add(u.n, u.at);
+    if (u.end_at) ended(u.n, *u.end_at);
+  }
+  look_back();  // once all are known, with their ends
+}
+
+void Keeper::add(std::int64_t n, std::int64_t at) {
+  for (const auto& r : rewards_)
+    if (r.n == n && r.at == at) return;  // told again
+  rewards_.push_back({n, at, {}});
+}
+
+void Keeper::ended(std::int64_t n, std::int64_t at) {
   for (auto r = rewards_.rbegin(); r != rewards_.rend(); ++r) {
-    if (r->n != e.n) continue;
-    if (!r->end_at && e.at >= r->at) r->end_at = e.at;
+    if (r->n != n) continue;
+    if (!r->end_at && at >= r->at) r->end_at = at;
     return;
   }
 }
 
-/// When a reward's pictures end. An end that never comes counts as it does in who drank.
-std::int64_t Keeper::until(const Reward& r) const {
-  return std::min(r.end_at.value_or(std::numeric_limits<std::int64_t>::max()), r.at + kNoEndNs) + settings_.after.count();
+/// The pictures from before a reward, and all since if it was told late.
+void Keeper::look_back() {
+  for (const auto& p : between_(0, std::numeric_limits<std::int64_t>::max())) consider(p);
 }
 
+/// When a reward's pictures end. An end that never comes counts as it does in who drank.
+std::int64_t Keeper::until(const Reward& r) const {
+  return plus(std::min(r.end_at.value_or(std::numeric_limits<std::int64_t>::max()), plus(r.at, kNoEndNs)), settings_.after.count());
+}
+
+/// For each reward it belongs to, the first picture in each slot of time: slots of one clock, so that two rewards share pictures.
 void Keeper::consider(const PicturePtr& p) {
-  if (p->at <= considered_) return;
-  std::erase_if(rewards_, [&](const Reward& r) { return until(r) < p->at; });
-  const Reward* newest = nullptr;
-  for (const auto& r : rewards_)
-    if (r.at - settings_.before.count() <= p->at && (!newest || r.at > newest->at)) newest = &r;
-  if (!newest) return;
-  considered_ = p->at;
-  if (reward_.take(p->at)) keep(p, Why::reward, newest->n);
+  const std::int64_t slot = p->at / gap(settings_.reward_per_s);
+  for (auto& r : rewards_) {
+    if (p->at < r.at - settings_.before.count() || p->at > until(r) || slot <= r.slot) continue;
+    r.slot = slot;
+    keep(p, Why::reward, r.n);
+  }
 }
 
 void Keeper::keep(const PicturePtr& p, Why why, std::optional<std::int64_t> reward) {
@@ -118,7 +147,7 @@ void Keeper::keep(const PicturePtr& p, Why why, std::optional<std::int64_t> rewa
   ++disk_->waiting;
   std::string row = p->run + "," + std::to_string(p->frame) + "," + std::to_string(p->at) + "," + std::to_string(p->utc_ns) + "," + name_of(why) +
                     "," + (reward ? std::to_string(*reward) : "");
-  storage_.post([disk = disk_, folder = folder_, settings = settings_, p, row = std::move(row)] {
+  const bool posted = storage_.post([disk = disk_, folder = folder_, settings = settings_, p, row = std::move(row)] {
     try {
       write(*disk, folder, settings, *p, row);
       disk->failed = false;
@@ -128,6 +157,7 @@ void Keeper::keep(const PicturePtr& p, Why why, std::optional<std::int64_t> rewa
     }
     --disk->waiting;
   });
+  if (!posted) --disk_->waiting;
 }
 
 void Keeper::write(Disk& disk, const std::string& folder, const KeepSettings& settings, const Picture& p, const std::string& row) {
@@ -146,7 +176,7 @@ void Keeper::write(Disk& disk, const std::string& folder, const KeepSettings& se
   std::snprintf(name, sizeof name, "-%08lld.jpg", static_cast<long long>(p.frame));
   const std::string path = there + "/" + p.run + name;
   if (!std::filesystem::exists(path)) write_whole(path, jpeg(p, settings.quality));  // there already if kept for another reason
-  if (disk.day != day || !disk.list || !disk.list->open()) {
+  if (disk.day != day) {
     disk.list = std::make_unique<LineFile>(there + "/kept.csv", true, "run,frame,mono_ns,utc_ns,why,reward");
     disk.day = day;
   }

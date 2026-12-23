@@ -106,6 +106,13 @@ def test_a_count_that_goes_back_ends_the_run(tmp_path):
     assert logs[1].pictures[0].mono_ns - logs[0].stop["mono_ns"] >= S
 
 
+def test_a_disk_that_hangs_costs_rows_and_no_memory(tmp_path):
+    _, [log], said = play(tmp_path, stall_s=0.5 + 1.0, most_jobs=20)      # 1 s of it before the first picture
+    frames = [p.frame for p in log.pictures]
+    assert frames[:20] == list(range(20)) and frames[20] > 25 and said.count("does not keep up") == 1
+    assert log.stop["pictures"] == frames[-1] + 1 > len(frames)
+
+
 def test_a_half_written_last_line_is_dropped(tmp_path):
     _, [log], _ = play(tmp_path)
     whole = log.path.read_bytes()
@@ -125,7 +132,7 @@ def test_a_setting_the_camera_refuses_ends_the_program(tmp_path):
 
 def test_a_killed_run_keeps_its_lines_and_shows_it_was_cut(tmp_path):
     run = start(tmp_path, seconds=30)
-    time.sleep(1.0)
+    time.sleep(2.0)
     run.send_signal(signal.SIGKILL)
     run.communicate()
     [path] = tmp_path.glob("*/*.csv")

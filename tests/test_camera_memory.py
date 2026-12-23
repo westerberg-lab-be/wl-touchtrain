@@ -55,7 +55,7 @@ def test_a_day_and_a_half_of_the_service(path):  # noqa: F811
 
 def test_the_camera_its_ring_and_the_disk(tmp_path):
     keep = {"quality": 90, "training": True, "training_per_s": 100.0, "reward_per_s": 5.0, "unsure_per_s": 0.1, "before_s": 0.5, "after_s": 1.0,
-            "min_free_gb": 0.001, "most_waiting": 60}
+            "min_free_gb": 0.001, "most_waiting": 5}
     run = start(tmp_path, rate_hz=2000.0, exposure_ms=0.2, ring_s=1.0, seconds=14, keep=keep, offer=["training"])
     sizes = {}
     for line in run.stdout:
@@ -64,4 +64,6 @@ def test_the_camera_its_ring_and_the_disk(tmp_path):
             if frame >= mark and mark not in sizes:
                 sizes[mark] = rss_kb(run.pid)
     run.communicate()
-    assert sizes[20_000] < 1.05 * sizes[4_000] + 300, sizes
+    # What waits while the disk flushes takes room, by the disk's speed: with a flush that takes no time it is flat over 100,000
+    # (measured 2026-12-23). A log line or a kept picture that stayed would be 2 MB or more here.
+    assert sizes[20_000] < sizes[4_000] + 1500, sizes

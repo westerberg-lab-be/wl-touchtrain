@@ -2,7 +2,9 @@
 
 #include <atomic>
 #include <csignal>
+#include <cstdlib>
 #include <memory>
+#include <thread>
 
 #include "kiosk/recognize.hpp"
 #include "kiosk/settings.hpp"
@@ -26,6 +28,21 @@ std::unique_ptr<xeyes::Camera> simulated(const kiosk::Settings& s) {
   return std::make_unique<xeyes::SimCamera>(facts, std::move(gray), facts.rate_hz, faults);
 }
 
+/// From its end the program has 10 s to finish. A disk or a camera that hangs would otherwise keep it, with its socket gone, and the
+/// system would never start it again.
+struct Deadline {
+  Deadline() = default;
+  Deadline(const Deadline&) = delete;
+  Deadline& operator=(const Deadline&) = delete;
+  ~Deadline() {
+    std::thread([] {
+      std::this_thread::sleep_for(std::chrono::seconds(10));
+      kiosk::warn("the camera or the disk did not end in 10 s: ending without it");
+      std::_Exit(1);
+    }).detach();
+  }
+};
+
 void run(const kiosk::Settings& s) {
   std::unique_ptr<kiosk::Recognizer> recognizer;
   try {
@@ -45,15 +62,14 @@ void run(const kiosk::Settings& s) {
   kiosk::Service service(source, s.socket, kiosk::monotonic_ns, "kiosk-camera", [&](const kiosk::feed::Msg& msg) {
     if (const auto* dose = std::get_if<kiosk::feed::Dose>(&msg)) keeper.dose(*dose);
     if (const auto* end = std::get_if<kiosk::feed::DoseEnd>(&msg)) keeper.dose_end(*end);
-    if (const auto* hello = std::get_if<kiosk::feed::HostHello>(&msg))
-      for (const auto& u : hello->unanswered) {  // what it could not tell us while it was away
-        keeper.dose({u.n, u.at});
-        if (u.end_at) keeper.dose_end({u.n, *u.end_at, "uncertain"});
-      }
+    if (const auto* hello = std::get_if<kiosk::feed::HostHello>(&msg)) keeper.hello(*hello);
   });
-  service.start();
-  pictures->start();
-  while (!asked_to_stop && !service.wait(std::chrono::milliseconds(100))) {}
+  {
+    const Deadline deadline;  // its time begins when this block is left, by whatever way
+    service.start();
+    pictures->start();
+    while (!asked_to_stop && !service.wait(std::chrono::milliseconds(100))) {}
+  }
   service.stop();
   pictures->stop();
 }

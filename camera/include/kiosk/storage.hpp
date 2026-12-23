@@ -17,41 +17,46 @@ void warn(const std::string& what);
 /// Jobs, done in order. A job reports its own failures; what it throws is only warned of.
 class Storage {
  public:
-  Storage() : thread_([this] { work(); }) {}
+  /// `most`: jobs that may wait. A disk that hangs would otherwise fill the memory.
+  explicit Storage(std::size_t most = 100'000) : most_(most), thread_([this] { work(); }) {}
   /// Does what is left, then ends.
   ~Storage();
   Storage(const Storage&) = delete;
   Storage& operator=(const Storage&) = delete;
 
-  void post(std::function<void()> job);
+  /// False if too many wait: the job is dropped.
+  bool post(std::function<void()> job);
 
  private:
   void work();
 
+  const std::size_t most_;
   std::mutex lock_;
   std::condition_variable more_;
   std::deque<std::function<void()>> jobs_;
-  bool ending_ = false;
+  bool ending_ = false, behind_ = false;
   std::thread thread_;
 };
 
-/// A new file, written whole lines at a time. After a failure it writes nothing more, and has said so.
+/// A file of whole lines, for the storage thread. A line the disk refuses is lost, and only that line: the next is tried again, and
+/// what was half written is taken back. It warns when that begins and when it is over.
 class LineFile {
  public:
-  /// Makes the folder too. Never replaces a file: `append` adds to one, otherwise one already there is a failure. `header` is the
-  /// first line of a file that is empty.
-  LineFile(const std::string& path, bool append, const std::string& header = {});
+  /// Touches no disk yet: the first line makes the file, and its folder. Never replaces a file: `append` adds to one, otherwise one
+  /// already there is a failure. `header` goes before the first line of an empty file.
+  LineFile(std::string path, bool append, std::string header = {});
   ~LineFile();
   LineFile(const LineFile&) = delete;
   LineFile& operator=(const LineFile&) = delete;
 
-  void line(std::string text);
-  bool open() const { return fd_ >= 0; }
+  void line(const std::string& text);
 
  private:
-  void give_up();
+  void open();
+  void write(const std::string& text);
 
-  const std::string path_;
+  const std::string path_, header_;
+  bool append_, failing_ = false;
   int fd_ = -1;
 };
 
