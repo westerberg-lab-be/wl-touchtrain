@@ -273,3 +273,19 @@ def test_every_dose_gets_exactly_one_answer_by_its_deadline():
                 end = min(end, doses[k + 1][1])
             first = min(when for when, d in got if (d.n, d.dose_at) == (n, ns(dose)))
             assert first <= end + 2 + 0.0501, (seed, n)
+
+
+@pytest.mark.parametrize("who,want", [
+    (("m07",), ("animal", None, ("m07",), False)),
+    (("zz9",), ("not_judged", "not_enrolled", (), True)),
+    (("m07", "zz9"), ("not_judged", "several", ("m07",), True)),
+])
+def test_an_animal_outside_the_session_is_an_unknown_drinker(who, want):
+    """Judged by the session's list as it is then, so looks from before its hello count too."""
+    answers = Answers(0, True)
+    answers.look(Look(ns(1), "r1", 1, True, who, confidence=0.9), ns(1))
+    answers.session("s1", ("m07", "m08"))
+    answers.dose(Dose(1, ns(0.5)), ns(1.1))
+    answers.dose_end(DoseEnd(1, ns(0.6), "yes"), ns(1.1))
+    d, = answers.tick(ns(9))
+    assert (d.result, d.reason, d.animals, d.unknown_drinker) == want

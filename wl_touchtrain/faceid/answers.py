@@ -10,7 +10,7 @@ to the next dose if that is sooner. `nobody` is said only when the spout was in 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from .feed import Dose, DoseEnd, Drank
@@ -65,12 +65,15 @@ class Answers:
         self._started_at = started_at
         self._judges = judges_drinking
         self._session: str | None = None
+        self._animals: frozenset[str] | None = None     # the session's; None is any
         self._rewards: dict[tuple[int, int], _Reward] = {}
         self._open: list[_Reward] = []      # unanswered, in order of dose.at
         self._looks: list[Look] = []
 
-    def session(self, name: str) -> None:
-        """A new session forgets every reward; the same one, after a reconnect, forgets none."""
+    def session(self, name: str, animals: Collection[str] | None = None) -> None:
+        """A new session forgets every reward; the same one, after a reconnect, forgets none.
+        A drinker not among `animals` is judged as an unknown one."""
+        self._animals = None if animals is None else frozenset(animals)
         if name != self._session:
             self._session = name
             self._rewards.clear()
@@ -133,8 +136,10 @@ class Answers:
             return None
 
         looks = [k for k in self._looks if r.dose.at <= k.at <= end]
-        named = tuple(sorted({a for k in looks for a in k.drinkers}))
-        stranger = any(k.unknown_drinker for k in looks)
+        drinkers = {a for k in looks for a in k.drinkers}
+        ours = drinkers if self._animals is None else drinkers & self._animals
+        named = tuple(sorted(ours))
+        stranger = drinkers != ours or any(k.unknown_drinker for k in looks)
         unsure = any(k.unsure for k in looks)
         if len(named) + stranger >= 2:
             return self._cannot(r, "several", looks, named, stranger or unsure)
