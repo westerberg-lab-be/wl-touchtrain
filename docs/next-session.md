@@ -65,6 +65,7 @@ How to fill a row:
 | 7 | The flood under display and face-ID load: every code captured, no FIFO-full line | | | | |
 | 7 | `tt_tick_max_us` (Debug build) | | | | |
 | 7 | Negative control: a starved drain logs the FIFO-full line | | | | |
+| 7a | The send delay: the codes' round trip on the kiosk's PC, smallest and spread | | | | |
 | 8 | `ADC_DRDY` falling edges against `Scale` count, 10 min | | | | |
 | 8 | One 50 µL drop resolved on the drip cell | | | | |
 | 8 | Mass input at +0.1 V reads 0 g | | | | |

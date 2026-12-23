@@ -454,7 +454,7 @@ class Link:
             return
         ms = sorted(r * 1000 for r in self.rtts)
         over = sum(1 for r in self.rtts if r > ANSWER_GUARANTEE_S)
-        self.log(f"answers: {len(ms)}, round trip median {statistics.median(ms):.2f} ms, "
+        self.log(f"answers: {len(ms)}, round trip min {ms[0]:.2f} ms, median {statistics.median(ms):.2f} ms, "
                  f"max {ms[-1]:.2f} ms, over 20 ms: {over}")
 
 

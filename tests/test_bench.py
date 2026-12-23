@@ -129,6 +129,14 @@ def test_code_repeat_sends_the_list_that_many_times():
     assert fake.strobed == [1, 2] * 3
 
 
+def test_the_smallest_round_trip_is_reported_since_it_bounds_the_send_delay(capsys):
+    with FakeBridge() as fake:
+        assert run(fake, "code", "1", "--repeat", "20") == 0
+    line = re.search(r"round trip min ([\d.]+) ms, median ([\d.]+) ms, max ([\d.]+) ms", capsys.readouterr().out)
+    least, middle, most = map(float, line.groups())
+    assert 0 < least <= middle <= most
+
+
 def test_code_with_session_floods_inside_an_open_session_and_checks_the_scales(capsys):
     # firmware/README.md's tick-duration row: codes, a session and the scale
     # stream at once, from the one process that may hold the port.

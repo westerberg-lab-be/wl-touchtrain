@@ -444,6 +444,11 @@ stamps**, not from the arrival time of their code. The `RESPONSE_TOUCH` code sta
 wants it, and also serves as a check on the fit. [call; the record fields are wl-xcon's to
 design, §14]
 
+**Who writes the fit (2026-12-23): wl-xpreproc. Planned there, not built yet**, so this repository has no
+`clockmap.py`. Until it exists, `RESPONSE_TOUCH`'s strobe is a touch's only time on the recorder's clock. Averaging
+removes the jitter but not a constant send delay, which would shift every touch alike, so the bench measures it
+(`docs/bench-day.md`).
+
 ### 6.5 The bridge MCU (on the carrier)
 
 - **Part:** RP2040 or RP2350 class, with USB device to the host. Count the pins before choosing:
@@ -702,11 +707,10 @@ firmware/           bridge-MCU firmware (codes, dose enable, scales, status ligh
 wl_touchtrain/
   bench.py          bench-only bridge client for bring-up and tests (wl-xcon owns the port in service, §6.5)
   faceid/           camera capture, inference, enrollment tools; publishes identity samples
-  clockmap.py       reference host→recorder clock fit (§6.4), for whoever processes the record
   readings.py       kiosk-specific readings for wl-works (reservoir, drip catch)
 deploy/             systemd units and setup notes for wl-kiosk-host0 (Fedora 44) and wl-kiosk-sync0
 docs/               this spec; interface notes (§14); bench-day; next-session
-tests/              pytest: generator contract tests, firmware core via ctypes, clockmap, decoders
+tests/              pytest: generator contract tests, firmware core via ctypes, decoders
 ```
 
 **wl-xcon's kiosk code stays in wl-xcon:** the touch and identity input devices, the bridge as
