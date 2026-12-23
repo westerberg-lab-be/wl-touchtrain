@@ -124,6 +124,15 @@ requires:
       a refresh. Only pcbr_finish.py needs it (pip install "wl-pcbr @
       git+https://github.com/westerberg-lab-be/wl-pcbr.git@<this sha>"); build, the
       tests and the fab outputs replay the route file without it.
+  - name: wl-xeyes
+    for: >-
+      the camera interface and the simulated camera that the kiosk's camera program
+      (camera/) is built on: three of its source files, compiled from its public
+      repository. Its driver for the real camera (its XY-002) is planned, not built.
+    pinned_at: 7660a049f72deb92f1192e6775c30e1d0941f5c9
+    why: >-
+      camera/CMakeLists.txt names files inside it, not a published library, so any
+      commit may move them. Move the pin after building and running tests/test_camera_*.py.
 
 third_party:
   - name: python
@@ -218,13 +227,14 @@ third_party:
       submodule (tinyusb_device in firmware/target/CMakeLists.txt, for the CDC
       device in usb.c), and its pioasm for code_out.pio.
   - name: cmake
-    constraint: ">=3.13"
+    constraint: ">=3.28"
     where: dws
     why: >-
       pico-sdk's build system, for the bridge firmware (firmware/target/
       CMakeLists.txt). 3.13 is the floor pico-sdk 2.x declares in
       cmake_minimum_required. Installed into the repository's venv with pip,
-      not system-wide (built with 4.5.1).
+      not system-wide (built with 4.5.1). The camera program's camera/CMakeLists.txt asks
+      for 3.28, the version wl-xeyes' does.
   - name: ninja
     where: dws
     why: >-

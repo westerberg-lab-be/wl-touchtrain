@@ -17,6 +17,7 @@
 
 #include "kiosk/answers.hpp"
 #include "kiosk/feed.hpp"
+#include "kiosk/when.hpp"
 
 /// The identity service: a Unix socket that tells one host who is at the screen and who drank (docs/identity-feed-note.md). The
 /// reference is wl_xarcade/faceid/service.py, whose own tests run against this one (tests/test_camera_service.py).
@@ -25,9 +26,6 @@
 /// any one connection, and keeps the answers' deadlines. If the host reads slowly the waiting reading is overwritten by the next;
 /// answers queue. If either thread fails the service ends, and `wait` throws the reason, so a supervisor can start it again.
 namespace kiosk {
-
-/// CLOCK_MONOTONIC, ns: the clock of every `at`.
-std::int64_t monotonic_ns();
 
 /// One frame judged. `reading.jpeg` stays empty: the service decides which readings carry a picture.
 struct Frame {

@@ -29,15 +29,29 @@ FetchContent_Declare(
   SOURCE_SUBDIR include)
 FetchContent_MakeAvailable(nlohmann_json)
 
-add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/service.cpp)
+# wl-xeyes' camera interface and its simulated camera, at a pinned commit. Only the sources we use: its one library is the whole eye
+# tracker. When the lab has a camera library of its own (wl-xspectator's plan, `xcore`), use that.
+set(XEYES_COMMIT 7660a049f72deb92f1192e6775c30e1d0941f5c9)
+FetchContent_Declare(
+  wl_xeyes
+  GIT_REPOSITORY https://github.com/westerberg-lab-be/wl-xeyes.git
+  GIT_TAG ${XEYES_COMMIT}
+  SOURCE_SUBDIR include)
+FetchContent_MakeAvailable(wl_xeyes)
+add_library(xeyes_camera STATIC ${wl_xeyes_SOURCE_DIR}/src/camera.cpp ${wl_xeyes_SOURCE_DIR}/src/camera_sim.cpp src/xeyes_version.cpp)
+target_include_directories(xeyes_camera SYSTEM PUBLIC ${wl_xeyes_SOURCE_DIR}/include)
+target_compile_definitions(xeyes_camera PRIVATE XEYES_COMMIT="${XEYES_COMMIT}")
+
+add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/pictures.cpp src/service.cpp src/storage.cpp src/when.cpp)
 find_package(Threads REQUIRED)
-target_link_libraries(kiosk PUBLIC Threads::Threads)
+target_link_libraries(kiosk PUBLIC Threads::Threads xeyes_camera)
 target_include_directories(kiosk PUBLIC include)
 target_include_directories(kiosk SYSTEM PUBLIC ${nlohmann_json_SOURCE_DIR}/include)
 target_compile_options(kiosk PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
-# For the tests: the same questions to C++ as to the Python, and the service on frames a test pushes.
-foreach(tool feed service)
+# For the tests: the same questions to C++ as to the Python, the service on frames a test pushes,
+# and the camera's thread on a simulated camera.
+foreach(tool camera feed service)
   add_executable(${tool}-check src/${tool}_check.cpp)
   target_link_libraries(${tool}-check PRIVATE kiosk)
   target_compile_options(${tool}-check PRIVATE -Wall -Wextra -Wpedantic -Werror)

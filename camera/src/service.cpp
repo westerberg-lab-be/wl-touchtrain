@@ -14,7 +14,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <ctime>
 #include <system_error>
 
 namespace kiosk {
@@ -50,17 +49,6 @@ void set_up(int fd) {
 bool would_block() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }
 
 }  // namespace
-
-std::int64_t monotonic_ns() {
-#ifdef __APPLE__
-  constexpr clockid_t clock = CLOCK_UPTIME_RAW;  // what Python's time.monotonic reads there; only the tests run on one
-#else
-  constexpr clockid_t clock = CLOCK_MONOTONIC;
-#endif
-  timespec t{};
-  need(clock_gettime(clock, &t), "clock_gettime");
-  return static_cast<std::int64_t>(t.tv_sec) * kSecond + t.tv_nsec;
-}
 
 Service::Service(Source& source, std::string path, Clock clock, std::string name, std::function<void()> on_hello)
     : source_(source), path_(std::move(path)), clock_(std::move(clock)), name_(std::move(name)), on_hello_(std::move(on_hello)),
