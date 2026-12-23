@@ -292,7 +292,8 @@ request edge. Do not issue a new dose while earlier ones are unwitnessed.
   - A PC with a new USB timer abandons wl-xsync.
   - **The host is a built PC with an NVIDIA card (D13, 2026-12-23),** the make `wlx-display` is proven on (an RTX
     4080 SUPER, driver 615.71.09). That driver lists the RTX 3050 6 GB (PCI ID 2584), but the engine has not
-    run on one: Phase 0 measures. It has one spare slot, for the second network port, and it is larger and warmer than the mini PC.
+    run on one: Phase 0 measures. Its board, an ASUS Pro WS B850M-ACE SE, has a 10 Gb
+    and a 2.5 Gb port, remote management on a third, and a spare x4 slot for one more; and it is larger and warmer than the mini PC.
   - On the UM890 Pro, the earlier choice: RADV supports `VK_KHR_display`, `VK_EXT_display_control` and (from
     Mesa 26.1) `VK_EXT_present_timing` on the 780M (docs.mesa3d.org `features.txt`;
     relnotes 26.1.0). Fedora 44 ships Mesa 26.2.8; Ubuntu 24.04 HWE stops at 25.2.8.
@@ -808,7 +809,7 @@ failing.
 | Item | € |
 |---|---|
 | Beetronics 19TS7M | 569 |
-| Built PC (D13), without VAT; €1,410.49 with, read 2026-12-23 | ~1,170 |
+| Built PC (D13), without VAT; €1,565.69 with, read 2026-12-23 | ~1,300 |
 | Recorder (R65): CM5 4 GB Lite, CM5 IO Board, NVMe, CR2032, CM5 Cooler, PSU | **unpriced** (the ~180 here was R55's Pi 5 figure, kept in the total until it is re-priced) |
 | Carrier board: fab and assembly (5 pcs), parts | ~250 |
 | Machine-vision camera, lens, I/O cable | ~600 |

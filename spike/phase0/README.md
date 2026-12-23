@@ -9,30 +9,34 @@ Beetronics 19TS7M: €569.00 ex VAT, €688.49 with, from <https://www.beetronic
 free delivery, 30-day returns). It comes with its stand, power supply, and USB-C and USB-A cables. No HDMI or
 DisplayPort cable is listed.
 
-## The computer: one Alternate order
+## The computer: from Alternate
 
 The lab builds it (spec D13, changed 2026-12-23; it was a Minisforum UM890 Pro). Read from alternate.be's pages that day,
-**with VAT**; all in stock.
+**with VAT**; all in stock. The board is the exception: Alternate's Belgian shop does not list it, its German one
+does at €385.00 (90MB1MN0-M0EAY0) and its Dutch one at €479.00, both in stock. Confirm delivery to Belgium.
 
 | Part | Model | € with VAT | Product number |
 |---|---|---|---|
 | Graphics card | Gigabyte GV-N3050WF2OCV2-6GD, RTX 3050 6 GB | 319.00 | 1953341 |
 | Processor, cooler included | AMD Ryzen 5 9600, 100-100000718BOX | 219.90 | 100107850 |
-| Motherboard | ASUS PRIME B850M-A WIFI, 90MB1LN0-M0EAY0 | 169.90 | 100127345 |
+| Motherboard | ASUS Pro WS B850M-ACE SE, 90MB1MN0-M0EAY0 | 385.00 | 100181981 (alternate.de) |
 | Memory, 2 × 8 GB DDR5-5600 | Corsair CMK16GX5M2B5600Z40 | 319.00 | 1946033 |
 | Drive, 1 TB | WD SN7100, WDS100T4X0E | 199.90 | 100116698 |
 | Power supply | Seasonic Core GC-650, SRP-CGC651-A5A32SF | 77.90 | 100143116 |
-| Second network port | Intel I210-T1 | 59.90 | 1152944 |
 | Case for the bench | Fractal Design Core 1100, FD-CA-CORE-1100-BL | 44.99 | 1126512 |
-| **Total,** without the €6.99 delivery | | **1,410.49** | |
+| **Total,** without the €6.99 delivery | | **1,565.69** | |
 
 - **ASUS, Seasonic and Fractal** are the user's choice of makes for the board, supply and case (2026-12-23).
-- **Checked:** NVIDIA's 615.71.09 driver lists the card (PCI ID 2584). The board has one x16 slot
-  and one spare at its far end, x1 (ASUS's manual E26022; the shop's page lists more). The I210 takes the spare, so a third
-  wired port would be a USB adapter or a two-port card in its place. The supply (140 mm) and the card (191 mm) fit the case, which takes 185 mm and 350 mm.
+- **Checked:** NVIDIA's 615.71.09 driver lists the card (PCI ID 2584). The board has two
+  network ports, Realtek 10 Gb and Intel 2.5 Gb, a third for its remote-management chip only, and a spare x4 slot (ASUS's
+  specification page). The supply (140 mm) and the card (191 mm) fit the case, which takes 185 mm and 350 mm.
+- **Checked:** the 10 Gb port, if it is the RTL8127A as reported: Linux has its driver from 6.16.
 - **Not checked:** whether the board's BIOS as shipped knows the processor.
 - **The case is for the bench.** The kiosk's back box is not designed, and has to hold and cool this computer.
-- The network card is not needed for phase 0.
+- **Optional:** an Intel I210-T1 (€59.90, 1152944) in the spare slot, if the host needs a third network.
+- **At bring-up:** the board's management chip has its own VGA output, which Linux may see as another graphics card.
+  Turn it off with the board's VGA switch, or check that `wlx-display list` names the RTX 3050. Give the management
+  port a password of our own before it is ever cabled. ASUS lists only Windows as supported.
 
 ## The touch-timing rig: one DigiKey order
 
