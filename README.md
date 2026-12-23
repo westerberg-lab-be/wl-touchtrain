@@ -38,6 +38,7 @@ carrier is a HAT+ on the IO Board's 40-pin header.
 | [`docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md`](docs/superpowers/specs/2026-12-06-wl-touchtrain-kiosk-design.md) | The design spec |
 | [`docs/superpowers/plans/`](docs/superpowers/plans/) | The plans: the phase-0 spike, then the carrier and bridge |
 | [`docs/wl-xcon-interface-note.md`](docs/wl-xcon-interface-note.md) | The USB bridge protocol, for wl-xcon |
+| [`docs/identity-feed-note.md`](docs/identity-feed-note.md) | The identity feed (who is at the screen, who drank), for wl-xcon |
 | [`docs/wl-juicer-counterpart-note.md`](docs/wl-juicer-counterpart-note.md) | The fibre links (reward, witness, status), for wl-juicer |
 | [`docs/rulings.md`](docs/rulings.md) | The design rulings R1–R111 that the other documents cite by number |
 | [`firmware/README.md`](firmware/README.md) | The bridge firmware: build, flash, host tests, bench counters |

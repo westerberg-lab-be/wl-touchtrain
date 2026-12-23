@@ -28,6 +28,7 @@ RESULTS = ("animal", "nobody", "not_judged")
 REASONS = ("judge_off", "camera_stopped", "view_blocked", "unsure", "several", "not_enrolled",
            "cut_short", "restarted")
 KINDS = ("too_long", "not_json", "unknown_type", "missing_field", "bad_value", "proto")
+CLOSE_REASONS = (*KINDS, "no_hello", "replaced")     # what an `error` may say
 
 _ID = re.compile(r"[a-z0-9]{1,8}")
 

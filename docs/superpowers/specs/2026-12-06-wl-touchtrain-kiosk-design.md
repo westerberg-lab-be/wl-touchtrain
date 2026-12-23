@@ -719,7 +719,7 @@ its DIO "Hardware" form (which owns the USB port and logs send times), and Appen
 | wl-xsync | Per-board `GPIO_MAP` with `lick` (24) and `scale_drdy` (25) on a kiosk board (§6.2) | ask |
 | wl-xsync | Confirm `wl-xsync record` + session endpoint on a Pi 5 (R65: a CM5 on the CM5 IO Board) with the kiosk map, and bench-day flood under kiosk load | ask |
 | wl-xcon | Touch input device (evdev, kernel stamps; `RESPONSE_TOUCH` code); identity input device + "identified" trial-start guard, accepting both *camera* and *staff-asserted* identity (D17); the bridge as a DIO Hardware form that owns the port and logs send times (§6.5); juicer status reader on the host; `runs_on` gains `kiosk/host`; Python 3.12 on Fedora 44 | ask |
-| wl-xcon | **Interface note**: bridge protocol, kiosk GPIO map, identity-sample format, scale stream, clock-map method | owed by this repo |
+| wl-xcon | **Interface note**: bridge protocol, kiosk GPIO map, identity-sample format ([`docs/identity-feed-note.md`](../../identity-feed-note.md), 2026-12-23), scale stream, clock-map method | owed by this repo |
 | wl-xcon | **One "who drank it" answer per dose** (wl-xcon's design §5.5, `kiosk-design` at `4de1b603`; §3.3, §9.2), from the kiosk camera's view of the spout (R73, §8.2) | owed by this repo |
 | wl-xcon (lead) | The multi-animal session/welfare design (D6) | PI + `xcon` |
 | wl-juicer | **Counterpart note**: this carrier meets §2.3's asks (inbound front end and 10 kΩ pull-up on the witness) and §2.1's drive (5 V, 100 Ω, LOW through boot) | owed by this repo |

@@ -43,6 +43,10 @@ status:
     (protocol 2: the count, readiness, resync and the anomaly, and the
     accounting a host can do from State; revision 8 adds R106 after the
     final review, and replaces revision 7, which wl-xcon reviewed); the
+    identity feed for wl-xcon (docs/identity-feed-note.md, revision 1: who is
+    at the screen and who drank each reward) is built with a scripted
+    stand-in for the camera (wl_touchtrain/faceid/); no camera, face model
+    or drinking judgement exists yet. The
     counterpart note for wl-juicer is at revision 4 (short, against
     wl-juicer-build d0b9144: what the carrier sends and receives, by the
     contract's sections). The design rulings are recorded in docs/rulings.md,
@@ -52,9 +56,8 @@ status:
     it measures the host's direct display and the touch panel's latency, needs
     the UM890 Pro and the Beetronics 19TS7M, and was meant to come before any
     other purchase. Owed to wl-xcon (its XC-681), whose kiosk mode waits on it:
-    the identity stream's format, with one "who drank it" answer per dose
-    (R73), and the panel's axis ranges, mapping and contact size, which need
-    phase 0.
+    the panel's axis ranges, mapping and contact size, which need phase 0.
+    (Its other half, the identity feed's format, is docs/identity-feed-note.md.)
     The carrier's PCBWay order waits for the owner's pre-order items
     (hardware/carrier/procurement-check.md section 7): the status and stock
     of TPS7B8150QDRVRQ1, HFBR-1414TZ, HFBR-2412TZ, MCP2221A-I/SL and
