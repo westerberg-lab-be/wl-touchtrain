@@ -1,0 +1,171 @@
+"""Who drank each reward: one answer apiece, by a deadline (design §4.3).
+
+`Answers` is told of each reward and of what each camera frame showed at the spout, and returns the
+answers that have fallen due. It reads no clock and does no I/O: `now` is an argument, on the same
+clock as every `at` (the host's CLOCK_MONOTONIC, in nanoseconds).
+
+A reward is (n, dose.at). It is judged on the looks from its dose to WINDOW_NS after its dose_end, or
+to the next dose if that is sooner. `nobody` is said only when the spout was in view for all of that.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from .feed import Dose, DoseEnd, Drank
+
+# Placeholders until a camera and the animals are measured (design §7).
+WINDOW_NS = 3_000_000_000           # judged after dose_end
+NO_END_NS = 30_000_000_000          # a dose_end later than this, or missing, counts as this
+ANSWER_NS = 2_000_000_000           # an answer comes at most this long after its window
+STALE_NS = 2_000_000_000            # a longer gap between looks is a stopped camera
+KEEP_LOOKS_NS = 60_000_000_000      # how far back a dose heard of late can still be judged
+
+
+@dataclass(frozen=True, slots=True)
+class Look:
+    """What one frame showed at the spout. `drinkers` are recognized animals, `confidence` the
+    lowest of theirs; `unsure` is a drinker, or perhaps one, that could not be told."""
+
+    at: int
+    run: str
+    frame: int
+    spout_seen: bool
+    drinkers: tuple[str, ...] = ()
+    unknown_drinker: bool = False
+    unsure: bool = False
+    confidence: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.drinkers and self.confidence is None:
+            raise ValueError("a look that names a drinker has a confidence")
+
+
+class _Reward:
+    __slots__ = ("dose", "end_at", "next_at", "answer")
+
+    def __init__(self, dose: Dose) -> None:
+        self.dose = dose
+        self.end_at: int | None = None      # its dose_end's
+        self.next_at: int | None = None     # the next dose's
+        self.answer: Drank | None = None
+
+    def window(self) -> tuple[int, bool]:
+        """When judging ends, and whether the next dose cut it short."""
+        latest = self.dose.at + NO_END_NS
+        end = (latest if self.end_at is None else min(self.end_at, latest)) + WINDOW_NS
+        if self.next_at is not None and self.next_at < end:
+            return self.next_at, True
+        return end, False
+
+
+class Answers:
+    def __init__(self, started_at: int, judges_drinking: bool) -> None:
+        self._started_at = started_at
+        self._judges = judges_drinking
+        self._session: str | None = None
+        self._rewards: dict[tuple[int, int], _Reward] = {}
+        self._open: list[_Reward] = []      # unanswered, in order of dose.at
+        self._looks: list[Look] = []
+
+    def session(self, name: str) -> None:
+        """A new session forgets every reward; the same one, after a reconnect, forgets none."""
+        if name != self._session:
+            self._session = name
+            self._rewards.clear()
+            self._open.clear()
+
+    def dose(self, d: Dose, now: int) -> list[Drank]:
+        key = (d.n, d.at)
+        known = self._rewards.get(key)
+        if known is not None:
+            return [known.answer] if known.answer is not None else self.tick(now)
+        reward = _Reward(d)
+        later = [r.dose.at for r in self._rewards.values() if r.dose.at > d.at]
+        reward.next_at = min(later, default=None)
+        for other in self._open:
+            if other.dose.at < d.at and (other.next_at is None or d.at < other.next_at):
+                other.next_at = d.at
+        self._rewards[key] = reward
+        self._open.append(reward)
+        self._open.sort(key=lambda r: r.dose.at)
+        return self.tick(now)
+
+    def dose_end(self, e: DoseEnd, now: int) -> list[Drank]:
+        """Ends the newest dose numbered `e.n`. The first end stands; one that fits no dose, or
+        comes before its dose, changes nothing."""
+        reward = max((r for r in self._rewards.values() if r.dose.n == e.n),
+                     key=lambda r: r.dose.at, default=None)
+        if reward is not None and reward.end_at is None and e.at >= reward.dose.at:
+            reward.end_at = e.at
+        return self.tick(now)
+
+    def look(self, look: Look, now: int) -> list[Drank]:
+        if self._looks and look.at <= self._looks[-1].at:
+            return self.tick(now)           # not newer than the last: it shows nothing more
+        self._looks.append(look)
+        if self._looks[0].at < look.at - 2 * KEEP_LOOKS_NS:     # trimmed in blocks, not each time
+            self._looks = [k for k in self._looks if k.at >= look.at - KEEP_LOOKS_NS]
+        return self.tick(now)
+
+    def tick(self, now: int) -> list[Drank]:
+        """The answers due by `now`, oldest reward first."""
+        due = []
+        for reward in list(self._open):
+            answer = self._judge(reward, now)
+            if answer is not None:
+                reward.answer = answer
+                self._open.remove(reward)
+                due.append(answer)
+        return due
+
+    def _judge(self, r: _Reward, now: int) -> Drank | None:
+        """The reward's answer, or None while it is too early to give one."""
+        if not self._judges:
+            ended = r.end_at is not None or now >= r.dose.at + NO_END_NS
+            return self._cannot(r, "judge_off") if ended else None
+        if r.dose.at < self._started_at:
+            return self._cannot(r, "restarted")
+        end, cut_short = r.window()
+        looked_past = bool(self._looks) and self._looks[-1].at > end
+        if not looked_past and now < end + ANSWER_NS:
+            return None
+
+        looks = [k for k in self._looks if r.dose.at <= k.at <= end]
+        named = tuple(sorted({a for k in looks for a in k.drinkers}))
+        stranger = any(k.unknown_drinker for k in looks)
+        unsure = any(k.unsure for k in looks)
+        if len(named) + stranger >= 2:
+            return self._cannot(r, "several", looks, named, stranger or unsure)
+        if unsure:
+            return self._cannot(r, "unsure", looks, named, stranger)
+        if named:
+            confidence = max(k.confidence for k in looks if k.drinkers)
+            return Drank(r.dose.n, r.dose.at, "animal", named[0], named, False, confidence, None,
+                         *_frames(looks))
+        if stranger:
+            return self._cannot(r, "not_enrolled", looks, (), True)
+        times = [r.dose.at, *(k.at for k in looks), end]
+        if any(b - a > STALE_NS for a, b in zip(times, times[1:])):
+            return self._cannot(r, "camera_stopped", looks)
+        if not all(k.spout_seen for k in looks):
+            return self._cannot(r, "view_blocked", looks)
+        if cut_short:
+            return self._cannot(r, "cut_short", looks)
+        return Drank(r.dose.n, r.dose.at, "nobody", None, (), False, None, None, *_frames(looks))
+
+    @staticmethod
+    def _cannot(r: _Reward, reason: str, looks: Sequence[Look] = (), animals: tuple[str, ...] = (),
+                unknown_drinker: bool = False) -> Drank:
+        return Drank(r.dose.n, r.dose.at, "not_judged", None, animals, unknown_drinker, None,
+                     reason, *_frames(looks))
+
+
+def _frames(looks: Sequence[Look]) -> tuple[str | None, tuple[int, int] | None]:
+    """The last run among the looks, and its first and last frame."""
+    if not looks:
+        return None, None
+    run = looks[-1].run
+    frames = [k.frame for k in looks if k.run == run]
+    return run, (frames[0], frames[-1])
