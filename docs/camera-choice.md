@@ -4,7 +4,8 @@
 that holds the face and the spout tip in one view (R73). No mock-up exists, so the distances here are assumptions.
 
 **The camera: Teledyne FLIR Blackfly S BFS-U3-16S2M-CS,** monochrome, 1440 × 1080, global shutter, lit at 940 nm.
-It is the body wl-xcon plans for its eye tracker (its decision EYE-26), so one software library and one spare serve both.
+It is the bigger sibling of the eye tracker's camera, BFS-U3-04S2M-CS (wl-xeyes `docs/decisions.md`, 2026-12-19), so one driver
+serves both, but **not one spare**. *(Corrected 2026-12-23: this said the same body, from wl-xcon's older EYE-26.)*
 
 ## Parts
 
@@ -48,6 +49,7 @@ Computed, not measured.
 
 - **The spout may be hidden** from above by the snout or the spout's mount. If so, R73's one camera goes back to the user.
 - **The 940 nm light may blind the lick sensor,** an infrared beam at the spout. Test before buying the light.
+- **The driver is shared work:** wl-xeyes plans an Aravis back end for its camera interface (its XY-002), not built yet.
 - **Fedora is not on the maker's list:** Spinnaker names Ubuntu only. Aravis, the open library, is the way in, probably
   built from source. Prove it first when the camera arrives.
 - **Not checked:** the bench lens's fit and sharpness at 940 nm (it focuses no nearer than 300 mm); eye safety of the
