@@ -550,7 +550,7 @@ It also powers the wl-juicer status isolator's host side if that cable lands on 
 
 ### 8.2 Camera and face-ID service
 
-- *(A model is recommended, not yet approved: [`docs/camera-choice.md`](../../camera-choice.md).)*
+- *(The model was chosen on 2026-12-23: [`docs/camera-choice.md`](../../camera-choice.md).)*
 - **Camera (D15):** a USB3 global-shutter machine-vision camera (Basler ace 2 or FLIR
   Blackfly S class), behind a polycarbonate window above the screen, looking out down the
   funnel at the spout position. **Its exposure output goes to `cam_frame_beh`**, so every

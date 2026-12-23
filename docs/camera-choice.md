@@ -1,9 +1,9 @@
-# The kiosk's camera: recommendation, 2026-12-23
+# The kiosk's camera, 2026-12-23
 
-**Not approved and not bought.** The spec asks for a USB3 global-shutter camera with an exposure output (D15, §8.2)
+**Chosen by the user on 2026-12-23; not bought.** The spec asks for a USB3 global-shutter camera with an exposure output (D15, §8.2)
 that holds the face and the spout tip in one view (R73). No mock-up exists, so the distances here are assumptions.
 
-**Recommendation: Teledyne FLIR Blackfly S BFS-U3-16S2M-CS,** monochrome, 1440 × 1080, global shutter, lit at 940 nm.
+**The camera: Teledyne FLIR Blackfly S BFS-U3-16S2M-CS,** monochrome, 1440 × 1080, global shutter, lit at 940 nm.
 It is the body wl-xcon plans for its eye tracker (its decision EYE-26), so one software library and one spare serve both.
 
 ## Parts
