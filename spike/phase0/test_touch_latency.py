@@ -157,6 +157,22 @@ def test_a_touch_from_before_the_tap_is_not_its_answer(tmp_path):
     assert json.loads((out / "run.json").read_text())["stray_touches"] == 1
 
 
+def test_an_old_touch_that_arrives_late_is_not_the_answer(tmp_path):
+    w = World(touches=False)
+    old = ev(w.now, 3, MT, 1) + ev(w.now, 0, 0, 0)
+    real = w.write
+
+    def write(data):
+        real(data)
+        if data.startswith(b"T1 "):
+            w.events = old
+
+    w.write = write
+    out = go(tmp_path, w, taps=3)
+    assert rows(out / "taps.csv")[0]["t_touch_host_ns"] == ""
+    assert json.loads((out / "run.json").read_text())["stray_touches"] == 1
+
+
 def test_wrong_firmware_is_refused(tmp_path, monkeypatch):
     w = World()
     monkeypatch.setattr(w, "readline", lambda: b"v something-else\n")
