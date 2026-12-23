@@ -5,7 +5,7 @@
 	(uuid "c04bd391-dc39-4f87-bd0d-7afb9d9a1577")
 	(paper "A2")
 	(lib_symbols
-(symbol "wl-touchtrain:PGA2350"
+(symbol "wl-xarcade:PGA2350"
 		(pin_names
 			(offset 1.016)
 		)
@@ -3362,7 +3362,7 @@
 	)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:PGA2350")
+		(lib_id "wl-xarcade:PGA2350")
 		(at 60.96 101.6 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -3378,7 +3378,7 @@
 			(at 62.992000000000004 104.14 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Footprint" "wl-touchtrain:PGA2350"
+		(property "Footprint" "wl-xarcade:PGA2350"
 			(at 60.96 101.6 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)

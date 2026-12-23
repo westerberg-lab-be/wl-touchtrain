@@ -1,6 +1,6 @@
 """Conformance vectors for the identity feed, as JSON for programs that do not import this package.
 
-    python -m wl_touchtrain.faceid.vectors
+    python -m wl_xarcade.faceid.vectors
 
 writes docs/identity-vectors/identity-v1.json. The same code always writes the same bytes, and a test
 holds the file to it. docs/identity-feed-note.md says how to read the file.

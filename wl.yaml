@@ -1,9 +1,9 @@
 schema: 1
-slug: wl-touchtrain
+slug: wl-xarcade
 class: device
 lifecycle: active
 visibility: public
-remote: https://github.com/westerberg-lab-be/wl-touchtrain.git
+remote: https://github.com/westerberg-lab-be/wl-xarcade.git
 
 summary: >-
   The cage-side touchscreen kiosk monkeys train on, as a physical device: panel,
@@ -16,15 +16,15 @@ summary: >-
 status:
   phase: >-
     Built and tested in this repository, not yet on hardware: the bridge frame
-    codec (wl_touchtrain/bridge/protocol.py, protocol version 2: the bridge
+    codec (wl_xarcade/bridge/protocol.py, protocol version 2: the bridge
     paces wl-juicer by its witness, counting doses owed against wl-juicer's
     queue of 15 and accepting a Dose only while wl-juicer is ready and
     nothing is owed or queued, one reward at a time, R78 and R106), the
-    witness decoder (wl_touchtrain/bridge/witness.py), the policy oracle and
+    witness decoder (wl_xarcade/bridge/witness.py), the policy oracle and
     the version 2 vector files (the version 1 files frozen), the C core held
     to them (firmware/core/), the bridge firmware (firmware/target/: built for the
     RP2350, its platform C tested on the host and its code strobe in
-    simulation) and the bench client (wl_touchtrain/bench.py, against a fake
+    simulation) and the bench client (wl_xarcade/bench.py, against a fake
     bridge). The carrier board is designed and placed in KiCad 10 in its
     fibre revision (ruling R77: the links to wl-juicer are three threaded-ST
     ports on its left edge, with a +5V_FIB regulator and an MCP2221A for the
@@ -45,7 +45,7 @@ status:
     final review, and replaces revision 7, which wl-xcon reviewed); the
     identity feed for wl-xcon (docs/identity-feed-note.md, revision 1: who is
     at the screen and who drank each reward) is built with a scripted
-    stand-in for the camera (wl_touchtrain/faceid/); no camera, face model
+    stand-in for the camera (wl_xarcade/faceid/); no camera, face model
     or drinking judgement exists yet. The
     counterpart note for wl-juicer is at revision 4 (short, against
     wl-juicer-build d0b9144: what the carrier sends and receives, by the
@@ -84,7 +84,7 @@ status:
 # and third_party from what the repository now builds and tests with, each
 # line citing where it is used. The roles `host` and `sync` of machine class
 # `kiosk` (added 2026-11-20, wl-stack docs/naming.md: "host, sync expected;
-# wl-touchtrain decides") are the kiosk's two computers: the host, whose USB
+# wl-xarcade decides") are the kiosk's two computers: the host, whose USB
 # the bridge MCU enumerates on (docs/wl-xcon-interface-note.md §1), and the
 # recorder under the carrier (a CM5 on the CM5 IO Board, ruling R65), whose
 # configuration this repository sets (firmware/README.md, "Recorder

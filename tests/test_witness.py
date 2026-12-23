@@ -1,7 +1,7 @@
 """The witness decoder (fibre draft 3.1 and 9, rules 1-3)."""
 from __future__ import annotations
 
-from wl_touchtrain.bridge.witness import (
+from wl_xarcade.bridge.witness import (
     GLITCH_LIT_MAX_US, MIN_DOSE_US, T_FAULT_US, WITNESS_FAULT_US, Event,
     WitnessState, dark_for, fault, lit_for, step,
 )

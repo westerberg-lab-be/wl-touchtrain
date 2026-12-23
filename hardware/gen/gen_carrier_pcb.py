@@ -1,4 +1,4 @@
-"""Generator for hardware/carrier/carrier.kicad_pcb and carrier.kicad_dru: the touchtrain
+"""Generator for hardware/carrier/carrier.kicad_pcb and carrier.kicad_dru: the xarcade
 carrier's placement (plan Task 13, Step 2). route_carrier.py routes it (Step 3).
 
     .venv/bin/python hardware/gen/gen_carrier_pcb.py            # writes both files
@@ -50,7 +50,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cm5io  # noqa: E402
 import gen_carrier_fibre  # noqa: E402
-from gen_touchtrain_footprints import hfbr_housing_face_x  # noqa: E402
+from gen_xarcade_footprints import hfbr_housing_face_x  # noqa: E402
 from kicad_pcb import (  # noqa: E402
     Board, _child_at, _child_tag, _find_balanced, _split_children, extract_footprint,
     footprint_courtyard_bbox, four_layer_stackup, place_point, seed_uuids,
@@ -131,7 +131,7 @@ PORT_ROT = 180
 PORT_GAP = 0.15                     # the board's courtyard gap (COURTYARD_GAP)
 PORT_X = round(OUTLINE[0] + hfbr_housing_face_x(), 4)
 PORT_PITCH = round(gen_carrier_fibre.PARAMS["ck_472706201"]["across_corners_mm"] + 3.0, 4)
-_PORT_HALF = (lambda b: b[3] - b[1])(_courtyard_extent("wl-touchtrain:HFBR_ST_Tx",
+_PORT_HALF = (lambda b: b[3] - b[1])(_courtyard_extent("wl-xarcade:HFBR_ST_Tx",
                                                        (0.0, 0.0, PORT_ROT))) / 2
 PORT_Y0 = round(_courtyard_extent(J5_LIB, J5_AT)[3] + PORT_GAP + _PORT_HALF, 4)
 PORTS = {role: (PORT_X, round(PORT_Y0 + k * PORT_PITCH, 4), PORT_ROT)
@@ -595,8 +595,8 @@ def check_fibre_refs(comps) -> None:
     footprint the placement assumes for the ports."""
     for role, ref in FIB.items():
         assert ref in comps and comps[ref]["sheetfile"].endswith("fibre.kicad_sch"), (role, ref)
-    assert comps[FIB["TX"]]["lib_id"] == "wl-touchtrain:HFBR_ST_Tx"
-    assert comps[FIB["WIT_RX"]]["lib_id"] == comps[FIB["STAT_RX"]]["lib_id"] == "wl-touchtrain:HFBR_ST_Rx"
+    assert comps[FIB["TX"]]["lib_id"] == "wl-xarcade:HFBR_ST_Tx"
+    assert comps[FIB["WIT_RX"]]["lib_id"] == comps[FIB["STAT_RX"]]["lib_id"] == "wl-xarcade:HFBR_ST_Rx"
     assert comps[FIB["JUSB_STAT"]]["lib_id"] == comps["J2"]["lib_id"]
 
 
@@ -620,7 +620,7 @@ def place_all(comps, pin_nets) -> Placer:
     for ref, (x, y, rot) in FIXED.items():
         pl.put(ref, x, y, rot)
     for ref, (_net, x, y, rot) in SPARK_GAPS.items():
-        pl.put(ref, x, y, rot, lib_id="wl-touchtrain:SparkGap_0.2mm")
+        pl.put(ref, x, y, rot, lib_id="wl-xarcade:SparkGap_0.2mm")
         pl.camera.discard(ref)
     for ref, (owner, pin) in NEAR.items():
         pl.near(ref, *pl.pad(owner, pin))
@@ -760,7 +760,7 @@ LABELS = [
 # tests/test_routing.py checks the pins against the netlist, and the room round each line.
 KEY_AT = (141.0, 121.6)
 KEY = [
-    "WL-TOUCHTRAIN CARRIER REV 1",
+    "WL-XARCADE CARRIER REV 1",
     "12V IN: 1 +12V, 2 GND",
     "LIGHT: 1 +12V, 2 RED, 3 AMBER, 4 GREEN",
     "LOAD CELL: 1 E+, 2 E-, 3 S+, 4 S-, 5 SHIELD",
@@ -790,7 +790,7 @@ def build(net_path: Path = NET_PATH):
             continue
         if ref in SPARK_GAPS:
             net = SPARK_GAPS[ref][0]
-            b.place("wl-touchtrain", "SparkGap_0.2mm", ref, "SparkGap_0.2mm", x, y, rot=rot,
+            b.place("wl-xarcade", "SparkGap_0.2mm", ref, "SparkGap_0.2mm", x, y, rot=rot,
                     pad_nets={"1": net, "2": "GND"}, board_only=True, ref_angle=0)
             b.footprints_text[-1] = ref_to_fab(b.footprints_text[-1])
             continue

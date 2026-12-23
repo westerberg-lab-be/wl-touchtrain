@@ -1,6 +1,6 @@
 """A stand-in for the camera service: the real socket and messages, with a script for a camera.
 
-    python -m wl_touchtrain.faceid.standin SCRIPT.json --socket /tmp/identity.sock
+    python -m wl_xarcade.faceid.standin SCRIPT.json --socket /tmp/identity.sock
 
 The script says what the camera sees, each step holding until the next. Times count from the first
 `hello`; no frame comes before it.

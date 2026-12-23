@@ -269,7 +269,7 @@ def test_u1s_orientation_is_said_wherever_pcbway_reads_about_it():
     assert u1(PCBWAY_BOM, "Designator") == "U1"
     assert u1(REPO / "hardware" / "carrier" / "fab" / "carrier-bom-pcbway.csv", "Designator") == "U1"
     assert U1_ORIENTATION in (REPO / "hardware" / "carrier" / "procurement-check.md").read_text()
-    fp = (REPO / "hardware" / "lib" / "wl-touchtrain.pretty" / "PGA2350.kicad_mod").read_text()
+    fp = (REPO / "hardware" / "lib" / "wl-xarcade.pretty" / "PGA2350.kicad_mod").read_text()
     pads = re.findall(r'\(pad "([A-J]\d+)" thru_hole (\w+)\s+\(at (\S+) (\S+)\)', fp)
     assert len(pads) == 64
     assert [p[0] for p in pads if p[1] != "circle"] == ["A1"]

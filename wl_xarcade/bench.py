@@ -1,6 +1,6 @@
 """Bench client for the carrier's bridge MCU. For the bench only: never while wl-xcon runs.
 
-    python -m wl_touchtrain.bench [--port PATH] [--answer-timeout-ms MS] COMMAND ...
+    python -m wl_xarcade.bench [--port PATH] [--answer-timeout-ms MS] COMMAND ...
 
     hello [--hold S]              Hello; print HelloAck; heartbeat for S seconds
     open --revs N [--hold S]      close, open, arm; hold until Ctrl-C (or S s); close
@@ -86,7 +86,7 @@ from .bridge.protocol import (
     LightPattern, Nack, NackReason, Scale, Session, State, decode_frame, encode,
 )
 
-DEFAULT_PORT = "/dev/wl-touchtrain-bridge"   # the udev rule's symlink (note §1)
+DEFAULT_PORT = "/dev/wl-xarcade-bridge"   # the udev rule's symlink (note §1)
 HEARTBEAT_PERIOD_S = 0.250                    # note §5
 ANSWER_GUARANTEE_S = 0.020                    # note §3: the bridge's, from write()
 # The host's threshold is a host setting, larger than 20 ms and unmeasured (note §3).
@@ -789,7 +789,7 @@ def _add_revs(sub: argparse.ArgumentParser, required: bool = True) -> None:
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="python -m wl_touchtrain.bench",
+        prog="python -m wl_xarcade.bench",
         description="Bench client for the bridge MCU. Never while wl-xcon runs.")
     p.add_argument("--port", default=DEFAULT_PORT,
                    help=f"the bridge's tty (default {DEFAULT_PORT}, the udev rule's link)")

@@ -94,13 +94,29 @@
    ]
   }
  ],
+ "renamed": [
+  {
+   "from": "wl-touchtrain",
+   "session": {
+    "dsn_body_sha256": "182ec29f68ee4ceefa693869e628af76522c92edcaf19cb398c24ae99048326c",
+    "file": "routes/freerouting.ses",
+    "sha256": "9d269d2c354dce1934491a4b47b63acf01cdbce123d10b821158747a68dcf3a8"
+   },
+   "stamp": {
+    "placement_less_labels_and_notes_sha256": "66b4b30b33a1790122d7b809f89ef884a2f19c11a3160eaa656653d8ddff6e17",
+    "rules_sha256": "a3087efb57d8e0dea8748fc0ddf9d276c93cb7a9db423f1fd051907f6cb12090",
+    "special_sha256": "4937035b340ebe6d15c1fd7513398341f020f7ec28df5c6ebc693b31be22c305"
+   },
+   "to": "wl-xarcade"
+  }
+ ],
  "session": {
-  "dsn_body_sha256": "182ec29f68ee4ceefa693869e628af76522c92edcaf19cb398c24ae99048326c",
+  "dsn_body_sha256": "bb7a32d83d79ed961c66fdfd0abf2ff5d225bdc3989cf920f9effe92a571728a",
   "file": "routes/freerouting.ses",
-  "sha256": "9d269d2c354dce1934491a4b47b63acf01cdbce123d10b821158747a68dcf3a8"
+  "sha256": "3f3fc744525a87302337198e0be68b3b51a65320c03a65ce517acdf99b81052e"
  },
  "stamp": {
-  "placement_less_labels_and_notes_sha256": "66b4b30b33a1790122d7b809f89ef884a2f19c11a3160eaa656653d8ddff6e17",
+  "placement_less_labels_and_notes_sha256": "b2e179d75c116616c09f3fd272450c5ff4b1714f01ecc577af6ed5d37fa0a448",
   "rules_sha256": "a3087efb57d8e0dea8748fc0ddf9d276c93cb7a9db423f1fd051907f6cb12090",
   "special_sha256": "4937035b340ebe6d15c1fd7513398341f020f7ec28df5c6ebc693b31be22c305"
  },

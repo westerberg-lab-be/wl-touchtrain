@@ -1,4 +1,4 @@
-# wl-touchtrain → wl-juicer counterpart note: the fibre links
+# wl-xarcade → wl-juicer counterpart note: the fibre links
 
 **Note revision 4, written 2026-12-19.** Revision 3 (2026-12-07, git `d5fcab4`, sha256
 `a9c7a583…ed2`) described the dose and witness **BNCs**. They are gone: the carrier's links to your

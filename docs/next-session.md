@@ -42,7 +42,7 @@ How to fill a row:
 | 3 | 12 V on J4: `+12V` at C1, `+5V_FIB` at U15 pin 6, the light dark | | | | |
 | 4 | The rails: `+5V`, `+3V3`, the module's 3.3 V, `+12V`, `+5V_FIB` (with 12 V on J4) | | | | |
 | 6 | Flashed (BOOTSEL or SWD), and the light red with no host | | | | |
-| 7 | USB: `1209:0001`, product string, serial; `/dev/wl-touchtrain-bridge`; `bench hello` | | | | |
+| 7 | USB: `1209:0001`, product string, serial; `/dev/wl-xarcade-bridge`; `bench hello` | | | | |
 
 ## Bench day (`docs/bench-day.md`)
 

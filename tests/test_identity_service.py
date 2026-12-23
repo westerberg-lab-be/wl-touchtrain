@@ -17,13 +17,13 @@ from pathlib import Path
 
 import pytest
 
-from wl_touchtrain.faceid import standin
-from wl_touchtrain.faceid.answers import Look
-from wl_touchtrain.faceid.feed import (
+from wl_xarcade.faceid import standin
+from wl_xarcade.faceid.answers import Look
+from wl_xarcade.faceid.feed import (
     MAX_JPEG, Dose, DoseEnd, Drank, Error, HostHello, Reading, ServiceHello,
     Unanswered, decode, encode,
 )
-from wl_touchtrain.faceid.service import Frame, Service
+from wl_xarcade.faceid.service import Frame, Service
 
 LIMIT = 5.0             # seconds to wait for a line before failing
 S = 1_000_000_000
@@ -527,7 +527,7 @@ def test_the_stand_in_runs_from_the_command_line(path, tmp_path):
     script = tmp_path / "script.json"
     script.write_text(json.dumps({"animals": ["m07"], "steps": [
         {"at_ms": 0, "seen": "confirmed", "animal": "m07"}]}))
-    proc = subprocess.Popen([sys.executable, "-m", "wl_touchtrain.faceid.standin", str(script),
+    proc = subprocess.Popen([sys.executable, "-m", "wl_xarcade.faceid.standin", str(script),
                              "--socket", path], stdout=subprocess.PIPE, text=True)
     try:
         assert path in proc.stdout.readline()   # printed once it is listening

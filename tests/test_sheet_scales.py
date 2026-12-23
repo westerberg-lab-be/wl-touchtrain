@@ -50,7 +50,7 @@ def refs():
 
 @pytest.fixture(scope="module")
 def mcu(nl):
-    (u,) = nl.refs("wl-touchtrain:PGA2350")
+    (u,) = nl.refs("wl-xarcade:PGA2350")
     return u
 
 
@@ -75,8 +75,8 @@ def caps_between(nl, a: str, b: str) -> list[str]:
 # --- the two ADCs on SPI0 (ruling R18) ---------------------------------------------------
 
 def test_the_two_adcs_are_the_ads131m02_and_the_ads1220(nl, refs):
-    assert nl.comps[refs["M02"]] == ("ADS131M02IPWR", "wl-touchtrain:ADS131M02")
-    assert nl.comps[refs["LC"]] == ("ADS1220IPWR", "wl-touchtrain:ADS1220")
+    assert nl.comps[refs["M02"]] == ("ADS131M02IPWR", "wl-xarcade:ADS131M02")
+    assert nl.comps[refs["LC"]] == ("ADS1220IPWR", "wl-xarcade:ADS1220")
 
 
 def test_spi0_is_shared_on_mcu_gpio32_to_35(nl, refs, mcu):
@@ -165,7 +165,7 @@ def test_m02_unused_ch0_inputs_go_to_agnd_and_nc_pins_are_flagged(nl, refs):
 
 def test_the_cdc6c_clocks_the_m02_clkin_only(nl, refs):
     x, m = refs["OSC"], refs["M02"]
-    assert nl.comps[x] == ("CDC6CE008192ADLER", "wl-touchtrain:CDC6CE008192")
+    assert nl.comps[x] == ("CDC6CE008192ADLER", "wl-xarcade:CDC6CE008192")
     clk = nl.net_of(x, OSC["CLK"])
     assert nl.nets[clk] == {(x, OSC["CLK"]), (m, M02["CLKIN"])}
     assert nl.net_of(x, OSC["VDD"]) == "+3V3"

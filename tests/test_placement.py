@@ -270,10 +270,10 @@ def test_the_esd321_pad_1_is_gnd(d, fps):
 # inner face, with the noses pointing out through it. R84 (the owner's decision, 2026-12-19):
 # the left edge, below J5, on an outline grown 37 mm down.
 
-import gen_touchtrain_footprints  # noqa: E402
+import gen_xarcade_footprints  # noqa: E402
 
 PORTS = (FIB["TX"], FIB["WIT_RX"], FIB["STAT_RX"])
-PORT_FACE_X = gen_touchtrain_footprints.hfbr_housing_face_x()    # footprint X; the nose is +X
+PORT_FACE_X = gen_xarcade_footprints.hfbr_housing_face_x()    # footprint X; the nose is +X
 PORT_HALF_W = _PARAMS0["hfbr_st_port"]["body_width_mm"] / 2
 NUT_ACROSS_CORNERS_MM = _PARAMS0["ck_472706201"]["across_corners_mm"]
 PORT_SUPPORT_MM = 10.0
@@ -310,7 +310,7 @@ def test_the_st_ports_share_one_edge_with_their_housing_faces_flush(fps, outline
     points out of the board, along that edge's outward normal. The wall can stand there: the
     CM5 IO Board, and every part of it, lies wholly on the board side of the face line."""
     assert [fps[r]["lib_id"] for r in PORTS] == [
-        "wl-touchtrain:HFBR_ST_Tx", "wl-touchtrain:HFBR_ST_Rx", "wl-touchtrain:HFBR_ST_Rx"]
+        "wl-xarcade:HFBR_ST_Tx", "wl-xarcade:HFBR_ST_Rx", "wl-xarcade:HFBR_ST_Rx"]
     edges = _edges(outline)
     on = set()
     for r in PORTS:
@@ -520,7 +520,7 @@ def test_the_regulator_has_its_copper_and_is_clear_of_the_scale_adcs(fps, pads):
 # --- carried requirement 2: the camera's spark gaps (R50) ----------------------------------
 
 def test_the_camera_has_a_spark_gap_from_each_line_to_gnd_at_j11(fps, pads):
-    gaps = {r: f for r, f in fps.items() if f["lib_id"] == "wl-touchtrain:SparkGap_0.2mm"}
+    gaps = {r: f for r, f in fps.items() if f["lib_id"] == "wl-xarcade:SparkGap_0.2mm"}
     assert len(gaps) == 2
     lines = set()
     for ref, f in gaps.items():
@@ -534,7 +534,7 @@ def test_the_camera_has_a_spark_gap_from_each_line_to_gnd_at_j11(fps, pads):
 
 
 def test_the_spark_gap_footprint_is_0_2_mm_tip_to_tip_mask_open_and_unpasted():
-    text = (REPO / "hardware" / "lib" / "wl-touchtrain.pretty" / "SparkGap_0.2mm.kicad_mod").read_text()
+    text = (REPO / "hardware" / "lib" / "wl-xarcade.pretty" / "SparkGap_0.2mm.kicad_mod").read_text()
     tips = []
     for child in kicad_pcb._split_children(kicad_pcb._find_balanced(text, 0)):
         if kicad_pcb._child_tag(child) != "pad":
@@ -601,11 +601,11 @@ def test_the_reference_net_ties_sit_on_the_load_cell_connectors_excitation_pins(
 # --- 5: the CDC6C land pattern (K4) --------------------------------------------------------
 
 def test_the_oscillator_is_on_tis_dle0004a_land_pattern(fps):
-    assert fps["X1"]["lib_id"] == "wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm"
-    p = kicad_pcb.footprint_pads("wl-touchtrain", "TI_DLE0004A_VSON-4_2.5x3.2mm")
+    assert fps["X1"]["lib_id"] == "wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm"
+    p = kicad_pcb.footprint_pads("wl-xarcade", "TI_DLE0004A_VSON-4_2.5x3.2mm")
     assert {n: v[0][:2] for n, v in p.items()} == {
         "1": (-0.8, -1.05), "2": (-0.8, 1.05), "3": (0.8, 1.05), "4": (0.8, -1.05)}
-    lib = kicad_pcb.extract_footprint("wl-touchtrain", "TI_DLE0004A_VSON-4_2.5x3.2mm")
+    lib = kicad_pcb.extract_footprint("wl-xarcade", "TI_DLE0004A_VSON-4_2.5x3.2mm")
     assert lib.count("(size 0.6 0.7)") == 4
 
 
@@ -624,7 +624,7 @@ def test_j4_and_j11_are_labelled_on_the_silkscreen(text):
 
 def test_the_pga2350_pads_are_on_pimoronis_grid(fps, pads):
     rows = "ABCDEFGHIJ"
-    lib = kicad_pcb.footprint_pads("wl-touchtrain", "PGA2350")
+    lib = kicad_pcb.footprint_pads("wl-xarcade", "PGA2350")
     assert len(lib) == 64
     for name, [(x, y, _)] in lib.items():
         r, c = rows.index(name[0]), int(name[1:])
@@ -682,7 +682,7 @@ def test_drc_finds_nothing_but_the_unrouted_connections(tmp_path):
 
 # --- R59: the spark gaps can be routed as floorplan.md s5 prescribes ----------------------
 
-SPARK_MOD = REPO / "hardware" / "lib" / "wl-touchtrain.pretty" / "SparkGap_0.2mm.kicad_mod"
+SPARK_MOD = REPO / "hardware" / "lib" / "wl-xarcade.pretty" / "SparkGap_0.2mm.kicad_mod"
 
 
 def _attach_local_x(pad: str) -> float:

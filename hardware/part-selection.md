@@ -387,7 +387,7 @@ power-up, an unpowered MCU, and a pad that is not driven.
 
 **This renames a plan net.** The plan's `DOSE_OE_N` (active low) becomes **`DOSE_OE`**
 (active high), under ruling R19, now in the plan. The policy's `dose_oe`
-output is already active high (`wl_touchtrain/bridge/policy.py`). See §13.
+output is already active high (`wl_xarcade/bridge/policy.py`). See §13.
 
 | Check | Value | Source |
 |---|---|---|
@@ -461,7 +461,7 @@ row switches on it (`tests/test_spice_reward.py::test_dose_ctr_needed_against_th
 
 **Timing.** wl-juicer's input turns off in about 2 ms (TLP291 p.7 switching time at
 RL = 100 kΩ, its §4.1), so it needs **≥ 5 ms LOW between commands** (its §3.1). The bridge
-holds the line LOW for at least 50 ms (`DOSE_LOW_MIN_US`, `wl_touchtrain/bridge/policy.py`).
+holds the line LOW for at least 50 ms (`DOSE_LOW_MIN_US`, `wl_xarcade/bridge/policy.py`).
 Its §3.1 now also records **≥ 1 ms HIGH per command as an accepted minimum** (ruling R-L66);
 turn-on at 0.613 mA is estimated there at ~15–50 µs, not a data-sheet figure, and its §12
 per-board input row measures it with a 1 ms command. Our pulses are 10 ms (`DOSE_HIGH_US`).
@@ -1131,7 +1131,7 @@ rows, taken at 66 °C beside the × 0.25 ageing floor, are reported and not desi
 that stack combines worst cases that no source gives at this temperature. A lost released HIGH
 is not silent: no witness pulse arrives, so acknowledged-but-unwitnessed doses reach the 15
 that ruling R12 lets wl-xcon hold (`docs/wl-xcon-interface-note.md` §4; the same 15 as
-`DOSE_QUEUE` in `wl_touchtrain/bridge/policy.py`), dosing stops, and the recorder log shows
+`DOSE_QUEUE` in `wl_xarcade/bridge/policy.py`), dosing stops, and the recorder log shows
 `Ack`s without witnesses. Each board is checked at commissioning (`firmware/README.md`, bench
 row 11: LOW ≤ 0.89 V and released HIGH ≥ 2.74 V at our pin). If one fails, the fallback is a
 receiver with a lower guaranteed VIH (none verified yet; below), decided on wl-juicer's
@@ -1282,7 +1282,7 @@ the signal, and more phase margin in the loop):
 (ruling R18). Both go to high impedance while CS is high (SBAS853A §8.5.1.1, SBAS501D §8.5.1.5),
 so the custom symbols type them tri_state. The stock `Analog_ADC:ADS1220xPW` types its DOUT
 "output", and two outputs on one net are an ERC error, so the ADS1220 is now a custom symbol too
-(`hardware/gen/gen_touchtrain_lib.py`).
+(`hardware/gen/gen_xarcade_lib.py`).
 
 **The CS pull-ups [call].** An RP2350 pad resets as an input with a pull-down, 36 kΩ at its
 strongest (`rp2350.pulldown_min_kohm`). With nothing else on the line, a resetting or unflashed

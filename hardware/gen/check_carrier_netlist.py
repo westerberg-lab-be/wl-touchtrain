@@ -63,7 +63,7 @@ _TPD = PARAMS["tpd2e2u06"]["pins_drl"]
 GROUPS: dict[str, list[frozenset[str]]] = {
     "Isolator:TLP291": [frozenset({str(_TLP["ANODE"]), str(_TLP["CATHODE"])}),
                         frozenset({str(_TLP["EMITTER"]), str(_TLP["COLLECTOR"])})],
-    "wl-touchtrain:AO3400A": [frozenset({str(_FET["D"]), str(_FET["S"])})],
+    "wl-xarcade:AO3400A": [frozenset({str(_FET["D"]), str(_FET["S"])})],
     # The USB ESD array (R46): each data line has its own clamp to GND; D+ and D- are not
     # joined (SLLSEG9C: CCROSS 0.03 pF). Its symbol types every pin passive.
     "Power_Protection:TPD2E2U06DRL": [frozenset({str(_TPD["IO1"]), str(_TPD["GND"])}),
@@ -113,7 +113,7 @@ def pi_unconnected(nl) -> set[int]:
 
 
 def mcu_pad_nets(nl) -> dict[int, str]:
-    u = _one(nl, "wl-touchtrain:PGA2350")
+    u = _one(nl, "wl-xarcade:PGA2350")
     return {int(g): _net(nl, u, pad) for g, pad in PARAMS["pga2350"]["gpio_pads"].items()}
 
 
@@ -121,7 +121,7 @@ def mcu_map(nl) -> dict[int, str]:
     """GPIO -> net, with the code bus's 33 Ohm folded through. For the GPIOs in
     gen_carrier_pi_mcu.CODE_SERIES (0-16) the pad's net must be '<X>_MCU', and hold exactly
     the pad plus one 33 Ohm whose other end is <X>."""
-    u = _one(nl, "wl-touchtrain:PGA2350")
+    u = _one(nl, "wl-xarcade:PGA2350")
     out = {}
     for g, n in mcu_pad_nets(nl).items():
         if unconnected(n):

@@ -26,7 +26,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = ROOT / "firmware" / "target"
-ELF = TARGET / "build" / "touchtrain_bridge.elf"
+ELF = TARGET / "build" / "xarcade_bridge.elf"
 
 
 def _sources(*patterns: str) -> dict[str, str]:
@@ -149,7 +149,7 @@ def test_cmake_defines_the_firmware_version_from_a_cache_variable():
     m = re.search(r'set\(\s*BC_FW_VERSION\s+(\d+)\s+CACHE\s+STRING\s+"[^"]+"\s*\)', code)
     assert m, "BC_FW_VERSION is not a CACHE STRING with a numeric default"
     assert int(m.group(1)) >= 1, "the default must differ from the host build's 0"
-    defs = re.search(r"target_compile_definitions\(\s*touchtrain_bridge\s+PRIVATE(.*?)\)\s*\n",
+    defs = re.search(r"target_compile_definitions\(\s*xarcade_bridge\s+PRIVATE(.*?)\)\s*\n",
                      code, flags=re.S)
     assert defs and re.search(r"\bBC_FW_VERSION=\$\{BC_FW_VERSION\}u\b", defs.group(1)), \
         "the target's compile definitions do not pass BC_FW_VERSION"

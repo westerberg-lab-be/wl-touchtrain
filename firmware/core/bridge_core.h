@@ -1,7 +1,7 @@
 /*
  * bridge_core.h: the bridge MCU's frame codec and policy tick, in C.
  *
- * This is the C form of the Python oracle in wl_touchtrain/bridge/
+ * This is the C form of the Python oracle in wl_xarcade/bridge/
  * (protocol.py, witness.py, policy.py, light.py), protocol 2. It is held to
  * that oracle by docs/bridge-vectors/protocol-v2.json and policy-v2.json,
  * and the decoder by a seeded differential run against witness.py

@@ -132,7 +132,7 @@ def build() -> tuple[Sheet, dict]:
         s.two_pin("Device", "R", "R", rs, x0, Y_LIGHT, f"LIGHT_{c}", f"LIGHT_{c}_GATE", FP_R)
         s.two_pin("Device", "R", "R", rpd, x0 + 10.16, Y_LIGHT + 20.32,
                   f"LIGHT_{c}_GATE", "GND", FP_R)
-        q, pins = s.place("wl-touchtrain", "AO3400A", "Q", "AO3400A", x0 + 30.48, Y_LIGHT,
+        q, pins = s.place("wl-xarcade", "AO3400A", "Q", "AO3400A", x0 + 30.48, Y_LIGHT,
                           FP_SOT23)
         s.wire(q, x0 + 30.48, Y_LIGHT, pins, {QP["G"]: f"LIGHT_{c}_GATE",
                                               QP["D"]: f"LIGHT_{c}_SINK", QP["S"]: "GND"})

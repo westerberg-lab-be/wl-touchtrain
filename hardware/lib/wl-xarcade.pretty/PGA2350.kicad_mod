@@ -1,6 +1,6 @@
 (footprint "PGA2350"
 	(version 20241229)
-	(generator "wl-touchtrain-gen")
+	(generator "wl-xarcade-gen")
 	(generator_version "10.0")
 	(layer "F.Cu")
 	(descr "Pimoroni PGA2350 (PIM722), 25.4 x 25.4 mm, 64 pads A1..J10 on a 2.54 mm grid, two deep. Pimoroni mechanical diagram (2024) and pinout diagram; on 4 Samtec HTSW headers (R57), pads 1.7 mm, drill 1.02 mm (Samtec F-226 recommended hole)")

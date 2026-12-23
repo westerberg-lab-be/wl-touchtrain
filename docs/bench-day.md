@@ -53,7 +53,7 @@ wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer-build` `d
   is wl-sync's (`wl-sync/docs/bench-day.md:18-20`).
 - **Where.**
   - **The host:** the PC with the carrier's USB-C cable (J2). `bench` runs here, from a
-    checkout of this repository: `.venv/bin/python -m wl_touchtrain.bench ...`, written
+    checkout of this repository: `.venv/bin/python -m wl_xarcade.bench ...`, written
     `bench ...` below.
   - **The recorder:** the CM5 on the CM5 IO Board under the carrier (ruling R65; a Pi 5 until
     R65). wl-sync runs here.
@@ -62,7 +62,7 @@ wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer-build` `d
 **`--revs N` on every session.** Under protocol 2 every open carries the box's revolutions per
 dose, 1 to 4, and the bridge refuses an open without a valid one (`Nack(REVS_UNKNOWN)`, note §3).
 So every `bench` command that opens a session (`open`, `dose`, `heartbeat-off`, `scale-dump`,
-and `code --session`) takes `--revs N`; it has no default (`wl_touchtrain/bench.py`, its
+and `code --session`) takes `--revs N`; it has no default (`wl_xarcade/bench.py`, its
 docstring). `hello`, `close` and a `code` without `--session` take none. **With wl-juicer
 connected, N is the box's DIP preset**: its status line says it as `cfg=<N>rev` (step 12b). In
 Part B, with no wl-juicer, write `--revs 1` **[composed]**: it only sets the witness-fault time,
@@ -162,7 +162,7 @@ boot safety meanwhile.
   probe:
 
       openocd -f interface/cmsis-dap.cfg -f target/rp2350.cfg -c "adapter speed 5000"
-      arm-none-eabi-gdb firmware/target/build/touchtrain_bridge.elf \
+      arm-none-eabi-gdb firmware/target/build/xarcade_bridge.elf \
           -ex "target extended-remote :3333" -ex "print tt_code_refusals"
 
   A halted core stops the tick, and then `bench` sees silence, which is a fault. So read the
@@ -345,7 +345,7 @@ a fail, and the case of the trace says which gate-drive condition caused it.
 the interface note's 20 ms answer deadline (note §3, `:340-346`).
 
 > 4. **USB.** `lsusb` shows `1209:0001` and the product string; the serial is the chip ID; the
->    udev rule makes `/dev/wl-touchtrain-bridge`. Then the host round-trip script for the note's
+>    udev rule makes `/dev/wl-xarcade-bridge`. Then the host round-trip script for the note's
 >    20 ms answer deadline.
 >    - **D+ with the host off (R34).** Power the carrier with the host PC off, or its USB cable
 >      unplugged at the host end. Pass: D+ measures at or near 0 V, not pulled up to 3.3 V, and
@@ -358,7 +358,7 @@ the interface note's 20 ms answer deadline (note §3, `:340-346`).
 On the host (Linux):
 
     lsusb -v -d 1209:0001 | grep -E "idVendor|idProduct|iProduct|iSerial"
-    ls -l /dev/wl-touchtrain-bridge
+    ls -l /dev/wl-xarcade-bridge
     bench hello --hold 60
 
 The udev rule is in `hardware/carrier/bringup.md` step 7. **The round-trip script is `bench`:**
@@ -367,7 +367,7 @@ timed from just before each frame's `write()` to the answer's arrival. `hello --
 gives about 240 heartbeat answers.
 
 **Pass:**
-- `1209:0001`, product `wl-touchtrain bridge`, a serial, and the link present (README row 4).
+- `1209:0001`, product `wl-xarcade bridge`, a serial, and the link present (README row 4).
 - **[composed]** `over 20 ms: 0`. The note's guarantee is that the answer "arrives within
   **20 ms**, measured from the host's `write()` of the frame" (note §3, `:340-341`). Record
   the median and the maximum: they are the first measurement of the USB path the note calls
@@ -509,7 +509,7 @@ Then run the segment summary for the `scale_drdy` count.
   consecutive ticks, write both frames before reading either answer, with `bench`'s own
   `Link` **[composed]**:
 
-      .venv/bin/python -c "import sys; from wl_touchtrain.bench import *
+      .venv/bin/python -c "import sys; from wl_xarcade.bench import *
       with Link.open(DEFAULT_PORT, sys.stdout) as l:
           try:
               l.hello(); l.start_heartbeats()
@@ -557,7 +557,7 @@ and `bench`'s `State` lines:
 |---|---|---|
 | Recorder silent | stop `wl-sync record` | no `barcode_out` edge "within **2.5 s**" |
 | Witness fault | unlight the stand-in, then cap U17 | "wl-juicer's witness dark (HIGH at the bridge) for **`T_fault`** at the current `revs`", 500 ms at `--revs 1`, "**only while a session is open**" |
-| Host silent | `kill -KILL $(pgrep -f wl_touchtrain.bench)` | "**≥ 1 s** since the last one" |
+| Host silent | `kill -KILL $(pgrep -f wl_xarcade.bench)` | "**≥ 1 s** since the last one" |
 
 **Pass:**
 - "each fault gives red within its timeout" (plan:996), with the timeouts above.

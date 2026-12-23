@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from wl_touchtrain.faceid import answers, feed, service, vectors
-from wl_touchtrain.faceid.feed import FeedError, decode, encode
+from wl_xarcade.faceid import answers, feed, service, vectors
+from wl_xarcade.faceid.feed import FeedError, decode, encode
 
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "docs" / "identity-vectors" / "identity-v1.json"

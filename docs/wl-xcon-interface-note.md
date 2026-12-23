@@ -1,4 +1,4 @@
-# wl-touchtrain → wl-xcon interface note: the USB bridge, protocol version 2
+# wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 2
 
 **Written 2026-12-06. Protocol version 2. Note revision 8** (2026-12-21: **strict acceptance is
 one reward at a time** (ruling R106). `juicer_ready`, and so the gate on `Dose`, now also needs
@@ -62,12 +62,12 @@ from it alone.
 
 The conformance test is
 [`docs/bridge-vectors/protocol-v2.json`](bridge-vectors/protocol-v2.json). Every frame layout
-below was read from this repository's codec (`wl_touchtrain/bridge/protocol.py`), and the vector
-file is generated from that codec (`python -m wl_touchtrain.bridge.vectors --protocol`). A test
+below was read from this repository's codec (`wl_xarcade/bridge/protocol.py`), and the vector
+file is generated from that codec (`python -m wl_xarcade.bridge.vectors --protocol`). A test
 holds the file to the codec byte for byte. The bridge's behaviour is
 [`docs/bridge-vectors/policy-v2.json`](bridge-vectors/policy-v2.json): 85 scenarios, tick by
-tick, generated from the policy oracle (`wl_touchtrain/bridge/policy.py`,
-`python -m wl_touchtrain.bridge.vectors --policy`). Where this note and the vectors disagree, the
+tick, generated from the policy oracle (`wl_xarcade/bridge/policy.py`,
+`python -m wl_xarcade.bridge.vectors --policy`). Where this note and the vectors disagree, the
 vectors are right and this note has a bug. `protocol-v1.json` and `policy-v1.json` are protocol
 1's, frozen byte for byte; nothing generates them now (R105).
 
@@ -95,9 +95,9 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 |---|---|
 | Transport | USB CDC-ACM, full speed. Line coding (baud rate etc.) is ignored |
 | VID:PID | `1209:0001` (pid.codes test PID, **prototype only**) |
-| Product string | `wl-touchtrain bridge` |
+| Product string | `wl-xarcade bridge` |
 | Serial number string | the board's serial |
-| Device node | `/dev/wl-touchtrain-bridge`, by the udev rule in §1 |
+| Device node | `/dev/wl-xarcade-bridge`, by the udev rule in §1 |
 | Protocol version | **2**, reported in `HelloAck.proto`. A host that does not know it refuses the device |
 | Framing | COBS, each frame ended by one `0x00`; inner frame `[ver u8][type u8][seq u16][payload][crc16 u16]`, little-endian |
 | Integrity | CRC-16/CCITT-FALSE over `ver` through the end of the payload |
@@ -122,7 +122,7 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 - VID:PID `1209:0001`. This is pid.codes' test PID. It is for the prototype only, and other
   people's test devices may share it. A fleet needs a PID of its own, and that is a protocol
   note revision, not a new protocol version;
-- product string `wl-touchtrain bridge`;
+- product string `wl-xarcade bridge`;
 - serial number string = the board's serial. wl-xcon logs it in the session record, so a
   record says which carrier it came from.
 
@@ -130,15 +130,15 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 shared:
 
 ```
-# /etc/udev/rules.d/70-wl-touchtrain-bridge.rules
+# /etc/udev/rules.d/70-wl-xarcade-bridge.rules
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", \
-  ATTRS{product}=="wl-touchtrain bridge", SYMLINK+="wl-touchtrain-bridge"
+  ATTRS{product}=="wl-xarcade bridge", SYMLINK+="wl-xarcade-bridge"
 ```
 
 Which user or group may open the node is a host deployment decision (wl-stack), not this note's.
 
 **One process.** Only wl-xcon opens the port. This repository's bench client
-(`wl_touchtrain.bench`) must never run while wl-xcon does (spec §6.5).
+(`wl_xarcade.bench`) must never run while wl-xcon does (spec §6.5).
 
 **The version handshake.** The host sends `Hello` as its first frame after opening the port.
 The MCU answers with `HelloAck(proto, fw, board_rev)` within 20 ms:
@@ -190,7 +190,7 @@ already sent are in wl-juicer, and the bridge keeps counting them (§4). `HelloA
 which case the host is in, and the rule does not ask it to: the host closes unconditionally.
 `State`, which arrives on change and at 1 Hz, reports `session`, `armed` and `owed` for the
 log. The reference host is this repository's bench client: `_open_session` in
-`wl_touchtrain/bench.py` sends the close before every open, and every open carries the
+`wl_xarcade/bench.py` sends the close before every open, and every open carries the
 `--revs` it was given. The tests are the restart tests in `tests/test_policy.py` and, for the
 bench client, `test_open_on_a_port_a_previous_process_left_open_closes_first` in
 `tests/test_bench.py`.
@@ -498,7 +498,7 @@ the bridge, last in the order below, as a backstop: wl-juicer's depth in the bri
 ### How the bridge reads the witness
 
 The decoder turns the witness into dark intervals and classifies each one when it ends. It
-steps every 100 µs tick (`wl_touchtrain/bridge/witness.py`).
+steps every 100 µs tick (`wl_xarcade/bridge/witness.py`).
 
 - **A dark interval ends only on a lit run longer than 35 ms.** The bridge proves it on the tick
   the run passes 35 ms, and the interval's end is the run's **lit edge**. A lit pulse of 35 ms
@@ -724,7 +724,7 @@ are still in `owed`, which the new process reads from its first `State`.
   still refused until it is ready: with `owed` kept, until those doses are witnessed or written
   off (R106).
 - **The open's own tick** (R102). Within a tick the bridge steps the witness before it answers
-  the tick's frame (`wl_touchtrain/bridge/policy.py`, its docstring's step order). So a dose
+  the tick's frame (`wl_xarcade/bridge/policy.py`, its docstring's step order). So a dose
   proven, a write-off or an anomaly latched on the tick a valid open arrives belongs to the
   closing session. Before the open resets the counters, the bridge sends a `State` with the
   closing session's values, if `witnessed`, `unwitnessed`, `last_witness_us` or the anomaly
@@ -846,7 +846,7 @@ in `State.light`. The rule, first match wins:
   refuses every `Dose` until wl-xcon closes and reopens the session.
 - A session left open but disarmed is red, not green. The bridge will refuse every `Dose` until
   wl-xcon closes and reopens the session, and the room should see that.
-- The rows are in the order of `wl_touchtrain/bridge/light.py`, which is the rule's executable
+- The rows are in the order of `wl_xarcade/bridge/light.py`, which is the rule's executable
   form.
 - The window between an open and its first heartbeat is amber only if a heartbeat has been heard
   since reset. Before any heartbeat, the first row already makes it red.
@@ -1071,7 +1071,7 @@ carrier, so it keeps flowing if the bridge firmware stops (ruling R79).
 | Fail-safe | an unpowered or dark status receiver reads HIGH (mark), so the port is silent, not noisy (contract §2.2, §11) |
 | Power | the receiver's `+5V_FIB` is the carrier's, from `+12V` (R82). The MCP2221A is self-powered at 3.3 V |
 
-**What the port is not.** It is not `/dev/wl-touchtrain-bridge` (§1): it has no frames, no COBS and
+**What the port is not.** It is not `/dev/wl-xarcade-bridge` (§1): it has no frames, no COBS and
 no heartbeat. wl-xcon opens it as it opens a serial port on a rig. The carrier's own bridge ignores
 it, and loses nothing when it is unplugged.
 
@@ -1132,15 +1132,15 @@ As of note revision 8 (2026-12-21).
 
 **Built and tested** (this repository, under `pytest`):
 
-- the frame codec, `wl_touchtrain/bridge/protocol.py`, and its vector file
+- the frame codec, `wl_xarcade/bridge/protocol.py`, and its vector file
   `docs/bridge-vectors/protocol-v2.json`. They agree byte for byte, and §2 was read from that
   code;
 - the post-CRC `seq` on errors: a frame that passed its CRC and then failed is reported with its
   header's `seq` and type, so it is `Nack`ed with that `seq` (§3);
-- the witness decoder, `wl_touchtrain/bridge/witness.py`: §4's classifications, the 35 ms
+- the witness decoder, `wl_xarcade/bridge/witness.py`: §4's classifications, the 35 ms
   boundary on both sides, and the dose window at both edges for every `revs`
   (`tests/test_witness.py`);
-- the policy oracle, `wl_touchtrain/bridge/policy.py` with `light.py`: every rule of §3–§5 and
+- the policy oracle, `wl_xarcade/bridge/policy.py` with `light.py`: every rule of §3–§5 and
   §7's index counting, as one pure function of state and inputs;
 - its scenario vectors, `docs/bridge-vectors/policy-v2.json`, generated from the oracle and held
   to it by a test: 65 named scenarios and 20 seeded ones, each seeded one against a simulated
@@ -1163,7 +1163,7 @@ As of note revision 8 (2026-12-21).
   an instruction-level simulator, against §5's strobe row and wl-sync's capture
   (`tests/test_code_out_pio.py`); and the policy boundary as a static check
   (`tests/test_target_boundary.py`);
-- the bench client, `wl_touchtrain/bench.py` (`python -m wl_touchtrain.bench`): a host of this
+- the bench client, `wl_xarcade/bench.py` (`python -m wl_xarcade.bench`): a host of this
   note, tested against a fake bridge on a pty that answers as the oracle does
   (`tests/test_bench.py`). It closes before every open, so it meets §1's restart rule, and
   the restart cases are pinned against the oracle (`tests/test_policy.py`, ruling R62). Every

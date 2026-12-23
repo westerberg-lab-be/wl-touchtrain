@@ -17,5 +17,5 @@
 	(lib (name "NetTie") (type "KiCad") (uri "${KICAD10_FOOTPRINT_DIR}/NetTie.pretty") (options "") (descr ""))
 	(lib (name "MountingHole") (type "KiCad") (uri "${KICAD10_FOOTPRINT_DIR}/MountingHole.pretty") (options "") (descr ""))
 	(lib (name "Package_SON") (type "KiCad") (uri "${KICAD10_FOOTPRINT_DIR}/Package_SON.pretty") (options "") (descr ""))
-	(lib (name "wl-touchtrain") (type "KiCad") (uri "${KIPRJMOD}/../../lib/wl-touchtrain.pretty") (options "") (descr "wl-touchtrain custom footprints: PGA2350, TI DLE0004A, spark gap"))
+	(lib (name "wl-xarcade") (type "KiCad") (uri "${KIPRJMOD}/../../lib/wl-xarcade.pretty") (options "") (descr "wl-xarcade custom footprints: PGA2350, TI DLE0004A, spark gap"))
 )

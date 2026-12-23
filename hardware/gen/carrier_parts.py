@@ -18,7 +18,7 @@ YAGEO_RC = "RC0603FR-07{}L"     # Yageo RC0603, 1 %, 0.1 W thick film
 
 # The PGA2350 fits its 64 holes four ways round, and the other three put the board's +5V (pad
 # A3) on GP44, GP28 or GP14. Pimoroni's pinout diagram has A1 (a GND pad) in the corner with GP1
-# and GP2 beside it and GP0 just inside; wl-touchtrain.pretty's PGA2350 has its one square pad
+# and GP2 beside it and GP0 just inside; wl-xarcade.pretty's PGA2350 has its one square pad
 # and its silkscreen corner mark there. Said wherever PCBWay reads about U1: here (the BOM
 # comment), export_fab.CONSIGNED (PCBWay's own BOM) and procurement-check.md's assembly note.
 U1_ORIENTATION = (
@@ -81,9 +81,9 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("Device:Polyfuse", "MF-MSMF050/24X"): ("MF-MSMF050/24X-2", "Bourns Inc.", ""),
     ("Device:Polyfuse", "MF-MSMF014"): ("MF-MSMF014-2", "Bourns Inc.",
                                         "DigiKey status Not For New Designs (2026-12-07)"),
-    ("wl-touchtrain:AO3400A", "AO3400A"): ("AO3400A", "Alpha & Omega Semiconductor", ""),
+    ("wl-xarcade:AO3400A", "AO3400A"): ("AO3400A", "Alpha & Omega Semiconductor", ""),
     # -- ICs ------------------------------------------------------------------------------
-    ("wl-touchtrain:PGA2350", "PGA2350"): (
+    ("wl-xarcade:PGA2350", "PGA2350"): (
         "PIM722", "Pimoroni",
         "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and "
         "2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its top; "
@@ -92,18 +92,18 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
         + U1_ORIENTATION),
     # -- fibre (R77, R79, R82). Symbols are placed by the fibre sheets; USB4105-GF-A and
     #    TPD2E2U06DRLR above are looked up by part, so the status USB-C reuses their rows
-    ("wl-touchtrain:HFBR-1414TZ", "HFBR-1414TZ"): (
+    ("wl-xarcade:HFBR-1414TZ", "HFBR-1414TZ"): (
         "HFBR-1414TZ", "Broadcom Limited",
         "820 nm transmitter, threaded ST, plastic T option (AV02-0176EN). Horizontal THT, nose "
         "through the box wall (design s4)"),
-    ("wl-touchtrain:HFBR-2412TZ", "HFBR-2412TZ"): (
+    ("wl-xarcade:HFBR-2412TZ", "HFBR-2412TZ"): (
         "HFBR-2412TZ", "Broadcom Limited",
         "5 MBd TTL receiver, threaded ST, plastic T option. Open-collector DATA, no internal "
         "pull-up (contract s2.2)"),
     ("Interface_USB:MCP2221AxSL", "MCP2221A-I/SL"): (
         "MCP2221A-I/SL", "Microchip Technology",
         "14-SOIC USB-UART for wl-juicer's status (R79); self-powered, VDD and VUSB on +3V3"),
-    ("wl-touchtrain:TPS7B8150DRV", "TPS7B8150QDRVRQ1"): (
+    ("wl-xarcade:TPS7B8150DRV", "TPS7B8150QDRVRQ1"): (
         "TPS7B8150QDRVRQ1", "Texas Instruments",
         "+12V to +5V_FIB LDO, WSON-6 2x2 with thermal pad (R82). Solder the pad to GND copper; "
         "tie EN to IN"),
@@ -115,13 +115,13 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
                                               "TI only: DigiKey also lists a UMW part under "
                                               "this number"),
     ("Amplifier_Operational:OPA376xxDBV", "OPA376AIDBVR"): ("OPA376AIDBVR", "Texas Instruments", ""),
-    ("wl-touchtrain:TLV3201", "TLV3201AIDBVR"): ("TLV3201AIDBVR", "Texas Instruments", ""),
+    ("wl-xarcade:TLV3201", "TLV3201AIDBVR"): ("TLV3201AIDBVR", "Texas Instruments", ""),
     ("Isolator:TLP291", "TLP291(GB-TP,SE"): ("TLP291(GB-TP,SE", "Toshiba",
                                              "rank GB required, marked GB (Toshiba TLP291(SE "
                                              "Rev.3.0 p.3: procurement-check.md B1)"),
-    ("wl-touchtrain:ADS131M02", "ADS131M02IPWR"): ("ADS131M02IPWR", "Texas Instruments", ""),
-    ("wl-touchtrain:ADS1220", "ADS1220IPWR"): ("ADS1220IPWR", "Texas Instruments", ""),
-    ("wl-touchtrain:CDC6CE008192", "CDC6CE008192ADLER"): ("CDC6CE008192ADLER",
+    ("wl-xarcade:ADS131M02", "ADS131M02IPWR"): ("ADS131M02IPWR", "Texas Instruments", ""),
+    ("wl-xarcade:ADS1220", "ADS1220IPWR"): ("ADS1220IPWR", "Texas Instruments", ""),
+    ("wl-xarcade:CDC6CE008192", "CDC6CE008192ADLER"): ("CDC6CE008192ADLER",
                                                           "Texas Instruments", "DLE package"),
     # -- connectors and switches ----------------------------------------------------------
     ("Connector:Raspberry_Pi_4", "RPi5_GPIO_2x20"): (

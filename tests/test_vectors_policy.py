@@ -13,12 +13,12 @@ from typing import NamedTuple
 
 import pytest
 
-from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
-from wl_touchtrain.bridge.protocol import Ack, DecodeError, Dose, State, decode_frame
-from wl_touchtrain.bridge.witness import (
+from wl_xarcade.bridge.policy import BridgeState, Inputs, tick
+from wl_xarcade.bridge.protocol import Ack, DecodeError, Dose, State, decode_frame
+from wl_xarcade.bridge.witness import (
     MIN_DOSE_US, READY_LIT_US, T_FAULT_US, fault, lit_for, step,
 )
-from wl_touchtrain.bridge.vectors import (
+from wl_xarcade.bridge.vectors import (
     msg_from_json, msg_to_json, policy_vectors, render_policy,
 )
 

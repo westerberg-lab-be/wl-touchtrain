@@ -15,18 +15,18 @@ endif ()
 
 include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 
-project(touchtrain_bridge C CXX ASM)
+project(xarcade_bridge C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 
 pico_sdk_init()
 
 set(CORE_DIR ${CMAKE_CURRENT_LIST_DIR}/../core)
 
-add_executable(touchtrain_bridge)
+add_executable(xarcade_bridge)
 
-pico_generate_pio_header(touchtrain_bridge ${CMAKE_CURRENT_LIST_DIR}/code_out.pio)
+pico_generate_pio_header(xarcade_bridge ${CMAKE_CURRENT_LIST_DIR}/code_out.pio)
 
-target_include_directories(touchtrain_bridge PRIVATE
+target_include_directories(xarcade_bridge PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
     ${CORE_DIR}
 )
@@ -39,7 +39,7 @@ set(TT_SOURCES
     plat_rx.c plat_tx.c plat_adc.c plat_light.c plat_vbus.c
     ${CORE_DIR}/bridge_core.c
 )
-target_sources(touchtrain_bridge PRIVATE ${TT_SOURCES})
+target_sources(xarcade_bridge PRIVATE ${TT_SOURCES})
 set_source_files_properties(${TT_SOURCES} PROPERTIES COMPILE_OPTIONS
     "-Wall;-Wextra;-Werror;-Wvla;-Wshadow;-Wstrict-prototypes;-Wmissing-prototypes"
 )
@@ -56,12 +56,12 @@ endif ()
 
 # A Debug build keeps the worst-case tick duration in tt_tick_max_us
 # (firmware/README.md, bench day). Release builds leave it out.
-target_compile_definitions(touchtrain_bridge PRIVATE
+target_compile_definitions(xarcade_bridge PRIVATE
     BC_FW_VERSION=${BC_FW_VERSION}u
     $<$<CONFIG:Debug>:TT_TICK_TIMING=1>
 )
 
-target_link_libraries(touchtrain_bridge
+target_link_libraries(xarcade_bridge
     pico_stdlib
     pico_unique_id
     hardware_pio
@@ -74,7 +74,7 @@ target_link_libraries(touchtrain_bridge
 
 # No SDK stdio: GPIO0 and 1, the board's default UART pins, are CODE0 and
 # CODE1, and the CDC port carries only the bridge protocol.
-pico_enable_stdio_uart(touchtrain_bridge 0)
-pico_enable_stdio_usb(touchtrain_bridge 0)
+pico_enable_stdio_uart(xarcade_bridge 0)
+pico_enable_stdio_usb(xarcade_bridge 0)
 
-pico_add_extra_outputs(touchtrain_bridge)
+pico_add_extra_outputs(xarcade_bridge)

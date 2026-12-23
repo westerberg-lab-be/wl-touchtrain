@@ -47,7 +47,7 @@ def refs():
 
 @pytest.fixture(scope="module")
 def mcu(nl):
-    (u,) = nl.refs("wl-touchtrain:PGA2350")
+    (u,) = nl.refs("wl-xarcade:PGA2350")
     return u
 
 

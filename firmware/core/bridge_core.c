@@ -1,5 +1,5 @@
 /*
- * bridge_core.c: see bridge_core.h. The C form of wl_touchtrain/bridge/
+ * bridge_core.c: see bridge_core.h. The C form of wl_xarcade/bridge/
  * protocol.py, witness.py, policy.py and light.py (protocol 2), held to
  * them by the vector files.
  *

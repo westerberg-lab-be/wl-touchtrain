@@ -1,4 +1,4 @@
-"""Generator for hardware/lib/wl-touchtrain.kicad_sym: the carrier's custom schematic
+"""Generator for hardware/lib/wl-xarcade.kicad_sym: the carrier's custom schematic
 symbols, for every part KiCad 10's installed libraries lack or cannot place.
 
 Written from datasheet-params.toml (Task 4) and nothing else: every pin number and name
@@ -39,7 +39,7 @@ OPA376xxDBV), BPW34, TLP291, BAT54S. The Pi header is Connector:Raspberry_Pi_4, 
 are Connector_Generic / Screw_Terminal symbols: their pin allocation is a Task 11 [call].
 
 Format and geometry follow wl-juicer's gen_wl_juicer_lib.py: symbols are written bare
-(no library prefix; extract_symbol() adds "wl-touchtrain:" on read), child units are
+(no library prefix; extract_symbol() adds "wl-xarcade:" on read), child units are
 "<Name>_0_1" (body) and "<Name>_1_1" (pins), and every coordinate is a multiple of
 1.27 mm.
 """
@@ -55,7 +55,7 @@ import kicad_sch as _kicad_sch_lib  # noqa: E402
 _kicad_sch_lib.LOCAL_SYMDIR = Path(__file__).resolve().parents[1] / "lib"  # ruling R80: our library folder
 
 REPO = Path(__file__).resolve().parents[2]
-OUT = REPO / "hardware" / "lib" / "wl-touchtrain.kicad_sym"
+OUT = REPO / "hardware" / "lib" / "wl-xarcade.kicad_sym"
 PARAMS = REPO / "hardware" / "datasheet-params.toml"
 
 PITCH = 2.54
@@ -320,7 +320,7 @@ def sym_ao3400a(p: dict) -> tuple[str, list[Pin], list[Pin]]:
 #    p.25) instead of retyped; pins 1, 4, 5 and 8 are the data sheet's NC pins, electrically
 #    connected to each other (and to the port on the C and M options), so they carry the data
 #    sheet's name NC where wl-sync called them PORT. The footprints are
-#    gen_touchtrain_footprints.build_hfbr_st.
+#    gen_xarcade_footprints.build_hfbr_st.
 # ---------------------------------------------------------------------------
 def _hfbr_pins(pins: dict, types: dict) -> tuple[list[Pin], list[Pin]]:
     """Left: the signal pins in data-sheet order of `types`; right: the NC pins 1, 4, 5, 8."""

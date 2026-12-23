@@ -205,17 +205,17 @@
     (component "Potentiometer_SMD:Potentiometer_Bourns_3314J_Vertical"
       (place RV1 1558970 -1729750 front 0)
     )
-    (component "wl-touchtrain:SparkGap_0.2mm"
+    (component "wl-xarcade:SparkGap_0.2mm"
       (place SG1 1385600 -1915000 front 180)
     )
-    (component "wl-touchtrain:SparkGap_0.2mm::1"
+    (component "wl-xarcade:SparkGap_0.2mm::1"
       (place SG2 1500400 -1915000 front 0)
     )
     (component "Button_Switch_SMD:SW_SPST_PTS645Sx43SMTR92"
       (place SW1 1100000 -1200000 front 0)
       (place SW2 1100000 -1290000 front 0)
     )
-    (component "wl-touchtrain:PGA2350"
+    (component "wl-xarcade:PGA2350"
       (place U1 895000 -850000 front 90)
     )
     (component "Package_TO_SOT_SMD:SOT-553"
@@ -245,7 +245,7 @@
     (component "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm"
       (place U15 1100000 -1630000 front 0)
     )
-    (component "wl-touchtrain:HFBR_ST_Tx"
+    (component "wl-xarcade:HFBR_ST_Tx"
       (place U16 848900 -1560300 front 180)
       (place U17 848900 -1733200 front 180)
       (place U18 848900 -1906100 front 180)
@@ -253,7 +253,7 @@
     (component "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
       (place U19 1040000 -1830000 front 0)
     )
-    (component "wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm"
+    (component "wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm"
       (place X1 1216120 -905250 front 0)
     )
   )

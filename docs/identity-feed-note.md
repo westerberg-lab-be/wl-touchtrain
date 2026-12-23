@@ -8,7 +8,7 @@ where the two differ, this note holds.
 ## Status
 
 - **Built and tested:** the messages, the rule for each reward's answer, the socket service, and a
-  scripted stand-in for the camera (`wl_touchtrain/faceid/`), with
+  scripted stand-in for the camera (`wl_xarcade/faceid/`), with
   [test vectors](identity-vectors/identity-v1.json).
 - **Not built:** the camera, the face model and the drinking judgement. No camera has been chosen.
 - **Not measured:** every time limit in section 6 is a placeholder.
@@ -149,7 +149,7 @@ restarts, `unanswered` is `[]`: it has already credited those rewards.
 
 ## 5. Trying it without a camera
 
-    python -m wl_touchtrain.faceid.standin SCRIPT.json --socket /tmp/identity.sock
+    python -m wl_xarcade.faceid.standin SCRIPT.json --socket /tmp/identity.sock
 
 This is the real service with a script for a camera. Times count from the first `hello`.
 

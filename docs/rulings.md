@@ -25,6 +25,10 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 (R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R88) ·
 [Protocol 2](#protocol-2) (R89–R111).
 
+*The project was renamed from wl-touchtrain to wl-xarcade on 2026-12-23. The rulings keep the names
+they were written with: `wl_touchtrain` is now `wl_xarcade`, and `gen_touchtrain_lib.py` is
+`gen_xarcade_lib.py`.*
+
 ---
 
 ## Tasks 1–3: protocol, policy and the interface note

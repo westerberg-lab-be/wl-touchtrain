@@ -6,7 +6,7 @@ VENDORING CHAIN (ruling R80, 2026-12-19; each hop checked below)
       -> wl-pcbr  b0f0358  wl_pcbr/kicad_sch.py, kicad_pcb.py, where the lab keeps them now.
          Its one change: the local library folder is the caller's (LOCAL_SYMDIR,
          LOCAL_FPROOT), not wl-sync's hardware/lib.
-      -> wl-touchtrain hardware/gen/  (this repository): a four-line provenance header
+      -> wl-xarcade hardware/gen/  (this repository): a four-line provenance header
          naming wl-pcbr @ b0f0358, then wl-pcbr's file byte for byte. Every importer here
          sets the library folder to hardware/lib.
 

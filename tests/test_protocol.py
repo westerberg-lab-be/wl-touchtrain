@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from wl_touchtrain.bridge.protocol import (
+from wl_xarcade.bridge.protocol import (
     Ack, Code, DecodeError, Dose, Heartbeat, Hello, HelloAck, LightPattern,
     Nack, NackReason, PROTOCOL_VERSION, Scale, Session, State, _cobs_decode,
     _cobs_encode, decode, decode_frame, encode,

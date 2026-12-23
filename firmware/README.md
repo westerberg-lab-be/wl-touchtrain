@@ -6,7 +6,7 @@ implements is [`docs/wl-xcon-interface-note.md`](../docs/wl-xcon-interface-note.
 
 | Directory | What |
 |---|---|
-| `core/` | `bridge_core.{h,c}`: the frame codec and the policy tick, held to the Python oracle (`wl_touchtrain/bridge/`) by the vector files (`tests/test_c_core.py`) |
+| `core/` | `bridge_core.{h,c}`: the frame codec and the policy tick, held to the Python oracle (`wl_xarcade/bridge/`) by the vector files (`tests/test_c_core.py`) |
 | `host/` | `Makefile`: the core, and the target's pure platform C, built for the host and tested |
 | `target/` | the pico-sdk project: the platform layer around the core |
 
@@ -44,15 +44,15 @@ picotool, which makes the UF2, unless one is installed; pioasm is built from the
 export PICO_SDK_PATH=~/pico-sdk PATH=$PWD/.venv/bin:$PATH
 cmake -S firmware/target -B firmware/target/build -G Ninja -DPICO_BOARD=pimoroni_pga2350
 cmake --build firmware/target/build
-arm-none-eabi-size firmware/target/build/touchtrain_bridge.elf
+arm-none-eabi-size firmware/target/build/xarcade_bridge.elf
 ```
 
-Output: `firmware/target/build/touchtrain_bridge.uf2`. The Release build (the default) on
+Output: `firmware/target/build/xarcade_bridge.uf2`. The Release build (the default) on
 2026-12-07, pico-sdk 2.3.1, arm-none-eabi-gcc 15.3.1, `BC_FW_VERSION` 1:
 
 ```
    text	   data	    bss	    dec	    hex	filename
-  35512	      0	   5800	  41312	   a160	firmware/target/build/touchtrain_bridge.elf
+  35512	      0	   5800	  41312	   a160	firmware/target/build/xarcade_bridge.elf
 ```
 
 A Debug build (`-DCMAKE_BUILD_TYPE=Debug`, into `firmware/target/build-debug`) also keeps the
@@ -71,10 +71,10 @@ cmake --build firmware/target/build
 ```
 
 It is cached: a later `cmake --build` keeps it, and a new value needs a new `-D`. The bench
-client prints it (`python -m wl_touchtrain.bench hello`: `HelloAck proto=2 fw=2 board_rev=1`).
+client prints it (`python -m wl_xarcade.bench hello`: `HelloAck proto=2 fw=2 board_rev=1`).
 
 Flash: hold BOOTSEL on the PGA2350 while it powers up and copy the UF2 to the drive that
-appears, or `picotool load -x firmware/target/build/touchtrain_bridge.uf2`.
+appears, or `picotool load -x firmware/target/build/xarcade_bridge.uf2`.
 
 ## Tests on the host
 
@@ -112,7 +112,7 @@ line HIGH (§9.7).
 **Watchdog.** 50 ms, fed only from the main loop and only after it has seen a new tick, so a hung
 main loop and a hung or stopped tick both reset the MCU. It pauses while a debugger halts the core.
 
-**USB** (`usb.c`). CDC-ACM, full speed, VID:PID `1209:0001`, product `wl-touchtrain bridge`, and
+**USB** (`usb.c`). CDC-ACM, full speed, VID:PID `1209:0001`, product `wl-xarcade bridge`, and
 the RP2350's unique chip ID as the serial number. A host opening the port (DTR up) starts clean:
 TX and RX are cleared, and so is any half frame. While no host has the port open, frames are
 dropped and counted, not buffered.
@@ -283,6 +283,6 @@ N", so this is where each one went:
 | 14 | Lick and camera polarity | 16 |
 | 15 | No I²C on the code bus at boot (R47) | 18 |
 
-The bench client is `python -m wl_touchtrain.bench` (`wl_touchtrain/bench.py`). It must
+The bench client is `python -m wl_xarcade.bench` (`wl_xarcade/bench.py`). It must
 never run while wl-xcon does (interface note §1); it refuses to start if another process holds
 the port's lock (`hardware/carrier/bringup.md`, "The device lock").

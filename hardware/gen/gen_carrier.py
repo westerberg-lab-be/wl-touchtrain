@@ -42,9 +42,9 @@ def sym_lib_table() -> str:
         for n in STOCK_LIBS
     ]
     rows.append(
-        '\t(lib (name "wl-touchtrain") (type "KiCad") '
-        '(uri "${KIPRJMOD}/../lib/wl-touchtrain.kicad_sym") (options "") '
-        '(descr "wl-touchtrain custom symbols: PGA2350, ADS131M02, ADS1220, TLV3201, CDC6C, AO3400A"))'
+        '\t(lib (name "wl-xarcade") (type "KiCad") '
+        '(uri "${KIPRJMOD}/../lib/wl-xarcade.kicad_sym") (options "") '
+        '(descr "wl-xarcade custom symbols: PGA2350, ADS131M02, ADS1220, TLV3201, CDC6C, AO3400A"))'
     )
     return "(sym_lib_table\n\t(version 7)\n" + "\n".join(rows) + "\n)\n"
 
@@ -67,12 +67,12 @@ def fp_lib_table() -> str:
         f'(uri "${{KICAD10_FOOTPRINT_DIR}}/{n}.pretty") (options "") (descr ""))'
         for n in FOOTPRINT_LIBS
     ]
-    # Task 13: the carrier's own footprints (gen_touchtrain_footprints.py): the PGA2350, the
+    # Task 13: the carrier's own footprints (gen_xarcade_footprints.py): the PGA2350, the
     # CDC6C's DLE land (review K4) and the R50 spark gap.
     rows.append(
-        '\t(lib (name "wl-touchtrain") (type "KiCad") '
-        '(uri "${KIPRJMOD}/../lib/wl-touchtrain.pretty") (options "") '
-        '(descr "wl-touchtrain custom footprints: PGA2350, TI DLE0004A, spark gap"))'
+        '\t(lib (name "wl-xarcade") (type "KiCad") '
+        '(uri "${KIPRJMOD}/../lib/wl-xarcade.pretty") (options "") '
+        '(descr "wl-xarcade custom footprints: PGA2350, TI DLE0004A, spark gap"))'
     )
     return "(fp_lib_table\n\t(version 7)\n" + "\n".join(rows) + "\n)\n"
 

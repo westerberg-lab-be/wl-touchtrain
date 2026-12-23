@@ -1,6 +1,6 @@
-"""A fake bridge MCU on a pty, for testing wl_touchtrain.bench without a board.
+"""A fake bridge MCU on a pty, for testing wl_xarcade.bench without a board.
 
-The behaviour is the policy oracle's (wl_touchtrain/bridge/policy.py) and the
+The behaviour is the policy oracle's (wl_xarcade/bridge/policy.py) and the
 bytes are the codec's (protocol.py): the fake splits the host's byte stream on
 0x00, decodes each frame with decode_frame, and hands it to policy.tick, one
 frame per tick, as the firmware's platform layer does (firmware/README.md,
@@ -46,10 +46,10 @@ import time
 import tty
 from typing import Callable
 
-from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
-from wl_touchtrain.bridge.vectors import Juicer
-from wl_touchtrain.bridge.witness import MIN_DOSE_US, T_FAULT_US
-from wl_touchtrain.bridge.protocol import (
+from wl_xarcade.bridge.policy import BridgeState, Inputs, tick
+from wl_xarcade.bridge.vectors import Juicer
+from wl_xarcade.bridge.witness import MIN_DOSE_US, T_FAULT_US
+from wl_xarcade.bridge.protocol import (
     T_CODE, T_DOSE, T_HEARTBEAT, T_HELLO, T_SESSION, Ack, Code, HelloAck, Nack,
     Scale, Session, decode_frame, encode,
 )

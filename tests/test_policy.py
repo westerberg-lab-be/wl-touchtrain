@@ -7,18 +7,18 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field, replace
 
-from wl_touchtrain.bridge import policy as policy_module
-from wl_touchtrain.bridge.policy import (
+from wl_xarcade.bridge import policy as policy_module
+from wl_xarcade.bridge.policy import (
     DOSE_HIGH_US, DOSE_LOW_MIN_US, DOSE_QUEUE, HEARTBEAT_TIMEOUT_US,
     RECORDER_TIMEOUT_US, TICK_US, WITNESS_FAULT_US, BridgeState, Inputs,
     Outputs, juicer_ready, tick,
 )
-from wl_touchtrain.bridge.protocol import (
+from wl_xarcade.bridge.protocol import (
     T_DOSE, T_SESSION, Ack, Code, DecodeError, Dose, Heartbeat, Hello,
     HelloAck, LightPattern, Nack, NackReason, Scale, Session, State, encode,
 )
-from wl_touchtrain.bridge.vectors import Juicer     # the same box the vectors drive
-from wl_touchtrain.bridge.witness import (
+from wl_xarcade.bridge.vectors import Juicer     # the same box the vectors drive
+from wl_xarcade.bridge.witness import (
     READY_LIT_US, RESYNC_LIT_US, T_FAULT_US, WitnessState, lit_for,
 )
 
@@ -667,7 +667,7 @@ def test_heartbeat_gap_before_the_first_arm_latches_the_loss():
 # usb_poll), and the policy has no input for it. So a host process that restarts
 # without an MCU reset finds whatever session the last one left. The note's host rule:
 # after HelloAck, and before the first Session(open=True) on a newly opened port,
-# send Session(open=False), which is always Acked. wl_touchtrain/bench.py's
+# send Session(open=False), which is always Acked. wl_xarcade/bench.py's
 # _open_session is the reference host and does exactly that.
 
 def _answer_at(trace: Trace, t: int):

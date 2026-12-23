@@ -1,4 +1,4 @@
-"""Generator for hardware/lib/wl-touchtrain.pretty/*.kicad_mod: the carrier's custom
+"""Generator for hardware/lib/wl-xarcade.pretty/*.kicad_mod: the carrier's custom
 footprints, for the parts KiCad 10's installed libraries lack or draw wrongly (plan
 Task 13; hardware/carrier/review.md K4, R50 and Task 13 item 8).
 
@@ -67,8 +67,8 @@ import kicad_pcb  # noqa: E402
 import kicad_pcb as _kicad_pcb_lib  # noqa: E402
 _kicad_pcb_lib.LOCAL_FPROOT = Path(__file__).resolve().parents[1] / "lib"  # ruling R80: our library folder
 
-OUT_DIR = Path(__file__).resolve().parent.parent / "lib" / "wl-touchtrain.pretty"
-LIB = "wl-touchtrain"
+OUT_DIR = Path(__file__).resolve().parent.parent / "lib" / "wl-xarcade.pretty"
+LIB = "wl-xarcade"
 
 PGA_ROWS = "ABCDEFGHIJ"          # Pimoroni's row letters, top to bottom (I is used)
 PGA_PITCH = 2.54
@@ -137,7 +137,7 @@ def fp_text(kind: str, text: str, x: float, y: float, layer: str) -> str:
 
 
 def assemble(modname: str, descr: str, tags: str, attr: str, elements: list[str]) -> str:
-    return (f'(footprint "{modname}"\n\t(version 20241229)\n\t(generator "wl-touchtrain-gen")\n'
+    return (f'(footprint "{modname}"\n\t(version 20241229)\n\t(generator "wl-xarcade-gen")\n'
             f'\t(generator_version "10.0")\n\t(layer "F.Cu")\n\t(descr "{descr}")\n'
             f'\t(tags "{tags}")\n\t(attr {attr})\n\t(duplicate_pad_numbers_are_jumpers no)\n'
             + "\n".join(elements) + "\n\t(embedded_fonts no)\n)\n")

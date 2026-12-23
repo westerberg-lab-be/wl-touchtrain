@@ -208,7 +208,7 @@ firmware version"). Write the number in `docs/next-session.md`.
 The carrier stays on the bench supply. Connect J2 (USB-C) to the host.
 
 **By BOOTSEL.** "hold BOOTSEL on the PGA2350 while it powers up and copy the UF2 to the drive
-that appears, or `picotool load -x firmware/target/build/touchtrain_bridge.uf2`"
+that appears, or `picotool load -x firmware/target/build/xarcade_bridge.uf2`"
 (`firmware/README.md:61-62`). The module has no button of its own; the carrier's **SW1 is
 BOOTSEL** and **SW2 is RUN** (the BOM; `gen_carrier_pi_mcu.py:54`). Without cycling the
 supply: hold SW1, press and release SW2, then release SW1 **[composed]**.
@@ -217,7 +217,7 @@ supply: hold SW1, press and release SW2, then release SW1 **[composed]**.
 With a CMSIS-DAP probe **[composed]**:
 
     openocd -f interface/cmsis-dap.cfg -f target/rp2350.cfg -c "adapter speed 5000" \
-        -c "program firmware/target/build/touchtrain_bridge.elf verify reset exit"
+        -c "program firmware/target/build/xarcade_bridge.elf verify reset exit"
 
 **Pass:** the copy or the `program ... verify` completes, and after the reset the light
 shows the firmware's pattern. With no host sending heartbeats it is red: "Before any
@@ -234,7 +234,7 @@ The device's identity comes from the firmware's own descriptor:
 
 - VID `0x1209`, PID `0x0001` (`usb.c:36-37`). This is pid.codes' test PID, "for the prototype
   only, and other people's test devices may share it" (note §1, `:71-73`);
-- the product string, string index 2: `"wl-touchtrain bridge",     /* 2: product: the note's,
+- the product string, string index 2: `"wl-xarcade bridge",     /* 2: product: the note's,
   exactly */` (`usb.c:81`). The manufacturer string is `"Westerberg Lab"` (`usb.c:80`);
 - the serial number is "the RP2350's unique chip ID" (`firmware/README.md:100-101`), read by
   `pico_get_unique_board_id_string` (`usb.c:125`).
@@ -242,9 +242,9 @@ The device's identity comes from the firmware's own descriptor:
 **The udev rule** (Linux). It matches the product string as well as VID:PID, "because the test
 PID is shared" (note §1, `:78-79`). This is the note's rule (`:81-85`), unchanged:
 
-    # /etc/udev/rules.d/70-wl-touchtrain-bridge.rules
+    # /etc/udev/rules.d/70-wl-xarcade-bridge.rules
     SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", \
-      ATTRS{product}=="wl-touchtrain bridge", SYMLINK+="wl-touchtrain-bridge"
+      ATTRS{product}=="wl-xarcade bridge", SYMLINK+="wl-xarcade-bridge"
 
 Install it, then reload the rules and replug the cable:
 
@@ -262,34 +262,34 @@ Who may open the node is "a host deployment decision (wl-stack), not this note's
 **Check it:**
 
     lsusb -v -d 1209:0001 | grep -E "idVendor|idProduct|iManufacturer|iProduct|iSerial"
-    ls -l /dev/wl-touchtrain-bridge
-    .venv/bin/python -m wl_touchtrain.bench hello --hold 3
+    ls -l /dev/wl-xarcade-bridge
+    .venv/bin/python -m wl_xarcade.bench hello --hold 3
 
 On macOS there is no udev: the port is `/dev/cu.usbmodem<serial>`, so pass it with `--port`
 **[composed]**:
 
-    .venv/bin/python -m wl_touchtrain.bench --port /dev/cu.usbmodem* hello --hold 3
+    .venv/bin/python -m wl_xarcade.bench --port /dev/cu.usbmodem* hello --hold 3
 
 **Pass:**
-- `idVendor 0x1209`, `idProduct 0x0001`, `iProduct ... wl-touchtrain bridge`, and a serial
+- `idVendor 0x1209`, `idProduct 0x0001`, `iProduct ... wl-xarcade bridge`, and a serial
   (`usb.c`; note §1).
-- `/dev/wl-touchtrain-bridge` exists and links to a `ttyACM` node.
+- `/dev/wl-xarcade-bridge` exists and links to a `ttyACM` node.
 - `bench` prints `HelloAck proto=1 fw=... board_rev=1`, then `PASS hello`. Note §1: "`proto`
   is the protocol version, **1**", and `board_rev` "is the carrier's revision" (`:92-94`);
-  the firmware reports `BOARD_REV = 1` (`wl_touchtrain/bridge/policy.py:48`).
+  the firmware reports `BOARD_REV = 1` (`wl_xarcade/bridge/policy.py:48`).
 - With the recorder not running yet, the `State` lines show `recorder_ok=0` and the light
   stays `RED_FAST` (note §5, `:429`). That is expected until bench-day step 3.
 
 ## 8. The device lock
 
 **Cite.** plan Task 14 Step 1 (`docs/superpowers/plans/2026-12-06-carrier-and-bridge.md:968`):
-"It refuses to start if `/dev/wl-touchtrain-bridge` is held by another process." Note §1:
-"Only wl-xcon opens the port. This repository's bench client (`wl_touchtrain.bench`) must
+"It refuses to start if `/dev/wl-xarcade-bridge` is held by another process." Note §1:
+"Only wl-xcon opens the port. This repository's bench client (`wl_xarcade.bench`) must
 never run while wl-xcon does" (`:86-87`).
 
 **What `bench` does.** It opens the port, then takes an advisory lock on it,
 `flock(fd, LOCK_EX | LOCK_NB)`, **before** it changes the line settings or reads or writes a
-byte (`wl_touchtrain/bench.py`, `open_port`). If the lock is held, it prints `REFUSED to
+byte (`wl_xarcade/bench.py`, `open_port`). If the lock is held, it prints `REFUSED to
 start: ... is held by another process` and exits with status 3, having sent nothing. It holds
 the lock until it exits. `tests/test_bench.py` checks both: the refusal, and the lock held
 while it runs.
@@ -306,7 +306,7 @@ as long as it has the port open:
   **[unverified here]**: pyserial is not installed in this repository's environment, so that
   passage was not re-read for this file. Check it in wl-xcon's own environment.
 
-`/dev/wl-touchtrain-bridge` is a symlink, so both processes lock the same `ttyACM` node.
+`/dev/wl-xarcade-bridge` is a symlink, so both processes lock the same `ttyACM` node.
 
 **What it does not do.** The lock is advisory. It keeps out only processes that take it. A
 process that opens the port without taking it is not detected: `screen`, `cat`,

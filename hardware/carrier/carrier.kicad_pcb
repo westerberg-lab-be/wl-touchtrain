@@ -24150,7 +24150,7 @@
 		)
 	)
 	)
-	(footprint "wl-touchtrain:SparkGap_0.2mm"
+	(footprint "wl-xarcade:SparkGap_0.2mm"
 		(layer "F.Cu")
 		(uuid "4d8be13b-41b9-5942-89b6-95e5ca0f771d")
 		(at 138.56 191.5 180)
@@ -24228,7 +24228,7 @@
 	)
 (embedded_fonts no)
 	)
-	(footprint "wl-touchtrain:SparkGap_0.2mm"
+	(footprint "wl-xarcade:SparkGap_0.2mm"
 		(layer "F.Cu")
 		(uuid "b846ffe9-2583-5e35-b9ae-162b2c4bf7f1")
 		(at 150.04 191.5)
@@ -24918,7 +24918,7 @@
 		)
 	)
 	)
-	(footprint "wl-touchtrain:PGA2350"
+	(footprint "wl-xarcade:PGA2350"
 		(layer "F.Cu")
 		(uuid "146a6b36-0d3c-5d41-b79b-cfb4bf673405")
 		(at 89.5 85.0 90)
@@ -30796,7 +30796,7 @@
 		)
 	)
 	)
-	(footprint "wl-touchtrain:HFBR_ST_Tx"
+	(footprint "wl-xarcade:HFBR_ST_Tx"
 		(layer "F.Cu")
 		(uuid "23b3ec06-d6ee-5f89-9ea6-7dd1558290bd")
 		(at 84.89 156.03 180)
@@ -30987,7 +30987,7 @@
 	)
 (embedded_fonts no)
 	)
-	(footprint "wl-touchtrain:HFBR_ST_Rx"
+	(footprint "wl-xarcade:HFBR_ST_Rx"
 		(layer "F.Cu")
 		(uuid "975675fa-6688-5f33-8afe-6c7a63851ea5")
 		(at 84.89 173.32 180)
@@ -31178,7 +31178,7 @@
 	)
 (embedded_fonts no)
 	)
-	(footprint "wl-touchtrain:HFBR_ST_Rx"
+	(footprint "wl-xarcade:HFBR_ST_Rx"
 		(layer "F.Cu")
 		(uuid "134ac157-77de-5bce-9049-a6f94d524760")
 		(at 84.89 190.61 180)
@@ -32113,7 +32113,7 @@
 		)
 	)
 	)
-	(footprint "wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm"
+	(footprint "wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm"
 		(layer "F.Cu")
 		(uuid "ce401b68-2ffc-5f6f-8af8-4a5e0ecd9801")
 		(at 121.612 90.525)
@@ -32571,7 +32571,7 @@
 		(uuid "77c0cc2a-c334-5ac6-a4d7-2825755fa0e9")
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
-	(gr_text "WL-TOUCHTRAIN CARRIER REV 1"
+	(gr_text "WL-XARCADE CARRIER REV 1"
 		(at 141.0 119.05 0)
 		(layer "F.SilkS")
 		(uuid "a1d44aed-8691-52f0-8170-5256b42cf634")

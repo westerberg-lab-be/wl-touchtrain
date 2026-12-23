@@ -2,8 +2,8 @@
 
 import itertools
 
-from wl_touchtrain.bridge.light import light_for
-from wl_touchtrain.bridge.protocol import LightPattern
+from wl_xarcade.bridge.light import light_for
+from wl_xarcade.bridge.protocol import LightPattern
 
 RED, GREEN, AMBER = LightPattern.RED_FAST, LightPattern.GREEN_SLOW, LightPattern.AMBER_IDLE
 

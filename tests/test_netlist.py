@@ -61,7 +61,7 @@ def one(nl, lib_part, value_prefix=""):
 
 @pytest.fixture(scope="module")
 def mcu(nl):
-    return one(nl, "wl-touchtrain:PGA2350")
+    return one(nl, "wl-xarcade:PGA2350")
 
 
 @pytest.fixture(scope="module")
@@ -122,7 +122,7 @@ _REG_PIN = {k: str(v) for k, v in chk.PARAMS["tps7b8150"]["pins_drv"].items()
 @pytest.fixture(scope="module")
 def dose(nl):
     buf = one(nl, "74xGxx:74AHCT1G126")
-    tx = one(nl, "wl-touchtrain:HFBR-1414TZ")
+    tx = one(nl, "wl-xarcade:HFBR-1414TZ")
     pins = {k: str(v) for k, v in chk.PARAMS["sn74ahct1g126"]["pins_dbv"].items()}
     (cathode,) = _TX["cathode"]
     led = nl.net_of(tx, cathode)
@@ -160,11 +160,11 @@ def test_the_led_is_switched_only_by_the_fet_whose_gate_only_the_buffer_drives(n
     buf, pins, led = dose
     seen, _ = chk.reachable(nl, [led], cuts=RAILS, mode="passive")
     assert seen == {led, "FIB_LED_A", "+5V_FIB"}
-    reg = one(nl, "wl-touchtrain:TPS7B8150DRV")
+    reg = one(nl, "wl-xarcade:TPS7B8150DRV")
     drivers = {(r, p) for n in seen for r, p in nl.nets[n]
                if chk.base_type(nl.pintype[(r, p)]) in chk.DRIVER_TYPES}
     assert drivers == {(reg, _REG_PIN["OUT"])}
-    (q,) = [r for r, _ in nl.nets[led] if nl.comps[r][1] == "wl-touchtrain:AO3400A"]
+    (q,) = [r for r, _ in nl.nets[led] if nl.comps[r][1] == "wl-xarcade:AO3400A"]
     assert nl.net_of(q, _FET_PIN["D"]) == led and nl.net_of(q, _FET_PIN["S"]) == "GND"
     assert nl.net_of(q, _FET_PIN["G"]) == "DOSE_5V"
     gate_drivers = {(r, p) for r, p in nl.nets["DOSE_5V"]
@@ -175,8 +175,8 @@ def test_the_led_is_switched_only_by_the_fet_whose_gate_only_the_buffer_drives(n
 
 # The dose path's nets, every node by role. Any part added to one (a FET channel, a resistor
 # from another sheet, a test point) fails here whatever the walk makes of it.
-_TX_PART = ("wl-touchtrain:HFBR-1414TZ", "HFBR-1414TZ")
-_Q = ("wl-touchtrain:AO3400A", "AO3400A")
+_TX_PART = ("wl-xarcade:HFBR-1414TZ", "HFBR-1414TZ")
+_Q = ("wl-xarcade:AO3400A", "AO3400A")
 DOSE_NETS = {
     "DOSE_5V": [("74xGxx:74AHCT1G126", "SN74AHCT1G126DBVR", "4"),        # Y
                 ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2"),            # RWD_CMD tap, A
@@ -244,11 +244,11 @@ _GPIO = {net: g for g, net in gen_carrier_pi_mcu.MCU_GPIO_NETS.items()}
 
 
 def _mcu(net):
-    return ("wl-touchtrain:PGA2350", "PGA2350", _MCU_PAD[_GPIO[net]])
+    return ("wl-xarcade:PGA2350", "PGA2350", _MCU_PAD[_GPIO[net]])
 
 
 _PI = ("Connector:Raspberry_Pi_4", "RPi5_GPIO_2x20")
-_GATE = ("wl-touchtrain:AO3400A", "AO3400A", str(chk.PARAMS["ao3400a"]["pins"]["G"]))
+_GATE = ("wl-xarcade:AO3400A", "AO3400A", str(chk.PARAMS["ao3400a"]["pins"]["G"]))
 _R = lambda v: ("Device:R", v, "*")  # noqa: E731
 
 # Every net of each pulled DC node, every node by role (Task 12 fix round 1). An added
@@ -263,18 +263,18 @@ PULLED_NODES = {
     "DOSE_MCU": {"DOSE_MCU": [("74xGxx:74AHCT1G126", "SN74AHCT1G126DBVR", "2"), _R("10k"),
                               _mcu("DOSE_MCU")]},
     "ADC_SYNC_RST_N": {"ADC_SYNC_RST_N": [_R("10k"),
-                                          ("wl-touchtrain:ADS131M02", "ADS131M02IPWR", "11"),
+                                          ("wl-xarcade:ADS131M02", "ADS131M02IPWR", "11"),
                                           _mcu("ADC_SYNC_RST_N")]},
-    "ADC_CS_N": {"ADC_CS_N": [_R("4.7k"), ("wl-touchtrain:ADS131M02", "ADS131M02IPWR", "12"),
+    "ADC_CS_N": {"ADC_CS_N": [_R("4.7k"), ("wl-xarcade:ADS131M02", "ADS131M02IPWR", "12"),
                               _mcu("ADC_CS_N")]},
-    "LC_CS_N": {"LC_CS_N": [_R("4.7k"), ("wl-touchtrain:ADS1220", "ADS1220IPWR", "2"),
+    "LC_CS_N": {"LC_CS_N": [_R("4.7k"), ("wl-xarcade:ADS1220", "ADS1220IPWR", "2"),
                             _mcu("LC_CS_N")]},
     **{f"LIGHT_{c}_GATE": {f"LIGHT_{c}_GATE": [_R("100"), _R("10k"), _GATE],
                            f"LIGHT_{c}": [_R("100"), _mcu(f"LIGHT_{c}")]} for c in "RGA"},
     "VBUS_SENSE": {"VBUS_SENSE": [_R("47k"), _R("68k"), _mcu("VBUS_SENSE")]},
     "DOSE_5V": {"DOSE_5V": DOSE_NETS["DOSE_5V"]},
     "WITNESS_IN": {"WITNESS_IN": [
-        ("wl-touchtrain:HFBR-2412TZ", "HFBR-2412TZ", str(chk.PARAMS["hfbr_2412tz"]["pins"]["data"])),
+        ("wl-xarcade:HFBR-2412TZ", "HFBR-2412TZ", str(chk.PARAMS["hfbr_2412tz"]["pins"]["data"])),
         _R("680 1%"), ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2")]},
 }
 assert set(PULLED_NODES) == set(PULLS)
@@ -333,7 +333,7 @@ def test_vbus_sense_is_the_divider_only(nl):
     """47k from VBUS_HOST, 68k to GND, the MCU pad, and nothing else (ruling R34).
     (PULLED_NODES pins the same membership by role.)"""
     parts = sorted((nl.comps[r][0], nl.comps[r][1]) for r, _ in nl.nets["VBUS_SENSE"])
-    assert parts == [("47k", "Device:R"), ("68k", "Device:R"), ("PGA2350", "wl-touchtrain:PGA2350")]
+    assert parts == [("47k", "Device:R"), ("68k", "Device:R"), ("PGA2350", "wl-xarcade:PGA2350")]
     (top,) = [r for r, _ in nl.nets["VBUS_SENSE"] if nl.comps[r][0] == "47k"]
     assert {nl.net_of(top, "1"), nl.net_of(top, "2")} == {"VBUS_HOST", "VBUS_SENSE"}
 
@@ -350,7 +350,7 @@ def high_voltage_nets(nl):
 def fibre_regulator_on_12v(nl):
     """The fibre revision's one consumer of +12V (owner-approved, carrier-fibre spec s2.4,
     R82): the +5V_FIB regulator's IN and EN, and its input capacitor, as {(ref, pin)}."""
-    reg = one(nl, "wl-touchtrain:TPS7B8150DRV")
+    reg = one(nl, "wl-xarcade:TPS7B8150DRV")
     (cin,) = [r for r, _ in nl.nets["+12V"]
               if nl.sheet_of[r] == "fibre.kicad_sch" and nl.comps[r][1] == "Device:C"]
     (cin_pin,) = [p for r, p in nl.nets["+12V"] if r == cin]
@@ -368,7 +368,7 @@ def test_plus_12v_reaches_only_the_input_chain_and_the_light(nl):
     assert {nl.sheet_of[r] for r in parts} == {"power_light.kicad_sch"}
     kinds = {nl.comps[r][1] for r in parts}
     assert kinds == {"Connector_Generic:Conn_01x02", "Device:Polyfuse", "Device:D_Schottky",
-                     "Device:C", "Connector_Generic:Conn_01x04", "wl-touchtrain:AO3400A"}
+                     "Device:C", "Connector_Generic:Conn_01x04", "wl-xarcade:AO3400A"}
     # No IC is powered from it, so nothing can carry it on as a logic level. That holds for
     # the regulator too: its IN is typed passive (R83) and EN is an input, so this also pins
     # R83's retype.
@@ -433,7 +433,7 @@ def test_every_power_out_on_the_board_is_one_of_those_three(nl):
     driven = {n for n in nl.nets if power_outs(nl, n) and not chk.unconnected(n)}
     assert driven == {"+5V", "GND", "+3V3", "+5V_FIB"}
     ((ref, _),) = power_outs(nl, "+5V_FIB")
-    assert nl.comps[ref][1] == "wl-touchtrain:TPS7B8150DRV"
+    assert nl.comps[ref][1] == "wl-xarcade:TPS7B8150DRV"
 
 
 # --- isolation ----------------------------------------------------------------------

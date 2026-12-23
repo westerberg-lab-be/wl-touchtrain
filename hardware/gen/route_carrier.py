@@ -585,7 +585,7 @@ PAIR_GAP = 0.2
 # =============================================================================================
 # The special nets (floorplan.md s5)
 # =============================================================================================
-SPARK_MOD = ROOT / "hardware" / "lib" / "wl-touchtrain.pretty" / "SparkGap_0.2mm.kicad_mod"
+SPARK_MOD = ROOT / "hardware" / "lib" / "wl-xarcade.pretty" / "SparkGap_0.2mm.kicad_mod"
 
 
 def spark_attach_local_x(pad: str) -> float:
@@ -1374,6 +1374,44 @@ def restamp(was: Path) -> None:
     pd["stamp"]["freerouting_sha256"] = sha256(ROUTE_FILE.read_text())
     PCBR_FILE.write_text(json.dumps(pd, indent=1, sort_keys=True) + "\n")
     print(f"restamped, same copper: {', '.join(checks)} all hold")
+
+
+def rename(was: Path, was_special: Path, old: str, new: str) -> None:
+    """Keep the general route when only the footprint library's name changes, from `old` to `new`.
+    `was` and `was_special` are the placement and special.json it was routed on; run `special`
+    first, for today's. Refused unless freerouting.json's stamp is theirs; the placement
+    (routing_text) and the DSN written now are the old ones to the byte with the name put back;
+    and the rules and the special copper are the same. The committed session gets the new name
+    too, so that `route --ses` can still read it; freerouting.json says what was renamed."""
+    # the board's title holds the name too, and routing_text knows only today's labels, which no
+    # stamp holds: give the old placement today's title
+    placed_old = was.read_text().replace(f'(gr_text "{old.upper()} ', f'(gr_text "{new.upper()} ')
+    sp0 = json.loads(was_special.read_text())
+    fr, pd = json.loads(ROUTE_FILE.read_text()), json.loads(PCBR_FILE.read_text())
+    ses = SES_FILE.read_text()
+    text, rules, cop, removed, board = prepare()        # refuses a special.json that is not today's
+    body0, body = {k: sp0[k] for k in ("tracks", "vias", "removed")}, special_body(cop, removed)
+    dsn = dsn_body(write_dsn(text, cop, removed, board).read_text())
+    rec = fr["session"]
+    checks = {
+        "freerouting.json's stamp": fr["stamp"] == stamp(placed_old, rules, body0),
+        "pcbr.json's stamp": pd["stamp"]["freerouting_sha256"] == sha256(ROUTE_FILE.read_text())
+        and pd["stamp"]["body_sha256"] == pcbr_body_sha(pd),
+        "the new name is new": new not in placed_old and new not in ses,
+        "the placement": routing_text(text).replace(new, old) == routing_text(placed_old),
+        "the special copper": body == body0,
+        "the DSN": sha256(dsn.replace(new, old)) == rec["dsn_body_sha256"],
+        "the session": sha256(ses) == rec["sha256"]}
+    if not all(checks.values()):
+        raise SystemExit(f"not renamed; these differ: {[k for k, v in checks.items() if not v]}")
+    SES_FILE.write_text(ses.replace(old, new))
+    fr.setdefault("renamed", []).append({"from": old, "to": new, "stamp": fr["stamp"], "session": rec})
+    fr["session"] = {**rec, "sha256": sha256(SES_FILE.read_bytes()), "dsn_body_sha256": sha256(dsn)}
+    fr["stamp"] = stamp(text, rules, body)
+    ROUTE_FILE.write_text(json.dumps(fr, indent=1, sort_keys=True) + "\n")
+    pd["stamp"]["freerouting_sha256"] = sha256(ROUTE_FILE.read_text())
+    PCBR_FILE.write_text(json.dumps(pd, indent=1, sort_keys=True) + "\n")
+    print(f"renamed {old} to {new}, same copper: {', '.join(checks)} all hold")
 
 
 def without_footprints(text: str, refs) -> str:
@@ -2791,7 +2829,7 @@ def property_uuids(text: str) -> str:
             out.extend(block)
             if not any(b.lstrip().startswith("(uuid") for b in block):
                 n += 1
-                u = uuid.uuid5(uuid.NAMESPACE_URL, f"wl-touchtrain/carrier-routed/property/{n}")
+                u = uuid.uuid5(uuid.NAMESPACE_URL, f"wl-xarcade/carrier-routed/property/{n}")
                 out.append(f'\t\t\t(uuid "{u}")')
             i = j
             continue
@@ -2846,6 +2884,12 @@ def main(argv=None) -> int:
     cp.add_argument("--was-special", type=Path, required=True, help="the special.json it was on")
     cp.add_argument("--why", required=True)
     cp.add_argument("refs", nargs="+", metavar="REF")
+    np = sub.add_parser("rename", help="keep the general route when only the footprint library's "
+                        "name changes (see rename)")
+    np.add_argument("--was", type=Path, required=True, help="the placement it was routed on")
+    np.add_argument("--was-special", type=Path, required=True, help="the special.json it was on")
+    np.add_argument("old")
+    np.add_argument("new")
     jp = sub.add_parser("record-jar", help="add the pinned jar's sha256 to a freerouting.json "
                         "whose search recorded only the jar's name (see record_jar)")
     jp.add_argument("--jar", type=Path, required=True, help="freerouting-2.6.0.jar")
@@ -2866,6 +2910,9 @@ def main(argv=None) -> int:
         return 0
     if a.cmd == "carry":
         carry(a.was, a.was_special, a.refs, a.why)
+        return 0
+    if a.cmd == "rename":
+        rename(a.was, a.was_special, a.old, a.new)
         return 0
     if a.cmd == "leftovers":
         leftovers(a.out.resolve(), tuple(json.loads(a.rip.read_text())) if a.rip else ())

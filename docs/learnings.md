@@ -1,4 +1,4 @@
-# What wl-touchtrain paid to learn
+# What wl-xarcade paid to learn
 
 These are lessons that hold beyond this repository, for anyone laying out or routing a board,
 or running long jobs on a shared machine in the lab. Each entry gives what happened, why
@@ -344,6 +344,19 @@ of file on macOS. The suite passed on the Mac and failed on the kind of machine 
 
 **Lesson:** run socket code on the system it is for. `docker run --network none` with the repository and
 pytest mounted is enough.
+
+### Renaming the project reaches the routed board
+
+The KiCad library carries the project's name, and every footprint's id carries the library's. So the
+rename changed the placement's hash, and the saved routes were refused as stale, though no copper
+had moved. The board's title and the router's saved session hold the name as well.
+
+**Now:** `route_carrier.py rename` moves the stamps, and only if the placement, the special copper and
+the router's own input are the old ones to the byte with the name put back. The fabrication files
+then showed one change: the silkscreen.
+
+**Lesson:** name a project's libraries for what they are, not for the project, or expect a rename to
+reach everything that is hashed.
 
 ## Shared machines
 

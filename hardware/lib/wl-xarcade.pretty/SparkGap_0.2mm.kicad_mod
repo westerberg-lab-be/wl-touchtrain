@@ -1,6 +1,6 @@
 (footprint "SparkGap_0.2mm"
 	(version 20241229)
-	(generator "wl-touchtrain-gen")
+	(generator "wl-xarcade-gen")
 	(generator_version "10.0")
 	(layer "F.Cu")
 	(descr "PCB spark gap, 0.20 mm tip to tip, mask open, no paste (ruling R50: CAM_IN_P/N to GND at J11). Pad 1 the protected line, pad 2 GND, each with a 0.5 mm neck to 3.2 mm from the centre: join tracks at the neck ends (R59). Board-only: no symbol, no BOM line")

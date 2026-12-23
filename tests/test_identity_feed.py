@@ -7,7 +7,7 @@ from dataclasses import fields, replace
 
 import pytest
 
-from wl_touchtrain.faceid.feed import (
+from wl_xarcade.faceid.feed import (
     Dose, DoseEnd, Drank, Error, FeedError, HostHello, Reading, ServiceHello, Unanswered, decode,
     encode,
 )

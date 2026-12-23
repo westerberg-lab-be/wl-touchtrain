@@ -1345,7 +1345,7 @@
 		)
 		(embedded_fonts no)
 	)
-(symbol "wl-touchtrain:TLV3201"
+(symbol "wl-xarcade:TLV3201"
 		(pin_names
 			(offset 1.016)
 		)
@@ -4139,7 +4139,7 @@
 		)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:TLV3201")
+		(lib_id "wl-xarcade:TLV3201")
 		(at 190.5 76.2 0)
 		(unit 1)
 		(exclude_from_sim no)

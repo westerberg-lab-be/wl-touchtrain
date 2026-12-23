@@ -1,5 +1,5 @@
 {
- "generated_by": "python -m wl_touchtrain.bridge.vectors --protocol",
+ "generated_by": "python -m wl_xarcade.bridge.vectors --protocol",
  "invalid": [
   {
    "frame_hex": "040205010401dbce",

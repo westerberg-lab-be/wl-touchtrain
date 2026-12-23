@@ -7,10 +7,10 @@ import random
 
 import pytest
 
-from wl_touchtrain.faceid.answers import (
+from wl_xarcade.faceid.answers import (
     ANSWER_NS, DECIDE_NS, KEEP_LOOKS_NS, NO_END_NS, SETTLE_NS, STALE_NS, WINDOW_NS, Answers, Look,
 )
-from wl_touchtrain.faceid.feed import Dose, DoseEnd, Unanswered, decode, encode
+from wl_xarcade.faceid.feed import Dose, DoseEnd, Unanswered, decode, encode
 
 S = 1_000_000_000
 

@@ -1,4 +1,7 @@
-# wl-touchtrain
+# wl-xarcade
+
+*Formerly wl-touchtrain (renamed 2026-12-23). Dated documents, the rulings and the version 1
+vectors keep the old name.*
 
 The cage-side touchscreen kiosk monkeys train on, as a physical device: panel, touch sensor, reward mechanism and host — the hardware half of wl-xcon's S13 kiosk design. It runs wl-xcon, deployed as a single-screen kiosk with tasks from wl-xtasks; it rewards through wl-juicer; and the fluid it delivers counts toward the same daily figure as rig work, which wl-works holds.
 
@@ -42,7 +45,7 @@ carrier is a HAT+ on the IO Board's 40-pin header.
 | [`docs/wl-juicer-counterpart-note.md`](docs/wl-juicer-counterpart-note.md) | The fibre links (reward, witness, status), for wl-juicer |
 | [`docs/rulings.md`](docs/rulings.md) | The design rulings R1–R111 that the other documents cite by number |
 | [`firmware/README.md`](firmware/README.md) | The bridge firmware: build, flash, host tests, bench counters |
-| [`wl_touchtrain/bench.py`](wl_touchtrain/bench.py) | The bench client (`python -m wl_touchtrain.bench`) |
+| [`wl_xarcade/bench.py`](wl_xarcade/bench.py) | The bench client (`python -m wl_xarcade.bench`) |
 | [`docs/bench-day.md`](docs/bench-day.md) | The bench day: what to measure on the first board |
 | [`hardware/carrier/bringup.md`](hardware/carrier/bringup.md) | The first power-up of a carrier |
 | [`hardware/carrier/floorplan.md`](hardware/carrier/floorplan.md) | The carrier's placement, routing rules and after-routing steps |

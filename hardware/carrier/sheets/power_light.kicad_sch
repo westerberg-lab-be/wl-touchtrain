@@ -983,7 +983,7 @@
 		)
 		(embedded_fonts no)
 	)
-(symbol "wl-touchtrain:AO3400A"
+(symbol "wl-xarcade:AO3400A"
 		(pin_names
 			(offset 1.016)
 		)
@@ -1951,7 +1951,7 @@
 		)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:AO3400A")
+		(lib_id "wl-xarcade:AO3400A")
 		(at 68.58 177.8 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2163,7 +2163,7 @@
 		)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:AO3400A")
+		(lib_id "wl-xarcade:AO3400A")
 		(at 119.38 177.8 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2375,7 +2375,7 @@
 		)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:AO3400A")
+		(lib_id "wl-xarcade:AO3400A")
 		(at 170.18 177.8 0)
 		(unit 1)
 		(exclude_from_sim no)

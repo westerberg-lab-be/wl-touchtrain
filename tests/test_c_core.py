@@ -30,14 +30,14 @@ from pathlib import Path
 
 import pytest
 
-from wl_touchtrain.bridge import policy, witness
-from wl_touchtrain.bridge.policy import BridgeState, Inputs, tick
-from wl_touchtrain.bridge.protocol import (
+from wl_xarcade.bridge import policy, witness
+from wl_xarcade.bridge.policy import BridgeState, Inputs, tick
+from wl_xarcade.bridge.protocol import (
     PROTOCOL_VERSION, Ack, Code, DecodeError, Dose, Heartbeat, Hello, LightPattern, NackReason,
     Session, State, _cobs_encode, crc16_ccitt_false, decode_frame, encode,
 )
-from wl_touchtrain.bridge.vectors import ChaosBox, msg_to_json
-from wl_touchtrain.bridge.witness import WitnessState
+from wl_xarcade.bridge.vectors import ChaosBox, msg_to_json
+from wl_xarcade.bridge.witness import WitnessState
 
 ROOT = Path(__file__).resolve().parent.parent
 HOST = ROOT / "firmware" / "host"

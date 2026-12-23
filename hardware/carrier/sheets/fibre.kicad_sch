@@ -5,7 +5,7 @@
 	(uuid "82cd2292-3b70-44b8-a381-c84e789e6e52")
 	(paper "A2")
 	(lib_symbols
-(symbol "wl-touchtrain:TPS7B8150DRV"
+(symbol "wl-xarcade:TPS7B8150DRV"
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
@@ -526,7 +526,7 @@
 		)
 		(embedded_fonts no)
 	)
-(symbol "wl-touchtrain:HFBR-1414TZ"
+(symbol "wl-xarcade:HFBR-1414TZ"
 		(pin_names
 			(offset 1.016)
 		)
@@ -696,7 +696,7 @@
 		)
 		(embedded_fonts no)
 	)
-(symbol "wl-touchtrain:AO3400A"
+(symbol "wl-xarcade:AO3400A"
 		(pin_names
 			(offset 1.016)
 		)
@@ -816,7 +816,7 @@
 		)
 		(embedded_fonts no)
 	)
-(symbol "wl-touchtrain:HFBR-2412TZ"
+(symbol "wl-xarcade:HFBR-2412TZ"
 		(pin_names
 			(offset 1.016)
 		)
@@ -2474,7 +2474,7 @@
 	)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:TPS7B8150DRV")
+		(lib_id "wl-xarcade:TPS7B8150DRV")
 		(at 76.2 63.5 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2915,7 +2915,7 @@
 		)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:HFBR-1414TZ")
+		(lib_id "wl-xarcade:HFBR-1414TZ")
 		(at 116.84 139.7 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2931,7 +2931,7 @@
 			(at 118.872 142.23999999999998 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Footprint" "wl-touchtrain:HFBR_ST_Tx"
+		(property "Footprint" "wl-xarcade:HFBR_ST_Tx"
 			(at 116.84 139.7 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -3024,7 +3024,7 @@
 		)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:AO3400A")
+		(lib_id "wl-xarcade:AO3400A")
 		(at 76.2 165.1 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -3102,7 +3102,7 @@
 		)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:HFBR-2412TZ")
+		(lib_id "wl-xarcade:HFBR-2412TZ")
 		(at 116.84 228.6 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -3118,7 +3118,7 @@
 			(at 118.872 231.14 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Footprint" "wl-touchtrain:HFBR_ST_Rx"
+		(property "Footprint" "wl-xarcade:HFBR_ST_Rx"
 			(at 116.84 228.6 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -3345,7 +3345,7 @@
 		)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:HFBR-2412TZ")
+		(lib_id "wl-xarcade:HFBR-2412TZ")
 		(at 116.84 330.2 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -3361,7 +3361,7 @@
 			(at 118.872 332.74 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Footprint" "wl-touchtrain:HFBR_ST_Rx"
+		(property "Footprint" "wl-xarcade:HFBR_ST_Rx"
 			(at 116.84 330.2 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)

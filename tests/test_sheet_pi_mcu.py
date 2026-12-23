@@ -52,7 +52,7 @@ def nl():
 
 @pytest.fixture(scope="module")
 def u(nl):
-    refs = nl.refs("wl-touchtrain:PGA2350")
+    refs = nl.refs("wl-xarcade:PGA2350")
     assert len(refs) == 1
     return refs[0]
 
@@ -300,18 +300,18 @@ def test_root_erc_has_no_errors():
 
 def test_pga2350_footprint_is_the_generated_pad_ring_and_every_pin_has_a_pad(u):
     """Task 13 item 8: the stand-in was no footprint at all. Every symbol pin number (A1..J10)
-    must name a pad of wl-touchtrain:PGA2350, and the pad count is the module's 64."""
+    must name a pad of wl-xarcade:PGA2350, and the pad count is the module's 64."""
     import kicad_pcb
     import kicad_pcb as _kicad_pcb_lib  # noqa: E402
     _kicad_pcb_lib.LOCAL_FPROOT = Path(__file__).resolve().parents[1] / "hardware" / "lib"  # ruling R80: our library folder
-    assert g.FP_PGA2350 == "wl-touchtrain:PGA2350"
-    pads = kicad_pcb.footprint_pads("wl-touchtrain", "PGA2350")
+    assert g.FP_PGA2350 == "wl-xarcade:PGA2350"
+    pads = kicad_pcb.footprint_pads("wl-xarcade", "PGA2350")
     assert len(pads) == 64
-    sym = extract_symbol("wl-touchtrain", "PGA2350")
+    sym = extract_symbol("wl-xarcade", "PGA2350")
     numbers = {p.number for p in unit_pins(sym, "PGA2350", 1).values()}
     assert numbers <= set(pads), sorted(numbers - set(pads))
     sheet, _ = g.build()
-    assert sheet.sch.footprints[u] == "wl-touchtrain:PGA2350"
+    assert sheet.sch.footprints[u] == "wl-xarcade:PGA2350"
 
 
 def test_pga2350_holes_take_the_header_pins_it_is_mounted_on():
@@ -322,7 +322,7 @@ def test_pga2350_holes_take_the_header_pins_it_is_mounted_on():
     four headers' positions are the ring: rows A-B and I-J whole (2 x 10 each), columns 1-2
     and 9-10 over rows C-H (2 x 6 each)."""
     import re
-    fp = (REPO / "hardware" / "lib" / "wl-touchtrain.pretty" / "PGA2350.kicad_mod").read_text()
+    fp = (REPO / "hardware" / "lib" / "wl-xarcade.pretty" / "PGA2350.kicad_mod").read_text()
     drills = {float(d) for d in re.findall(r"\(drill ([\d.]+)\)", fp)}
     assert drills == {1.02}
     assert "flush" not in fp.lower()

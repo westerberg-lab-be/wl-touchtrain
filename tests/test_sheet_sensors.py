@@ -238,7 +238,7 @@ def test_pd_bias_is_a_stiff_divider_held_by_a_capacitor(nl, refs):
 def test_comparator_is_the_tlv3201_noninverting_with_external_hysteresis(nl, refs):
     """TLV3201 s8.1.2.2 (Figure 8-5): VIN -> R1 -> IN+, R2 from OUT to IN+, VREF on IN-."""
     u = refs["CMP"]
-    assert nl.comps[u] == ("TLV3201AIDBVR", "wl-touchtrain:TLV3201")
+    assert nl.comps[u] == ("TLV3201AIDBVR", "wl-xarcade:TLV3201")
     assert nl.net_of(u, CMP["VCC"]) == "+3V3"
     assert nl.net_of(u, CMP["GND"]) == "GND"
     assert nl.net_of(u, CMP["INP"]) == "PD_HYS"

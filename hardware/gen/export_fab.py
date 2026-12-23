@@ -141,8 +141,8 @@ def library_type(footprint: str) -> str:
     placed yet. The placed footprint is a copy of the library's, so the two agree; a placed
     part is always read from the board."""
     lib, name = footprint.split(":", 1)
-    if lib == "wl-touchtrain":
-        path = HERE.parent / "lib" / "wl-touchtrain.pretty" / f"{name}.kicad_mod"
+    if lib == "wl-xarcade":
+        path = HERE.parent / "lib" / "wl-xarcade.pretty" / f"{name}.kicad_mod"
     else:
         path = KICAD_FOOTPRINTS / f"{lib}.pretty" / f"{name}.kicad_mod"
     attr = re.search(r"\(attr ([a-z_]+)", path.read_text())

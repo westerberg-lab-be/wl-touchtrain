@@ -22,8 +22,8 @@ def test_sym_lib_table_names_every_library_and_points_the_custom_one_at_hardware
     table = gen_carrier.sym_lib_table()
     for n in gen_carrier.STOCK_LIBS:
         assert f'(name "{n}")' in table
-    assert '(uri "${KIPRJMOD}/../lib/wl-touchtrain.kicad_sym")' in table
-    assert (REPO / "hardware" / "lib" / "wl-touchtrain.kicad_sym").is_file()
+    assert '(uri "${KIPRJMOD}/../lib/wl-xarcade.kicad_sym")' in table
+    assert (REPO / "hardware" / "lib" / "wl-xarcade.kicad_sym").is_file()
 
 
 def test_fp_lib_table_names_every_footprint_library_a_sheet_uses():
@@ -35,8 +35,8 @@ def test_fp_lib_table_names_every_footprint_library_a_sheet_uses():
         used |= set(re.findall(r'\(property "Footprint" "([^":]+):', sheet.read_text()))
     for lib in used:
         assert f'(name "{lib}")' in table, lib
-        if lib == "wl-touchtrain":   # Task 13: the carrier's own footprints, in hardware/lib
-            assert (REPO / "hardware" / "lib" / "wl-touchtrain.pretty").is_dir()
+        if lib == "wl-xarcade":   # Task 13: the carrier's own footprints, in hardware/lib
+            assert (REPO / "hardware" / "lib" / "wl-xarcade.pretty").is_dir()
             continue
         assert (Path("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints")
                 / f"{lib}.pretty").is_dir(), lib
@@ -44,12 +44,12 @@ def test_fp_lib_table_names_every_footprint_library_a_sheet_uses():
 
 def test_fp_lib_table_points_the_custom_footprint_library_at_hardware_lib():
     # Task 13: PGA2350, the CDC6C's DLE land and the R50 spark gap live in
-    # hardware/lib/wl-touchtrain.pretty, beside the custom symbols.
+    # hardware/lib/wl-xarcade.pretty, beside the custom symbols.
     table = gen_carrier.fp_lib_table()
-    assert ('(lib (name "wl-touchtrain") (type "KiCad") '
-            '(uri "${KIPRJMOD}/../lib/wl-touchtrain.pretty")') in table
+    assert ('(lib (name "wl-xarcade") (type "KiCad") '
+            '(uri "${KIPRJMOD}/../lib/wl-xarcade.pretty")') in table
     for name in ["PGA2350", "TI_DLE0004A_VSON-4_2.5x3.2mm", "SparkGap_0.2mm"]:
-        assert (REPO / "hardware" / "lib" / "wl-touchtrain.pretty" / f"{name}.kicad_mod").is_file()
+        assert (REPO / "hardware" / "lib" / "wl-xarcade.pretty" / f"{name}.kicad_mod").is_file()
 
 
 def test_a_reworded_note_keeps_the_sheets_ids_and_a_new_part_does_not():

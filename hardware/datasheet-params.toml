@@ -1066,7 +1066,7 @@ bypass_nf = 100.0                # contract s2.2: 100 nF pin 2 to pin 3, leads <
 feeds = ["fibre budget: pull-ups, regulator load", "R82"]
 
 # The threaded-ST housing, one drawing for both parts (read from the rendered page, not only
-# its text layer). Page numbers are the PDF's own. Used by hardware/gen/gen_touchtrain_footprints.py
+# its text layer). Page numbers are the PDF's own. Used by hardware/gen/gen_xarcade_footprints.py
 # and tests/test_custom_lib.py; a port of wl-sync's [hfbr_st_nut] at 0567003 whose geometry
 # agrees with the drawing.
 [hfbr_st_port]

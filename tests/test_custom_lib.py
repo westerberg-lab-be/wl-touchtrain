@@ -1,5 +1,5 @@
-"""The carrier's custom symbols (hardware/lib/wl-touchtrain.kicad_sym, built by
-hardware/gen/gen_touchtrain_lib.py) against hardware/datasheet-params.toml.
+"""The carrier's custom symbols (hardware/lib/wl-xarcade.kicad_sym, built by
+hardware/gen/gen_xarcade_lib.py) against hardware/datasheet-params.toml.
 
 Pin numbers are what join a symbol to a footprint and a netlist to a datasheet. The
 generator reads the toml to write each symbol, so a symbol-versus-toml check alone would be
@@ -18,12 +18,12 @@ REPO = Path(__file__).resolve().parents[1]
 GEN = REPO / "hardware" / "gen"
 sys.path.insert(0, str(GEN))
 
-import gen_touchtrain_lib as lib  # noqa: E402
+import gen_xarcade_lib as lib  # noqa: E402
 from kicad_sch import extract_symbol, unit_pins  # noqa: E402
 import kicad_sch as _kicad_sch_lib  # noqa: E402
 _kicad_sch_lib.LOCAL_SYMDIR = Path(__file__).resolve().parents[1] / "hardware" / "lib"  # ruling R80: our library folder
 
-SYM_LIB = REPO / "hardware" / "lib" / "wl-touchtrain.kicad_sym"
+SYM_LIB = REPO / "hardware" / "lib" / "wl-xarcade.kicad_sym"
 P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
 
 
@@ -33,7 +33,7 @@ def _norm(name: str) -> str:
 
 
 def custom(sym: str) -> dict:
-    return unit_pins(extract_symbol("wl-touchtrain", sym), sym, 1)
+    return unit_pins(extract_symbol("wl-xarcade", sym), sym, 1)
 
 
 def stock(libname: str, sym: str) -> dict:
@@ -41,9 +41,9 @@ def stock(libname: str, sym: str) -> dict:
 
 
 def test_library_on_disk_is_what_the_generator_produces():
-    assert SYM_LIB.is_file(), "run hardware/gen/gen_touchtrain_lib.py"
+    assert SYM_LIB.is_file(), "run hardware/gen/gen_xarcade_lib.py"
     assert SYM_LIB.read_text() == lib.library_text(), (
-        "wl-touchtrain.kicad_sym has drifted from its generator; re-run gen_touchtrain_lib.py"
+        "wl-xarcade.kicad_sym has drifted from its generator; re-run gen_xarcade_lib.py"
     )
 
 
@@ -209,9 +209,9 @@ def test_hfbr_symbols_have_the_data_sheet_pins(sym, part):
     assert {num: p.name for num, p in pins.items()} == want
 
 
-import gen_touchtrain_footprints as fps  # noqa: E402
+import gen_xarcade_footprints as fps  # noqa: E402
 
-PRETTY = REPO / "hardware" / "lib" / "wl-touchtrain.pretty"
+PRETTY = REPO / "hardware" / "lib" / "wl-xarcade.pretty"
 
 
 def _fp_pads(modname: str) -> dict:
@@ -304,7 +304,7 @@ def test_tps7b8150drv_is_the_stock_symbol_but_for_in_typed_passive():
             assert (s.name, s.etype, c.etype) == ("IN", "power_in", "passive")
         else:
             assert c.etype == s.etype, n
-    mine = extract_symbol("wl-touchtrain", "TPS7B8150DRV")
+    mine = extract_symbol("wl-xarcade", "TPS7B8150DRV")
     kicad = extract_symbol("Regulator_Linear", "TPS7B8150DRV")
     assert _prop(mine, "Footprint") == _prop(kicad, "Footprint") == \
         "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm"

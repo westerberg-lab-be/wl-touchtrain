@@ -2517,7 +2517,7 @@
 		(comp
 			(ref "U1")
 			(value "PGA2350")
-			(footprint "wl-touchtrain:PGA2350")
+			(footprint "wl-xarcade:PGA2350")
 			(fields
 				(field
 					(name "MPN") "PIM722")
@@ -2526,7 +2526,7 @@
 				(field
 					(name "BOM Comments") "CONSIGNED PRE-PINNED (ruling R57): the lab solders 2 x Samtec HTSW-110-07-G-D and 2 x HTSW-106-07-G-D into the module (5.84 mm posts up through it, soldered on its top; its underside parts need the 2.54 mm insulator) and ships it; PCBWay inserts the 2.54 mm tails into U1's 1.02 mm holes and solders them (THT). Not PCBWay-sourced. ORIENTATION: module pad A1 (the corner next to GP0/GP1/GP2) goes to U1's square pad, at the corner mark on the silkscreen. Any other way round puts +5V on a GPIO and destroys the module")
 				(field
-					(name "Footprint") "wl-touchtrain:PGA2350")
+					(name "Footprint") "wl-xarcade:PGA2350")
 				(field
 					(name "Datasheet")
 				)
@@ -2535,7 +2535,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "PGA2350")
 				(description "Pimoroni PGA2350 (PIM722): RP2350B, 16 MB flash, 8 MB PSRAM, 3.3 V regulator, 25.4 mm square, 64 pins at 2.54 mm. Pin numbers are the pad names of the Pimoroni schematic's connector U$1. GND pads A1, A10, B2, B9, J1, J10 are read from Pimoroni's pinout diagram (part-selection.md s14.1) and typed power_in. GP47 is the PSRAM chip-select by a cuttable trace: not free. Power and control pads are passive: the module regulates internally.")
 			)
@@ -6406,7 +6406,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "TLV3201")
 				(description "TI TLV3201 push-pull output comparator, SOT-23-5 (SBOS561C). Pin 3 is the non-inverting input (INP), pin 4 the inverting (INN).")
 			)
@@ -8687,7 +8687,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "ADS131M02")
 				(description "TI ADS131M02 two-channel 24-bit simultaneous-sampling delta-sigma ADC, TSSOP-20 (SBAS853A). ch1, the mass module. Pins 7-10 are no-connect. SPI mode 1.")
 			)
@@ -8810,7 +8810,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "ADS1220")
 				(description "TI ADS1220 24-bit delta-sigma ADC with PGA, TSSOP-16 (SBAS501D). ch0, the load cell. DOUT/DRDY is tri_state: high impedance while CS is high (s8.5.1.5). SPI mode 1.")
 			)
@@ -8902,7 +8902,7 @@
 		(comp
 			(ref "X1")
 			(value "CDC6CE008192ADLER")
-			(footprint "wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm")
+			(footprint "wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm")
 			(fields
 				(field
 					(name "MPN") "CDC6CE008192ADLER")
@@ -8911,7 +8911,7 @@
 				(field
 					(name "BOM Comments") "DLE package")
 				(field
-					(name "Footprint") "wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm")
+					(name "Footprint") "wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm")
 				(field
 					(name "Datasheet")
 				)
@@ -8920,7 +8920,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "CDC6CE008192")
 				(description "TI CDC6C 8.192 MHz LVCMOS oscillator, 3.2 x 2.5 mm VSON-4 (SNAS843D). The 'E' option: OE active high or NC. Clocks the ADS131M02 CLKIN.")
 			)
@@ -9507,7 +9507,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "AO3400A")
 				(description "AOS AO3400A 30 V N-channel MOSFET, SOT-23 (Rev 3.1). Stands in for the stock Transistor_FET:AO3400A, which Sch.place() cannot extract. Pin order from the datasheet's SOT-23 top-view drawing (pin-1 dot beside G): 1 G, 2 S, 3 D, as datasheet-params.toml [ao3400a] pins.")
 			)
@@ -9579,7 +9579,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "AO3400A")
 				(description "AOS AO3400A 30 V N-channel MOSFET, SOT-23 (Rev 3.1). Stands in for the stock Transistor_FET:AO3400A, which Sch.place() cannot extract. Pin order from the datasheet's SOT-23 top-view drawing (pin-1 dot beside G): 1 G, 2 S, 3 D, as datasheet-params.toml [ao3400a] pins.")
 			)
@@ -9651,7 +9651,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "AO3400A")
 				(description "AOS AO3400A 30 V N-channel MOSFET, SOT-23 (Rev 3.1). Stands in for the stock Transistor_FET:AO3400A, which Sch.place() cannot extract. Pin order from the datasheet's SOT-23 top-view drawing (pin-1 dot beside G): 1 G, 2 S, 3 D, as datasheet-params.toml [ao3400a] pins.")
 			)
@@ -10931,7 +10931,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "AO3400A")
 				(description "AOS AO3400A 30 V N-channel MOSFET, SOT-23 (Rev 3.1). Stands in for the stock Transistor_FET:AO3400A, which Sch.place() cannot extract. Pin order from the datasheet's SOT-23 top-view drawing (pin-1 dot beside G): 1 G, 2 S, 3 D, as datasheet-params.toml [ao3400a] pins.")
 			)
@@ -11578,7 +11578,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "TPS7B8150DRV")
 				(description "IN typed passive: +12V has no on-board driver (it enters through J4, the PTC and the Schottky, all passive), and the house allows no PWR_FLAG (test_no_power_flags_or_power_symbols_anywhere). Otherwise KiCad's stock symbol.")
 			)
@@ -11647,7 +11647,7 @@
 		(comp
 			(ref "U16")
 			(value "HFBR-1414TZ")
-			(footprint "wl-touchtrain:HFBR_ST_Tx")
+			(footprint "wl-xarcade:HFBR_ST_Tx")
 			(fields
 				(field
 					(name "MPN") "HFBR-1414TZ")
@@ -11656,7 +11656,7 @@
 				(field
 					(name "BOM Comments") "820 nm transmitter, threaded ST, plastic T option (AV02-0176EN). Horizontal THT, nose through the box wall (design s4)")
 				(field
-					(name "Footprint") "wl-touchtrain:HFBR_ST_Tx")
+					(name "Footprint") "wl-xarcade:HFBR_ST_Tx")
 				(field
 					(name "Datasheet")
 				)
@@ -11665,7 +11665,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "HFBR-1414TZ")
 				(description "Broadcom HFBR-1414TZ 820 nm LED transmitter, threaded ST port. Anode 2/6/7, cathode 3; 1/4/5/8 NC (connected to each other). AV02-0176EN p.19.")
 			)
@@ -11733,7 +11733,7 @@
 		(comp
 			(ref "U17")
 			(value "HFBR-2412TZ")
-			(footprint "wl-touchtrain:HFBR_ST_Rx")
+			(footprint "wl-xarcade:HFBR_ST_Rx")
 			(fields
 				(field
 					(name "MPN") "HFBR-2412TZ")
@@ -11742,7 +11742,7 @@
 				(field
 					(name "BOM Comments") "5 MBd TTL receiver, threaded ST, plastic T option. Open-collector DATA, no internal pull-up (contract s2.2)")
 				(field
-					(name "Footprint") "wl-touchtrain:HFBR_ST_Rx")
+					(name "Footprint") "wl-xarcade:HFBR_ST_Rx")
 				(field
 					(name "Datasheet")
 				)
@@ -11751,7 +11751,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "HFBR-2412TZ")
 				(description "Broadcom HFBR-2412TZ 5 MBd TTL receiver, open-collector DATA (6), threaded ST port. VCC 2, COMMON 3/7, 100 nF from pin 2 to pin 3; 1/4/5/8 NC (connected to each other). AV02-0176EN p.25.")
 			)
@@ -11819,7 +11819,7 @@
 		(comp
 			(ref "U18")
 			(value "HFBR-2412TZ")
-			(footprint "wl-touchtrain:HFBR_ST_Rx")
+			(footprint "wl-xarcade:HFBR_ST_Rx")
 			(fields
 				(field
 					(name "MPN") "HFBR-2412TZ")
@@ -11828,7 +11828,7 @@
 				(field
 					(name "BOM Comments") "5 MBd TTL receiver, threaded ST, plastic T option. Open-collector DATA, no internal pull-up (contract s2.2)")
 				(field
-					(name "Footprint") "wl-touchtrain:HFBR_ST_Rx")
+					(name "Footprint") "wl-xarcade:HFBR_ST_Rx")
 				(field
 					(name "Datasheet")
 				)
@@ -11837,7 +11837,7 @@
 				)
 			)
 			(libsource
-				(lib "wl-touchtrain")
+				(lib "wl-xarcade")
 				(part "HFBR-2412TZ")
 				(description "Broadcom HFBR-2412TZ 5 MBd TTL receiver, open-collector DATA (6), threaded ST port. VCC 2, COMMON 3/7, 100 nF from pin 2 to pin 3; 1/4/5/8 NC (connected to each other). AV02-0176EN p.25.")
 			)
@@ -13449,7 +13449,7 @@
 			)
 		)
 		(libpart
-			(lib "wl-touchtrain")
+			(lib "wl-xarcade")
 			(part "ADS1220")
 			(description "TI ADS1220 24-bit delta-sigma ADC with PGA, TSSOP-16 (SBAS501D). ch0, the load cell. DOUT/DRDY is tri_state: high impedance while CS is high (s8.5.1.5). SPI mode 1.")
 			(docs "https://www.ti.com/lit/ds/symlink/ads1220.pdf")
@@ -13550,7 +13550,7 @@
 			)
 		)
 		(libpart
-			(lib "wl-touchtrain")
+			(lib "wl-xarcade")
 			(part "ADS131M02")
 			(description "TI ADS131M02 two-channel 24-bit simultaneous-sampling delta-sigma ADC, TSSOP-20 (SBAS853A). ch1, the mass module. Pins 7-10 are no-connect. SPI mode 1.")
 			(docs "https://www.ti.com/lit/ds/symlink/ads131m02.pdf")
@@ -13671,7 +13671,7 @@
 			)
 		)
 		(libpart
-			(lib "wl-touchtrain")
+			(lib "wl-xarcade")
 			(part "AO3400A")
 			(description "AOS AO3400A 30 V N-channel MOSFET, SOT-23 (Rev 3.1). Stands in for the stock Transistor_FET:AO3400A, which Sch.place() cannot extract. Pin order from the datasheet's SOT-23 top-view drawing (pin-1 dot beside G): 1 G, 2 S, 3 D, as datasheet-params.toml [ao3400a] pins.")
 			(docs "https://www.aosmd.com/res/datasheets/AO3400A.pdf")
@@ -13707,7 +13707,7 @@
 			)
 		)
 		(libpart
-			(lib "wl-touchtrain")
+			(lib "wl-xarcade")
 			(part "CDC6CE008192")
 			(description "TI CDC6C 8.192 MHz LVCMOS oscillator, 3.2 x 2.5 mm VSON-4 (SNAS843D). The 'E' option: OE active high or NC. Clocks the ADS131M02 CLKIN.")
 			(docs "https://www.ti.com/lit/ds/symlink/cdc6c.pdf")
@@ -13748,7 +13748,7 @@
 			)
 		)
 		(libpart
-			(lib "wl-touchtrain")
+			(lib "wl-xarcade")
 			(part "HFBR-1414TZ")
 			(description "Broadcom HFBR-1414TZ 820 nm LED transmitter, threaded ST port. Anode 2/6/7, cathode 3; 1/4/5/8 NC (connected to each other). AV02-0176EN p.19.")
 			(docs "https://docs.broadcom.com/doc/AV02-0176EN")
@@ -13809,7 +13809,7 @@
 			)
 		)
 		(libpart
-			(lib "wl-touchtrain")
+			(lib "wl-xarcade")
 			(part "HFBR-2412TZ")
 			(description "Broadcom HFBR-2412TZ 5 MBd TTL receiver, open-collector DATA (6), threaded ST port. VCC 2, COMMON 3/7, 100 nF from pin 2 to pin 3; 1/4/5/8 NC (connected to each other). AV02-0176EN p.25.")
 			(docs "https://docs.broadcom.com/doc/AV02-0176EN")
@@ -13870,7 +13870,7 @@
 			)
 		)
 		(libpart
-			(lib "wl-touchtrain")
+			(lib "wl-xarcade")
 			(part "PGA2350")
 			(description "Pimoroni PGA2350 (PIM722): RP2350B, 16 MB flash, 8 MB PSRAM, 3.3 V regulator, 25.4 mm square, 64 pins at 2.54 mm. Pin numbers are the pad names of the Pimoroni schematic's connector U$1. GND pads A1, A10, B2, B9, J1, J10 are read from Pimoroni's pinout diagram (part-selection.md s14.1) and typed power_in. GP47 is the PSRAM chip-select by a cuttable trace: not free. Power and control pads are passive: the module regulates internally.")
 			(docs "https://shop.pimoroni.com/products/pga2350")
@@ -14211,7 +14211,7 @@
 			)
 		)
 		(libpart
-			(lib "wl-touchtrain")
+			(lib "wl-xarcade")
 			(part "TLV3201")
 			(description "TI TLV3201 push-pull output comparator, SOT-23-5 (SBOS561C). Pin 3 is the non-inverting input (INP), pin 4 the inverting (INN).")
 			(docs "https://www.ti.com/lit/ds/symlink/tlv3201.pdf")
@@ -14257,7 +14257,7 @@
 			)
 		)
 		(libpart
-			(lib "wl-touchtrain")
+			(lib "wl-xarcade")
 			(part "TPS7B8150DRV")
 			(description "IN typed passive: +12V has no on-board driver (it enters through J4, the PTC and the Schottky, all passive), and the house allows no PWR_FLAG (test_no_power_flags_or_power_symbols_anywhere). Otherwise KiCad's stock symbol.")
 			(docs "https://www.ti.com/lit/ds/symlink/tps7b81.pdf")
@@ -14361,8 +14361,8 @@
 			(uri "${KICAD10_SYMBOL_DIR}/Switch.kicad_sym")
 		)
 		(library
-			(logical "wl-touchtrain")
-			(uri "${KIPRJMOD}/../lib/wl-touchtrain.kicad_sym")
+			(logical "wl-xarcade")
+			(uri "${KIPRJMOD}/../lib/wl-xarcade.kicad_sym")
 		)
 	)
 	(nets

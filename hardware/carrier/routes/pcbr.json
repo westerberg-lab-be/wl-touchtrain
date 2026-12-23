@@ -1899,7 +1899,7 @@
  ],
  "stamp": {
   "body_sha256": "a8b8a2ee3a5e624ef0bcf5f67a84795029905a4b8de75b19fc220335594334c2",
-  "freerouting_sha256": "573e60ea86d5e10496bd536e1b9c535cc7d0cdb1c0351e1ad44638b06cf7ab1c",
+  "freerouting_sha256": "6cdf2b5c685c6e326f7fcb891cdf0666880e6f520cd2566c33b5954964f4f659",
   "pitch": 0.05,
   "rules_sha256": "abb2bd5328bfa3e37b36bd777c9b35f76ecf2fea1d10410d8580c2e8904dbb21",
   "wl_pcbr": "b0f0358299b1ce3a0d82fba6322158a0babc8257"

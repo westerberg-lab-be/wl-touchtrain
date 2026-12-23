@@ -3,11 +3,11 @@
  * §1 and "The contract"):
  *
  *   VID:PID         1209:0001 (pid.codes test PID, prototype only)
- *   product         "wl-touchtrain bridge" (the udev rule matches it)
+ *   product         "wl-xarcade bridge" (the udev rule matches it)
  *   serial number   the board's serial: the RP2350's unique chip ID, as hex
  *   speed           full speed; line coding is ignored
  *
- * The udev rule gives /dev/wl-touchtrain-bridge. Only wl-xcon opens it.
+ * The udev rule gives /dev/wl-xarcade-bridge. Only wl-xcon opens it.
  *
  * THE D+ PULL-UP FOLLOWS VBUS (ruling R34). The bridge is self-powered, so
  * USB 2.0 §7.1.5.1 forbids pulling D+ up while the host does not power
@@ -78,9 +78,9 @@ static char serial[2 * PICO_UNIQUE_BOARD_ID_SIZE_BYTES + 1];
 static const char *const strings[] = {
     NULL,                       /* 0: language, below */
     "Westerberg Lab",           /* 1: manufacturer */
-    "wl-touchtrain bridge",     /* 2: product: the note's, exactly */
+    "wl-xarcade bridge",     /* 2: product: the note's, exactly */
     serial,                     /* 3: serial */
-    "wl-touchtrain bridge CDC", /* 4: CDC interface */
+    "wl-xarcade bridge CDC", /* 4: CDC interface */
 };
 
 static uint16_t desc_str[33];

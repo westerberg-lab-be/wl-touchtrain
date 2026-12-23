@@ -1,9 +1,9 @@
 {
  "constants": {"BOARD_REV": 1, "DOSE_HIGH_US": 10000, "DOSE_LOW_MIN_US": 50000, "DOSE_QUEUE": 15, "FW_VERSION": 0, "GLITCH_LIT_MAX_US": 35000, "HEARTBEAT_TIMEOUT_US": 1000000, "MIN_DOSE_US": {"1": 152600, "2": 448900, "3": 745200, "4": 1041500}, "READY_LIT_US": 60000, "RECORDER_TIMEOUT_US": 2500000, "RESYNC_LIT_US": 350000, "STATE_PERIOD_US": 1000000, "TICK_US": 100, "T_FAULT_US": {"1": 500000, "2": 800000, "3": 1100000, "4": 1400000}, "WITNESS_FAULT_US": 1450000},
  "format": "Each scenario runs `ticks` ticks of `tick_us` from BridgeState.reset(). Tick i has now_us = (i - r) * tick_us, where r is the index of the last input record with \"reset\": true (an MCU reset: the state returns to reset() and the clock restarts), or 0. `inputs` lists only the ticks where something happens: \"rx\" is the host frame the tick receives, as {\"seq\", \"msg\"} or {\"error\": {\"kind\", \"seq\", \"type\"}} (seq and type are null unless the CRC passed), with its wire bytes in \"frame_hex\"; \"barcode_edge\" and \"adc_drdy\" are true on that tick only; \"witness_high\" is a level that holds until the next record that sets it (it starts false). Unlisted ticks have no frame and no edges. `outputs` is run-length coded: a record holds every output field for its tick and for each following tick up to the next record. Records start at tick 0. \"tx\" holds the frames the tick sends, in order; \"light\" is a LightPattern name; \"scale_index\" is the index of the sample whose ADC_DRDY edge the tick counted.",
- "generated_by": "python -m wl_touchtrain.bridge.vectors --policy",
+ "generated_by": "python -m wl_xarcade.bridge.vectors --policy",
  "note": "docs/wl-xcon-interface-note.md",
- "oracle": "wl_touchtrain/bridge/policy.py",
+ "oracle": "wl_xarcade/bridge/policy.py",
  "protocol_version": 2,
  "scenarios": [
   {

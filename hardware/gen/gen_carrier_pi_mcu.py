@@ -147,7 +147,7 @@ FP_SW = "Button_Switch_SMD:SW_SPST_PTS645Sx43SMTR92"
 FP_SWD = "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
 FP_ESD_USB = "Package_TO_SOT_SMD:SOT-553"   # TI DRL (SOT-5X3)
 FP_SOD323 = "Diode_SMD:D_SOD-323"           # Bourns CDSOD323-T08LC (VBUS_HOST, R75)
-FP_PGA2350 = "wl-touchtrain:PGA2350"  # Task 13: gen_touchtrain_footprints.py (pads A1..J10 = pin numbers)
+FP_PGA2350 = "wl-xarcade:PGA2350"  # Task 13: gen_xarcade_footprints.py (pads A1..J10 = pin numbers)
 
 # Layout (mm, top-left origin; every value a multiple of 1.27 after GRID()).
 X_U, Y_U = 60.96, 101.6
@@ -168,7 +168,7 @@ def build() -> tuple[Sheet, dict]:
     hdr = PARAMS["rpi_header"]
 
     # -- the MCU module ---------------------------------------------------------
-    u, pins = s.place("wl-touchtrain", "PGA2350", "U", "PGA2350", X_U, Y_U, FP_PGA2350)
+    u, pins = s.place("wl-xarcade", "PGA2350", "U", "PGA2350", X_U, Y_U, FP_PGA2350)
     refs["MCU"] = u
     nets: dict[str, str | None] = {}
     for gpio, p in pga["gpio_pads"].items():

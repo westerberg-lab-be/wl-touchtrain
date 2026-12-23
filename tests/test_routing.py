@@ -195,7 +195,7 @@ def _without_notes(text: str) -> str:
 
 
 # The pin key (R76) on the three terminal blocks a person wires.
-KEY = {"WL-TOUCHTRAIN CARRIER REV 1": (None, []),        # the board's name, then each block's pins
+KEY = {"WL-XARCADE CARRIER REV 1": (None, []),        # the board's name, then each block's pins
        "12V IN: 1 +12V, 2 GND": ("J4", ["VIN_12V_RAW", "GND"]),
        "LIGHT: 1 +12V, 2 RED, 3 AMBER, 4 GREEN":
            ("J5", ["+12V", "LIGHT_R_SINK", "LIGHT_A_SINK", "LIGHT_G_SINK"]),

@@ -125,7 +125,7 @@ def test_ldo_input_and_output_each_have_their_datasheet_capacitor(nl, refs, rail
 def test_each_colour_is_a_low_side_nmos_with_series_and_pulldown(nl, refs, colour):
     q = refs["LIGHT_FETS"][colour]
     pins = {k: str(v) for k, v in P["ao3400a"]["pins"].items()}
-    assert nl.comps[q] == ("AO3400A", "wl-touchtrain:AO3400A")
+    assert nl.comps[q] == ("AO3400A", "wl-xarcade:AO3400A")
     assert nl.net_of(q, pins["S"]) == "GND"
     gate = nl.net_of(q, pins["G"])
     others = {r for r, _ in nl.nets[gate]} - {q}

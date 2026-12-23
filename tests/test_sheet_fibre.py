@@ -113,7 +113,7 @@ def test_fib_supply_is_the_regulator_from_12v_with_its_data_sheet_capacitors(nl,
     the thermal pad on GND, DNC left open (SBVS370F Table 4-1)."""
     u = refs["REG5"]
     pd = REG["pins_drv"]
-    assert nl.comps[u] == ("TPS7B8150QDRVRQ1", "wl-touchtrain:TPS7B8150DRV")
+    assert nl.comps[u] == ("TPS7B8150QDRVRQ1", "wl-xarcade:TPS7B8150DRV")
     assert nl.net_of(u, str(pd["IN"])) == "+12V"
     assert nl.net_of(u, str(pd["EN"])) == "+12V"
     assert nl.net_of(u, str(pd["OUT"])) == "+5V_FIB"
@@ -161,15 +161,15 @@ def test_the_led_is_43_ohm_from_fib_supply_to_the_anode_and_the_fet_switches_the
     assert ohms(nl.comps[r][0]) == D["fib_led_ohm"]
     assert across(nl, r) == {"+5V_FIB", "FIB_LED_A"}
     assert built[0].sch.footprints[r] == "Resistor_SMD:R_2512_6332Metric"   # >= 1 W (contract s2.1)
-    assert nl.comps[tx] == ("HFBR-1414TZ", "wl-touchtrain:HFBR-1414TZ")
+    assert nl.comps[tx] == ("HFBR-1414TZ", "wl-xarcade:HFBR-1414TZ")
     for p in pins(TX_PINS["anode"]):
         assert nl.net_of(tx, p) == "FIB_LED_A", p
     for p in pins(TX_PINS["cathode"]):
         assert nl.net_of(tx, p) == "FIB_LED_K", p
     for p in pins(TX_PINS["nc"]):
         assert nl.net_of(tx, p).startswith("unconnected-"), p
-    assert built[0].sch.footprints[tx] == "wl-touchtrain:HFBR_ST_Tx"
-    assert nl.comps[q] == ("AO3400A", "wl-touchtrain:AO3400A")
+    assert built[0].sch.footprints[tx] == "wl-xarcade:HFBR_ST_Tx"
+    assert nl.comps[q] == ("AO3400A", "wl-xarcade:AO3400A")
     assert nl.net_of(q, str(FET["D"])) == "FIB_LED_K"
     assert nl.net_of(q, str(FET["S"])) == "GND"
     assert nl.net_of(q, str(FET["G"])) == "DOSE_5V"
@@ -201,8 +201,8 @@ def test_the_gate_node_has_exactly_the_buffer_the_pulldown_the_tap_and_the_gate(
 
 def test_the_witness_receiver_feeds_u6_through_680_ohm_to_3v3(nl, refs, built, reward):
     rx, c, pu = refs["WIT_RX"], refs["WIT_RX_C"], refs["WIT_RX_PU"]
-    assert nl.comps[rx] == ("HFBR-2412TZ", "wl-touchtrain:HFBR-2412TZ")
-    assert built[0].sch.footprints[rx] == "wl-touchtrain:HFBR_ST_Rx"
+    assert nl.comps[rx] == ("HFBR-2412TZ", "wl-xarcade:HFBR-2412TZ")
+    assert built[0].sch.footprints[rx] == "wl-xarcade:HFBR_ST_Rx"
     assert nl.net_of(rx, str(RX_PINS["vcc"])) == "+5V_FIB"
     for p in pins(RX_PINS["common"]):
         assert nl.net_of(rx, p) == "GND", p
@@ -232,8 +232,8 @@ def nc(nl, ref, pin):
 
 def test_status_receiver_feeds_urx_directly_through_1k8_to_3v3(nl, refs, built):
     rx, c, pu, u = refs["STAT_RX"], refs["STAT_RX_C"], refs["STAT_RX_PU"], refs["USBSER"]
-    assert nl.comps[rx] == ("HFBR-2412TZ", "wl-touchtrain:HFBR-2412TZ")
-    assert built[0].sch.footprints[rx] == "wl-touchtrain:HFBR_ST_Rx"
+    assert nl.comps[rx] == ("HFBR-2412TZ", "wl-xarcade:HFBR-2412TZ")
+    assert built[0].sch.footprints[rx] == "wl-xarcade:HFBR_ST_Rx"
     assert nl.net_of(rx, str(RX_PINS["vcc"])) == "+5V_FIB"
     for p in pins(RX_PINS["common"]):
         assert nl.net_of(rx, p) == "GND", p

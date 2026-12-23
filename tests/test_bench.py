@@ -1,4 +1,4 @@
-"""wl_touchtrain.bench against a fake bridge on a pty (tests/fake_bridge.py).
+"""wl_xarcade.bench against a fake bridge on a pty (tests/fake_bridge.py).
 
 The fake answers as the policy oracle does, so a passing command here is one
 that speaks the interface note's host contract (docs/wl-xcon-interface-note.md):
@@ -20,10 +20,10 @@ from pathlib import Path
 
 import pytest
 
-from wl_touchtrain import bench
-from wl_touchtrain.bridge.policy import Inputs as PolicyInputs
-from wl_touchtrain.bridge.policy import tick as policy_tick
-from wl_touchtrain.bridge.protocol import (
+from wl_xarcade import bench
+from wl_xarcade.bridge.policy import Inputs as PolicyInputs
+from wl_xarcade.bridge.policy import tick as policy_tick
+from wl_xarcade.bridge.protocol import (
     T_CODE, T_DOSE, Code, Dose, Heartbeat, Hello, Nack, NackReason, Session,
 )
 
@@ -637,7 +637,7 @@ def test_a_signal_closes_the_session_before_exit(sig):
     root = Path(__file__).resolve().parents[1]
     with FakeBridge() as fake:
         proc = subprocess.Popen(
-            [sys.executable, "-m", "wl_touchtrain.bench", "--port", fake.path,
+            [sys.executable, "-m", "wl_xarcade.bench", "--port", fake.path,
              "open", "--revs", "1", "--hold", "30"],
             cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         try:

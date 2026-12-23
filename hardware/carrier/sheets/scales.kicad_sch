@@ -5,7 +5,7 @@
 	(uuid "bb5cd460-d40b-4ef3-9bf5-daa244bf917e")
 	(paper "A2")
 	(lib_symbols
-(symbol "wl-touchtrain:ADS131M02"
+(symbol "wl-xarcade:ADS131M02"
 		(pin_names
 			(offset 1.016)
 		)
@@ -590,7 +590,7 @@
 		)
 		(embedded_fonts no)
 	)
-(symbol "wl-touchtrain:CDC6CE008192"
+(symbol "wl-xarcade:CDC6CE008192"
 		(pin_names
 			(offset 1.016)
 		)
@@ -1072,7 +1072,7 @@
 		)
 		(embedded_fonts no)
 	)
-(symbol "wl-touchtrain:ADS1220"
+(symbol "wl-xarcade:ADS1220"
 		(pin_names
 			(offset 1.016)
 		)
@@ -1711,7 +1711,7 @@
 	)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:ADS131M02")
+		(lib_id "wl-xarcade:ADS131M02")
 		(at 152.4 101.6 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2354,7 +2354,7 @@
 		)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:CDC6CE008192")
+		(lib_id "wl-xarcade:CDC6CE008192")
 		(at 254.0 101.6 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2370,7 +2370,7 @@
 			(at 256.032 104.14 0)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Footprint" "wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm"
+		(property "Footprint" "wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm"
 			(at 254.0 101.6 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
@@ -3046,7 +3046,7 @@
 		)
 	)
 	(symbol
-		(lib_id "wl-touchtrain:ADS1220")
+		(lib_id "wl-xarcade:ADS1220")
 		(at 152.4 266.7 0)
 		(unit 1)
 		(exclude_from_sim no)

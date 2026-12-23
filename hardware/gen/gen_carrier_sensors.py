@@ -281,7 +281,7 @@ def build() -> tuple[Sheet, dict]:
     refs["PD_HYS_FB"] = s.two_pin("Device", "R", "R", ohm(D["pd_hys_fb_kohm"] * 1e3),
                                   165.1, Y_PD - 30.48, "PD_COMP", "PD_HYS", FP_R)
     x, y = 190.5, Y_PD
-    u, pins = s.place("wl-touchtrain", "TLV3201", "U", "TLV3201AIDBVR", x, y, FP_SOT23_5)
+    u, pins = s.place("wl-xarcade", "TLV3201", "U", "TLV3201AIDBVR", x, y, FP_SOT23_5)
     s.wire(u, x, y, pins, {CMP["INP"]: "PD_HYS", CMP["INN"]: "PD_VTH", CMP["OUT"]: "PD_COMP",
                            CMP["VCC"]: "+3V3", CMP["GND"]: "GND"})
     refs["CMP"] = u

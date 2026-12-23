@@ -1,6 +1,6 @@
 (footprint "TI_DLE0004A_VSON-4_2.5x3.2mm"
 	(version 20241229)
-	(generator "wl-touchtrain-gen")
+	(generator "wl-xarcade-gen")
 	(generator_version "10.0")
 	(layer "F.Cu")
 	(descr "TI DLE0004A VSON-4, 2.5 x 3.2 mm (CDC6Cx). Land pattern example, SNAS843D p.56 (4225945/C 08/2025): 0.6 x 0.7 mm pads at +-0.8, +-1.05; NSMD, mask 0.05")

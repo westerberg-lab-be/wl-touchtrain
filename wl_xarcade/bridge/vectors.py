@@ -1,8 +1,8 @@
 """Conformance vectors for the bridge, written as JSON for implementations
 that do not import this package (wl-xcon's DIO Hardware form, the C core).
 
-    python -m wl_touchtrain.bridge.vectors --protocol
-    python -m wl_touchtrain.bridge.vectors --policy
+    python -m wl_xarcade.bridge.vectors --protocol
+    python -m wl_xarcade.bridge.vectors --policy
 
 write docs/bridge-vectors/protocol-v2.json (the codec) and policy-v2.json
 (the policy tick's scenarios). The output is deterministic: fixed inputs,
@@ -183,7 +183,7 @@ def protocol_vectors() -> dict:
         invalid.append({"frame_hex": frame.hex(), "kind": kind, "why": why})
     return {
         "protocol_version": PROTOCOL_VERSION,
-        "generated_by": "python -m wl_touchtrain.bridge.vectors --protocol",
+        "generated_by": "python -m wl_xarcade.bridge.vectors --protocol",
         "note": "docs/wl-xcon-interface-note.md",
         "valid": valid,
         "invalid": invalid,
@@ -1032,9 +1032,9 @@ def policy_vectors() -> dict:
     scenarios = _fixed_scenarios() + _random_scenarios(20)
     return {
         "protocol_version": PROTOCOL_VERSION,
-        "generated_by": "python -m wl_touchtrain.bridge.vectors --policy",
+        "generated_by": "python -m wl_xarcade.bridge.vectors --policy",
         "note": "docs/wl-xcon-interface-note.md",
-        "oracle": "wl_touchtrain/bridge/policy.py",
+        "oracle": "wl_xarcade/bridge/policy.py",
         "format": POLICY_FORMAT,
         "constants": {
             "TICK_US": TICK_US,
@@ -1089,7 +1089,7 @@ def render_policy(data: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m wl_touchtrain.bridge.vectors")
+    parser = argparse.ArgumentParser(prog="python -m wl_xarcade.bridge.vectors")
     parser.add_argument("--protocol", action="store_true",
                         help=f"write {PROTOCOL_PATH.relative_to(ROOT)}")
     parser.add_argument("--policy", action="store_true",

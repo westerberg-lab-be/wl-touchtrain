@@ -4,10 +4,10 @@ These tests keep it true to the codec, complete, and reproducible."""
 import json
 from pathlib import Path
 
-from wl_touchtrain.bridge.protocol import (
+from wl_xarcade.bridge.protocol import (
     DECODE_ERROR_KINDS, DecodeError, decode, decode_frame, encode,
 )
-from wl_touchtrain.bridge.vectors import (
+from wl_xarcade.bridge.vectors import (
     msg_from_json, msg_to_json, protocol_vectors, render,
 )
 
@@ -75,7 +75,7 @@ def test_twenty_two_invalid_frames_cover_every_decode_error_kind():
 
 
 def test_inner_hex_is_the_frame_before_cobs():
-    from wl_touchtrain.bridge.protocol import _cobs_decode
+    from wl_xarcade.bridge.protocol import _cobs_decode
     for v in load()["valid"]:
         frame = bytes.fromhex(v["frame_hex"])
         assert _cobs_decode(frame[:-1]).hex() == v["inner_hex"]

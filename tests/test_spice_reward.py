@@ -19,7 +19,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from wl_touchtrain.bridge.policy import DOSE_HIGH_US, DOSE_LOW_MIN_US  # noqa: E402
+from wl_xarcade.bridge.policy import DOSE_HIGH_US, DOSE_LOW_MIN_US  # noqa: E402
 
 P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
 D, J = P["design"], P["wl_juicer"]

@@ -1,6 +1,6 @@
 (footprint "HFBR_ST_Rx"
 	(version 20241229)
-	(generator "wl-touchtrain-gen")
+	(generator "wl-xarcade-gen")
 	(generator_version "10.0")
 	(layer "F.Cu")
 	(descr "Broadcom HFBR-2412TZ receiver, threaded ST port (3/8-32 UNEF), 8 pins 2.54 mm, AV02-0176EN p.10; body front face = board edge datum at x = 8.89 mm; thread 5.1 mm passes a wall up to 2.81 mm with the C&K 472706201 nut")

@@ -10,7 +10,7 @@ GPIOs. Every value is read from hardware/datasheet-params.toml; the key is named
 SPI0 (ruling R18; R31: 9.375 MHz). SCLK, MOSI and MISO are shared by both ADCs. Each ADC has its
 own chip select: ADC_CS_N (GPIO33) the ADS131M02's, LC_CS_N (GPIO23) the ADS1220's. Both DOUTs
 are high impedance while their CS is high (SBAS853A s8.5.1.1; SBAS501D s8.5.1.5), so both
-symbols type DOUT tri_state (hardware/gen/gen_touchtrain_lib.py) and ERC checks the shared line.
+symbols type DOUT tri_state (hardware/gen/gen_xarcade_lib.py) and ERC checks the shared line.
 No series resistors: part-selection does not call for them (R31). The MISO path's flight time
 (<= 10 ns) is Task 13's.
   - CS pull-ups [call]: 4.7 kOhm from +3V3 on ADC_CS_N and on LC_CS_N
@@ -72,7 +72,7 @@ ch1, THE MASS MODULE: TI ADS131M02IPWR (SBAS853A), TSSOP-20 (ads131m02.pins_tsso
     cdc6c_8m192.pins: 1 OE, 2 GND, 3 CLK, 4 VDD). CLK -> ADC_CLK -> CLKIN only. OE tied to +3V3
     ("E" option: active high; Table 8-1). 1 uF bypass (cdc6c_8m192.bypass_uf; s9.3). No series
     termination: the output is 50 Ohm (cdc6c_8m192.rout_ohm) and Figure 8-1 shows none; keep
-    the trace short (Task 13). Footprint: wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm, TI's
+    the trace short (Task 13). Footprint: wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm, TI's
     own land pattern (SNAS843D p.56), which replaced the Abracon ASE stand-in at Task 13 (K4).
 
 ch0, THE LOAD CELL: TI ADS1220IPWR (SBAS501D), TSSOP-16 (ads1220.pins_tssop), ratiometric
@@ -131,7 +131,7 @@ FP_C = "Capacitor_SMD:C_0603_1608Metric"
 FP_C1206 = "Capacitor_SMD:C_1206_3216Metric"
 FP_M02 = "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm"
 FP_LC = "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
-FP_OSC = "wl-touchtrain:TI_DLE0004A_VSON-4_2.5x3.2mm"   # SNAS843D land pattern (Task 13, K4)
+FP_OSC = "wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm"   # SNAS843D land pattern (Task 13, K4)
 FP_NETTIE = "NetTie:NetTie-2_SMD_Pad0.5mm"
 FP_SOD323 = "Diode_SMD:D_SOD-323"              # Bourns CDSOD323-T08LC
 FP_SMA = "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical"   # ruling R76
@@ -160,7 +160,7 @@ def build() -> tuple[Sheet, dict]:
 
     # -- ch1: the ADS131M02 -----------------------------------------------------------------
     x, y = 152.4, Y_M02
-    u, pins = s.place("wl-touchtrain", "ADS131M02", "U", "ADS131M02IPWR", x, y, FP_M02)
+    u, pins = s.place("wl-xarcade", "ADS131M02", "U", "ADS131M02IPWR", x, y, FP_M02)
     nets: dict[str, str | None] = {
         "AVDD": "+3V3", "DVDD": "+3V3", "AGND": "GND", "DGND": "GND", "CAP": "ADC_CAP",
         "AIN0P": "GND", "AIN0N": "GND", "AIN1P": "MASS_AINP", "AIN1N": "MASS_AINN",
@@ -184,7 +184,7 @@ def build() -> tuple[Sheet, dict]:
 
     # -- the 8.192 MHz clock -------------------------------------------------------------
     x, y = 254.0, Y_M02
-    o, pins = s.place("wl-touchtrain", "CDC6CE008192", "X", "CDC6CE008192ADLER", x, y, FP_OSC)
+    o, pins = s.place("wl-xarcade", "CDC6CE008192", "X", "CDC6CE008192ADLER", x, y, FP_OSC)
     s.wire(o, x, y, pins, {OSC["OE"]: "+3V3", OSC["GND"]: "GND", OSC["CLK"]: "ADC_CLK",
                            OSC["VDD"]: "+3V3"})
     refs["OSC"] = o
@@ -210,7 +210,7 @@ def build() -> tuple[Sheet, dict]:
 
     # -- ch0: the ADS1220 and the load cell --------------------------------------------------
     x, y = 152.4, Y_LC
-    u, pins = s.place("wl-touchtrain", "ADS1220", "U", "ADS1220IPWR", x, y, FP_LC)
+    u, pins = s.place("wl-xarcade", "ADS1220", "U", "ADS1220IPWR", x, y, FP_LC)
     nets = {"SCLK": "ADC_SCLK", "CS": "LC_CS_N", "CLK": "GND", "DGND": "GND", "AVSS": "GND",
             "AIN3_REFN1": None, "AIN2": "LC_AINN", "REFN0": "LC_REFN", "REFP0": "LC_REFP",
             "AIN1": "LC_AINP", "AIN0_REFP1": None, "AVDD": "+3V3", "DVDD": "+3V3",

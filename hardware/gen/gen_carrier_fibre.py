@@ -13,7 +13,7 @@ and the transmitter's 60 mA needs a stiff 5 V. So a TI TPS7B8150QDRVRQ1 (5.0 V +
 150 mA, WSON-6 DRV) makes +5V_FIB from +12V, after J4's fuse and the series Schottky. Pins
 from tps7b8150.pins_drv (SBVS370F Table 4-1): IN 1 and EN 2 on +12V ("tie to IN"), GND 3 and 4,
 the thermal pad (the symbol's pin 7) on GND, DNC 5 left open, OUT 6. The symbol is
-wl-touchtrain:TPS7B8150DRV (ruling R83): KiCad's stock Regulator_Linear:TPS7B8150DRV with pin 1
+wl-xarcade:TPS7B8150DRV (ruling R83): KiCad's stock Regulator_Linear:TPS7B8150DRV with pin 1
 (IN) typed passive, because +12V has no on-board power_out and the house allows no PWR_FLAG. 10 uF on the input
 (tps7b8150.cin_uf, s7.2.2.1) and 10 uF ceramic on the output (cout_uf, stable 1-200 uF). Both
 are the 1210 50 V X7R part the board already carries for +12V. The load is about 105 mA at most,
@@ -59,9 +59,9 @@ J2's ESD part (SYM_ESD, FP_ESD_USB) on D+ and D-. Self-powered, so every recepta
 is a no-connect: the host's 5 V reaches nothing (contract s10.5; wl-sync's arrangement).
 
 The HFBR parts' pins 1, 4, 5 and 8 are the data sheet's NC pins (connected to each other inside
-the part): no-connect flags. The footprints are gen_touchtrain_footprints.build_hfbr_st's.
+the part): no-connect flags. The footprints are gen_xarcade_footprints.build_hfbr_st's.
 
-GENERATION ORDER. gen_touchtrain_lib.py, gen_touchtrain_footprints.py; then gen_carrier.py,
+GENERATION ORDER. gen_xarcade_lib.py, gen_xarcade_footprints.py; then gen_carrier.py,
 which must already name the fibre sheet, because child_sch() reads this sheet's instance path
 from the committed root (it keeps the existing sheets' ids, so running it is safe, but it is run
 only when the set of sheets changes); then gen_carrier_pi_mcu, _power_light, _reward, _sensors,
@@ -128,8 +128,8 @@ FP_C10U = "Capacitor_SMD:C_1210_3225Metric"       # CL32B106KBJNNNE, as power_li
 FP_REG = "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm"   # the symbol's (and KiCad's) default
 FP_SOT23 = "Package_TO_SOT_SMD:SOT-23"
 FP_SOIC14 = "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
-FP_TX = "wl-touchtrain:HFBR_ST_Tx"
-FP_RX = "wl-touchtrain:HFBR_ST_Rx"
+FP_TX = "wl-xarcade:HFBR_ST_Tx"
+FP_RX = "wl-xarcade:HFBR_ST_Rx"
 
 Y_REG, Y_TX, Y_RX = 63.5, 139.7, 228.6
 Y_STAT = 330.2
@@ -140,7 +140,7 @@ X_NOTE, Y_NOTE = 254.0, 30.48
 
 def hfbr(s: Sheet, sym: str, x: float, y: float, fp: str, nets: dict[str, str]) -> str:
     """An HFBR part: `nets` maps each data-sheet pin group to its net; NC pins get flags."""
-    ref, p = s.place("wl-touchtrain", sym, "U", sym, x, y, fp)
+    ref, p = s.place("wl-xarcade", sym, "U", sym, x, y, fp)
     table = TX_PINS if sym == "HFBR-1414TZ" else RX_PINS
     wiring: dict[str, str | None] = {n: None for n in pins(table["nc"])}
     for group, net in nets.items():
@@ -156,7 +156,7 @@ def build() -> tuple[Sheet, dict]:
 
     # -- +5V_FIB: TPS7B8150 from +12V ------------------------------------------------------
     pd = REG["pins_drv"]
-    u, p = s.place("wl-touchtrain", "TPS7B8150DRV", "U", "TPS7B8150QDRVRQ1", 76.2, Y_REG,
+    u, p = s.place("wl-xarcade", "TPS7B8150DRV", "U", "TPS7B8150QDRVRQ1", 76.2, Y_REG,
                    FP_REG)
     wiring = {str(pd["IN"]): "+12V", str(pd["EN"]): "+12V", str(pd["OUT"]): "+5V_FIB",
               str(pd["DNC"]): None, **{n: "GND" for n in pins(pd["GND"])}}
@@ -179,7 +179,7 @@ def build() -> tuple[Sheet, dict]:
                                 "+5V_FIB", "GND", FP_C)
     refs["TX"] = hfbr(s, "HFBR-1414TZ", 116.84, Y_TX, FP_TX,
                       {"anode": "FIB_LED_A", "cathode": "FIB_LED_K"})
-    q, p = s.place("wl-touchtrain", "AO3400A", "Q", "AO3400A", 76.2, Y_TX + 25.4, FP_SOT23)
+    q, p = s.place("wl-xarcade", "AO3400A", "Q", "AO3400A", 76.2, Y_TX + 25.4, FP_SOT23)
     s.wire(q, 76.2, Y_TX + 25.4, p, {QP["G"]: "DOSE_5V", QP["D"]: "FIB_LED_K", QP["S"]: "GND"})
     refs["TX_Q"] = q
 
