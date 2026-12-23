@@ -1,6 +1,6 @@
 # The kiosk's camera program
 
-*Draft, 2026-12-23. The user chose: all in C++; ready-made models first, our own later; keep training pictures and
+*Approved by the user, 2026-12-23. The user chose: all in C++; ready-made models first, our own later; keep training pictures and
 pictures around rewards.*
 
 ## 1. What it is for
