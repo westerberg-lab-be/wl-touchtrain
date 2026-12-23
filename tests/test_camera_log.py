@@ -102,6 +102,8 @@ def test_a_count_that_goes_back_ends_the_run(tmp_path):
     _, logs, _ = play(tmp_path, wrap_at=30, seconds=1.6)
     assert [p.frame for p in logs[0].pictures] == list(range(30)) and logs[0].stop["why"] == "the count went from 29 to 0"
     assert logs[1].pictures[0].frame == 0
+    # The camera was stopped all the same, so the new run's first edge is told by the pause, as always.
+    assert logs[1].pictures[0].mono_ns - logs[0].stop["mono_ns"] >= S
 
 
 def test_a_half_written_last_line_is_dropped(tmp_path):

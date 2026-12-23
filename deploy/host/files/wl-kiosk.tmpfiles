@@ -3,5 +3,6 @@ d /run/wl-kiosk 2770 root wl-kiosk -
 # What the kiosk records, and wl-xcon's sessions in it.
 d /var/lib/wl-kiosk 2750 wl-kiosk wl-kiosk -
 d /var/lib/wl-kiosk/sessions 2750 wl-kiosk wl-kiosk -
+d /var/lib/wl-kiosk/pictures 2750 wl-kiosk wl-kiosk -
 # Tokens: written by root, read by the kiosk's programs.
 d /etc/wl-kiosk 0750 root wl-kiosk -

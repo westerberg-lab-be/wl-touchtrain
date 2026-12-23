@@ -50,8 +50,8 @@ bool would_block() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == 
 
 }  // namespace
 
-Service::Service(Source& source, std::string path, Clock clock, std::string name, std::function<void()> on_hello)
-    : source_(source), path_(std::move(path)), clock_(std::move(clock)), name_(std::move(name)), on_hello_(std::move(on_hello)),
+Service::Service(Source& source, std::string path, Clock clock, std::string name, std::function<void(const feed::Msg&)> on_message)
+    : source_(source), path_(std::move(path)), clock_(std::move(clock)), name_(std::move(name)), on_message_(std::move(on_message)),
       known_(source.animals()), judges_(source.judges_drinking()) {}
 
 Service::~Service() {
@@ -291,6 +291,7 @@ void Service::read(Conn& conn) {
 void Service::handle(Conn& conn, const feed::Msg& msg) {
   if (const auto* hello = std::get_if<feed::HostHello>(&msg)) {
     welcome(conn, *hello);
+    if (on_message_) on_message_(msg);
     return;
   }
   if (&conn != host_) {
@@ -308,6 +309,7 @@ void Service::handle(Conn& conn, const feed::Msg& msg) {
     }
   }
   for (const auto& d : due) conn.queue.push_back(feed::encode(d));
+  if (on_message_) on_message_(msg);
 }
 
 void Service::welcome(Conn& conn, const feed::HostHello& hello) {
@@ -333,7 +335,6 @@ void Service::welcome(Conn& conn, const feed::HostHello& hello) {
     throw std::runtime_error(std::string("our own hello: ") + bad.what());
   }
   for (const auto& d : due) conn.queue.push_back(feed::encode(d));
-  if (on_hello_) on_hello_();
 }
 
 /// Send what the socket will take now: queued messages first, then the newest reading.

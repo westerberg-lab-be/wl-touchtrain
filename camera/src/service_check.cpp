@@ -86,7 +86,9 @@ int main(int, char** argv) {
   try {
     std::signal(SIGTERM, [](int) { asked_to_stop = true; });
     Pushed source;
-    kiosk::Service service(source, argv[1], [&] { return source.now(); }, source.name(), [] { std::cout << "hello" << std::endl; });
+    kiosk::Service service(source, argv[1], [&] { return source.now(); }, source.name(), [](const kiosk::feed::Msg& msg) {
+      if (std::holds_alternative<kiosk::feed::HostHello>(msg)) std::cout << "hello" << std::endl;
+    });
     service.start();
     std::cout << "listening" << std::endl;
     while (!asked_to_stop && !service.wait(20ms)) {}

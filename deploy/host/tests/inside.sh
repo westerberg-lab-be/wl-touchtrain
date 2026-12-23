@@ -41,6 +41,11 @@ for g in wl-kiosk dialout input; do id -nG someone | grep -qw "$g" || fail "some
 [ "$(systemctl get-default)" = multi-user.target ] || fail "the default target"
 systemd-analyze cat-config systemd/journald.conf | grep -q "^Storage=persistent" || fail "journald.conf is not read"
 udevadm verify /usr/local/lib/udev/rules.d/*.rules >/tmp/out 2>&1 || fail "udev rules: $(cat /tmp/out)"
+unit=/usr/local/lib/systemd/system/wl-kiosk-camera.service
+printf '#!/bin/sh\n' >/usr/local/bin/kiosk-camera; chmod 755 /usr/local/bin/kiosk-camera
+systemd-analyze verify $unit >/tmp/out 2>&1 && [ ! -s /tmp/out ] || fail "the camera's unit: $(cat /tmp/out)"
+[ "$(systemctl is-enabled wl-kiosk-camera.service 2>/dev/null)" = disabled ] || fail "the camera's unit is not left off"
+setpriv --reuid wl-kiosk --regid wl-kiosk --init-groups touch /var/lib/wl-kiosk/pictures/x || fail "the kiosk cannot write its pictures"
 su someone -c 'touch /run/wl-kiosk/x' || fail "someone cannot write in /run/wl-kiosk"
 [ "$(stat -c %G /run/wl-kiosk/x)" = wl-kiosk ] || fail "a new file does not take the group"
-echo "ok (files): two runs, the folder, the groups, the target, the settings, the device rules"
+echo "ok (files): two runs, the folder, the groups, the target, the settings, the device rules, the camera's unit"

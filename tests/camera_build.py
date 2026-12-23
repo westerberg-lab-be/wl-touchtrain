@@ -24,7 +24,8 @@ def _tool(name: str) -> str | None:
 
 
 @functools.cache
-def _build() -> None:
+def _build() -> str:
+    """What went wrong, or nothing: kept, so that a build that fails is not tried again by every test."""
     cmake, ninja = _tool("cmake"), _tool("ninja")
     if cmake is None or ninja is None or not (shutil.which("c++") or shutil.which("clang++")):
         pytest.skip("no cmake, ninja or C++ compiler")
@@ -35,11 +36,14 @@ def _build() -> None:
                       *os.environ.get("KIOSK_CAMERA_CMAKE", "").split()],
                      [cmake, "--build", BUILD]):
             done = subprocess.run(step, capture_output=True, text=True)
-            assert done.returncode == 0, (done.stdout + done.stderr)[-6000:]
+            if done.returncode != 0:
+                return (done.stdout + done.stderr)[-6000:]
+    return ""
 
 
 def binary(name: str) -> Path:
-    _build()
+    if wrong := _build():
+        pytest.fail(wrong, pytrace=False)
     return BUILD / name
 
 

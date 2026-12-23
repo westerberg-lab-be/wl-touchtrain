@@ -26,6 +26,8 @@ Fedora 44 containers, which have no kernel, graphics card or Secure Boot of thei
 | User and group `wl-kiosk` | the kiosk's programs run as this user; your account joins the group |
 | `/run/wl-kiosk` | the identity service's socket (`docs/identity-feed-note.md`) |
 | `/var/lib/wl-kiosk/sessions` | wl-xcon's sessions |
+| `/var/lib/wl-kiosk/pictures` | the camera's pictures and its log of them |
+| `wl-kiosk-camera.service` | the camera program, installed and **left off** (`camera/README.md`) |
 | `/etc/wl-kiosk` | tokens: written by root, read by the kiosk |
 | `/dev/wl-xarcade-bridge` | the bridge board (`docs/wl-xcon-interface-note.md` §1) |
 | Camera | FLIR USB cameras, open to the group |
@@ -37,6 +39,5 @@ The driver and the sleep setting were here, in `general.sh`, until wl-stack had 
 
 - **The lab's clock.** wl-time writes the files; we use them once they are on its `main`. Until then the computer keeps
   Fedora's own internet time, which is enough for the first bench measurements.
-- **The kiosk's programs, and starting them again after a crash.** wl-xcon writes the units for its programs; ours for the
-  identity service comes with the camera program.
+- **The kiosk's programs, and starting them again after a crash.** wl-xcon writes the units for its programs.
 - **The network:** a fixed address, the recorder's private cable, and Tailscale wait for the cage room's survey.

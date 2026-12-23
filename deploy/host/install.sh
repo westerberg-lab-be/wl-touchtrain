@@ -26,6 +26,7 @@ put 70-wl-xarcade-bridge.rules "$lib/udev/rules.d/70-wl-xarcade-bridge.rules"
 put 71-wl-kiosk-camera.rules "$lib/udev/rules.d/71-wl-kiosk-camera.rules"
 put wl-kiosk.sysusers "$lib/sysusers.d/wl-kiosk.conf"
 put wl-kiosk.tmpfiles "$lib/tmpfiles.d/wl-kiosk.conf"
+put wl-kiosk-camera.service "$lib/systemd/system/wl-kiosk-camera.service"      # left off
 systemd-sysusers "$lib/sysusers.d/wl-kiosk.conf"
 systemd-tmpfiles --create "$lib/tmpfiles.d/wl-kiosk.conf"
 usermod -aG wl-kiosk,dialout,input "$person"

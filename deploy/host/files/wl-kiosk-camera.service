@@ -1,0 +1,19 @@
+# The kiosk's camera program: who is at the screen, and who drank (docs/identity-feed-note.md). Installed and left off: nobody
+# starts it until there is a camera. Then: sudo systemctl enable --now wl-kiosk-camera
+[Unit]
+Description=Kiosk camera and identity service
+After=systemd-tmpfiles-setup.service
+# Started again for ever: a kiosk nobody watches has no one to reset it.
+StartLimitIntervalSec=0
+
+[Service]
+User=wl-kiosk
+Group=wl-kiosk
+UMask=0007
+ExecStart=/usr/local/bin/kiosk-camera --settings /etc/wl-kiosk/camera.toml
+Restart=always
+RestartSec=2
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

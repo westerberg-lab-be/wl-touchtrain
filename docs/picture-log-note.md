@@ -23,7 +23,7 @@ frame,camera_ns,mono_ns,utc_ns,exposure_ns,complete
 | `boot_id` | the running clock (`mono_ns`, CLOCK_MONOTONIC) starts again at each start of the computer |
 | start's times | taken just before the camera is told to start; stop's, just after it has been told to stop |
 | `rate_hz`, `exposure_ms` | what the camera was set to, and took. Neither is changed during a run |
-| `frame` | the camera's own count, from 0. It only rises: if a camera's count ever went back, that would end the run |
+| `frame` | the camera's own count, from 0. It only rises: if a camera's count ever went back, that would end the run. The camera is then stopped and rested as after any other run, so the pause is there too |
 | `camera_ns` | the **start** of the exposure, on the camera's clock, whatever moment the camera itself stamps: wl-xeyes' interface promises this. `time_stamp_marks` is the camera's own word for what it stamps |
 | `mono_ns`, `utc_ns` | when the picture was in this computer's memory, on both clocks |
 | `exposure_ns` | this picture's exposure, as the camera reports it |

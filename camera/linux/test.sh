@@ -12,7 +12,8 @@ one() { # name, CMake option, pytest arguments
     # ptrace and an unconfined profile: the thread sanitizer turns off address randomization for itself.
     docker run --rm --security-opt seccomp=unconfined -v "$PWD:/w:ro" -v "wl-kiosk-camera-$name:/build" -w /w -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/w \
         -e KIOSK_CAMERA_BUILD=/build -e KIOSK_CAMERA_CMAKE="$option" -e TSAN_OPTIONS=halt_on_error=1 \
-        wl-kiosk-camera-test python3 -m pytest -q -p no:cacheprovider -n 3 "$@" >"$out/$name" 2>&1 && echo "ok ($name): $(tail -1 "$out/$name")" ||
+        wl-kiosk-camera-test sh -c 'python3 -c "import sys; sys.path.insert(0, \"tests\"); import camera_build as b; sys.exit(b._build() or None)" &&
+            exec python3 -m pytest -q -p no:cacheprovider -n 3 "$@"' sh "$@" >"$out/$name" 2>&1 && echo "ok ($name): $(tail -1 "$out/$name")" ||
         { echo "FAILED ($name)"; tail -60 "$out/$name"; return 1; }
 }
 out=$(mktemp -d); pids=()

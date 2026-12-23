@@ -127,7 +127,7 @@ requires:
   - name: wl-xeyes
     for: >-
       the camera interface and the simulated camera that the kiosk's camera program
-      (camera/) is built on: three of its source files, compiled from its public
+      (camera/) is built on: four of its source files, compiled from its public
       repository. Its driver for the real camera (its XY-002) is planned, not built.
     pinned_at: 7660a049f72deb92f1192e6775c30e1d0941f5c9
     why: >-

@@ -48,7 +48,9 @@ class Service {
  public:
   using Clock = std::function<std::int64_t()>;
 
-  Service(Source& source, std::string path, Clock clock = monotonic_ns, std::string name = "identity", std::function<void()> on_hello = {});
+  /// `on_message` is told of each `hello`, `dose` and `dose_end` taken, on the socket thread: it must not wait.
+  Service(Source& source, std::string path, Clock clock = monotonic_ns, std::string name = "identity",
+          std::function<void(const feed::Msg&)> on_message = {});
   ~Service();
   Service(const Service&) = delete;
   Service& operator=(const Service&) = delete;
@@ -93,7 +95,7 @@ class Service {
   const std::string path_;
   const Clock clock_;
   const std::string name_;
-  const std::function<void()> on_hello_;
+  const std::function<void(const feed::Msg&)> on_message_;
   const std::set<std::string> known_;  ///< the animals the model knows
   const bool judges_;
 

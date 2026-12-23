@@ -22,11 +22,21 @@ def files(folder):
     return sorted(folder.glob("*/*.jpg"))
 
 
+def by_timetable(times, gap):
+    """The first picture, then the first at or after each next time due; the timetable starts again after a whole gap with none."""
+    due, want = times[0], []
+    for at in times:
+        if at >= due:
+            want.append(at)
+            due = (due if at - due < gap else at) + gap
+    return want
+
+
 def test_training_pictures_come_twice_a_second(tmp_path):
-    _, [log], _ = play(tmp_path, **RATE, seconds=2.2, keep=KEEP, offer=["training"])
+    got, [log], _ = play(tmp_path, **RATE, seconds=2.2, keep=KEEP, offer=["training"])
     rows = kept(tmp_path)
     assert len(rows) in (4, 5) and {r["why"] for r in rows} == {"training"} and {r["reward"] for r in rows} == {""}
-    assert all(b["at"] - a["at"] >= 480 * MS for a, b in zip(rows, rows[1:]))
+    assert [r["at"] for r in rows] == by_timetable([g["at"] for g in got], 500 * MS)
     assert [r["path"] for r in rows] == files(tmp_path)
     by_frame = {p.frame: p for p in log.pictures}
     assert all(by_frame[int(r["frame"])].mono_ns == r["at"] for r in rows)
@@ -47,12 +57,12 @@ def test_unsure_pictures_come_once_in_ten_seconds_and_share_a_file(tmp_path):
 @pytest.mark.parametrize("told_late_s", [0.0, 0.4])
 def test_a_rewards_pictures_begin_before_it_and_end_after_it(tmp_path, told_late_s):
     events = [{"t": 1.0 + told_late_s, "do": "dose", "n": 7, "at": 1.0}, {"t": 1.5, "do": "dose_end", "n": 7, "at": 1.5}]
-    play(tmp_path, **RATE, seconds=3.2, keep=KEEP, events=events)
+    _, [log], _ = play(tmp_path, **RATE, seconds=3.2, keep=KEEP, events=events)
     rows = kept(tmp_path)
     assert {(r["why"], r["reward"]) for r in rows} == {("reward", "7")}
     first, last = rows[0]["at"], rows[-1]["at"]
     assert 1.7 * S <= last - first <= 2.0 * S           # 0.5 s before, 0.5 s of reward, 1 s after
-    assert all(180 * MS <= b["at"] - a["at"] <= 320 * MS for a, b in zip(rows, rows[1:]))
+    assert [r["at"] for r in rows] == by_timetable([p.mono_ns for p in log.pictures if first <= p.mono_ns <= last], 200 * MS)
 
 
 def test_a_reward_whose_end_never_came_does_not_keep_pictures_for_ever(tmp_path):

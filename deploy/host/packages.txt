@@ -6,3 +6,8 @@ vulkan-tools
 git
 cargo
 usbutils
+# to build the camera program (camera/README.md)
+gcc-c++
+cmake
+ninja-build
+turbojpeg-devel
