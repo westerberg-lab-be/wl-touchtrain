@@ -1,0 +1,2 @@
+# The bridge board, as docs/wl-xcon-interface-note.md §1 gives it, opened by the kiosk's group.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", ATTRS{product}=="wl-xarcade bridge", SYMLINK+="wl-xarcade-bridge", GROUP="wl-kiosk", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"

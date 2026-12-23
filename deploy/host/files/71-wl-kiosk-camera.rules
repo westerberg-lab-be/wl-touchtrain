@@ -1,0 +1,2 @@
+# FLIR (Teledyne) USB cameras: vendor 1e10. Opened by the kiosk's group.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1e10", GROUP="wl-kiosk", MODE="0660"

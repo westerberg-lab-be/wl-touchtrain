@@ -1,0 +1,5 @@
+# The kiosk's programs run as this user: touch (input), and the screen (video, render).
+u wl-kiosk - "Kiosk" /var/lib/wl-kiosk
+m wl-kiosk input
+m wl-kiosk video
+m wl-kiosk render

@@ -1,0 +1,8 @@
+# The tools the kiosk computer needs. The graphics driver is install.sh's own step.
+chrony
+python3-pyserial
+evtest
+vulkan-tools
+git
+cargo
+usbutils
