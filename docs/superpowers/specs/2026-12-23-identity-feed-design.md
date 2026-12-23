@@ -1,6 +1,6 @@
 # The kiosk's identity feed to wl-xcon: design
 
-**Written 2026-12-23. Awaiting approval.** The format in which this repository's camera service
+**Written 2026-12-23. Approved by the user the same day** (in the question dialog). The format in which this repository's camera service
 tells wl-xcon who is at the screen and who drank each reward (wl-xcon's XC-681 and XC-645; our
 kiosk design §8 and §14; ruling R73). No camera exists yet: every time below is a placeholder until
 it is measured.
@@ -33,7 +33,8 @@ whether the source is alive. This design gives each one a message.
 
 ## 3. The connection [call]
 
-- A Unix stream socket on the kiosk PC, `/run/wl-touchtrain/identity.sock`. The camera service
+- A Unix stream socket on the kiosk PC, `/run/wl-kiosk/identity.sock`, named for the
+  machine class and not for this package, so renaming the package changes nothing here. The camera service
   listens and wl-xcon connects. One client at a time. Nothing leaves the PC.
 - One JSON object per line, UTF-8, at most 512 KiB. Each has a `type`. An unknown field is ignored;
   an unknown `type` or a broken line closes the connection with an `error` message giving the reason.
@@ -100,8 +101,8 @@ is false when the connection is down, or when no reading has come for `stale_ms`
   The crediting is the PI's existing rule. What is new is that the record can tell the last two apart.
 - **`reason`** for `not_judged`: `judge_off`, `camera_stopped`, `view_blocked`, `unsure`, `several` or
   `restarted`.
-- **If two animals drink from one reward,** the answer is `not_judged` with `several`: one answer
-  cannot split a reward.
+- **If two animals drink from one reward,** the answer is `not_judged` with `several`, so the earner is
+  credited and the record shows why (user, 2026-12-23). Not chosen: naming whoever drank longest.
 - **Until the drinking judgement is validated** (kiosk design §8.2), `judges_drinking` is false and
   every answer is `not_judged`, `judge_off`.
 - The service applies its own validated threshold for drinking, and never changes an answer it sent.
