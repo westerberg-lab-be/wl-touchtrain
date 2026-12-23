@@ -233,7 +233,9 @@ request edge. Do not issue a new dose while earlier ones are unwitnessed.
   (`wl-stack/docs/naming.md`). **This design confirms both roles:** `wl-kiosk-host0` and
   `wl-kiosk-sync0`.
 - Hosts are entries in `wl-stack/hosts.yaml`. `tag:wl-kiosk` is PI-owned (`catalog/tailscale.md`).
-- **Time:** both hosts take time from `time.wl.works` (wl-xcon ADR-0009).
+- **Time:** the kiosk host takes time by NTP from Yosemite, `198.18.77.1`, the lab's clock on the isolated lab
+  network, and serves the recorder (§7). *(Changed 2026-12-23: this said `time.wl.works`, which is now the
+  rented internet server and world time only; wl-time, lab time build-out design §4.1 and §4.7.)*
 
 ### 3.7 Place
 
@@ -512,8 +514,12 @@ It also powers the wl-juicer status isolator's host side if that cable lands on 
   - NIC 1 to the lab network and tailnet, where wl.works polls.
   - NIC 2 as a **private point-to-point link to the recorder**: session routes, ssh, data pull.
     [call]
-  - The host takes time from `time.wl.works` and serves it (chrony) on the private link, so the
-    recorder, which has no other route, follows the same source (ADR-0009). [call]
+  - The host takes time from Yosemite, `198.18.77.1` (never the name `time.wl.works`: §3.6), and serves
+    it (chrony) on the private link, so the recorder, which has no other route, follows the same
+    source. [call]
+  - The private link's addresses lie outside `198.18.77.0/24`, the isolated lab network's range.
+  - **Open (2026-12-23):** the isolated lab network has no route out, so NIC 1 cannot be on it and reach
+    the tailnet through it. The host may need a third connection, or no tailnet; see §15.
 - **Sound:** a small sealed transducer behind the funnel wall (XBI practice), driven from host
   audio, for feedback tones. Its onset is not on the clock. Tasks needing timed sound are
   refused on the kiosk until it is (S6 Absent).
@@ -742,6 +748,9 @@ declaring an edge before a design exists puts a guess into the graph.
 - **The cage.** The quad cage's maker, the removable panel's dimensions and fixings, the
   room's power and network drops, and the facility's wash process and agents. All of these
   come from the Phase 2 survey.
+- **Whether the cage room has a socket on the isolated lab network,** which the host needs for its time
+  (§7), and how the host reaches the tailnet as well, if it must. The room survey answers the first. If
+  there is no socket, wl-time has to give another answer.
 - **Beetronics 19TS7M:** glass thickness, touch report rate, touch-through, cleaning-agent
   list, whether its controller is plain HID multitouch under Fedora (the vendor claims
   "all Linux distributions"), and whether it reports contact size (`ABS_MT_TOUCH_MAJOR`),
