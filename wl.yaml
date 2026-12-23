@@ -239,6 +239,12 @@ third_party:
       assembles code_out.pio, is built from the SDK's own tree and needs no
       download. It can also flash the board (hardware/carrier/bringup.md
       step 6).
+  - name: cadquery
+    where: dws
+    why: >-
+      Draws the front's plywood mock-up (mechanical/mockup/mockup.py) and checks
+      that its boards fit; the `mockup` extra in pyproject.toml, with
+      matplotlib for the dimensioned pages. Not needed on the kiosk.
   - name: openocd
     where: dws
     why: >-

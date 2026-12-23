@@ -358,7 +358,8 @@ GPIO0–16, which on a Pi 5 header includes its I²C, SPI and UART pins:
   between them is permanent. The fluid line's spout end uses a quick-disconnect fitting. Each
   install repeats gravimetric calibration (§9.1). [call]
 - **Front module.** The funnel, screen, spout, lick sensor, drip tray, camera window and
-  photodiode. Stainless 304/316 sheet. **Nothing above 12 V** (the XBI lesson). The aperture
+  photodiode. Stainless 304/316 sheet. **Nothing above 12 V** (the XBI lesson). *The screen's own supply gives 19 V;
+  it also takes 10 to 36 V (maker's datasheet, 2026-12-23), so it is fed 12 V instead.* The aperture
   is no larger than the screen's active area, and is shaped so one head fits at a time.
 - **Back box.** Everything mains-fed or valuable: host, recorder, PSUs, wl-juicer, the mass
   module's bottles, BNC and status panel. It is outside the animal's reach. It is a commercial

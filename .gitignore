@@ -7,3 +7,4 @@ firmware/target/build*/
 spike/phase0/pico/build/
 *.kicad_prl
 /build/
+mechanical/mockup/out/

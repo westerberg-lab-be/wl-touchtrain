@@ -1,7 +1,7 @@
 # The kiosk's camera, 2026-12-23
 
 **Chosen by the user on 2026-12-23; not bought.** The spec asks for a USB3 global-shutter camera with an exposure output (D15, §8.2)
-that holds the face and the spout tip in one view (R73). No mock-up exists, so the distances here are assumptions.
+that holds the face and the spout tip in one view (R73). No mock-up is built (its drawings are `mechanical/mockup/`), so the distances here are assumptions.
 
 **The camera: Teledyne FLIR Blackfly S BFS-U3-16S2M-CS,** monochrome, 1440 × 1080, global shutter, lit at 940 nm.
 It is the bigger sibling of the eye tracker's camera, BFS-U3-04S2M-CS (wl-xeyes `docs/decisions.md`, 2026-12-19), so one driver
@@ -28,6 +28,10 @@ Bought now: €432. All of it: about €920, before the light's driver and housi
 - **Geometry assumed:** the camera 150 mm above eye height at the screen; eyes 280 mm out; spout 240 mm out, 75 mm below
   the eyes. That is about 320 mm to the eyes, and a view about 175 mm high.
 - **Lens:** 3.73 mm of sensor × 330 / 175 ≈ 7 mm, so 6 or 8 mm.
+- **The camera sits higher than assumed (2026-12-23).** The screen's body reaches 147 mm above the middle of its picture (maker's
+  drawing), so with a plate under the camera its lens is at about 184 mm, not 150. It then looks 33° down at the eyes and
+  47° down at the spout, from 335 and 353 mm. Forehead to spout needs about 22° of view: an 8 mm lens gives 26°, a 6 mm
+  35°. **So 6 mm leaves room for the head to move, and 8 mm little.** The steeper view also makes a hidden spout likelier.
 - **Detail:** with a 6 mm lens, a face 90 mm wide covers 571, 483 and 352 pixels at 280, 330 and 450 mm. Published
   macaque face recognition used about 80 (PMC6877703, grey), 224 (arXiv 1811.00743) and 300 (10.3389/fpsyg.2022.1047242, grey).
 - **Grey is enough** for two of those three, and lets the light be invisible.

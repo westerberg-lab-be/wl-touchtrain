@@ -370,3 +370,14 @@ hit, but nothing would have prevented it.
 **Now:** stop only your own processes, by task id or by a PID you have confirmed is yours.
 
 **Lesson:** on a shared machine, a name or pattern is never proof of ownership.
+
+## Mechanical drawings
+
+### Fit tests do not see what the parts are for
+
+The mock-up's tests showed that no two boards overlapped and that the camera saw the spout. The spout's upright still stood in
+front of the screen, and the side boards had screw holes that met no other board. Both showed at once in a picture.
+
+**Now:** the tests also ask whether the animal sees the whole picture, and whether each screw meets wood.
+
+**Lesson:** draw the whole assembly and look at it before believing its tests, then turn what you saw into a test.
