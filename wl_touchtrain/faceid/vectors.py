@@ -15,14 +15,15 @@ from pathlib import Path
 
 from .answers import Answers, Look
 from .feed import (
-    MAX_LINE, PROTO, Dose, DoseEnd, Drank, Error, HostHello, Msg, Reading, ServiceHello, encode,
+    MAX_LINE, PROTO, Dose, DoseEnd, Drank, Error, HostHello, Msg, Reading, ServiceHello, Unanswered,
+    encode,
 )
 
 PATH = Path(__file__).resolve().parents[2] / "docs" / "identity-vectors" / f"identity-v{PROTO}.json"
 MS = 1_000_000
 T0 = 812_345_000_000_000            # an ordinary CLOCK_MONOTONIC, about nine days after boot
 RUN = "20270301T081502Z-3f9a"
-SESSION = {"name": "s1", "animals": ["m07", "m08"]}
+HELLO = {"session": "s1", "animals": ["m07", "m08"], "unanswered": []}
 
 
 def to_json(msg: Msg) -> dict:
@@ -50,7 +51,7 @@ def _valid() -> list[dict]:
         Drank(41, T0, "not_judged", None, ("m07", "m08"), False, None, "several", **answered),
         Drank(41, T0, "not_judged", None, ("m07",), True, None, "several", **answered),
         Drank(41, T0, "not_judged", None, (), True, None, "not_enrolled", **answered),
-        Drank(41, T0, "not_judged", None, ("m07",), False, None, "unsure", **answered),
+        Drank(41, T0, "not_judged", None, ("m07",), True, None, "unsure", **answered),
         Drank(41, T0, "not_judged", None, (), False, None, "cut_short", **answered),
         Drank(41, T0, "not_judged", None, (), False, None, "view_blocked", **answered),
         Drank(41, T0, "not_judged", None, (), False, None, "camera_stopped", None, None),
@@ -60,6 +61,8 @@ def _valid() -> list[dict]:
     messages: list[tuple[str, Msg]] = [
         ("host", HostHello("2027-03-01_cage4", "cage4", ("m07", "m08"))),
         ("host", HostHello("2027-03-01_cage4", "cage4", ())),
+        ("host", HostHello("2027-03-01_cage4", "cage4", ("m07",),
+                           (Unanswered(41, T0, T0 + 310 * MS), Unanswered(42, T0 + 900 * MS, None)))),
         ("host", Dose(41, T0)),
         ("host", Dose((1 << 63) - 1, 0)),
         *(("host", DoseEnd(41, T0 + 310 * MS, given)) for given in ("yes", "no", "uncertain")),
@@ -82,6 +85,7 @@ def _valid() -> list[dict]:
 
 
 def _invalid() -> list[dict]:
+    hello = '{"type":"hello","proto":1,"session":"s","group":"g","animals":[],}'
     seen = '"at":1,"run":"r","frame":1}'
     drank = '{"type":"drank","n":41,"dose_at":1,"run":"r","frames":[1,2],'
     lines = [
@@ -97,12 +101,13 @@ def _invalid() -> list[dict]:
         ("host", '{"type":"dose","n":41,"at":1.0}', "bad_value"),
         ("host", '{"type":"dose","n":41,"at":-1}', "bad_value"),
         ("host", '{"type":"dose_end","n":41,"at":1,"given":"partly"}', "bad_value"),
-        ("host", '{"type":"hello","session":"s","group":"g","animals":[]}', "missing_field"),
+        ("host", hello[:-1].replace('"proto":1,', "") + '"unanswered":[]}', "missing_field"),
+        ("host", hello[:-2] + "}", "missing_field"),
+        ("host", hello[:-1] + '"unanswered":[{"n":41,"at":1}]}', "missing_field"),
+        ("host", hello[:-1] + '"unanswered":[{"n":41,"at":5,"end_at":4}]}', "bad_value"),
         ("host", '{"type":"hello","proto":2}', "proto"),
-        ("host", '{"type":"hello","proto":1,"session":"s","group":"g","animals":["M07"]}',
-         "bad_value"),
-        ("host", '{"type":"hello","proto":1,"session":"s","group":"g","animals":["m07","m07"]}',
-         "bad_value"),
+        ("host", hello[:-1].replace("[]", '["M07"]') + '"unanswered":[]}', "bad_value"),
+        ("host", hello[:-1].replace("[]", '["m07","m07"]') + '"unanswered":[]}', "bad_value"),
         ("service", '{"type":"dose","n":41,"at":1}', "unknown_type"),
         ("service", '{"type":"reading","seen":"confirmed","animal":null,"confidence":null,' + seen,
          "bad_value"),
@@ -134,8 +139,12 @@ def replay(scenario: dict) -> list[dict]:
     got = []
     for event in scenario["events"]:
         now, due = event["now"], []
-        if "session" in event:
-            answers.session(event["session"]["name"], event["session"]["animals"])
+        if "hello" in event:
+            hello = event["hello"]
+            due = answers.connect(now, hello["session"], hello["animals"],
+                                  [Unanswered(**u) for u in hello["unanswered"]])
+        elif "disconnect" in event:
+            answers.disconnect()
         elif "dose" in event:
             due = answers.dose(Dose(**event["dose"]), now)
         elif "dose_end" in event:
@@ -169,7 +178,7 @@ def _scenario(name: str, why: str, script: list[tuple], *, until: float, saw=(),
         events.append((t, 1, {"look": look}))
     assert not changes, (name, changes)
     out = {"name": name, "why": why, "judges_drinking": judges, "started_at": at(started),
-           "events": [{"now": T0, "session": SESSION}]}
+           "events": [{"now": T0, "hello": HELLO}]}
     out["events"] += [{"now": at(t), **event} for t, _, event in sorted(events, key=lambda e: e[:2])]
     out["answers"] = replay(out)
     return out
@@ -183,9 +192,15 @@ def _scenarios() -> list[dict]:
         return (t, "dose_end", {"n": n, "at": T0 + round((t if own is None else own) * 1000) * MS,
                                 "given": "yes"})
 
+    def hello(t, *rewards):
+        def ns(at):
+            return T0 + round(at * 1000) * MS
+        return (t, "hello", {**HELLO, "unanswered": [
+            {"n": n, "at": ns(at), "end_at": ns(end_at)} for n, at, end_at in rewards]})
+
     m07 = {"drinkers": ["m07"], "confidence": 0.9}
     m08 = {"drinkers": ["m08"], "confidence": 0.8}
-    one = [dose(1.0), end(1.5)]                 # judged from 1.0 to 4.5
+    one = [dose(1.0), end(1.5)]                 # judged from 1.0 to 4.5, answered at 5
     s = _scenario
     return [
         s("animal", "One animal is seen drinking, twice; the better confidence is given.", one,
@@ -226,8 +241,21 @@ def _scenarios() -> list[dict]:
         s("reused_number", "The same n with another time is another reward.",
           [*one, dose(6.0), end(6.5)], until=10, saw=[(2.0, m07)]),
         s("new_session", "A new session forgets the reward still open; its own n starts again.",
-          [*one, (2.0, "session", {"name": "s2", "animals": ["m07"]}), dose(2.25), end(2.5)],
+          [*one, (2.0, "hello", {**HELLO, "session": "s2"}), dose(2.25), end(2.5)],
           until=6),
+        s("reconnect_two_rewards",
+          "Two rewards while disconnected. The hello gives both, so the second one's drink is not "
+          "credited to the first as well.",
+          [(0.75, "disconnect", True), hello(8.25, (1, 1.0, 1.5), (2, 2.5, 3.0))], until=9,
+          saw=[(3.5, m08)]),
+        s("reconnect_missed_dose_end",
+          "The dose_end was lost with the connection. The hello gives it, so a drink long after the "
+          "reward's time is not credited to it.",
+          [dose(1.0), (1.25, "disconnect", True), hello(40.25, (1, 1.0, 1.5))], until=41,
+          saw=[(20.0, m08)]),
+        s("reconnect_answer_lost", "Asked again for an answer already given: the same one.",
+          [*one, (6.25, "disconnect", True), hello(7.25, (1, 1.0, 1.5))], until=8,
+          saw=[(2.0, m07)]),
     ]
 
 

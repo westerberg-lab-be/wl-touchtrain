@@ -4,10 +4,13 @@
 Two threads. One takes frames from a `Source` and never waits for the host. The other does all the
 socket work through a selector, never blocking on any one connection, and keeps the answers'
 deadlines. If the host reads slowly the waiting reading is overwritten by the next; answers queue.
+If either thread fails the service ends, and `wait` raises the reason, so a supervisor can restart it.
 """
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import os
 import selectors
 import socket
@@ -30,6 +33,7 @@ PICTURE_NS = 2_000_000_000          # a picture at most this often,
 NEW_FACE_NS = 1_000_000_000         # or this, for the first of an unknown face
 TICK_S = 0.05                       # how often deadlines are looked at
 LINGER_S = 1.0                      # how long a closing connection may take to read its error
+CAMERA_STOP_S = 2.0                 # how long `stop` waits for the source to yield
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +60,8 @@ class _Conn:
         self.inbox = b""
         self.outbox = b""                       # the line now being sent, perhaps part sent
         self.queue: deque[Msg] = deque()        # every one of these is sent
-        self.close_by: float | None = None      # closing: when to stop waiting for it to read
+        self.close_by: float | None = None      # closing: when to stop waiting for it to hang up
+        self.shut = False                       # closing: all is sent, and it has been told so
 
 
 class Service:
@@ -66,7 +71,9 @@ class Service:
         self._source, self._path, self._clock, self._name = source, path, clock, name
         self._on_hello = on_hello
         self._stopping = threading.Event()
-        self._threads: list[threading.Thread] = []
+        self._ended = threading.Event()
+        self._error: BaseException | None = None
+        self._camera: threading.Thread | None = None
         self._selector = selectors.DefaultSelector()
 
         # Shared by the two threads, under the lock.
@@ -88,61 +95,91 @@ class Service:
 
     def start(self) -> None:
         """Listen and begin. Raises OSError if a live service has the path, or a file that is not a
-        socket does."""
-        self._clear_leftover()
-        self._listener = socket.socket(socket.AF_UNIX)
+        socket does. A service starts once."""
+        self._lock_file = open(self._path + ".lock", "w")       # left in place: only the lock counts
         try:
-            self._listener.bind(self._path)
-            os.chmod(self._path, 0o660)         # before listen, so nobody connects sooner
-            self._listener.listen()
+            fcntl.flock(self._lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self._listener = self._listen()
         except OSError:
-            self._listener.close()
+            self._lock_file.close()
             raise
-        self._listener.setblocking(False)
         self._wake_r, self._wake_w = socket.socketpair()
         self._wake_r.setblocking(False)
         self._wake_w.setblocking(False)
         self._selector.register(self._listener, selectors.EVENT_READ)
         self._selector.register(self._wake_r, selectors.EVENT_READ)
         self._answers = Answers(self._clock(), self._source.judges_drinking)
-        self._threads = [threading.Thread(target=self._watch, name="identity-camera"),
-                         threading.Thread(target=self._serve, name="identity-socket")]
-        for thread in self._threads:
-            thread.start()
+        self._camera = threading.Thread(target=self._run, args=(self._watch,), daemon=True,
+                                        name="identity-camera")
+        self._camera.start()
+        threading.Thread(target=self._run, args=(self._serve, self._shut), daemon=True,
+                         name="identity-socket").start()
 
-    def _clear_leftover(self) -> None:
+    def _listen(self) -> socket.socket:
+        """Holding the lock, so a socket already at the path is one that a crash left."""
+        if os.path.lexists(self._path):
+            if not stat.S_ISSOCK(os.lstat(self._path).st_mode):
+                raise FileExistsError(f"{self._path} exists and is not a socket")
+            os.unlink(self._path)
+        listener = socket.socket(socket.AF_UNIX)
         try:
-            mode = os.lstat(self._path).st_mode
-        except FileNotFoundError:
-            return
-        if not stat.S_ISSOCK(mode):
-            raise FileExistsError(f"{self._path} exists and is not a socket")
-        with socket.socket(socket.AF_UNIX) as probe:
-            probe.settimeout(1.0)
-            try:
-                probe.connect(self._path)
-            except ConnectionRefusedError:
-                os.unlink(self._path)           # a crash left it
-                return
-        raise OSError(f"a service is already listening on {self._path}")
+            listener.bind(self._path)
+            os.chmod(self._path, 0o660)         # before listen, so nobody connects sooner
+            listener.listen()
+            listener.setblocking(False)
+        except OSError:
+            listener.close()
+            raise
+        return listener
 
-    def stop(self) -> None:
-        self._stopping.set()
-        self._wake()
-        for thread in self._threads:
-            thread.join()
+    def _run(self, work: Callable[[], None], after: Callable[[], None] | None = None) -> None:
+        """Either thread. If one fails, or ends unasked, the whole service ends: half of one would
+        keep the path and tell the host nothing."""
+        try:
+            work()
+            if not self._stopping.is_set():
+                raise RuntimeError("the camera source ended")
+        except BaseException as error:
+            if self._error is None:
+                self._error = error
+        finally:
+            self._stopping.set()
+            self._wake()
+            if after is not None:
+                after()
+
+    def _shut(self) -> None:
+        """The socket thread's last act."""
         for conn in list(self._conns):
             self._drop(conn)
         self._selector.close()
-        for sock in (self._listener, self._wake_r, self._wake_w):
-            sock.close()
-        os.unlink(self._path)
+        self._listener.close()
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(self._path)
+        self._lock_file.close()                 # after the unlink: the next service's file is its own
+        self._ended.set()
+
+    def wait(self, timeout: float | None = None) -> bool:
+        """Wait for the service to end. Raises what ended it, unless that was `stop`."""
+        ended = self._ended.wait(timeout)
+        if ended and self._error is not None:
+            raise self._error
+        return ended
+
+    def stop(self) -> None:
+        """End it, and wait. A source that blocks for longer than it promised is left behind."""
+        if self._camera is None:
+            return                              # it never started
+        self._stopping.set()
+        self._wake()
+        self._ended.wait()
+        self._camera.join(CAMERA_STOP_S)
+        self._wake_r.close()
+        self._wake_w.close()
 
     def _wake(self) -> None:
-        try:
+        with contextlib.suppress(OSError):      # a wake is already waiting, or all is closed
             self._wake_w.send(b"x")
-        except BlockingIOError:
-            pass                                # it already has a wake waiting
 
     # --- The camera thread ---
 
@@ -195,8 +232,8 @@ class Service:
             with self._lock:
                 due = self._due + self._answers.tick(self._clock())
                 self._due = []
-            if self._host is not None:
-                self._host.queue.extend(due)    # with no host they wait for the dose's resend
+            if self._host is not None:          # with no host there are none: see Answers
+                self._host.queue.extend(due)
             for conn in list(self._conns):
                 self._write(conn)
 
@@ -221,11 +258,15 @@ class Service:
     def _forget(self, conn: _Conn) -> None:
         if conn is self._host:
             self._host = None
+            with self._lock:
+                self._answers.disconnect()
+                self._due = []                  # it will ask for these again
         if conn is self._newcomer:
             self._newcomer = None
 
     def _close(self, conn: _Conn, reason: str) -> None:
-        """Say why, then close once that is sent."""
+        """Say why, then close once it has hung up. Closing with its input unread would, on Linux,
+        reset the connection and could cost it the reason."""
         self._forget(conn)
         conn.queue.append(Error(reason))
         conn.close_by = time.monotonic() + LINGER_S
@@ -275,29 +316,37 @@ class Service:
         self._forget(conn)
         self._host = conn
         with self._lock:
-            self._answers.session(hello.session, hello.animals)
+            due = self._answers.connect(self._clock(), hello.session, hello.animals,
+                                        hello.unanswered)
+            self._due = []                      # those are among `due`, or not for this session
             self._recognized = self._source.animals & frozenset(hello.animals)
             self._waiting = None                # labelled for the session before this one
         conn.queue.append(ServiceHello(
             self._name, self._source.model, self._source.judges_drinking,
             tuple(a for a in hello.animals if a not in self._source.animals),
             STALE_NS // 1_000_000, ANSWER_NS // 1_000_000))
+        conn.queue.extend(due)
         if self._on_hello is not None:
             self._on_hello()
 
     def _write(self, conn: _Conn) -> None:
         """Send what the socket will take now: queued messages first, then the newest reading."""
         try:
-            while conn.outbox or self._fill(conn):
+            while not conn.shut and (conn.outbox or self._fill(conn)):
                 conn.outbox = conn.outbox[conn.sock.send(conn.outbox):]
         except BlockingIOError:
             pass
         except OSError:
             self._drop(conn)
             return
-        if conn.close_by is not None and (not conn.outbox or time.monotonic() > conn.close_by):
-            self._drop(conn)
-            return
+        if conn.close_by is not None:
+            if time.monotonic() > conn.close_by:
+                self._drop(conn)
+                return
+            if not conn.outbox and not conn.shut:
+                conn.shut = True
+                with contextlib.suppress(OSError):
+                    conn.sock.shutdown(socket.SHUT_WR)
         events = selectors.EVENT_READ | (selectors.EVENT_WRITE if conn.outbox else 0)
         self._selector.modify(conn.sock, events, conn)
 

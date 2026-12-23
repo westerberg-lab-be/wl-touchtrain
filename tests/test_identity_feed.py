@@ -8,7 +8,8 @@ from dataclasses import fields, replace
 import pytest
 
 from wl_touchtrain.faceid.feed import (
-    Dose, DoseEnd, Drank, Error, FeedError, HostHello, Reading, ServiceHello, decode, encode,
+    Dose, DoseEnd, Drank, Error, FeedError, HostHello, Reading, ServiceHello, Unanswered, decode,
+    encode,
 )
 
 NAMED = Drank(41, 5, "animal", "m07", ("m07",), False, 0.97, None, "r1", (3, 9))
@@ -21,6 +22,7 @@ SEEN = Reading("confirmed", "m07", 0.5, 5, "r1", 3)
 SAMPLES = [
     ("host", HostHello("s1", "cage4", ("m07", "m08"))),
     ("host", HostHello("s1", "cage4", ())),
+    ("host", HostHello("s1", "cage4", (), (Unanswered(1, 5, 9), Unanswered(1, 7, None)))),
     ("host", Dose(41, 0)),
     ("host", DoseEnd(41, 5, "uncertain")),
     ("service", ServiceHello("standin", "none", False, ("m08",), 2000, 2000)),
@@ -33,6 +35,11 @@ SAMPLES = [
     ("service", replace(SEVERAL, animals=("m07",), unknown_drinker=True)),
     ("service", Error("replaced")),
 ]
+
+
+def hello(**changes) -> bytes:
+    return json.dumps({"type": "hello", "proto": 1, "session": "s", "group": "g", "animals": [],
+                       "unanswered": [], **changes}).encode() + b"\n"
 
 
 def kind(line: bytes, sender: str) -> str:
@@ -78,9 +85,16 @@ def test_an_unknown_field_is_ignored_and_an_unknown_type_is_not():
     (b'{"type":"hello","proto":2}\n', "proto"),
     (b'{"type":"hello","proto":true}\n', "proto"),
     (b'{"type":"hello"}\n', "missing_field"),
-    (b'{"type":"hello","proto":1,"session":"","group":"g","animals":[]}\n', "bad_value"),
-    (b'{"type":"hello","proto":1,"session":"s","group":"g","animals":"m07"}\n', "bad_value"),
-    (b'{"type":"hello","proto":1,"session":"s","group":"g","animals":[["m07"]]}\n', "bad_value"),
+    (b'{"type":"hello","proto":1,"session":"s","group":"g","animals":[]}\n', "missing_field"),
+    (hello(session=""), "bad_value"),
+    (hello(animals="m07"), "bad_value"),
+    (hello(animals=[["m07"]]), "bad_value"),
+    (hello(unanswered={}), "bad_value"),
+    (hello(unanswered=[5]), "bad_value"),
+    (hello(unanswered=[{"n": 1, "at": 5}]), "missing_field"),
+    (hello(unanswered=[{"n": 0, "at": 5, "end_at": None}]), "bad_value"),
+    (hello(unanswered=[{"n": 1, "at": 5, "end_at": 4}]), "bad_value"),
+    (hello(unanswered=[{"n": 1, "at": 5, "end_at": 6}] * 2), "bad_value"),
 ])
 def test_broken_host_lines(line, want):
     assert kind(line, "host") == want
@@ -128,6 +142,7 @@ IMPOSSIBLE = {
     "several with one drinker": replace(SEVERAL, animals=("m07",)),
     "not_enrolled without an unknown drinker": replace(STRANGER, unknown_drinker=False),
     "not_enrolled naming an animal": replace(STRANGER, animals=("m07",)),
+    "unsure with every drinker named": replace(RESTARTED, reason="unsure", animals=("m07",)),
     "restarted naming a drinker": replace(RESTARTED, animals=("m07",)),
     "frames out of order": replace(NAMED, frames=(9, 3)),
     "frames without a run": replace(NAMED, run=None),

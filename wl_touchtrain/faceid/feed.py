@@ -14,7 +14,7 @@ import base64
 import binascii
 import json
 import re
-from dataclasses import MISSING, dataclass, fields
+from dataclasses import MISSING, asdict, dataclass, field, fields
 
 PROTO = 1
 MAX_LINE = 512 * 1024           # bytes, the newline included
@@ -42,10 +42,20 @@ class FeedError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class Unanswered:
+    """A reward wl-xcon has had no answer for, as it says so in its hello."""
+
+    n: int
+    at: int                         # its dose's
+    end_at: int | None              # its dose_end's, if it has ended
+
+
+@dataclass(frozen=True, slots=True)
 class HostHello:
     session: str
     group: str
     animals: tuple[str, ...]        # the session's animals, new ones included
+    unanswered: tuple[Unanswered, ...] = field(default=(), metadata={"required": True})
     proto: int = PROTO
 
 
@@ -118,12 +128,12 @@ def _need(ok: bool, why: str) -> None:
         raise FeedError("bad_value", why)
 
 
-def _int(value, name: str, least: int = 0) -> None:
+def check_int(value, name: str, least: int = 0) -> None:
     _need(type(value) is int and least <= value <= INT_MAX,
           f"{name} is a whole number from {least}, not {value!r:.60}")
 
 
-def _text(value, name: str) -> None:
+def check_text(value, name: str) -> None:
     _need(isinstance(value, str) and 1 <= len(value) <= MAX_TEXT,
           f"{name} is a string of 1 to {MAX_TEXT} characters")
 
@@ -132,7 +142,7 @@ def _word(value, name: str, words: tuple[str, ...]) -> None:
     _need(isinstance(value, str) and value in words, f"{name} is one of {words}")
 
 
-def _bool(value, name: str) -> None:
+def check_bool(value, name: str) -> None:
     _need(isinstance(value, bool), f"{name} is true or false")
 
 
@@ -141,26 +151,26 @@ def _id(value) -> None:
           "an animal ID is 1 to 8 lowercase letters or digits")
 
 
-def _ids(value, name: str) -> None:
+def check_ids(value, name: str) -> None:
     _need(isinstance(value, tuple), f"{name} is a list of animal IDs")
     for animal in value:
         _id(animal)
     _need(len(set(value)) == len(value), f"{name} repeats an animal")
 
 
-def _confidence(value) -> None:
+def check_confidence(value) -> None:
     _need(type(value) in (int, float) and 0.0 <= value <= 1.0, "a confidence is 0 to 1")
 
 
 def _check_reading(m: Reading) -> None:
     _word(m.seen, "seen", SEEN)
-    _int(m.at, "at")
-    _text(m.run, "run")
-    _int(m.frame, "frame")
-    _ids(m.animals, "animals")
+    check_int(m.at, "at")
+    check_text(m.run, "run")
+    check_int(m.frame, "frame")
+    check_ids(m.animals, "animals")
     if m.seen == "confirmed":
         _id(m.animal)
-        _confidence(m.confidence)
+        check_confidence(m.confidence)
     else:
         _need(m.animal is None and m.confidence is None,
               f"{m.seen} names no animal and has no confidence")
@@ -170,22 +180,22 @@ def _check_reading(m: Reading) -> None:
 
 
 def _check_drank(m: Drank) -> None:
-    _int(m.n, "n", 1)
-    _int(m.dose_at, "dose_at")
+    check_int(m.n, "n", 1)
+    check_int(m.dose_at, "dose_at")
     _word(m.result, "result", RESULTS)
-    _ids(m.animals, "animals")
-    _bool(m.unknown_drinker, "unknown_drinker")
+    check_ids(m.animals, "animals")
+    check_bool(m.unknown_drinker, "unknown_drinker")
     _need((m.run is None) == (m.frames is None), "run and frames come together")
     if m.frames is not None:
-        _text(m.run, "run")
+        check_text(m.run, "run")
         _need(isinstance(m.frames, tuple) and len(m.frames) == 2, "frames is first and last")
         for frame in m.frames:
-            _int(frame, "frames")
+            check_int(frame, "frames")
         _need(m.frames[0] <= m.frames[1], "frames are in order")
     drinkers = len(m.animals) + m.unknown_drinker
     if m.result == "animal":
         _id(m.animal)
-        _confidence(m.confidence)
+        check_confidence(m.confidence)
         _need(m.animals == (m.animal,) and not m.unknown_drinker,
               "animal has that one drinker")
     else:
@@ -197,7 +207,9 @@ def _check_drank(m: Drank) -> None:
             _need(drinkers >= 2, "several has at least two drinkers")
         elif m.reason == "not_enrolled":
             _need(m.unknown_drinker and not m.animals, "not_enrolled has only unknown drinkers")
-        elif m.reason != "unsure":
+        elif m.reason == "unsure":
+            _need(m.unknown_drinker, "unsure may always have an unknown drinker")
+        else:
             _need(drinkers == 0, f"{m.reason} has no drinkers")
     else:
         _need(m.reason is None, "a reason is given only for not_judged")
@@ -211,29 +223,38 @@ def _check(m: Msg) -> None:
         if type(m.proto) is not int or m.proto != PROTO:
             raise FeedError("proto", f"this speaks proto {PROTO}, not {m.proto!r:.60}")
     if isinstance(m, HostHello):
-        _text(m.session, "session")
-        _text(m.group, "group")
-        _ids(m.animals, "animals")
+        check_text(m.session, "session")
+        check_text(m.group, "group")
+        check_ids(m.animals, "animals")
+        _need(isinstance(m.unanswered, tuple), "unanswered is a list")
+        for u in m.unanswered:
+            _need(isinstance(u, Unanswered), "unanswered lists rewards")
+            check_int(u.n, "n", 1)
+            check_int(u.at, "at")
+            if u.end_at is not None:
+                check_int(u.end_at, "end_at", u.at)
+        _need(len({(u.n, u.at) for u in m.unanswered}) == len(m.unanswered),
+              "unanswered repeats a reward")
     elif isinstance(m, Dose):
-        _int(m.n, "n", 1)
-        _int(m.at, "at")
+        check_int(m.n, "n", 1)
+        check_int(m.at, "at")
     elif isinstance(m, DoseEnd):
-        _int(m.n, "n", 1)
-        _int(m.at, "at")
+        check_int(m.n, "n", 1)
+        check_int(m.at, "at")
         _word(m.given, "given", GIVEN)
     elif isinstance(m, ServiceHello):
-        _text(m.service, "service")
-        _text(m.model, "model")
-        _bool(m.judges_drinking, "judges_drinking")
-        _ids(m.unknown_animals, "unknown_animals")
-        _int(m.stale_ms, "stale_ms", 1)
-        _int(m.answer_ms, "answer_ms", 1)
+        check_text(m.service, "service")
+        check_text(m.model, "model")
+        check_bool(m.judges_drinking, "judges_drinking")
+        check_ids(m.unknown_animals, "unknown_animals")
+        check_int(m.stale_ms, "stale_ms", 1)
+        check_int(m.answer_ms, "answer_ms", 1)
     elif isinstance(m, Reading):
         _check_reading(m)
     elif isinstance(m, Drank):
         _check_drank(m)
     else:
-        _text(m.reason, "reason")
+        check_text(m.reason, "reason")
 
 
 def encode(msg: Msg) -> bytes:
@@ -246,6 +267,8 @@ def encode(msg: Msg) -> bytes:
             continue
         if f.name == "jpeg":
             value = base64.b64encode(value).decode("ascii")
+        if f.name == "unanswered":
+            value = [asdict(u) for u in value]
         out[f.name] = value
     line = json.dumps(out, separators=(",", ":"), allow_nan=False).encode("ascii") + b"\n"
     if len(line) > MAX_LINE:
@@ -278,21 +301,30 @@ def decode(line: bytes, sender: str) -> Msg:
             raise FeedError("missing_field", "proto")
         if type(obj["proto"]) is not int or obj["proto"] != PROTO:
             raise FeedError("proto", f"this speaks proto {PROTO}, not {obj['proto']!r:.60}")
+    msg = _build(cls, obj)
+    _check(msg)
+    return msg
+
+
+def _build(cls, obj: dict):
+    """A message of this class from its JSON object, its values not yet checked."""
     values = {}
     for f in fields(cls):
         if f.name not in obj:
-            if f.default is MISSING:
-                raise FeedError("missing_field", f"{name} has no {f.name}")
+            if f.default is MISSING or f.metadata.get("required"):
+                raise FeedError("missing_field", f"{cls.__name__} has no {f.name}")
             continue
         value = obj[f.name]
         if isinstance(value, list):
             value = tuple(value)
+        if f.name == "unanswered":
+            _need(isinstance(value, tuple) and all(isinstance(u, dict) for u in value),
+                  "unanswered is a list of objects")
+            value = tuple(_build(Unanswered, u) for u in value)
         if f.name == "jpeg" and value is not None:
             try:
                 value = base64.b64decode(value, validate=True)
             except (TypeError, ValueError, binascii.Error):
                 raise FeedError("bad_value", "jpeg is base64") from None
         values[f.name] = value
-    msg = cls(**values)
-    _check(msg)
-    return msg
+    return cls(**values)

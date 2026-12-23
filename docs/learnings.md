@@ -319,6 +319,32 @@ tick and an anomaly's tick.
 have changed, check the boundary tick on purpose. Conformance between two implementations does
 not catch a shared ordering, and writing down what the receiver must be able to conclude does.
 
+### A final answer needs everything that bears on it, so a resend must arrive whole
+
+The identity feed answers "who drank this reward?" once, and never changes the answer. Its first design
+had the host send its unanswered rewards again after a dropped connection, one line at a time. The
+service judged each line as it came. Told of reward 1 and not yet of reward 2, it took reward 2's drink
+for reward 1's, and one drink was credited to two rewards. Told of a reward but not yet of its end, it
+judged a window 30 s too long. 140 tests passed. The one that dropped the connection resent a single
+reward, and the 500-run random test counted the answers without asking whether they were right.
+
+**Now:** the `hello` carries every unanswered reward at once, nothing is judged while the connection is
+down, and a random test holds each run with an outage to the same run without one.
+
+**Lesson:** when an answer is final and depends on what comes next, find every moment the judge can know
+part of the story: a resend, an outage, a message still on its way. Test a fault by comparing with the
+run that had no fault, not by counting outputs.
+
+### macOS does not show what Linux does when a socket closes
+
+Closing a Unix socket with input still unread gives the other end `ECONNRESET` on Linux, and a plain end
+of file on macOS. The suite passed on the Mac and failed on the kind of machine the kiosk is.
+
+**Now:** the service shuts down its sending side, then reads until the other end hangs up.
+
+**Lesson:** run socket code on the system it is for. `docker run --network none` with the repository and
+pytest mounted is enough.
+
 ## Shared machines
 
 ### Never stop a process by name

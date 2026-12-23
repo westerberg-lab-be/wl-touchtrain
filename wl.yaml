@@ -270,7 +270,11 @@ learnings:
       build's clean-up must judge a join as KiCad does (copper overlap).
       Protocol 2 added: a reset answered after a tick's inputs are read can
       swallow what they changed, and two implementations that agree share the
-      ordering, so check the boundary tick on purpose.
+      ordering, so check the boundary tick on purpose. The identity feed
+      added: an answer that never changes needs everything that bears on it,
+      so a resend after an outage must arrive whole (one drink was credited to
+      two rewards), and a fault is tested against the run that had none; and
+      a Unix socket closed with input unread resets on Linux, not on macOS.
 
 tools:
   - name: kicad_sch

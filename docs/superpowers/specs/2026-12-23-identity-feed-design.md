@@ -54,7 +54,7 @@ whether the source is alive. This design gives each one a message.
 
 | `type` | Fields | When |
 |---|---|---|
-| `hello` | `proto` 1, `session`, `group`, `animals` (the session's IDs, new animals included) | on every connect |
+| `hello` | `proto` 1, `session`, `group`, `animals` (the session's IDs, new animals included), `unanswered` (each reward with no answer yet: `n`, `at`, `end_at`) | on every connect |
 | `dose` | `n`, `at` | reward `n` is sent to the pump |
 | `dose_end` | `n`, `at`, `given` (`yes`, `no` or `uncertain`) | its delivery ended or failed |
 
@@ -111,7 +111,9 @@ set a shorter one. Until the limit passes, the last animal seen still reads as p
 - **Water poured late is not judged.** After a disarm wl-juicer may hold a reward and pour it on
   re-arming, after its answer was sent. That answer stands; wl-xcon's record marks the dose late (R78).
   At most one reward can be held this way (R106).
-- **The deadline:** the answer is sent within `answer_ms` (2000 to start) of that time's end.
+- **The deadline:** the answer is sent within `answer_ms` (2000 to start) of that time's end, and not
+  in its first 500 ms, when a `dose` that cuts it may still be on its way. It does not run while the
+  connection is down.
 - **`result` is one of three:**
 
 | `result` | Means | wl-xcon credits |
@@ -138,8 +140,10 @@ set a shorter one. Until the limit passes, the last animal seen still reads as p
 
 ### 4.4 Reconnecting
 
-wl-xcon connects again, sends `hello`, then sends again the `dose` and any `dose_end` of each reward
-still unanswered. The service repeats an answer it already gave. A service that restarted and has no
+wl-xcon connects again and sends `hello`, whose `unanswered` gives every reward still without an answer,
+all at once. **The service judges nothing while disconnected.** (Changed 2026-12-23, after the build's
+final review: sending them again one by one let the service judge a reward before it heard of the next
+one, or of its own end, and credit the wrong animal for good.) The service repeats an answer it already gave. A service that restarted and has no
 record of a reward answers `not_judged`, `restarted`. After wl-xcon itself restarts it sends nothing
 again: it has already credited those rewards.
 

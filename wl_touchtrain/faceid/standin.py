@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .answers import Look
-from .feed import HostHello, Reading, encode
+from .feed import HostHello, Reading, check_confidence, encode
 from .service import SOCKET, Frame, Service
 
 _SCRIPT = {"animals", "judges_drinking", "frame_ms", "steps"}
@@ -67,8 +67,10 @@ class Scripted:
         for step in self._steps:
             _known(step, _STEP, "a step")
             encode(self._frame(step, 0, 0).reading)
-            encode(HostHello("s", "g", tuple(step.get("drinkers", ()))))
+            check_confidence(step.get("confidence", 0.95))
         times = [step.get("at_ms") for step in self._steps]
+        if any(type(t) not in (int, float) for t in times):
+            raise ValueError("every step has an at_ms, a number")
         if times[:1] != [0] or any(b <= a for a, b in zip(times, times[1:])):
             raise ValueError("steps begin at_ms 0 and go forward")
         self._clock = clock
@@ -117,13 +119,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     source = Scripted(json.loads(args.script.read_text()))
     service = Service(source, args.socket, on_hello=source.begin)
+    service.start()
     done = threading.Event()
     for number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(number, lambda *_: done.set())
-    service.start()
     print(f"scripted camera listening on {args.socket}", flush=True)
-    done.wait()
-    service.stop()
+    try:
+        while not done.is_set() and not service.wait(0.2):      # raises if the service fails
+            pass
+    finally:
+        service.stop()
     return 0
 
 

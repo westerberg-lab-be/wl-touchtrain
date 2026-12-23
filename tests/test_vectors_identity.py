@@ -65,6 +65,9 @@ def test_each_scenario_shows_what_its_name_says(data):
         "resend": [(1, "m07"), (1, "m07")],
         "reused_number": [(1, "m07"), (1, "nobody")],
         "new_session": [(1, "nobody")],
+        "reconnect_two_rewards": [(1, "cut_short"), (2, "m08")],
+        "reconnect_missed_dose_end": [(1, "nobody")],
+        "reconnect_answer_lost": [(1, "m07"), (1, "m07")],
     }
 
 
@@ -83,7 +86,7 @@ def test_every_type_kind_and_reason_is_covered(data):
 
 def test_the_note_names_every_field_reason_and_constant():
     note = NOTE.read_text()
-    names = {f.name for cls in (feed.HostHello, feed.Dose, feed.DoseEnd, feed.ServiceHello,
+    names = {f.name for cls in (feed.HostHello, feed.Unanswered, feed.Dose, feed.DoseEnd, feed.ServiceHello,
                                 feed.Reading, feed.Drank, feed.Error)
              for f in dataclasses.fields(cls)}
     words = {*feed.SEEN, *feed.GIVEN, *feed.RESULTS, *feed.REASONS, *feed.CLOSE_REASONS}
@@ -91,6 +94,8 @@ def test_the_note_names_every_field_reason_and_constant():
     for value in (service.SOCKET, f"{feed.MAX_LINE} bytes", f"{feed.MAX_JPEG} bytes",
                   f"`stale_ms` | {answers.STALE_NS // 10**6}",
                   f"`answer_ms` | {answers.ANSWER_NS // 10**6}",
+                  f"soonest answer | {answers.SETTLE_NS // 10**6} ms after",
+                  f"judging a reward heard of late | {answers.KEEP_LOOKS_NS // (60 * 10**9)} minutes",
                   f"after `dose_end` | {answers.WINDOW_NS // 10**9} s",
                   f"missing `dose_end` | {answers.NO_END_NS // 10**9} s",
                   f"most often | every {service.PICTURE_NS // 10**9} s",

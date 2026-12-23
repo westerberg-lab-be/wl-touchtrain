@@ -6,6 +6,7 @@ import json
 import os
 import queue
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -19,7 +20,8 @@ import pytest
 from wl_touchtrain.faceid import standin
 from wl_touchtrain.faceid.answers import Look
 from wl_touchtrain.faceid.feed import (
-    MAX_JPEG, Dose, DoseEnd, Drank, Error, HostHello, Reading, ServiceHello, decode, encode,
+    MAX_JPEG, Dose, DoseEnd, Drank, Error, HostHello, Reading, ServiceHello,
+    Unanswered, decode, encode,
 )
 from wl_touchtrain.faceid.service import Frame, Service
 
@@ -48,6 +50,17 @@ def serve(path):
     yield start
     for service in running:
         service.stop()
+
+
+def again(*unanswered, session="s1", animals=("m07", "m08")):
+    return HostHello(session, "cage4", animals, unanswered)
+
+
+def settle(source):
+    """Wait until the service has taken every frame pushed."""
+    while not source.waiting.empty():
+        time.sleep(0.01)
+    time.sleep(0.1)
 
 
 class Host:
@@ -193,8 +206,7 @@ def test_drinking_seen_before_the_first_hello_still_counts(serve, path):
     while not source.waiting.empty():
         time.sleep(0.01)
     clock[0] = 106 * S
-    host = Host(path)
-    host.send(Dose(1, 100 * S), DoseEnd(1, 101 * S, "yes"))
+    host = Host(path, again(Unanswered(1, 100 * S, 101 * S)))
     assert host.next(Drank).animal == "m07"
     host.close()
 
@@ -203,15 +215,13 @@ def test_drinking_seen_before_the_first_hello_still_counts(serve, path):
     (b'{"type":"hello","proto":2}\n', "proto"),
     (b'{"type":"dose","n":1,"at":1}\n', "no_hello"),
     (b"{nope\n", "not_json"),
+    (b"{nope\n" + b"more\n" * 50_000, "not_json"),
     (b"x" * 600_000, "too_long"),
 ])
 def test_another_proto_is_refused(serve, path, line, reason):
     serve(Pushed())
     host = Host(path, hello=None)
-    try:
-        host.send(line)
-    except (BrokenPipeError, ConnectionResetError):
-        pass                                    # the service may close before the last byte
+    host.send(line)                             # taken to the end, so that no reset hides the error
     assert host.read() == Error(reason)
     assert host.read() is None
     host.close()
@@ -256,7 +266,7 @@ def test_a_connection_that_says_nothing_displaces_nobody(serve, path):
         s.close()
 
 
-def test_an_answer_due_while_disconnected_arrives_on_resend(serve, path):
+def test_an_answer_due_while_disconnected_arrives_with_the_next_hello(serve, path):
     source = Pushed()
     clock = [100 * S]
     serve(source, clock=lambda: clock[0])
@@ -266,18 +276,134 @@ def test_an_answer_due_while_disconnected_arrives_on_resend(serve, path):
         source.push(100 * S + k * S, drinkers=("m08",) if k == 2 else ())
         host.next(Reading)
     host.close()
-    source.push(104 * S)                        # past the end: the answer falls due now
-    clock[0] = 104 * S
-    while not source.waiting.empty():
-        time.sleep(0.01)
     time.sleep(0.2)
-    again = Host(path)
-    assert again.quiet(0.3)                     # nobody has asked again yet
-    again.send(Dose(5, 100 * S), DoseEnd(5, 100 * S, "yes"))
-    answer = again.next(Drank)
+    clock[0] = 106 * S
+    source.push(104 * S)
+    settle(source)
+    back = Host(path, again(Unanswered(5, 100 * S, 100 * S)))
+    answer = back.next(Drank)
     assert (answer.n, answer.animal) == (5, "m08")
-    assert again.quiet(0.3)                     # and only once
-    again.close()
+    assert back.quiet(0.3)                      # and only once
+    back.close()
+    third = Host(path, again(Unanswered(5, 100 * S, 100 * S)))
+    assert third.next(Drank) == answer          # had it been lost on the way
+    third.close()
+
+
+@pytest.mark.parametrize("missed", ["both", "second"])
+def test_one_drink_is_not_credited_twice_after_a_reconnect(serve, path, missed):
+    """The final review's C1: reward 2's drink falls in reward 1's time if reward 2 is unknown."""
+    source = Pushed()
+    clock = [99 * S]
+    serve(source, clock=lambda: clock[0])
+    first = (Dose(1, 100 * S), DoseEnd(1, 100 * S + S // 2, "yes"))
+    host = Host(path)
+    if missed == "second":
+        host.send(*first, HELLO)                # the hello's reply shows the rest was read
+        host.next(ServiceHello)
+    host.close()
+    time.sleep(0.2)
+    for k in range(17):
+        source.push(100 * S + k * S // 2, drinkers=("m08",) if k == 5 else ())
+    settle(source)
+    clock[0] = 108 * S
+    time.sleep(0.2)
+    back = Host(path, again(Unanswered(1, 100 * S, 100 * S + S // 2),
+                            Unanswered(2, 101 * S + S // 2, 102 * S)))
+    got = [back.next(Drank) for _ in range(2)]
+    assert [(d.n, d.reason, d.animal) for d in got] == [(1, "cut_short", None), (2, None, "m08")]
+    back.close()
+
+
+def test_a_new_session_gets_no_old_answer_or_old_reading(serve, path):
+    source = Pushed(judges_drinking=False)
+    clock = [100 * S]
+    serve(source, clock=lambda: clock[0])
+    host = Host(path)
+    host.send(Dose(5, 100 * S))
+    source.push(100 * S, "confirmed", "m07")
+    host.next(Reading)
+    host.close()
+    source.push(101 * S, "confirmed", "m07")    # labelled for a session that is over
+    settle(source)
+    clock[0] = 140 * S
+    new = Host(path, again(session="s2", animals=("m08",)))
+    assert new.quiet(0.3)
+    source.push(141 * S, "confirmed", "m07")
+    assert new.next(Reading).seen == "unknown"
+    new.close()
+
+
+def test_a_drinker_outside_the_session_is_not_named(serve, path):
+    source = Pushed(animals=("m07", "zz9"))
+    clock = [100 * S]
+    serve(source, clock=lambda: clock[0])
+    host = Host(path)
+    host.send(Dose(1, 100 * S), DoseEnd(1, 100 * S, "yes"))
+    for k in range(5):
+        clock[0] = 100 * S + k * S
+        source.push(clock[0], drinkers=("zz9",) if k == 1 else ())
+        settle(source)
+    answer = host.next(Drank)
+    assert (answer.reason, answer.animals, answer.unknown_drinker) == ("not_enrolled", (), True)
+    host.close()
+
+
+def test_an_answer_is_out_within_answer_ms_with_no_camera(serve, path):
+    serve(Pushed())
+    host = Host(path)
+    start = time.monotonic_ns()
+    host.send(Dose(1, start), DoseEnd(1, start, "yes"))
+    assert host.next(Drank).reason == "camera_stopped"
+    assert time.monotonic_ns() - start < (3000 + host.hello.answer_ms) * 1_000_000
+    host.close()
+
+
+class Broken(Pushed):
+    """A camera that fails, or ends, once told to."""
+
+    def __init__(self, how):
+        super().__init__()
+        self.how, self.now = how, threading.Event()
+
+    def frames(self):
+        while not self.now.wait(0.02):
+            yield None
+        if self.how == "raises":
+            raise RuntimeError("the camera was unplugged")
+        if self.how == "bad look":
+            yield Frame(Reading("nobody", None, None, 1, "r1", 1),
+                        Look(1, "r1", 1, True, ("m07",), confidence=95))
+
+
+@pytest.mark.parametrize("how", ["raises", "ends", "bad look"])
+def test_a_failed_camera_ends_the_service_so_that_it_can_be_restarted(path, how):
+    source = Broken(how)
+    service = Service(source, path)
+    service.start()
+    host = Host(path)
+    source.now.set()
+    with pytest.raises((RuntimeError, ValueError)):
+        service.wait(LIMIT)
+    assert host.read() is None and not os.path.exists(path)
+    host.close()
+    service.stop()                              # nothing left to do, and no error
+    again_ = Service(Pushed(), path)
+    again_.start()
+    Host(path).close()
+    again_.stop()
+
+
+def test_a_failure_in_the_socket_thread_ends_the_service_too(path, monkeypatch):
+    service = Service(Pushed(), path)
+    monkeypatch.setattr(service, "_take_reading", lambda: 1 / 0)
+    service.start()
+    host = Host(path)
+    with pytest.raises(ZeroDivisionError):
+        service.wait(LIMIT)
+    assert host.read() is None and not os.path.exists(path)
+    host.close()
+    service.stop()
 
 
 def test_a_host_that_stops_reading_loses_readings_not_answers(serve, path):
@@ -378,12 +504,23 @@ def test_stop_ends_every_thread_and_removes_the_file(path):
     {"steps": [{"at_ms": 0, "sean": "nobody"}]},
     {"steps": [{"at_ms": 0, "seen": "confirmed"}]},
     {"steps": [{"at_ms": 0, "drinkers": ["M07"]}]},
+    {"steps": [{"at_ms": 0, "confidence": 95}]},
+    {"steps": [{"at_ms": "0"}]},
     {"steps": [{"at_ms": 0}], "frame_ms": 0},
     {"steps": [{"at_ms": 0}], "speed": 2},
 ])
 def test_a_script_that_makes_no_sense_is_refused_at_once(script):
     with pytest.raises(ValueError):
         standin.Scripted({"animals": ["m07"], **script})
+
+
+def test_the_stand_in_exits_with_an_error_if_its_camera_fails(path, tmp_path, monkeypatch):
+    script = tmp_path / "script.json"
+    script.write_text('{"steps": [{"at_ms": 0}]}')
+    monkeypatch.setattr(standin.Scripted, "frames", lambda self: iter([None]))
+    monkeypatch.setattr(signal, "signal", lambda *_: None)
+    with pytest.raises(RuntimeError):
+        standin.main([str(script), "--socket", path])
 
 
 def test_the_stand_in_runs_from_the_command_line(path, tmp_path):
