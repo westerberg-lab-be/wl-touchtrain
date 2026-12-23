@@ -6,7 +6,7 @@ files for it (ruling R65: the recorder is a CM5 on the CM5 IO Board).
     $KICAD_PY -I hardware/gen/extract_cm5io.py <zip> --check hardware/gen/cm5io.py
 
 It needs KiCad's own Python (it imports pcbnew), because a footprint's extent is pcbnew's to
-compute: a courtyard is not always a part's extent (wl-shook lessons s3), so each part's box
+compute: a courtyard is not always a part's extent (wl-xshook lessons s3), so each part's box
 here is the union of its courtyard and pcbnew's bounding box of the footprint (pads and
 graphics, text excluded). The zip is RP-008099-DD-1, "CM5 IO Board, revision 2, KiCAD files"
 (<https://rpltd.co/cm5io-design-files>, the link in the CM5 IO Board datasheet's Appendix A);

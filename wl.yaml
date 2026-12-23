@@ -102,7 +102,7 @@ status:
 # revised by the PI 2026-09-19; the hardware is this repo's to design. S13
 # section 3 then puts both lines where wl-juicer's own spec wired them.
 # wl-juicer's manifest calls that line an electrical contract, to be written in
-# an interface note of the kind wl-shook keeps, so no requires edge is expected
+# an interface note of the kind wl-xshook keeps, so no requires edge is expected
 # for it here either.
 
 runs_on: [kiosk/host, kiosk/sync]
@@ -127,12 +127,13 @@ requires:
 
 third_party:
   - name: python
-    constraint: ">=3.11"
+    constraint: ">=3.13"
     where: dws
     why: >-
       pyproject.toml's requires-python: the codec, the oracle, the vector
       generators, the schematic and board generators and the bench client.
-      The floor wl-sync and wl-juicer declare, so one floor in the lab.
+      The lab's one version since 2026-12-20 (wl-orchestrator's
+      learnings/python-version.md), and what the tests here run on.
   - name: pytest
     where: dws
     why: >-

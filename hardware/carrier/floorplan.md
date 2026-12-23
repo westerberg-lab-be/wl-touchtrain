@@ -104,7 +104,7 @@ holes are a Pi 5's, in the same place relative to its left and bottom edges.
 - **No tail on an IO Board part (R65).** Every through-hole tail but J1's keeps **1.0 mm in
   plan** from every top-side IO Board part under the carrier. A part is the union of its
   courtyard and its footprint's extent in RP-008099-DD-1 (a courtyard is not always an
-  extent: wl-shook `docs/lessons-for-future-projects.md` §3). A tail is taken as its drill
+  extent: wl-xshook `docs/lessons-for-future-projects.md` §3). A tail is taken as its drill
   hole, since the pin is no wider. No vertical margin is counted on: the SMA jacks'
   tails are 3.94 mm (the maker's drawing, part-selection §11), about 2.3 mm under the carrier,
   but the IO Board's part heights are UNCONFIRMED. The IO Board's underside carries only test-point pads (TP1–TP5).

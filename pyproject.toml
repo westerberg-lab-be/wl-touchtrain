@@ -2,7 +2,7 @@
 name = "wl-touchtrain"
 version = "0.1.0"
 description = "Cage-side touchscreen kiosk: carrier-board bridge protocol and host software"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = []
 
 [project.optional-dependencies]
