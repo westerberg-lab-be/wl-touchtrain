@@ -134,7 +134,7 @@ requires:
       a refresh. Only pcbr_finish.py needs it (pip install "wl-pcbr @
       git+https://github.com/westerberg-lab-be/wl-pcbr.git@<this sha>"); build, the
       tests and the fab outputs replay the route file without it.
-  - name: wl-xeyes
+  - name: wl-xgaze          # wl-xeyes until 2026-12-24; the pinned commit, and camera/, still have the old name
     for: >-
       the camera interface and the simulated camera that the kiosk's camera program
       (camera/) is built on: four of its source files, compiled from its public

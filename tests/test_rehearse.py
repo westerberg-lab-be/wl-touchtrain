@@ -2,6 +2,7 @@
 
 import io
 import json
+import re
 import signal
 import socket
 import subprocess
@@ -397,7 +398,8 @@ def test_told_to_stop_it_leaves_nothing_running(tmp_path):
                            cwd=rehearse.ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def mine():
-        return [line for line in subprocess.run(["ps", "-wwAo", "command"], capture_output=True, text=True).stdout.splitlines() if str(tmp_path) in line and "kiosk-camera --settings" in line]
+        # pgrep, not a list of all by ps: on a busy Mac that one hung for minutes (2026-12-24), and the rehearsal ended by itself meanwhile
+        return subprocess.run(["pgrep", "-f", f"kiosk-camera --settings {re.escape(str(tmp_path))}"], capture_output=True, text=True, timeout=30).stdout.split()
     end = time.monotonic() + 60
     while not mine():
         assert run.poll() is None and time.monotonic() < end
