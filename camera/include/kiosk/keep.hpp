@@ -20,6 +20,8 @@ namespace kiosk {
 
 /// The picture as a JPEG file's bytes. Throws `std::runtime_error`.
 std::string jpeg(const Picture& picture, int quality);
+/// A JPEG file's size and pixels, in gray. Throws `std::runtime_error`.
+Picture read_jpeg(const std::string& path);
 
 enum class Why { training, reward, unsure };
 

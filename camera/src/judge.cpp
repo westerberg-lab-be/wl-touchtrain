@@ -18,18 +18,27 @@ bool same_face(const Face& a, const Face& b) {
   return w > 0 && h > 0 && w * h > kSame * std::min(area(a), area(b));
 }
 
-Point mouth(const Face& face) {
+}  // namespace
+
+std::vector<Face> apart(std::vector<Face> faces, double least) {
+  std::erase_if(faces, [least](const Face& f) { return !(f.score >= least) || area(f) <= 0; });
+  std::stable_sort(faces.begin(), faces.end(), [](const Face& a, const Face& b) { return a.score > b.score; });
+  std::vector<Face> one_each;
+  for (const auto& f : faces)
+    if (std::none_of(one_each.begin(), one_each.end(), [&f](const Face& kept) { return same_face(f, kept); })) one_each.push_back(f);
+  return one_each;
+}
+
+Point middle(const Face& face, std::size_t from, std::size_t to) {
   Point m;
-  for (std::size_t i = kMouth; i < face.points.size(); ++i) {
+  for (std::size_t i = from; i < to; ++i) {
     m.x += face.points[i].x;
     m.y += face.points[i].y;
     m.score += face.points[i].score;
   }
-  const auto n = static_cast<float>(face.points.size() - kMouth);
+  const auto n = static_cast<float>(to - from);
   return {m.x / n, m.y / n, m.score / n};
 }
-
-}  // namespace
 
 Judge::Named Judge::name(const Face& face) const {
   std::vector<std::vector<double>> far(model_.animals.size());
@@ -76,11 +85,7 @@ double Judge::agreed(std::int64_t at, const std::string& run, const Named& named
 }
 
 Seen Judge::see(std::int64_t at, const std::string& run, std::vector<Face> faces, bool spout_visible) {
-  std::erase_if(faces, [this](const Face& f) { return !(f.score >= model_.face_least) || area(f) <= 0; });
-  std::stable_sort(faces.begin(), faces.end(), [](const Face& a, const Face& b) { return a.score > b.score; });
-  std::vector<Face> one_each;
-  for (const auto& f : faces)
-    if (std::none_of(one_each.begin(), one_each.end(), [&f](const Face& kept) { return same_face(f, kept); })) one_each.push_back(f);
+  const std::vector<Face> one_each = apart(std::move(faces), model_.face_least);
 
   Seen seen;
   seen.reading.seen = "nobody";
@@ -108,7 +113,7 @@ Seen Judge::see(std::int64_t at, const std::string& run, std::vector<Face> faces
     const Face& f = one_each[i];
     const bool covers = f.x0 <= spout_.x && spout_.x <= f.x1 && f.y0 <= spout_.y && spout_.y <= f.y1;
     if (covers) seen.look.spout_seen = true;  // what is in front of it is what we look at
-    const Point m = mouth(f);
+    const Point m = middle(f, kMouth, f.points.size());
     if (!(m.score >= model_.point_least)) {
       if (covers) seen.look.unsure = true;
       continue;

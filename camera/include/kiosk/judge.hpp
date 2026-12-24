@@ -23,6 +23,11 @@ struct Face {
   Vector vector{};
 };
 
+/// Those scored at least `least`, the surest first, without second boxes on one face.
+std::vector<Face> apart(std::vector<Face> faces, double least);
+/// The mean of the points from `from` up to `to`: 36 to 42 and 42 to 48 are the eyes, as they are in the picture, and 48 to 68 the mouth.
+Point middle(const Face& face, std::size_t from, std::size_t to);
+
 /// Where the spout's end is in the picture; a mouth no farther from it than `reach` is drinking.
 struct Spout {
   float x = 0, y = 0, reach = 0;

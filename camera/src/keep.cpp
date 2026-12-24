@@ -11,6 +11,8 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 
@@ -58,6 +60,25 @@ std::string jpeg(const Picture& p, int quality) {
   tj3Free(bytes);
   if (!good) throw std::runtime_error(std::string("JPEG: ") + tj3GetErrorStr(tool.get()));
   return out;
+}
+
+Picture read_jpeg(const std::string& path) {
+  std::ifstream file(path, std::ios::binary);
+  const std::string bytes{std::istreambuf_iterator<char>(file), {}};
+  if (!file || bytes.empty()) throw std::runtime_error("cannot read " + path);
+  const std::unique_ptr<void, decltype(&tj3Destroy)> tool(tj3Init(TJINIT_DECOMPRESS), &tj3Destroy);
+  if (!tool) throw std::runtime_error("no JPEG decoder");
+  const auto* data = reinterpret_cast<const unsigned char*>(bytes.data());
+  Picture p;
+  bool good = tj3Set(tool.get(), TJPARAM_STOPONWARNING, 1) == 0 && tj3DecompressHeader(tool.get(), data, bytes.size()) == 0;
+  if (good) {
+    p.width = tj3Get(tool.get(), TJPARAM_JPEGWIDTH);
+    p.height = tj3Get(tool.get(), TJPARAM_JPEGHEIGHT);
+    p.pixels.resize(static_cast<std::size_t>(p.width) * static_cast<std::size_t>(p.height));
+    good = tj3Decompress8(tool.get(), data, bytes.size(), p.pixels.data(), 0, TJPF_GRAY) == 0;
+  }
+  if (!good) throw std::runtime_error(path + ": " + tj3GetErrorStr(tool.get()));
+  return p;
 }
 
 Keeper::Keeper(Storage& storage, std::string folder, KeepSettings settings, Between between)

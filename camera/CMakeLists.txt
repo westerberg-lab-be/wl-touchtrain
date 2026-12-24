@@ -51,13 +51,34 @@ add_library(xeyes_camera STATIC ${camera_sources} src/xeyes_version.cpp)
 target_include_directories(xeyes_camera SYSTEM PUBLIC ${wl_xeyes_SOURCE_DIR}/include)
 target_compile_definitions(xeyes_camera PRIVATE XEYES_COMMIT="${XEYES_COMMIT}")
 
+# Runs the face networks, on the processor. Its own builds, by checksum.
+set(ORT_VERSION 1.32.0)
+if(APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+  set(ort osx-arm64 8ddca23f532b9d4fbb279ba9b08dab6c0ac94fdc9aec2eb44a1db7049216c043)
+elseif(UNIX AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+  set(ort linux-x64 bb169b7e374731730d2ae406fb39de7be4b315f413a9132efe896261c31bb503)
+elseif(UNIX AND CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+  set(ort linux-aarch64 81a46251dd90da4122f4b9ceb4433f836fbc79ee1eddffca7c09033af81a1939)
+else()
+  message(FATAL_ERROR "no ONNX Runtime is set here for ${CMAKE_SYSTEM_NAME} on ${CMAKE_SYSTEM_PROCESSOR}")
+endif()
+list(GET ort 0 ort_system)
+list(GET ort 1 ort_sha256)
+FetchContent_Declare(
+  onnxruntime
+  URL https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/onnxruntime-${ort_system}-${ORT_VERSION}.tgz
+  URL_HASH SHA256=${ort_sha256}
+  SOURCE_SUBDIR include)
+FetchContent_MakeAvailable(onnxruntime)
+find_library(ONNXRUNTIME onnxruntime PATHS ${onnxruntime_SOURCE_DIR}/lib NO_DEFAULT_PATH REQUIRED)
+
 add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/judge.cpp src/keep.cpp src/model.cpp
-            src/pictures.cpp src/recognize.cpp src/service.cpp src/settings.cpp src/storage.cpp src/when.cpp)
+            src/networks.cpp src/pictures.cpp src/recognize.cpp src/service.cpp src/settings.cpp src/storage.cpp src/when.cpp)
 find_package(Threads REQUIRED)
 find_path(TURBOJPEG_INCLUDE turbojpeg.h REQUIRED)  # Fedora: turbojpeg-devel; macOS: brew install jpeg-turbo
 find_library(TURBOJPEG turbojpeg REQUIRED)
-target_link_libraries(kiosk PUBLIC Threads::Threads xeyes_camera PRIVATE ${TURBOJPEG})
-target_include_directories(kiosk SYSTEM PRIVATE ${TURBOJPEG_INCLUDE} ${tomlplusplus_SOURCE_DIR}/include)
+target_link_libraries(kiosk PUBLIC Threads::Threads xeyes_camera PRIVATE ${TURBOJPEG} ${ONNXRUNTIME})
+target_include_directories(kiosk SYSTEM PRIVATE ${TURBOJPEG_INCLUDE} ${onnxruntime_SOURCE_DIR}/include ${tomlplusplus_SOURCE_DIR}/include)
 target_include_directories(kiosk PUBLIC include)
 target_include_directories(kiosk SYSTEM PUBLIC ${nlohmann_json_SOURCE_DIR}/include)
 target_compile_options(kiosk PRIVATE -Wall -Wextra -Wpedantic -Werror)
@@ -65,7 +86,22 @@ target_compile_options(kiosk PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_executable(kiosk-camera src/kiosk_camera.cpp)
 target_link_libraries(kiosk-camera PRIVATE kiosk)
 target_compile_options(kiosk-camera PRIVATE -Wall -Wextra -Wpedantic -Werror)
-install(TARGETS kiosk-camera RUNTIME DESTINATION bin)
+
+add_executable(kiosk-faces src/kiosk_faces.cpp)
+target_link_libraries(kiosk-faces PRIVATE kiosk)
+target_compile_options(kiosk-faces PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
+# With its own ONNX Runtime beside it, where nothing else finds it.
+if(APPLE)
+  set(beside @executable_path)
+else()
+  set(beside $ORIGIN)
+endif()
+set_target_properties(kiosk-camera kiosk-faces PROPERTIES INSTALL_RPATH "${beside}/../lib/wl-kiosk")
+install(TARGETS kiosk-camera kiosk-faces RUNTIME DESTINATION bin)
+install(DIRECTORY ${onnxruntime_SOURCE_DIR}/lib/ DESTINATION lib/wl-kiosk FILES_MATCHING PATTERN "libonnxruntime*.so*" PATTERN "libonnxruntime*.dylib" PATTERN "*.dSYM" EXCLUDE PATTERN "cmake" EXCLUDE
+        PATTERN "pkgconfig" EXCLUDE)
+install(FILES ${onnxruntime_SOURCE_DIR}/LICENSE ${onnxruntime_SOURCE_DIR}/ThirdPartyNotices.txt DESTINATION share/doc/wl-kiosk/onnxruntime)
 
 # For the tests: the same questions to C++ as to the Python, the service on frames a test pushes,
 # and the camera's thread on a simulated camera.
