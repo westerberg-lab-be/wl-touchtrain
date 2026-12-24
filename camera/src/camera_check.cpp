@@ -85,7 +85,7 @@ int main(int, char** argv) {
       const json& k = config["keep"];
       keeper = std::make_unique<kiosk::Keeper>(
           storage, argv[1], kiosk::KeepSettings{k["quality"], k["training"], k["training_per_s"], k["reward_per_s"], k["unsure_per_s"], seconds(k["before_s"]),
-                                                seconds(k["after_s"]), k["min_free_gb"], k["most_waiting"]},
+                                                seconds(k["after_s"]), k["min_free_gb"], k["most_waiting"], k.value("reward_half", false)},
           [&](std::int64_t from, std::int64_t to) { return pictures.between(from, to); });
     }
     pictures.start();

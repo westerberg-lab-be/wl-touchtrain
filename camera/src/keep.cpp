@@ -63,6 +63,21 @@ std::string jpeg(const Picture& p, int quality) {
   return out;
 }
 
+Picture half(const Picture& p) {
+  Picture out;
+  out.width = p.width / 2;
+  out.height = p.height / 2;
+  out.pixels.resize(static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height));
+  const auto wide = static_cast<std::size_t>(p.width);
+  std::size_t to = 0;
+  for (std::size_t y = 0; y < static_cast<std::size_t>(out.height); ++y) {
+    const std::uint8_t* above = p.pixels.data() + 2 * y * wide;
+    for (std::size_t x = 0; x < static_cast<std::size_t>(out.width); ++x, above += 2)
+      out.pixels[to++] = static_cast<std::uint8_t>((above[0] + above[1] + above[wide] + above[wide + 1] + 2) / 4);
+  }
+  return out;
+}
+
 Picture read_jpeg(const std::string& path) {
   std::ifstream file(path, std::ios::binary);
   const std::string bytes{std::istreambuf_iterator<char>(file), {}};
@@ -168,9 +183,10 @@ void Keeper::keep(const PicturePtr& p, Why why, std::optional<std::int64_t> rewa
   ++disk_->waiting;
   std::string row = p->run + "," + std::to_string(p->frame) + "," + std::to_string(p->at) + "," + std::to_string(p->utc_ns) + "," + name_of(why) +
                     "," + (reward ? std::to_string(*reward) : "");
-  const bool posted = storage_.post([disk = disk_, folder = folder_, settings = settings_, p, row = std::move(row)] {
+  const bool posted = storage_.post([disk = disk_, folder = folder_, settings = settings_, p, row = std::move(row),
+                                     smaller = why == Why::reward && settings_.reward_half && !settings_.training && p->width >= 2 && p->height >= 2] {
     try {
-      write(*disk, folder, settings, *p, row);
+      write(*disk, folder, settings, *p, row, smaller);
       disk->failed = false;
     } catch (const std::exception& e) {
       if (!disk->failed) warn(std::string("a picture was not kept: ") + e.what());
@@ -181,7 +197,8 @@ void Keeper::keep(const PicturePtr& p, Why why, std::optional<std::int64_t> rewa
   if (!posted) --disk_->waiting;
 }
 
-void Keeper::write(Disk& disk, const std::string& folder, const KeepSettings& settings, const Picture& p, const std::string& row) {
+void Keeper::write(Disk& disk, const std::string& folder, const KeepSettings& settings, const Picture& p, const std::string& row,
+                   bool smaller) {
   const std::string day = day_name(p.utc_ns), there = folder + "/" + day;
   std::filesystem::create_directories(there);
   struct statvfs room{};
@@ -196,7 +213,7 @@ void Keeper::write(Disk& disk, const std::string& folder, const KeepSettings& se
   char name[32];
   std::snprintf(name, sizeof name, "-%08lld.jpg", static_cast<long long>(p.frame));
   const std::string path = there + "/" + p.run + name;
-  if (!std::filesystem::exists(path)) write_whole(path, jpeg(p, settings.quality));  // there already if kept for another reason
+  if (!std::filesystem::exists(path)) write_whole(path, jpeg(smaller ? half(p) : p, settings.quality));  // there already if kept for another reason
   if (disk.day != day) {
     disk.list = std::make_unique<LineFile>(there + "/kept.csv", true, "run,frame,mono_ns,utc_ns,why,reward");
     disk.day = day;

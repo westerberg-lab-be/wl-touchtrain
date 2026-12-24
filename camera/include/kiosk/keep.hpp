@@ -20,6 +20,8 @@ namespace kiosk {
 
 /// The picture as a JPEG file's bytes. Throws `std::runtime_error`.
 std::string jpeg(const Picture& picture, int quality);
+/// Half as wide and high, each pixel the mean of four. At least 2 x 2.
+Picture half(const Picture& picture);
 /// A JPEG file's size and pixels, in gray. Throws `std::runtime_error`.
 Picture read_jpeg(const std::string& path);
 
@@ -32,6 +34,7 @@ struct KeepSettings {
   std::chrono::nanoseconds before, after;  ///< how long before a reward, and after its end, its pictures are kept
   double min_free_gb;                      ///< with less than this free on the disk, no picture is kept
   int most_waiting;                        ///< pictures the disk may be behind by: more are left out
+  bool reward_half = false;                ///< a reward's pictures at half width and height, except while training pictures are kept
 };
 
 class Keeper {
@@ -78,7 +81,7 @@ class Keeper {
   void consider(const PicturePtr& p);
   std::int64_t until(const Reward& r) const;
   void keep(const PicturePtr& p, Why why, std::optional<std::int64_t> reward);
-  static void write(Disk& disk, const std::string& folder, const KeepSettings& settings, const Picture& p, const std::string& row);
+  static void write(Disk& disk, const std::string& folder, const KeepSettings& settings, const Picture& p, const std::string& row, bool smaller);
 
   Storage& storage_;
   const std::string folder_;

@@ -78,22 +78,6 @@ class Scripted final : public Recognizer {
   std::optional<std::int64_t> begun_;
 };
 
-/// Half as wide and high, each pixel the mean of four.
-Picture half(const Picture& p) {
-  Picture out;
-  out.width = p.width / 2;
-  out.height = p.height / 2;
-  out.pixels.resize(static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height));
-  const auto wide = static_cast<std::size_t>(p.width);
-  std::size_t to = 0;
-  for (std::size_t y = 0; y < static_cast<std::size_t>(out.height); ++y) {
-    const std::uint8_t* above = p.pixels.data() + 2 * y * wide;
-    for (std::size_t x = 0; x < static_cast<std::size_t>(out.width); ++x, above += 2)
-      out.pixels[to++] = static_cast<std::uint8_t>((above[0] + above[1] + above[wide] + above[wide + 1] + 2) / 4);
-  }
-  return out;
-}
-
 /// For the console: small enough for the feed.
 std::shared_ptr<const std::string> small_jpeg(const Picture& p) {
   if (p.width <= kFeedWidth || p.height < 2) return std::make_shared<const std::string>(jpeg(p, kFeedQuality));

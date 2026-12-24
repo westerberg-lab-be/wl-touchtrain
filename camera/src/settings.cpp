@@ -125,6 +125,7 @@ Settings load_settings(const std::string& path) {
   s.pictures = pictures.text("folder");
   s.keep.quality = pictures.whole("jpeg_quality", 1, 100);
   s.keep.training = pictures.yes("training");
+  s.keep.reward_half = pictures.yes("reward_half");
   s.keep.training_per_s = pictures.number("training_per_s");
   s.keep.reward_per_s = pictures.number("reward_per_s");
   s.keep.unsure_per_s = pictures.number("unsure_per_s");

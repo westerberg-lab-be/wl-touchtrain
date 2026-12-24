@@ -108,7 +108,10 @@ camera can show.
 | The log | always | one line a picture, no image |
 
 Whole pictures, as JPEG, under `/var/lib/wl-kiosk/pictures/<day>/`, each named by its run and number. At a **guessed**
-250 kB each, two a second for three hours is about 5 GB a day. **It never deletes anything.** When the disk has less
+250 kB each, two a second for three hours is about 5 GB a day. *(2026-12-24, at 2448 × 2048:
+public photos came to about 1.3 MB each, so 500 rewards a day would take 16 GB. `pictures.reward_half` keeps a reward's pictures at half
+width and height, about 0.25 MB each or 3 GB a day, except while training pictures are kept. The program takes that size at 30 a second
+in 690 MB of memory, and recognition took the same processor time as at 1440 × 1080: it is spent in the networks, not on the picture.)* **It never deletes anything.** When the disk has less
 free than the settings ask, it stops keeping pictures, goes on recognizing, and logs a warning.
 
 ## 7. From pictures to names

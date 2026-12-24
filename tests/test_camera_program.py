@@ -422,6 +422,24 @@ def test_recognition_slower_than_the_camera_gives_fewer_readings_never_old_ones(
     assert end(run).count("recognition is too slow") == 1
 
 
+def test_the_largest_camera_we_consider(program, path, tmp_path):  # noqa: F811
+    """2448 x 2048, 5 MB a picture: none is missed, and a reward's are kept at half size."""
+    from PIL import Image
+    run = program(simulated__width=2448, simulated__height=2048, pictures__reward_half=True, pictures__after_s=1.1)
+    host = Host(path, HostHello("s1", "cage4", ("m07",)))
+    first = host.next(Reading)
+    host.send(Dose(1, first.at), DoseEnd(1, first.at + 1, "yes"))
+    while host.next(Reading).at < first.at + 2 * S:
+        pass
+    host.close()
+    end(run)
+    [log] = [read_log(p) for p in tmp_path.glob("pictures/*/*.csv") if p.name not in ("kept.csv", "judged.csv")]
+    frames = [p.frame for p in log.pictures]
+    assert frames == list(range(len(frames))) and len(frames) >= 60
+    kept = sorted(tmp_path.glob("pictures/*/*.jpg"))
+    assert 5 <= len(kept) <= 11 and {Image.open(p).size for p in kept} == {(1224, 1024)}
+
+
 # Judging that nobody hears ---------------------------------------------------------------------------------------------------------
 
 def judged(folder):

@@ -34,8 +34,9 @@ curve for this sensor stands at 0.41 of the peak at 940 nm.
 - **Light:** the plan needs about 6 W/m² at the face for 5 ms exposures. The level is the user's decision, with eye safety checked.
 - **Lick sensor:** the plan expects the lamp to blind a plain infrared beam, and suggests a receiver for light flickering at 38 kHz
   (Vishay TSSP58038), shaded. Test it before buying a lamp.
-- **Data:** the full picture at 30 a second is 150 MB/s, three times as much. The camera program's kept pictures and memory limits
-  were set for the smaller one; crop or shrink, and check.
+- **Data:** the full picture at 30 a second is 150 MB/s, three times as much. Tried with simulated pictures on 2026-12-24: the camera
+  program takes it as it is, with 690 MB of memory and no slower recognition, so nothing needs to be cropped. Kept pictures are larger;
+  `pictures.reward_half` in its settings keeps a reward's at half width and height.
 - **Into J11, with no change to the board:** 5 V from the PC's side to CAM_IN_P; the camera's pin 4 (Line 2) to CAM_IN_N; its pin 6 to
   that 5 V's return. No output of this camera is isolated, so J11's own optocoupler does it. Basler's drawing shows how it switches
   (docs.baslerweb.com, "Circuit Diagrams", ace 2, GPIO output):

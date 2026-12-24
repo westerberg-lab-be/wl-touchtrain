@@ -124,3 +124,22 @@ def test_a_kept_picture_is_the_picture(tmp_path):
             want = 20 * (int(r["frame"]) % 10)
             assert all(abs(v - want) <= 3 for v in jpeg.tobytes())
     assert not list(tmp_path.glob("*/*.part"))
+
+
+def size(path):
+    from PIL import Image
+    with Image.open(path) as picture:
+        return picture.size
+
+
+@pytest.mark.parametrize("training, half, want", [(False, True, (16, 12)), (False, False, (32, 24)), (True, True, (32, 24))])
+def test_reward_pictures_may_be_kept_at_half_size_but_not_while_staff_name_the_animals(tmp_path, training, half, want):
+    """The same picture may be a training picture too, and is one file."""
+    keep = {**KEEP, "training": training, "reward_half": half}
+    play(tmp_path, **RATE, keep=keep, events=[{"t": 0.3, "do": "dose", "n": 1, "at": 0.3}])
+    assert {r["why"] for r in kept(tmp_path)} == {"reward"} and {size(p) for p in files(tmp_path)} == {want}
+
+
+def test_pictures_of_unsure_faces_are_always_whole(tmp_path):
+    play(tmp_path, **RATE, keep={**KEEP, "training": False, "reward_half": True}, offer=["unsure"])
+    assert [size(p) for p in files(tmp_path)] == [(32, 24)]
