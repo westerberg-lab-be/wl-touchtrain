@@ -1547,10 +1547,11 @@ nothing is measured.
 - **Why:** after a stop only what is outstanding still comes, about 0.13 mL. Sending all at once would leave up to 15.
 - **Not chosen:** the host paces dose by dose; all doses to the pump at once.
 - **Cost if wrong:** a board that reacts later than 30 ms slows the pump; it never adds or loses a dose.
-- **In doubt since** (2026-12-24, by the controller): in a simulation of wl-xreward's, replies 50 to 80 ms after the light ended 50 of 400 rewards too
-  early, always with too few counted. Ours, with replies of 18 to 120 ms, lost none in 336 rewards of 40, so the two pumps differ somewhere. wl-xreward's likely cause: a dark of 50.3 ms of a healthy dose there, which the 55 ms
-  refuse; it is still being traced. The limits stay: a change of the counting rule goes to the lab owner, after a test with false flashes. This board can't
-  reply so late: at most 30 ms, and its watchdog resets it after 50.
+- **Looked into** (2026-12-24, by the controller), since wl-xreward's simulation lost rewards with late replies and ours did not: a pulse within 5 ms
+  after a rise starts the motor while the 22.5 ms of light still run, so that dose is dark for only 50.3 to 55 ms, and the 55 ms refuse it. Too few
+  are counted, never too many. **This board never sends one then:** in 60 simulated rewards of 137 its pulses came 18.0 to 49.9 ms after the last
+  rise (over 30 only while another dose is outstanding). From 19 ms on the dark is 69.3 ms or more. Our pump model has 54.5 ms where wl-xreward's has 50.3.
+  The limits stay; changing one goes to the lab owner.
 - **Raising the limits to 153 and 306** after the weighing goes to the user first.
 - **Superseded by:** — (it supersedes R97 and R106's queue.)
 

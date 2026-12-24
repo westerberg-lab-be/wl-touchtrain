@@ -274,6 +274,16 @@ def test_replies_far_too_late_lose_no_dose_in_our_model(monkeypatch, low, high):
     assert len(lags) == 39 and low * MS <= min(lags) and max(lags) <= (high + 1) * MS
 
 
+@pytest.mark.parametrize("seed", range(4))
+def test_no_pulse_comes_in_the_first_18_ms_of_light(seed):
+    """One within 5 ms of a rise would make a dark of 50 ms, which is refused (wl-xreward, 2026-12-24)."""
+    r = Rig(seed).open()
+    r.dose(1, 137)
+    r.run(137 * 75 + 400)
+    since = [p - max(g for g in r.pump.given if g <= p) for p in r.pulses if p >= r.pump.given[0]]
+    assert len(since) >= 135 and 18 * MS <= min(since) and max(since) <= 50 * MS
+
+
 @pytest.mark.parametrize("dark", [94, 107, 117])
 def test_the_longest_dark_after_the_rest_is_a_dose(dark):
     """The 17th of 17: first after the rest and last of the reward. wl-xreward: about 107 ms, 117 if its safety net acts."""

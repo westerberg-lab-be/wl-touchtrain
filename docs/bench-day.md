@@ -872,7 +872,7 @@ Precautions, from wl-xreward's session (2026-12-24; nothing is built yet, so the
 
 | What | How | Expected, from paper | The bridge's limit |
 |---|---|---|---|
-| Dark, a second dose whose command came late | two pulses, the second 60 to 160 ms after the first in steps of 2 ms, five times each | 46–84 ms | at least 55 ms if the pulse came after the light's return, else 30 ms |
+| Dark, a second dose whose command came late | two pulses, the second 60 to 160 ms after the first in steps of 2 ms, five times each | 46–84 ms; 50–57 if the pulse came 0 to 6 ms after the light's return | at least 55 ms if the pulse came 18 ms or more after the light's return, 30 ms if it came before it. From 0 to 18 ms after it no limit applies: the board never sends then (R115). Write those down all the same |
 | How long the motor must stand for its 16 doses before a rest to begin again | 10 doses, a pause after the last return of 30 to 60 ms in steps of 1 ms, 10 doses: is there a rest after the 16th? | 45 ms | in doubt from 35 to 50 ms |
 | Dark after a missing dose | five jams, at least 100 good doses between them | at least 3.4 s | `WENT_DARK` from 200 ms, looked at 300 ms after the last return |
 
