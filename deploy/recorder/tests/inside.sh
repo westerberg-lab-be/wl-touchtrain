@@ -1,0 +1,121 @@
+#!/bin/bash
+# One part of run.sh, inside its container.
+set -uo pipefail
+part=$1; calls=/tmp/calls; : >$calls
+fail() { echo "FAILED ($part): $*"; exit 1; }
+fake() { printf '#!/bin/bash\necho "%s $*" >>%s\n%s\n' "$1" $calls "${2:-}" >/usr/local/sbin/"$1"; chmod 755 /usr/local/sbin/"$1"; hash -r; }
+export PATH=/usr/local/sbin:$PATH
+
+useradd -m someone; groupadd -f gpio; export SUDO_USER=someone
+mkdir -p /boot/firmware /tmp/board; echo "Raspberry Pi reference 2026-10-01" >/etc/rpi-issue
+printf 'Raspberry Pi Compute Module 5 Rev 1.0\0' >/tmp/board/model; export WL_MODEL_FILE=/tmp/board/model
+stock() { cat >/boot/firmware/config.txt <<'C'
+# For more options see http://rptl.io/configtxt
+#dtparam=i2c_arm=on
+dtparam=i2c_arm=on
+dtparam=audio=on
+camera_auto_detect=1
+display_auto_detect=1
+arm_64bit=1
+
+[cm4]
+otg_mode=1
+
+[cm5]
+dtoverlay=dwc2,dr_mode=host
+C
+}
+stock
+
+if [ "$part" = refuses ]; then
+    fake apt-get
+    no() { local why=$1; shift; "$@" >/tmp/out 2>&1 && fail "went on: $why"; grep -q "^apt-get" $calls && fail "installed something before it refused: $why"; }
+    no "no account" env SUDO_USER= bash /w/install.sh
+    no "an option it does not know" bash /w/install.sh --everything
+    printf 'Raspberry Pi 5 Model B Rev 1.0\0' >/tmp/board/model;  no "a Pi 5" bash /w/install.sh
+    grep -q "Compute Module 5" /tmp/out || fail "does not say what it wants: $(cat /tmp/out)"
+    printf 'Raspberry Pi Compute Module 5 Rev 1.0\0' >/tmp/board/model
+    mv /etc/rpi-issue /tmp/; no "plain Debian" bash /w/install.sh; mv /tmp/rpi-issue /etc/
+    rm /boot/firmware/config.txt; no "no config.txt" bash /w/install.sh
+    echo "ok (refuses): no account, an unknown option, another board, plain Debian, no config.txt"
+    exit
+fi
+
+# What the kernel and the firmware would say on a good recorder.
+fake vcgencmd 'case $1 in get_throttled) echo throttled=0x0;; bootloader_version) printf "2026/01/09 12:00:00\nversion abc (release)\ntimestamp 1767960000\n";; esac'
+fake rpi-eeprom-config 'echo "[all]"; echo "BOOT_ORDER=0xf2461"'
+fake pinctrl 'case $2 in 16) echo "16: ip    pd | lo // GPIO16 = input";; *) for p in 0 1 2 3; do echo " $p: no    pn | -- // GPIO$p = none"; done;; esac'
+fake gpiodetect 'echo "gpiochip0 [pinctrl-rp1] (54 lines)"'
+fake timedatectl 'echo NTPSynchronized=yes'
+fake hostname 'echo wl-kiosk0-sync'
+fake findmnt 'echo /dev/nvme0n1p2'
+fake systemctl 'case "$*" in "is-active systemd-timesyncd") echo active;; "is-enabled wl-sync") echo ${WL_ENABLED:-disabled}; [ "${WL_ENABLED:-}" = enabled ];; *--failed*) ;; esac'
+
+if [ "$part" = install ]; then
+    bash /w/install.sh >/tmp/out 2>&1 || fail "the first run: $(tail -20 /tmp/out)"
+    cp /boot/firmware/config.txt /tmp/once
+    bash /w/install.sh >/tmp/out 2>&1 || fail "the second run: $(tail -20 /tmp/out)"
+    cmp -s /tmp/once /boot/firmware/config.txt || fail "a second run changes config.txt: $(diff /tmp/once /boot/firmware/config.txt)"
+    c=/boot/firmware/config.txt
+    [ "$(tail -8 $c | grep -c .)" = 8 ] && grep -A7 '^\[all\]$' $c | grep -q '^force_eeprom_read=0' || fail "our lines are not under [all] at the end: $(cat $c)"
+    for l in force_eeprom_read=0 gpio=16=ip,pd camera_auto_detect=0 display_auto_detect=0; do [ "$(grep -c "^$l$" $c)" = 1 ] || fail "$l is not there once"; done
+    grep -qE '^(dtparam=i2c|camera_auto_detect=1|display_auto_detect=1)' $c && fail "a line that uses the code pins is still on: $(cat $c)"
+    grep -q '^dtoverlay=dwc2,dr_mode=host' $c && grep -q '^dtparam=audio=on' $c || fail "it took out lines that are not ours to change"
+    grep -q '^dtparam=i2c_arm=on' $c.before-wl-kiosk || fail "the first config.txt was not kept"
+    grep -q "^Storage=persistent" <(systemd-analyze cat-config systemd/journald.conf) || fail "the log is not kept"
+    [ "$(git -C /opt/wl-sync/src rev-parse HEAD)" = "$(. /w/versions; echo $WL_SYNC)" ] || fail "another wl-sync"
+    python3 -c 'import ctypes; exit(ctypes.CDLL("/usr/local/lib/libwlsync_pio.so").wlsync_shim_version() != 6)' || fail "the shim does not load"
+    id -nG someone | grep -qw gpio || fail "someone is not in gpio"
+    [ "$(stat -c '%a %U' /etc/wl-sync/session-token)" = "600 root" ] && [ "$(wc -c </etc/wl-sync/session-token)" = 65 ] || fail "the token"
+    grep -q "$(cat /etc/wl-sync/session-token)" /tmp/out && fail "it prints the token"
+    old=$(cat /etc/wl-sync/session-token); bash /w/install.sh >/dev/null 2>&1; [ "$old" = "$(cat /etc/wl-sync/session-token)" ] || fail "a further run makes another token"
+    grep -Eq "^systemctl (enable|start|restart) .*wl-sync" $calls && fail "it starts the recorder"
+    rm /usr/local/sbin/systemctl; hash -r
+    systemd-analyze verify wl-sync.service >/tmp/v 2>&1; grep -i "wl-sync" /tmp/v && fail "the unit: $(cat /tmp/v)"
+    run=$(systemd-analyze cat-config systemd/system/wl-sync.service | grep '^ExecStart=/' | tail -1)
+    [[ $run == *"--board kiosk"* && $run == *"--out /data/kiosk0"* && $run != *--fake* ]] || fail "the unit runs: $run"
+    # The installed program itself, with its simulated pins.
+    /usr/local/bin/wl-sync record --board kiosk --out /tmp/rec/kiosk0 --fake --duration 3 >/tmp/rec.out 2>&1 || fail "wl-sync: $(tail -5 /tmp/rec.out)"
+    seg=$(find /tmp/rec -name 'seg-*.log' | head -1); head -1 "$seg" | python3 -c 'import json,sys; h=json.load(sys.stdin); m=h["gpio_map"]; exit(not (h["rig"]=="kiosk0" and m["rwd_cmd"]==22 and m["rwd_dlvr"]==23 and m["lick"]==24))' || fail "its recording: $(head -1 "$seg")"
+    echo "ok (install): three runs, config.txt, the log, wl-sync at its commit and its shim, the token, the unit left off, a short recording"
+    exit
+fi
+
+# check: a good recorder passes, and each single fault is named.
+. /w/versions
+printf '%s\n' '[all]' force_eeprom_read=0 gpio=16=ip,pd camera_auto_detect=0 display_auto_detect=0 >/boot/firmware/config.txt
+export WL_ROOT=/tmp/r; mkdir -p $WL_ROOT/{proc/device-tree/chosen/power,sys/class/ieee80211,dev,opt,usr/local/lib,etc/wl-sync}
+printf '\0\0\x13\x88' >$WL_ROOT/proc/device-tree/chosen/power/max_current
+touch $WL_ROOT/dev/pio0 $WL_ROOT/usr/local/lib/libwlsync_pio.so $WL_ROOT/etc/wl-sync/session-token; chgrp gpio $WL_ROOT/dev/pio0; chmod 660 $WL_ROOT/dev/pio0
+fake git "echo $WL_SYNC"
+mkdir -p /etc/systemd/journald.conf.d; cp /w/files/50-wl-kiosk-journal.conf /etc/systemd/journald.conf.d/
+usermod -aG gpio someone
+look() { su someone -c "PATH=$PATH WL_ROOT=$WL_ROOT WL_MODEL_FILE=$WL_MODEL_FILE bash /w/check.sh" >/tmp/out 2>&1; }
+look || fail "a good recorder does not pass: $(cat /tmp/out)"
+grep -q "^Ready" /tmp/out || fail "it does not say Ready"
+broken() { # name of the line, and what breaks it; the fake is put back afterwards
+    local what=$1 was; rm -rf /tmp/keep; cp -a /usr/local/sbin /tmp/keep; cp -a $WL_ROOT /tmp/keep-r; cp /boot/firmware/config.txt /tmp/keep-c
+    eval "$2"
+    look && fail "passes with a fault: $what"
+    grep "^NOT OK" /tmp/out | grep -q "$what" || fail "does not name it: $what: $(cat /tmp/out)"
+    [ "$(grep -c "^NOT OK" /tmp/out)" = 1 ] || fail "$what: it names others too: $(grep "^NOT OK" /tmp/out)"
+    rm -rf /usr/local/sbin $WL_ROOT; mv /tmp/keep /usr/local/sbin; mv /tmp/keep-r $WL_ROOT; cp /tmp/keep-c /boot/firmware/config.txt
+}
+broken "starts from the NVMe" "fake findmnt 'echo /dev/sda2'"
+broken "power" "fake vcgencmd 'case \$1 in get_throttled) echo throttled=0x50000;; *) echo timestamp 1767960000;; esac'"
+broken "5 A" "printf '\0\0\x0b\xb8' >$WL_ROOT/proc/device-tree/chosen/power/max_current"
+broken "bootloader" "fake vcgencmd 'case \$1 in get_throttled) echo throttled=0x0;; *) echo timestamp 1750000000;; esac'"
+broken "start order" "fake rpi-eeprom-config 'echo BOOT_ORDER=0xf641'"
+broken "force_eeprom_read=0" "sed -i s/force_eeprom_read=0// /boot/firmware/config.txt"
+broken "I2C" "sed -i '1i dtparam=i2c_arm=on' /boot/firmware/config.txt"
+broken "strobe" "fake pinctrl 'case \$2 in 16) echo \"16: ip    pu | hi // GPIO16 = input\";; *) echo \" 0: no    pn | -- // GPIO0 = none\";; esac'"
+broken "code lines" "fake pinctrl 'case \$2 in 16) echo \"16: ip    pd | lo // GPIO16 = input\";; *) echo \" 2: a3    pu | hi // GPIO2 = SDA1\";; esac'"
+broken "radio" "mkdir $WL_ROOT/sys/class/ieee80211/phy0"
+broken "pio0" "chmod 600 $WL_ROOT/dev/pio0"
+broken "GPIO chip" "fake gpiodetect 'echo \"gpiochip0 [other] (32 lines)\"'"
+broken "clock is set" "fake timedatectl 'echo NTPSynchronized=no'"
+broken "timesyncd" "fake systemctl 'case \"\$*\" in *--failed*) ;; *) echo inactive;; esac'"
+broken "name" "fake hostname 'echo raspberrypi'"
+broken "wl-sync is at" "fake git 'echo 0000000'"
+broken "shim" "rm $WL_ROOT/usr/local/lib/libwlsync_pio.so"
+echo "ok (check): a good recorder passes, and 17 single faults are each named"

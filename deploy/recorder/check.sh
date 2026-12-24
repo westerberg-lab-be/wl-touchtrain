@@ -1,0 +1,49 @@
+#!/bin/bash
+# Is this computer ready to be the kiosk's recorder? Changes nothing. Run it as yourself after a restart, not with sudo.
+# WL_ROOT and WL_MODEL_FILE are for tests/ only.
+cd "$(dirname "$0")"; . ./versions
+r=${WL_ROOT:-}; bad=0
+ok() { echo "ok       $1"; }
+no() { echo "NOT OK   $1"; bad=1; }
+is() { local what=$1; shift; if "$@" >/dev/null 2>&1; then ok "$what"; else no "$what"; fi; }
+has() { [[ $1 == *"$2"* ]]; }
+
+model=$(tr -d '\0' <"${WL_MODEL_FILE:-/proc/device-tree/model}" 2>/dev/null)
+is "it is a Compute Module 5: ${model:-unknown}" has "$model" "Compute Module 5"
+name=$(hostname); is "its name is wl-kiosk0-sync: $name" [ "$name" = wl-kiosk0-sync ]
+root=$(findmnt -n -o SOURCE /); is "starts from the NVMe: $root" [ "$root" = /dev/nvme0n1p2 ]
+power=$(vcgencmd get_throttled 2>/dev/null); is "power has been good since the start: ${power:-no answer}" [ "$power" = "throttled=0x0" ]
+amps=$(od -An -tu4 --endian=big "$r/proc/device-tree/chosen/power/max_current" 2>/dev/null | tr -d ' ')
+is "the supply gives 5 A: ${amps:-?} mA" [ "$amps" = 5000 ]
+
+when=$(vcgencmd bootloader_version 2>/dev/null | sed -n 's/^timestamp //p')
+is "the bootloader is of 2025-08-20 or later" [ "${when:-0}" -ge 1755648000 ]
+is "the start order has the NVMe and USB (BOOT_ORDER=0xf2461)" has "$(rpi-eeprom-config 2>/dev/null)" "BOOT_ORDER=0xf2461"
+config=$(cat /boot/firmware/config.txt)
+for l in force_eeprom_read=0 gpio=16=ip,pd camera_auto_detect=0 display_auto_detect=0; do
+    is "config.txt has $l" grep -qx "$l" <<<"$config"
+done
+is "config.txt turns no I2C on" bash -c '! grep -qE "^dtparam=i2c(_arm|_vc|1|0)?(=on)?[[:space:]]*$" /boot/firmware/config.txt'
+strobe=$(pinctrl get 16 2>/dev/null); [[ $strobe =~ 16:\ ip\ +pd\ \|\ lo ]] && ok "the strobe rests low" || no "the strobe rests low: ${strobe:-no answer}"
+codes=$(pinctrl get 0-3 2>/dev/null)
+[ -n "$codes" ] && ! grep -qE ':[[:space:]]*a[0-9]' <<<"$codes" && ok "nothing else uses the code lines 0 to 3" || no "nothing else uses the code lines 0 to 3: ${codes:-no answer}"
+
+is "no radio" bash -c "[ -z \"\$(ls -A '$r/sys/class/ieee80211' 2>/dev/null)\" ]"
+is "/dev/pio0 is open to the group gpio" [ "$(stat -c '%G %a' "$r/dev/pio0" 2>/dev/null)" = "gpio 660" ]
+[[ " $(id -nG) " == *" gpio "* ]] && ok "you are in the group gpio" || no "you are in the group gpio (log in again after install.sh)"
+is "the GPIO chip is gpiochip0, pinctrl-rp1" has "$(gpiodetect 2>/dev/null)" "gpiochip0 [pinctrl-rp1]"
+
+is "the clock is set over the network" has "$(timedatectl show -p NTPSynchronized 2>/dev/null)" "=yes"
+is "systemd-timesyncd keeps it, as wl-sync needs" [ "$(systemctl is-active systemd-timesyncd 2>/dev/null)" = active ]
+is "the log is kept across restarts" bash -c 'systemd-analyze cat-config systemd/journald.conf | grep -q "^Storage=persistent"'
+
+src=/opt/wl-sync/src
+is "wl-sync is at ${WL_SYNC:0:7}" [ "$(git -c safe.directory=$src -C $src rev-parse HEAD 2>/dev/null)" = "$WL_SYNC" ]
+is "its shim is installed" [ -e "$r/usr/local/lib/libwlsync_pio.so" ]
+is "nothing failed at start" bash -c '[ -z "$(systemctl --failed --no-legend)" ]'
+
+echo
+echo "The recorder's own service is $(systemctl is-enabled wl-sync 2>/dev/null || true). It is turned on after the bench day."
+echo "Not seen from here: the battery in BT1, and J6's two jumpers, which have to be off. Both are under the carrier."
+[ $bad = 0 ] && echo "Ready." || echo "Not ready: see the lines above."
+exit $bad

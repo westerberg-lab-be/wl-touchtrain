@@ -54,6 +54,8 @@ status:
     protocol 4's as R115 to R120. The fast pump's
     bench check is written (bench series, wl_xarcade/pump_check.py), tried on
     the simulated pump only. The drip tray has no scale (R121).
+    The recorder has a setup and a check script (deploy/recorder), tried in
+    containers only.
   next: >-
     Phase 0 has not been run (docs/superpowers/plans/2026-12-06-phase0-spike.md):
     it measures the host's direct display and the touch panel's latency, needs
@@ -115,6 +117,11 @@ builds_on: [dws]
 requires:
   - name: wl-sync
     for: the reduced sync module the kiosk recorder runs
+    pinned_at: 20243642f4596a3217e0e2af2a057d014436c5f9
+    why: >-
+      deploy/recorder/versions installs the recorder at this commit, so that every
+      recorder runs what the container tests ran. Move both together, after
+      deploy/recorder/tests/run.sh has passed with the new one.
   - name: wl-pcbr
     for: >-
       the carrier's routing finish: hardware/gen/pcbr_finish.py runs its negotiated

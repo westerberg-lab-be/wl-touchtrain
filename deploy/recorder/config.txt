@@ -1,0 +1,7 @@
+# wl-kiosk recorder: these lines are install.sh's (wl-xarcade, deploy/recorder). Why: its firmware/README.md, "Recorder configuration".
+[all]
+force_eeprom_read=0
+gpio=16=ip,pd
+camera_auto_detect=0
+display_auto_detect=0
+# wl-kiosk recorder: end

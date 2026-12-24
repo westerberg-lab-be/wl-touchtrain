@@ -217,6 +217,8 @@ Globals, read over SWD (`arm-none-eabi-gdb` or `openocd`, `print <name>`):
 
 ## Recorder configuration (CM5 on the CM5 IO Board)
 
+**[`deploy/recorder`](../deploy/recorder/README.md) sets these and checks them** (2026-12-24, tried in containers only). This is why each is needed.
+
 The recorder is a Compute Module 5 (CM5004000) on the official CM5 IO Board, booting from an
 NVMe SSD in the IO Board's M.2 socket (ruling R65; it was a Pi 5 on an NVMe base until R65).
 The carrier drives the IO Board's 40-pin header J8 with the code bus, and two of those pins

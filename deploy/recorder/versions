@@ -1,0 +1,4 @@
+# What install.sh puts on the recorder. check.sh compares.
+WL_SYNC=20243642f4596a3217e0e2af2a057d014436c5f9
+# Raspberry Pi's utils, for piolib: the one commit that wl-sync's shim was checked against (its pio/build-shim.sh refuses others).
+UTILS=b57c48e

@@ -164,7 +164,8 @@ boot safety meanwhile.
 (`firmware/README.md:215-236`), rulings R47, R54 and R65.
 
 Before the carrier goes on, look at the IO Board: J6 (the IO Board's own, between its J8 and the
-carrier's row of SMA jacks) shows four bare pins, and BT1 holds a CR2032 (`:233`, `:235`). Then, on the recorder:
+carrier's row of SMA jacks) shows four bare pins, and BT1 holds a CR2032 (`:233`, `:235`). Then, on the recorder,
+set up as `deploy/recorder/README.md` says: **`deploy/recorder/check.sh` has to end with "Ready."** It covers every pass line below but J6 and BT1. By hand:
 
     grep -E "^(force_eeprom_read|dtparam=i2c_arm|dtparam=i2c_vc|gpio=16|camera_auto_detect|display_auto_detect)" /boot/firmware/config.txt
     sudo rpi-eeprom-update
