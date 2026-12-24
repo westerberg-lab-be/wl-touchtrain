@@ -4,7 +4,7 @@ import random
 from dataclasses import replace
 
 import pytest
-from fast_pump import MS
+from wl_xarcade.bridge.fast_pump import MS
 from fast_rig import Rig
 
 from wl_xarcade.bridge import policy

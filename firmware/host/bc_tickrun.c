@@ -1,5 +1,5 @@
 /*
- * bc_tickrun.c: one policy-v3.json scenario through bc_tick, for the
+ * bc_tickrun.c: one policy-v4.json scenario through bc_tick, for the
  * sanitizer run in tests/test_c_core.py. Input on stdin, one record a line:
  *
  *   N <ticks> <tick_us>
@@ -19,8 +19,11 @@
 #include "bridge_core.h"
 
 static const char *const reasons[] = {"", "BAD_VERSION", "NOT_OPEN", "NOT_ARMED",
-                                      "K_RANGE", "QUEUE_FULL", "BAD_ARG",
-                                      "JUICER_NOT_READY", "REVS_UNKNOWN", "CODE_REFUSED"};
+                                      "K_RANGE", "", "BAD_ARG", "JUICER_NOT_READY", "",
+                                      "CODE_REFUSED", "BUSY", "MINUTE_LIMIT", "REPEATED",
+                                      "WRONG_REWARD"};
+static const char *const ends[] = {"NONE", "DONE", "NOT_CONFIRMED", "WENT_DARK", "CLOSED",
+                                   "NO_HEARTBEAT", "PORT_CLOSED", "STOPPED"};
 static const char *const lights[] = {"OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"};
 
 #define B(x) ((x) ? "true" : "false")
@@ -38,19 +41,31 @@ static int msg_json(char *p, size_t cap, const bc_msg_t *m)
     case BC_T_HELLO_ACK:
         return snprintf(p, cap,
                         "{\"type\":\"HelloAck\",\"proto\":%u,\"fw\":%" PRIu32
-                        ",\"board_rev\":%u}",
-                        u->hello_ack.proto, u->hello_ack.fw, u->hello_ack.board_rev);
+                        ",\"board_rev\":%u,\"most_doses\":%u,\"most_a_minute\":%u,"
+                        "\"boot\":%" PRIu32 "}",
+                        u->hello_ack.proto, u->hello_ack.fw, u->hello_ack.board_rev,
+                        u->hello_ack.most_doses, u->hello_ack.most_a_minute, u->hello_ack.boot);
+    case BC_T_REWARD:
+        return snprintf(p, cap,
+                        "{\"type\":\"Reward\",\"boot\":%" PRIu32 ",\"reward\":%" PRIu32
+                        ",\"asked\":%u,\"sent\":%u,\"confirmed\":%u,\"end\":\"%s\","
+                        "\"odd_darks\":%u,\"odd_lights\":%u,\"ready\":%s,"
+                        "\"first_sent_us\":%" PRIu64 ",\"last_confirmed_us\":%" PRIu64 "}",
+                        u->reward.boot, u->reward.reward, u->reward.asked, u->reward.sent,
+                        u->reward.confirmed, ends[u->reward.end], u->reward.odd_darks,
+                        u->reward.odd_lights, B(u->reward.ready), u->reward.first_sent_us,
+                        u->reward.last_confirmed_us);
     case BC_T_STATE:
         return snprintf(p, cap,
                         "{\"type\":\"State\",\"armed\":%s,\"session\":%s,\"hb_ok\":%s,"
                         "\"recorder_ok\":%s,\"witness_fault\":%s,\"juicer_ready\":%s,"
-                        "\"witness_anomaly\":%s,\"light\":\"%s\",\"owed\":%u,"
+                        "\"witness_anomaly\":%s,\"light\":\"%s\",\"owed\":%u,\"unsent\":%u,"
                         "\"witnessed\":%" PRIu32 ",\"unwitnessed\":%u,"
                         "\"last_witness_us\":%" PRIu64 "}",
                         B(u->state.armed), B(u->state.session), B(u->state.hb_ok),
                         B(u->state.recorder_ok), B(u->state.witness_fault),
                         B(u->state.juicer_ready), B(u->state.witness_anomaly),
-                        lights[u->state.light], u->state.owed, u->state.witnessed,
+                        lights[u->state.light], u->state.owed, u->state.unsent, u->state.witnessed,
                         u->state.unwitnessed, u->state.last_witness_us);
     default:
         return snprintf(p, cap, "{\"type\":\"?%u\"}", m->type);
@@ -111,7 +126,7 @@ int main(void)
     bc_state_t s;
     bc_inputs_t in;
     bc_outputs_t out;
-    bc_reset(&s);
+    bc_reset(&s, 0);
     memset(&in, 0, sizeof in);
     static rec_t r;
     int have = read_rec(&r);
@@ -128,7 +143,7 @@ int main(void)
         bool barcode = false, drdy = false, closed = false, refused = false;
         if (have && r.i == i) {
             if (r.reset) {
-                bc_reset(&s);
+                bc_reset(&s, 0);
                 base = i;
             }
             if (r.witness >= 0) {

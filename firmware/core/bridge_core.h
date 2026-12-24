@@ -2,8 +2,8 @@
  * bridge_core.h: the bridge MCU's frame codec and policy tick, in C.
  *
  * This is the C form of the Python oracle in wl_xarcade/bridge/
- * (protocol.py, witness.py, policy.py, light.py), protocol 3. It is held to
- * that oracle by docs/bridge-vectors/protocol-v3.json and policy-v3.json,
+ * (protocol.py, witness.py, policy.py, light.py), protocol 4. It is held to
+ * that oracle by docs/bridge-vectors/protocol-v4.json and policy-v4.json,
  * and the decoder by a seeded differential run against witness.py
  * (tests/test_c_core.py). Where this file and the oracle differ, the
  * oracle is right and this file has a bug.
@@ -32,7 +32,7 @@ extern "C" {
 
 /* ---- Protocol (interface note §2) ----------------------------------------- */
 
-#define BC_PROTOCOL_VERSION 3u
+#define BC_PROTOCOL_VERSION 4u
 
 /* Message types: the wire's type byte. */
 enum {
@@ -41,24 +41,41 @@ enum {
     BC_T_HEARTBEAT = 0x03,
     BC_T_CODE = 0x04,
     BC_T_DOSE = 0x05,
+    BC_T_STOP = 0x06,
+    BC_T_CLEAR_ANOMALY = 0x07,
     BC_T_ACK = 0x80,
     BC_T_HELLO_ACK = 0x81,
     BC_T_SCALE = 0x82,
     BC_T_STATE = 0x83,
+    BC_T_REWARD = 0x84,
     BC_T_NACK = 0x8F
 };
 
-/* NackReason. */
+/* NackReason. 5 and 8 were earlier versions'; they are never used again. */
 enum {
     BC_NACK_BAD_VERSION = 1,
     BC_NACK_NOT_OPEN = 2,
     BC_NACK_NOT_ARMED = 3,
     BC_NACK_K_RANGE = 4,
-    BC_NACK_QUEUE_FULL = 5,
     BC_NACK_BAD_ARG = 6,
-    BC_NACK_JUICER_NOT_READY = 7,   /* Dose: the juicer is not ready (R78, R106) */
-    BC_NACK_REVS_UNKNOWN = 8,       /* Session open: revs outside 1..4 */
-    BC_NACK_CODE_REFUSED = 9        /* Code: the output stage did not take it (R113) */
+    BC_NACK_JUICER_NOT_READY = 7,
+    BC_NACK_CODE_REFUSED = 9,       /* the output stage did not take it (R113) */
+    BC_NACK_BUSY = 10,              /* a reward is running */
+    BC_NACK_MINUTE_LIMIT = 11,
+    BC_NACK_REPEATED = 12,          /* this reward's number was used before */
+    BC_NACK_WRONG_REWARD = 13       /* not the reward that latched the anomaly */
+};
+
+/* RewardEnd. */
+enum {
+    BC_END_NONE = 0,                /* no reward yet since the board started */
+    BC_END_DONE = 1,
+    BC_END_NOT_CONFIRMED = 2,       /* a dose is missing, and the light is on */
+    BC_END_WENT_DARK = 3,           /* a dose is missing, and it is dark */
+    BC_END_CLOSED = 4,
+    BC_END_NO_HEARTBEAT = 5,
+    BC_END_PORT_CLOSED = 6,
+    BC_END_STOPPED = 7
 };
 
 /* LightPattern. */
@@ -82,24 +99,44 @@ enum {
     BC_E_BAD_ARG = -7
 };
 
-/* The largest inner frame (State: 4 header + 17 payload + 2 CRC) and the
+/* The largest inner frame (Reward: 4 header + 31 payload + 2 CRC) and the
  * largest frame on the wire (COBS adds one byte, plus the 0x00). */
-#define BC_INNER_MAX 23u
-#define BC_FRAME_MAX 25u
+#define BC_INNER_MAX 37u
+#define BC_FRAME_MAX 39u
 
-/* Payloads. Hello and Heartbeat have none. */
-/* Session, <BB>: `revs` is the open's revolutions per dose. Any value
- * decodes; an open answers REVS_UNKNOWN unless it is 1..4, and a close
- * carries it and ignores it. */
-typedef struct { bool open; uint8_t revs; } bc_session_t;
+/* Payloads. Hello, Heartbeat and Stop have none. */
+typedef struct { bool open; } bc_session_t;
 typedef struct { uint16_t word; } bc_code_t;
-typedef struct { uint8_t k; } bc_dose_t;                 /* 1..15 */
-typedef struct { uint8_t proto; uint32_t fw; uint8_t board_rev; } bc_hello_ack_t;
+typedef struct { uint32_t reward; uint8_t k; } bc_dose_t;        /* k 1..255 */
+typedef struct { uint32_t reward; } bc_clear_anomaly_t;
+typedef struct {
+    uint8_t proto;
+    uint32_t fw;
+    uint8_t board_rev;
+    uint8_t most_doses;
+    uint16_t most_a_minute;
+    uint32_t boot;
+} bc_hello_ack_t;
 typedef struct { uint16_t seq; uint64_t t_mcu_us; } bc_ack_t;
 typedef struct { uint16_t seq; uint8_t reason; } bc_nack_t;      /* BC_NACK_* */
 typedef struct { uint32_t index; int32_t ch0; int32_t ch1; uint8_t status; } bc_scale_t;
 
-/* State v2, <BBBIHQ> (17 bytes): flags, light, owed, witnessed,
+/* Reward, <IIBBBBBBBQQ> (31 bytes): how a reward ended. Final. */
+typedef struct {
+    uint32_t boot;
+    uint32_t reward;
+    uint8_t asked;
+    uint8_t sent;
+    uint8_t confirmed;
+    uint8_t end;                /* BC_END_* */
+    uint8_t odd_darks;
+    uint8_t odd_lights;
+    bool ready;                 /* the light is on, and no anomaly latched */
+    uint64_t first_sent_us;     /* 0 if none */
+    uint64_t last_confirmed_us; /* 0 if none */
+} bc_reward_t;
+
+/* State, <BBBBIHQ> (18 bytes): flags, light, owed, unsent, witnessed,
  * unwitnessed, last_witness_us. The flags are bits 0..6 in field order.
  * `armed` means the bridge is accepting Doses (ruling R27; note §2
  * "State.flags"). It is not the DOSE_OE line: for up to 10 ms after a
@@ -111,24 +148,27 @@ typedef struct {
     bool hb_ok;
     bool recorder_ok;
     bool witness_fault;
-    bool juicer_ready;          /* a Dose would pass the readiness gate (R78, R106) */
-    bool witness_anomaly;       /* latched until a new open */
+    bool juicer_ready;          /* a Dose would pass the readiness gate */
+    bool witness_anomaly;       /* latched until ClearAnomaly names the reward */
     uint8_t light;                                        /* BC_LIGHT_* */
-    uint8_t owed;               /* pulses sent less doses witnessed, 0..15 */
-    uint32_t witnessed;         /* doses witnessed since the open (saturates) */
-    uint16_t unwitnessed;       /* owed written off since the open (saturates) */
-    uint64_t last_witness_us;   /* lit edge of the last dose witnessed, or 0 */
+    uint8_t owed;               /* pulses sent and not confirmed, 0..2 */
+    uint8_t unsent;             /* doses of the running reward not sent yet */
+    uint32_t witnessed;         /* doses confirmed since the open (saturates) */
+    uint16_t unwitnessed;       /* sent and never confirmed, since it (saturates) */
+    uint64_t last_witness_us;   /* the last confirmed rise since it, or 0 */
 } bc_state_msg_t;
 
 typedef union {
     bc_session_t session;
     bc_code_t code;
     bc_dose_t dose;
+    bc_clear_anomaly_t clear_anomaly;
     bc_hello_ack_t hello_ack;
     bc_ack_t ack;
     bc_nack_t nack;
     bc_scale_t scale;
     bc_state_msg_t state;
+    bc_reward_t reward;
 } bc_payload_t;
 
 /* One message: `type` (BC_T_*) selects the member of `u`. */
@@ -157,8 +197,8 @@ int bc_decode(const uint8_t *frame, size_t n, bc_msg_t *out);
 
 /* Frame `m` with header seq `seq` into out[0..cap). Returns the frame's
  * length, terminator included, or 0 if `m` has a field outside its wire
- * range (an unknown type, Dose k outside 1..15, an unknown NackReason or
- * LightPattern) or the frame does not fit in `cap`. BC_FRAME_MAX always
+ * range (an unknown type, Dose k of 0, an unknown NackReason,
+ * RewardEnd or LightPattern) or the frame does not fit in `cap`. BC_FRAME_MAX always
  * fits. On 0, out[0..cap) may hold a partial frame; nothing past cap is
  * written. */
 size_t bc_encode(const bc_msg_t *m, uint16_t seq, uint8_t *out, size_t cap);
@@ -169,41 +209,29 @@ size_t bc_encode(const bc_msg_t *m, uint16_t seq, uint8_t *out, size_t cap);
 #define BC_HEARTBEAT_TIMEOUT_US 1000000u
 #define BC_DOSE_HIGH_US 10000u
 #define BC_DOSE_LOW_MIN_US 50000u
-#define BC_DOSE_QUEUE 15u
+#define BC_MOST_DOSES 137u              /* in one reward: under 10 mL at 0.0725 mL */
+#define BC_MOST_A_MINUTE 275u           /* pulses in any 60 s: under 20 mL */
+#define BC_MINUTE_S 60u
+#define BC_OUTSTANDING_MAX 2u           /* sent and not confirmed */
+#define BC_READY_LIT_US 200000u         /* light before a reward is accepted */
+#define BC_AFTER_RESET_US 600000u       /* a former run's doses have come by then */
+#define BC_STALL_US 300000u             /* without a confirmation */
+#define BC_WENT_DARK_US 200000u         /* dark for so long at a stall */
 #define BC_RECORDER_TIMEOUT_US 2500000u
-/* wl-juicer's own bound on its largest legal T_fault plus 50 ms (wl-juicer
- * spec §2.2.1): 4 revolutions at its 300 ms fallback (ruling R13). The
- * fault threshold while no revs is known (after a reset, before the first
- * open). */
-#define BC_WITNESS_FAULT_US 1450000u
 #define BC_STATE_PERIOD_US 1000000u
 
-/* The witness decoder's timing (witness.py). A lit run ends a dark interval
- * only if it lasts more than BC_GLITCH_LIT_MAX_US; the juicer is ready once
- * lit for more than BC_READY_LIT_US; rule 4's resync runs once lit for more
- * than BC_RESYNC_LIT_US since the dark and the last pulse. */
-#define BC_GLITCH_LIT_MAX_US 35000u
-#define BC_READY_LIT_US 60000u
-#define BC_RESYNC_LIT_US 350000u
-
-/* Session(open).revs, revolutions per dose; 0 in bc_state_t.revs means
- * unknown (the oracle's None). */
-#define BC_REVS_MIN 1u
-#define BC_REVS_MAX 4u
-
-/* The dose windows by revs (µs): a dark of length in [MIN_DOSE, T_FAULT)
- * after a long lit run, with no glitch inside, is a dose; one of T_FAULT or
- * more is a fault. bridge_core.c holds them as static const tables indexed
- * by revs - 1; the macros are their values, for the tables and for
- * bc_host.c. */
-#define BC_MIN_DOSE_US_1 152600u
-#define BC_MIN_DOSE_US_2 448900u
-#define BC_MIN_DOSE_US_3 745200u
-#define BC_MIN_DOSE_US_4 1041500u
-#define BC_T_FAULT_US_1 500000u
-#define BC_T_FAULT_US_2 800000u
-#define BC_T_FAULT_US_3 1100000u
-#define BC_T_FAULT_US_4 1400000u
+/* The fast pump's light (witness.py), all from paper until measured. */
+#define BC_LIT_US 18000u
+#define BC_DARK_MIN_US 30000u
+#define BC_DARK_MIN_LATE_US 55000u
+#define BC_DARK_MIN_LONG_LIT_US 60000u
+#define BC_LONG_LIT_US 30000u
+#define BC_DARK_MIN_REST_US 70000u
+#define BC_DARK_MAX_US 300000u
+#define BC_FAULT_DARK_US 500000u
+#define BC_REST_AFTER 16u
+#define BC_STILL_MAYBE_US 35000u
+#define BC_STILL_SURE_US 50000u
 
 /* State.unwitnessed is a u16 and State.witnessed a u32: both saturate. */
 #define BC_UNWITNESSED_MAX 0xFFFFu
@@ -216,64 +244,37 @@ size_t bc_encode(const bc_msg_t *m, uint16_t seq, uint8_t *out, size_t cap);
 #define BC_BOARD_REV 1u
 #endif
 
-/* The most frames one tick sends: the Ack of the Code handed last tick,
- * ruling N's State before an open resets the counters, the answer to this
- * tick's frame, and step 7's State. */
-#define BC_TX_MAX 4u
+/* The most frames one tick sends: a Code's Ack, two for a Hello or an open
+ * (HelloAck and Reward; ruling N's State and the Ack), the result of a reward
+ * that ends, and State. */
+#define BC_TX_MAX 5u
 
-/* ---- The witness decoder (witness.py) --------------------------------------- */
+/* ---- The light (witness.py) -------------------------------------------------- */
 
-/* The decoder's state: witness.py's WitnessState, field for field. */
+/* witness.py's Light, field for field. */
 typedef struct {
-    bool dark;                  /* the filtered level */
-    uint64_t dark_start_us;     /* start of the current dark interval;
-                                   meaningful only while `dark` (the oracle's
-                                   None otherwise) */
-    bool has_lit_start;         /* a raw lit run is open */
-    uint64_t lit_start_us;      /*   since when */
-    bool prev_lit_long;         /* the lit run before this dark was > 35 ms */
-    bool glitched;              /* a lit run <= 35 ms ended back into dark
-                                   inside the current dark interval */
-} bc_witness_t;
+    bool dark;                  /* no light is certain */
+    uint64_t since_us;          /* since when it is dark, or lit */
+    uint64_t lit_before_us;     /* how long the light before this dark lasted */
+    bool has_rise;              /* dark: a light that is not certain yet */
+    uint64_t rise_us;           /*   began here */
+} bc_light_t;
 
-/* bc_witness_event_t.kind: witness.py's Event.kind, and none. */
-enum {
-    BC_WIT_NONE = 0,
-    BC_WIT_DOSE = 1,
-    BC_WIT_DARK_EXPLAINS = 2,
-    BC_WIT_DARK_OTHER = 3
-};
+enum { BC_EDGE_NONE = 0, BC_EDGE_RISE = 1, BC_EDGE_SHORT_LIGHT = 2 };
 
-/* One dark interval, classified when its end is proven: witness.py's Event.
- * `end_us` is the lit edge. All zero when there is no event. */
+/* witness.py's Edge. All zero when there is none. */
 typedef struct {
-    uint8_t kind;               /* BC_WIT_* */
-    uint64_t start_us;
-    uint64_t end_us;
-} bc_witness_event_t;
+    uint8_t kind;               /* BC_EDGE_* */
+    uint64_t dark_us;
+    uint64_t lit_before_us;
+    uint64_t dark_from_us;
+    uint64_t rise_us;
+} bc_edge_t;
 
-/* WitnessState.reset(now_us): a dark interval starts at the reset. A line
- * already lit at reset closes it as a zero-length BC_WIT_DARK_OTHER. */
-void bc_witness_reset(bc_witness_t *w, uint64_t now_us);
-
-/* witness.step(): one sample of the line (`line_dark`: the witness input is
- * HIGH). `revs` 1..4 selects the windows; 0 (or anything outside 1..4) is
- * unknown, when no dark is a dose. Writes *ev (all zero if none) and returns
- * whether there is an event. */
-bool bc_witness_step(bc_witness_t *w, uint64_t now_us, bool line_dark, uint8_t revs,
-                     bc_witness_event_t *ev);
-
-/* witness.lit_for(): the current raw lit run, 0 while there is none. */
-uint64_t bc_witness_lit_for(const bc_witness_t *w, uint64_t now_us);
-
-/* witness.dark_for(): the current dark interval's length, across glitches;
- * 0 once it has ended. */
-uint64_t bc_witness_dark_for(const bc_witness_t *w, uint64_t now_us);
-
-/* witness.fault() (ruling H): false unless dark; the dark measured to the
- * open lit edge while a lit run is pending, to now otherwise, against
- * T_fault for `revs`, or BC_WITNESS_FAULT_US while revs is unknown. */
-bool bc_witness_fault(const bc_witness_t *w, uint64_t now_us, uint8_t revs);
+void bc_light_reset(bc_light_t *w, uint64_t now_us);
+bool bc_light_step(bc_light_t *w, uint64_t now_us, bool dark, bc_edge_t *ev);
+uint64_t bc_light_lit_for(const bc_light_t *w, uint64_t now_us);
+uint64_t bc_light_dark_for(const bc_light_t *w, uint64_t now_us);
 
 /* ---- The bridge ---------------------------------------------------------- */
 
@@ -281,6 +282,7 @@ bool bc_witness_fault(const bc_witness_t *w, uint64_t now_us, uint8_t revs);
 typedef struct {
     uint32_t fw;                /* HelloAck.fw */
     uint8_t board_rev;          /* HelloAck.board_rev */
+    uint32_t boot;              /* drawn at random at each start */
     bool session;               /* a session is open */
     bool armed;                 /* accepting Doses (ruling R27). Not the dose
                                    enable: see bc_state_msg_t and dose_oe */
@@ -290,23 +292,31 @@ typedef struct {
     uint64_t last_hb_us;        /*   when the last one arrived */
     bool has_last_barcode;      /* a barcode_out edge has arrived since reset */
     uint64_t last_barcode_us;   /*   when the last one arrived */
-    bc_witness_t wit;           /* the witness decoder */
-    uint8_t revs;               /* the open's revs, 1..4; kept after a close;
-                                   0 (unknown) from reset until the first open */
-    uint8_t owed;               /* pulses sent (leading edge) less doses
-                                   witnessed; 0..BC_DOSE_QUEUE */
-    bool owed_unknown;          /* owed is not known: from reset to a resync */
-    bool has_owed_floor;        /* an explaining dark since the last resync */
-    uint8_t owed_floor;         /*   the lowest owed since it */
-    bool has_last_send;         /* a pulse has risen since reset */
-    uint64_t last_send_us;      /*   the last one's leading edge */
-    bool resync_done;           /* rule 4 has run since its condition last
-                                   became true (cleared while it is false) */
-    uint32_t witnessed;         /* doses witnessed since the open; saturates */
-    uint16_t unwitnessed;       /* owed written off since the open; saturates */
-    uint64_t last_witness_us;   /* lit edge of the last dose witnessed, or 0 */
-    bool anomaly;               /* witness_anomaly: latched until a new open */
-    uint8_t queued;             /* pulses queued, not yet started (0..15) */
+    bc_light_t wit;             /* the light */
+    uint8_t owed;               /* outstanding pulses, 0..BC_OUTSTANDING_MAX */
+    uint64_t sends[BC_OUTSTANDING_MAX];     /*   when they were sent, oldest first */
+    uint8_t unsent;             /* doses of the running reward not sent yet */
+    uint32_t reward;            /* the running reward's number, or 0 */
+    uint8_t asked;
+    uint8_t sent;
+    uint8_t confirmed;
+    uint8_t odd_darks;
+    uint8_t odd_lights;
+    uint64_t first_sent_us;
+    uint64_t last_confirmed_us;
+    uint8_t stop;               /* why it was stopped (BC_END_*), or 0 */
+    uint32_t last_number;       /* the highest number accepted since reset */
+    bc_reward_t last_result;
+    uint32_t anomaly_reward;    /* it stalled with the light on; 0: none did */
+    bool has_turned;            /* a dose was confirmed since reset */
+    uint64_t turned_us;         /*   the last one's rise */
+    uint32_t rest;              /* bit n: n doses may have been given since the
+                                   motor last stood still for 45 ms */
+    uint32_t minute_s[BC_MINUTE_S + 1u];    /* by second % 61: the second, */
+    uint16_t minute_n[BC_MINUTE_S + 1u];    /*   and the pulses sent in it */
+    uint32_t witnessed;         /* doses confirmed since the open; saturates */
+    uint16_t unwitnessed;       /* sent and never confirmed, since it; saturates */
+    uint64_t last_witness_us;   /* the last confirmed rise since it, or 0 */
     bool pulse_high;            /* the dose line is HIGH */
     uint64_t rise_us;           /* when the HIGH pulse rose */
     uint64_t fall_us;           /* when the line last fell (reset counts) */
@@ -327,7 +337,7 @@ typedef struct {
                                    wire bytes ending in its 0x00, or NULL.
                                    At most one frame per tick */
     size_t rx_len;              /* its length, terminator included */
-    bool witness_high;          /* wl-juicer's witness line, level */
+    bool witness_high;          /* the pump's light: HIGH is dark */
     bool barcode_edge;          /* a barcode_out edge since the last tick */
     bool adc_drdy;              /* an ADC_DRDY edge since the last tick */
     bool port_closed;           /* the host's port closed since the last tick.
@@ -356,31 +366,12 @@ typedef struct {
                                    Scale(scale_index, ...) for it */
 } bc_outputs_t;
 
-/* Power-up and MCU reset: closed, disarmed, queue empty, ADC stopped, dose
- * line LOW. The reset counts as the line's last fall, so the first pulse
- * after it still waits BC_DOSE_LOW_MIN_US. The count is unknown until a
- * resync, revs is unknown until an open, and the decoder starts dark at the
- * reset. */
-void bc_reset(bc_state_t *s);
+/* Power-up and MCU reset: closed, disarmed, nothing to send, ADC stopped,
+ * dose line LOW. The reset counts as the line's last fall, and the light as
+ * dark until it is certain. `boot` is a random number for this start. */
+void bc_reset(bc_state_t *s, uint32_t boot);
 
-/* One tick: policy.tick(). Steps, in the oracle's order:
- *   1. the barcode input is recorded; the witness decoder steps and its
- *      event is counted; then rule 4's resync;
- *   2. an ADC_DRDY edge is counted, if the ADC was running before this tick;
- *   3. a closed port ends the session, as a close does, with no Ack (R112);
- *      the heartbeat deadline is checked; then, while the witness is in
- *      fault (with the revs before this tick's frame), the pulses not
- *      started are discarded (ruling K);
- *   4. the Ack for a Code handed on the previous tick goes out, or
- *      Nack(CODE_REFUSED) (R113);
- *   5. the tick's host frame, if any, is decoded and answered. A valid
- *      open first sends the State as it stands, if a field it resets
- *      (witnessed, unwitnessed, last_witness_us, the anomaly) differs from
- *      the last State sent (ruling N), then resets them;
- *   6. the dose pulse generator steps; a rising edge adds 1 to owed;
- *   7. State goes out if it changed, 1 s has passed since the last one, or
- *      this tick answered a Hello (R112).
- * So a Dose is answered before the pulse generator steps on the same tick. */
+/* One tick: policy.tick(), its steps in the order of policy.py's first lines. */
 void bc_tick(bc_state_t *s, const bc_inputs_t *in, bc_outputs_t *out);
 
 /* The status light's rule (light.py; note §5). Never BC_LIGHT_OFF. */
