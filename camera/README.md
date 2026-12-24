@@ -55,6 +55,21 @@ On a workstation, with the kiosk's pictures and wl-xcon's sessions copied to it.
 
 `join` and `fit` never write over a folder.
 
+### Checking who drank
+
+Before the judging is switched on, people look at rewards and a report says how often the program was right. It needs a kiosk that runs with
+`recognition.kind = "networks"` and keeps pictures around rewards. On a workstation, with the kiosk's pictures copied to it:
+
+1. `python -m wl_xarcade.faceid.drank sample --pictures PICTURES --animals a01 a02 --rewards 300 --seed 1 WORK` takes rewards by chance.
+   Name every animal that can reach the spout.
+2. Open `WORK/page.html` and mark, for each reward, every animal that drank. The page does not say what the program judged, so do not look in
+   `WORK/rewards.json` first. Save the answers. A second person does the same, at least for some, to show how sure people are.
+3. `python -m wl_xarcade.faceid.drank report WORK answers-kk.csv answers-ab.csv > report.md` counts right and wrong at each threshold, and
+   lists every wrong answer with its picture.
+
+Take rewards from many days. With none wrong of 300, the true share of wrong ones may still be 1.3%. **The PI decides from the report**; no
+threshold for who drank exists in the program yet, and switching the judging on is a change to it (`judges_drinking` in `looking.cpp`).
+
 `kiosk-faces FOLDER [THREADS]` prints what the networks find in JPEG files, and the milliseconds each stage took.
 
 ## Files
