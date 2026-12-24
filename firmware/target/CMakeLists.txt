@@ -63,6 +63,7 @@ target_compile_definitions(xarcade_bridge PRIVATE
 
 target_link_libraries(xarcade_bridge
     pico_stdlib
+    pico_rand
     pico_unique_id
     hardware_pio
     hardware_spi

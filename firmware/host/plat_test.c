@@ -102,7 +102,7 @@ static void same_verdict(const uint8_t *whole, size_t n, const plat_frame_t *f,
 static size_t tick_answer(const uint8_t *frame, size_t n, uint8_t *out, size_t cap)
 {
     bc_state_t s;
-    bc_reset(&s);
+    bc_reset(&s, 0);
     bc_inputs_t in;
     memset(&in, 0, sizeof in);
     in.now_us = 5000000u;
@@ -903,7 +903,7 @@ typedef struct {
 static void bm_init(board_t *b, int stray_mode)
 {
     memset(b, 0, sizeof *b);
-    bc_reset(&b->core);
+    bc_reset(&b->core, 0);
     plat_adc_seq_init(&b->seq);
     plat_index_ring_init(&b->ix);
     plat_sample_ring_init(&b->sm);
@@ -983,7 +983,6 @@ static void bm_tick_begin(board_t *b)
         memset(&m, 0, sizeof m);
         m.type = BC_T_SESSION;
         m.u.session.open = f->open;
-        m.u.session.revs = 1;   /* protocol 2: an open needs revs 1-4 or it is Nacked */
         in.rx_len = bc_encode(&m, b->seq_no++, frame, sizeof frame);
         in.rx_frame = frame;
     }

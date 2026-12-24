@@ -3,29 +3,30 @@
     python -m wl_xarcade.bench [--port PATH] [--answer-timeout-ms MS] COMMAND ...
 
     hello [--hold S]              Hello; print HelloAck; heartbeat for S seconds
-    open --revs N [--hold S]      close, open, arm; hold until Ctrl-C (or S s); close
+    open [--hold S]               close, open, arm; hold until Ctrl-C (or S s); close
     close                         Session(open=False)
     code WORD [WORD ...]          strobe each word (0x0000-0xFFFF), in order;
-         [--repeat R] [--window W] with --session (which needs --revs N), inside an
-         [--session] [--revs N]       open session whose scale stream is checked as
-                                      scale-dump does
-    dose K --revs N [--hold S]    open, arm, Dose(K), wait for the K pulses, close
-    heartbeat-off --revs N        open, arm, stop heartbeats: time the disarm, probe
-                  [--dose K]      that Dose is Nacked, re-arm by close and open, close
-    scale-dump --revs N           open, collect Scale frames, check the index run, close
-               [--seconds S] [--out CSV]
+         [--repeat R] [--window W] with --session, inside an open session whose scale
+         [--session]              stream is checked as scale-dump does
+    dose K [--stop-after S]       open, arm, one reward of K doses, wait for its result,
+         [--hold S]               close; with --stop-after, Stop it S seconds in
+    clear N                       ClearAnomaly(N): only after the pump's own totals have been
+                                  compared with what the bridge counted
+    heartbeat-off [--dose K]      open, arm, stop heartbeats: time the disarm, probe that a
+                  [--dose-after S] Dose is Nacked, re-arm by close and open, close
+    scale-dump [--seconds S]      open, collect Scale frames, check the index run, close
+               [--out CSV]
 
---revs N (1-4, no default) is the pellet's revolutions, carried by every open: the
-bridge Nacks an open without a valid one (REVS_UNKNOWN). Every command that opens a
-session needs it. A Dose is Nacked JUICER_NOT_READY unless wl-juicer's witness line
-has been lit for more than 60 ms and the count is known (after a bridge reset, lit
-for more than 350 ms), so a `dose` just after power-up may be refused: that is a fault.
+A reward passes only if the bridge confirms every dose by the pump's light. It is
+numbered one above the last the bridge knows of. A Dose is Nacked JUICER_NOT_READY
+unless the light has been on for more than 200 ms, 600 ms have passed since a reset
+of the bridge, and no anomaly is latched.
 
 It is a host of docs/wl-xcon-interface-note.md, and keeps the contract that note
 sets for one:
 
 - Hello is the first frame after the port opens (§1). A HelloAck whose proto is
-  not 3, a `bad_version` answer, or no HelloAck at all refuses the device, and
+  not 4, a `bad_version` answer, or no HelloAck at all refuses the device, and
   nothing more is sent (§1).
 - Heartbeats go every 250 ms from the Hello on, session or not (§5), and stop
   only in `heartbeat-off`, on purpose.
@@ -80,10 +81,10 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Callable, TextIO
 
-from .bridge.policy import DOSE_HIGH_US, DOSE_LOW_MIN_US, HEARTBEAT_TIMEOUT_US
+from .bridge.policy import DOSE_HIGH_US, DOSE_LOW_MIN_US, HEARTBEAT_TIMEOUT_US, STALL_US
 from .bridge.protocol import (
-    PROTOCOL_VERSION, Ack, Code, DecodeError, Dose, Heartbeat, Hello, HelloAck,
-    LightPattern, Nack, NackReason, Scale, Session, State, decode_frame, encode,
+    PROTOCOL_VERSION, Ack, ClearAnomaly, Code, DecodeError, Dose, Heartbeat, Hello, HelloAck,
+    LightPattern, Nack, NackReason, Reward, RewardEnd, Scale, Session, State, Stop, decode_frame, encode,
 )
 
 DEFAULT_PORT = "/dev/wl-xarcade-bridge"   # the udev rule's symlink (note §1)
@@ -154,9 +155,15 @@ def open_port(path: str) -> int:
 def _state_line(s: State) -> str:
     return (f"State armed={int(s.armed)} session={int(s.session)} hb_ok={int(s.hb_ok)} "
             f"recorder_ok={int(s.recorder_ok)} witness_fault={int(s.witness_fault)} "
-            f"light={s.light.name} owed={s.owed} witnessed={s.witnessed} "
+            f"light={s.light.name} owed={s.owed} unsent={s.unsent} witnessed={s.witnessed} "
             f"unwitnessed={s.unwitnessed} last_witness_us={s.last_witness_us} "
             f"juicer_ready={int(s.juicer_ready)} witness_anomaly={int(s.witness_anomaly)}")
+
+
+def _reward_line(r: Reward) -> str:
+    return (f"Reward {r.reward}: {r.end.name}, asked {r.asked}, sent {r.sent}, confirmed {r.confirmed}, "
+            f"odd darks {r.odd_darks}, odd lights {r.odd_lights}, ready={int(r.ready)}, "
+            f"first sent {r.first_sent_us} us, last confirmed {r.last_confirmed_us} us")
 
 
 @dataclass
@@ -203,15 +210,7 @@ class Link:
         # under `| head`) is dropped, and a second SIGINT or SIGTERM is
         # ignored, so nothing but the answer threshold can stop the close.
         self.cleaning = False
-        self.strict_witness = False     # --strict-witness: witness_anomaly is a fault
-        # R108 (the final review's M-5): set when this run's own open is
-        # Acked. An anomaly in a State before then was latched before this run
-        # (a close keeps it, R93; R102's State before an open's Ack carries
-        # it), and the open clears it: a WARN even with --strict-witness.
-        self.own_open_acked = False
-        # R109 (M-6): set by any State with witness_fault=1; a run that must
-        # not see one clears it first and checks it after.
-        self.saw_witness_fault = False
+        self.result: Reward | None = None       # the last reward's, from the bridge (number 0: none since its start)
 
     @classmethod
     def open(cls, path: str, out: TextIO,
@@ -377,7 +376,8 @@ class Link:
             self.rtts.append(t - self._hello.t_sent)
             self._hello = None
             self.hello_ack = msg
-            self.log(f"HelloAck proto={msg.proto} fw={msg.fw} board_rev={msg.board_rev}")
+            self.log(f"HelloAck proto={msg.proto} fw={msg.fw} board_rev={msg.board_rev} "
+                     f"most_doses={msg.most_doses} most_a_minute={msg.most_a_minute} boot={msg.boot}")
         elif isinstance(msg, (Ack, Nack)):
             self._answer(msg, t)
         elif isinstance(msg, State):
@@ -385,17 +385,13 @@ class Link:
                 self.log(_state_line(msg))
             was = self.state is not None and self.state.witness_anomaly
             self.state, self.state_t = msg, t
-            self.saw_witness_fault |= msg.witness_fault
             if msg.witness_anomaly and not was:
-                note = (f"witness_anomaly=1 (owed={msg.owed} witnessed={msg.witnessed} "
-                        f"unwitnessed={msg.unwitnessed}): doses were lost silently and the "
-                        "bridge refuses Dose until the next open")
-                if not self.own_open_acked:
-                    note += ("; latched before this run's open, which clears it (a close "
-                             "keeps it)")
-                elif self.strict_witness and not self.cleaning:
-                    raise Fault(note)
-                self.log(f"WARN {note}")
+                self.log("WARN witness_anomaly=1: a dose is missing though the light is on. Compare the pump's totals; "
+                         "then `clear` with the reward's number. Until then the bridge refuses every reward")
+        elif isinstance(msg, Reward):
+            if msg != self.result and msg.reward:
+                self.log(_reward_line(msg))
+            self.result = msg
         elif isinstance(msg, Scale):
             if self.on_scale is not None:
                 self.on_scale(t, msg)
@@ -422,8 +418,6 @@ class Link:
             raise Fault(f"{p.msg!r} seq={msg.seq} was Acked; the bridge should have "
                         f"refused it with Nack({p.expect.name})")
         else:
-            if isinstance(p.msg, Session) and p.msg.open:
-                self.own_open_acked = True
             if not isinstance(p.msg, Heartbeat):
                 self.log(f"{p.msg!r} seq={msg.seq}: Ack t_mcu_us={msg.t_mcu_us}")
         if p.keep:
@@ -488,14 +482,12 @@ def _begin(link: Link) -> None:
 STRAGGLER_DRAIN_S = 0.05
 
 
-def _open_session(link: Link, revs: int,
-                  before_open: Callable[[], None] | None = None) -> None:
+def _open_session(link: Link, before_open: Callable[[], None] | None = None) -> None:
     """Close, open, heartbeat: the note's re-arm order (§4), used for every open.
     The close is always Acked, and makes the open legal even if a session was
     left open (an open while open is Nack(BAD_ARG), §3). `before_open` runs after
     the close's stragglers have drained and before the open is sent, so that
-    whatever it installs sees the new run from its index 0. The open carries
-    `revs` (1-4); the close does not need one."""
+    whatever it installs sees the new run from its index 0."""
     link.request(Session(False))
     link.session_open = False
     link.pump(STRAGGLER_DRAIN_S)
@@ -505,7 +497,7 @@ def _open_session(link: Link, revs: int,
     # still have opened, and the clean-up's close must be sent (a close is
     # always Acked, note §3).
     link.session_open = True
-    link.request(Session(True, revs))
+    link.request(Session(True))
     link.request(Heartbeat())       # the first heartbeat after the open arms (§4)
     if not link.wait_for(lambda: bool(link.state and link.state.session
                                       and link.state.armed), STATE_WAIT_S):
@@ -524,9 +516,8 @@ def _wait_juicer_ready(link: Link) -> None:
                      JUICER_READY_WAIT_S):
         return
     s = link.state
-    # R106: the usual cause at the bench is the last reward's pulses still owed.
-    raise Fault(f"juicer not ready after {JUICER_READY_WAIT_S} s: witness line dark, count "
-                "unknown, or the last reward's pulses still owed or queued "
+    raise Fault(f"juicer not ready after {JUICER_READY_WAIT_S} s: the pump's light is off, the last "
+                "reward is not over, or its anomaly has not been cleared "
                 f"(owed={s.owed if s else '?'}, "
                 f"witness_anomaly={int(s.witness_anomaly) if s else '?'})")
 
@@ -559,7 +550,7 @@ def cmd_hello(link: Link, a) -> None:
 
 def cmd_open(link: Link, a) -> None:
     _begin(link)
-    _open_session(link, a.revs)
+    _open_session(link)
     link.log("session open and armed; holding "
              + (f"{a.hold} s" if a.hold is not None else "until Ctrl-C"))
     _hold(link, a.hold)
@@ -588,7 +579,7 @@ def cmd_code(link: Link, a) -> None:
 
     if a.session:
         run = _ScaleRun(link)
-        n = run.check(_session_with_scales(link, run, a.revs, send_all))
+        n = run.check(_session_with_scales(link, run, send_all))
         link.log(f"PASS code: {len(words)} code(s) strobed and Acked inside a session; "
                  f"{n} samples, index 0..{n - 1} with no gap")
     else:
@@ -596,39 +587,55 @@ def cmd_code(link: Link, a) -> None:
         link.log(f"PASS code: {len(words)} code(s) strobed and Acked")
 
 
-def _drain_s(k: int) -> float:
-    """Long enough for k queued pulses to have left the bridge: the first waits
-    the minimum LOW, each takes HIGH + LOW (note §4). The 0.1 s is margin."""
-    return (DOSE_LOW_MIN_US + k * (DOSE_HIGH_US + DOSE_LOW_MIN_US)) / 1e6 + 0.1
+def _give(link: Link, k: int) -> int:
+    """Ask for one reward of k doses. Returns its number: one above the last the bridge knows of."""
+    if k > link.hello_ack.most_doses:
+        raise Fault(f"{k} doses are more than the {link.hello_ack.most_doses} this bridge gives in one reward")
+    _wait_juicer_ready(link)
+    number = (link.result.reward if link.result else 0) + 1
+    link.request(Dose(number, k))
+    return number
+
+
+def _result(link: Link, number: int, k: int) -> Reward:
+    """A dose takes 60 ms, or 100 ms at the slower preset; then one stall, the answer's time, and margin."""
+    if not link.wait_for(lambda: link.result is not None and link.result.reward == number,
+                         k * 0.1 + STALL_US / 1e6 + link.timeout + 1.0):
+        raise Fault(f"no result for reward {number}")
+    return link.result
 
 
 def cmd_dose(link: Link, a) -> None:
     _begin(link)
-    _open_session(link, a.revs)
-    _wait_juicer_ready(link)
-    link.saw_witness_fault = False
-    link.request(Dose(a.k))
-    link.pump(_drain_s(a.k) + a.hold)
-    if not (link.state and link.state.armed):
-        raise Fault("the bridge disarmed while the doses were queued")
-    if link.saw_witness_fault:
-        # R109 (M-6): a witness fault discards the pulses not yet started and
-        # keeps the session armed (R99), so armed alone does not mean sent.
-        raise Fault("a State showed witness_fault=1 during the run: the bridge "
-                    "discards the pulses not yet started at a fault (note §4, R99), so "
-                    "this run cannot say every pulse was sent; read owed, witnessed and "
-                    "unwitnessed from the State lines")
+    _open_session(link)
+    number = _give(link, a.k)
+    ends = (RewardEnd.DONE,)
+    if a.stop_after is not None:
+        link.pump(a.stop_after)
+        link.request(Stop())
+        ends = (RewardEnd.DONE, RewardEnd.STOPPED)
+    r = _result(link, number, a.k)
+    if r.end not in ends or r.confirmed != r.sent or (r.end == RewardEnd.DONE) != (r.confirmed == a.k):
+        raise Fault(f"reward {number} of {a.k} doses ended {r.end.name}: sent {r.sent}, confirmed {r.confirmed}. "
+                    "The missing ones may or may not have come: read the pump's totals")
+    link.pump(a.hold)
     _close_session(link)
-    link.log(f"PASS dose {a.k}: Acked, so queued; delivery is the witness's to show (note §4)")
+    link.log(f"PASS dose: reward {number}, {r.end.name}, {r.confirmed} of {a.k} doses confirmed by the pump's light")
+
+
+def cmd_clear(link: Link, a) -> None:
+    _begin(link)
+    link.request(ClearAnomaly(a.number))
+    link.log(f"PASS clear: the anomaly of reward {a.number} is cleared")
 
 
 def _pulses_before(k: int, after_s: float) -> int:
-    """Pulses of a Dose(k) that rise before the 1 s heartbeat timeout, when it
-    reaches an idle bridge after_s into the silence. Idle, the last pulse fell
-    long ago, so the first rises on the Dose's own tick (policy.tick: a pulse
-    starts once now - fall_us >= the 50 ms LOW); each next one HIGH + LOW =
-    60 ms later. None rises at or past 1 s: the loss is checked first in the
-    same tick and disarms. So the rises are at after_s + n x 60 ms < 1 s."""
+    """The most pulses of a Dose(k) that can rise before the 1 s heartbeat
+    timeout, when it reaches an idle bridge after_s into the silence. The first
+    rises on the Dose's own tick; each next one HIGH + LOW = 60 ms later, or
+    later still, since from the third on each waits for a confirmation. None
+    rises at or past 1 s: the loss is checked first in the same tick and disarms.
+    So the rises are at after_s + n x 60 ms < 1 s."""
     left_us = HEARTBEAT_TIMEOUT_US - round(after_s * 1e6)
     if left_us <= 0:
         return 0
@@ -637,16 +644,17 @@ def _pulses_before(k: int, after_s: float) -> int:
 
 
 def cmd_heartbeat_off(link: Link, a) -> None:
-    """With --dose K, Dose(K) is sent --dose-after seconds into the silence,
-    while the bridge is still armed. With K = 15 the rises span 14 x 60 ms =
-    0.84 s, so from 0.5 s in the loss at 1 s finds some still queued and must
-    discard them: at most 9 pulses (_pulses_before), the last within 1 s of the
-    last heartbeat, is the row's pass, and the recorder's rwd_cmd count shows
-    it (docs/bench-day.md, step 14)."""
+    """With --dose K, a reward of K is asked for --dose-after seconds into the
+    silence, while the bridge is still armed. With K = 15 it needs at least
+    0.9 s, so the loss at 1 s finds some doses not sent and must drop them:
+    at most 9 pulses (_pulses_before), every one confirmed, and the result
+    NO_HEARTBEAT is the row's pass. The recorder's rwd_cmd count shows the
+    same number (docs/bench-day.md, step 14)."""
     _begin(link)
-    _open_session(link, a.revs)
+    _open_session(link)
     if a.dose:
         _wait_juicer_ready(link)
+    number = None
     link.stop_heartbeats()
     t_last = link.last_hb_sent
     link.log("heartbeats stopped")
@@ -654,8 +662,8 @@ def cmd_heartbeat_off(link: Link, a) -> None:
     if a.dose:
         link.pump(max(0.0, t_last + a.dose_after - link.clock()))
         after = link.clock() - t_last
-        link.request(Dose(a.dose))
-        link.log(f"Dose({a.dose}) sent {after * 1000:.0f} ms after the last heartbeat; at "
+        number = _give(link, a.dose)
+        link.log(f"a reward of {a.dose} asked for {after * 1000:.0f} ms after the last heartbeat; at "
                  f"most {_pulses_before(a.dose, after)} of its pulses fit before the 1 s "
                  "timeout")
     if not link.wait_for(lambda: bool(link.state and not link.state.armed),
@@ -668,12 +676,18 @@ def cmd_heartbeat_off(link: Link, a) -> None:
         raise Fault(f"disarmed but the light is {link.state.light.name}, not RED_FAST (note §5)")
     if dt > timeout_s + link.timeout:
         raise Fault(f"disarm took {dt * 1000:.0f} ms, past 1 s plus the answer threshold")
-    link.request(Dose(1), expect=NackReason.NOT_ARMED)
+    if number is not None:
+        r = _result(link, number, a.dose)
+        most = _pulses_before(a.dose, after)
+        if r.end not in (RewardEnd.NO_HEARTBEAT, RewardEnd.DONE) or r.sent > most or r.confirmed != r.sent:
+            raise Fault(f"reward {number} ended {r.end.name}: sent {r.sent} (at most {most}), confirmed {r.confirmed}")
+    probe = (link.result.reward if link.result else 0) + 1
+    link.request(Dose(probe, 1), expect=NackReason.NOT_ARMED)
     link.start_heartbeats()
     link.request(Heartbeat())
-    link.request(Dose(1), expect=NackReason.NOT_ARMED)
+    link.request(Dose(probe, 1), expect=NackReason.NOT_ARMED)
     link.log("heartbeats resumed; a late heartbeat did not re-arm")
-    _open_session(link, a.revs)
+    _open_session(link)
     link.log("re-armed by close, open and a heartbeat")
     _close_session(link)
     link.log("PASS heartbeat-off: disarmed on silence, Dose refused until close and open")
@@ -718,12 +732,11 @@ class _ScaleRun:
         return n
 
 
-def _session_with_scales(link: Link, run: _ScaleRun, revs: int,
-                         body: Callable[[], None]) -> float:
+def _session_with_scales(link: Link, run: _ScaleRun, body: Callable[[], None]) -> float:
     """Open and arm a session with `run` collecting its Scales from index 0, run
     `body`, close, and return the seconds the session was open."""
     try:
-        _open_session(link, revs, before_open=lambda: setattr(link, "on_scale", run))
+        _open_session(link, before_open=lambda: setattr(link, "on_scale", run))
         t_open = link.clock()
         body()
         elapsed = link.clock() - t_open
@@ -738,14 +751,14 @@ def _session_with_scales(link: Link, run: _ScaleRun, revs: int,
 def cmd_scale_dump(link: Link, a) -> None:
     _begin(link)
     run = _ScaleRun(link, a.out)
-    elapsed = _session_with_scales(link, run, a.revs, lambda: _hold(link, a.seconds))
+    elapsed = _session_with_scales(link, run, lambda: _hold(link, a.seconds))
     n = run.check(elapsed)
     link.log(f"PASS scale-dump: {n} samples, index 0..{n - 1} with no gap")
 
 
 COMMANDS = {
     "hello": cmd_hello, "open": cmd_open, "close": cmd_close, "code": cmd_code,
-    "dose": cmd_dose, "heartbeat-off": cmd_heartbeat_off, "scale-dump": cmd_scale_dump,
+    "dose": cmd_dose, "clear": cmd_clear, "heartbeat-off": cmd_heartbeat_off, "scale-dump": cmd_scale_dump,
 }
 
 
@@ -763,8 +776,8 @@ def _word(text: str) -> int:
 
 def _k(text: str) -> int:
     value = _word(text)
-    if not 1 <= value <= 15:
-        raise argparse.ArgumentTypeError(f"k={text} is outside 1-15 (note §4)")
+    if not 1 <= value <= 255:
+        raise argparse.ArgumentTypeError(f"k={text} is outside 1-255 (note §4)")
     return value
 
 
@@ -782,26 +795,11 @@ def _under_1_s(text: str) -> float:
     return value
 
 
-def _revs(text: str) -> int:
-    try:
-        value = int(text)
-    except ValueError:
-        raise argparse.ArgumentTypeError(f"not an integer: {text!r}") from None
-    if not 1 <= value <= 4:
-        raise argparse.ArgumentTypeError(f"revs={text} is outside 1-4")
-    return value
-
-
 def _positive(text: str) -> int:
     value = int(text)
     if value < 1:
         raise argparse.ArgumentTypeError(f"{text} is not at least 1")
     return value
-
-
-def _add_revs(sub: argparse.ArgumentParser, required: bool = True) -> None:
-    sub.add_argument("--revs", type=_revs, required=required, default=None, metavar="N",
-                     help="revolutions per pellet, 1-4: carried by the open, with no default")
 
 
 def parser() -> argparse.ArgumentParser:
@@ -813,17 +811,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--answer-timeout-ms", type=float, default=DEFAULT_ANSWER_TIMEOUT_MS,
                    help="silence past this is a fault (default %(default)s; the bridge "
                         "guarantees 20 ms, and the host threshold is unmeasured)")
-    p.add_argument("--strict-witness", action="store_true",
-                   help="make witness_anomaly=1 a fault once this run's open is Acked "
-                        "(default: a WARN line; one carried in from before the open is "
-                        "always a WARN)")
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("hello", help="Hello, print HelloAck, then heartbeat for --hold s")
     s.add_argument("--hold", type=_seconds, default=0.0)
     s = sub.add_parser("open", help="open and arm, hold, then close")
     s.add_argument("--hold", type=_seconds, default=None,
                    help="seconds to hold (default: until Ctrl-C)")
-    _add_revs(s)
     sub.add_parser("close", help="close the session")
     s = sub.add_parser("code", help="strobe code words")
     s.add_argument("words", type=_word, nargs="+", metavar="WORD")
@@ -831,33 +824,30 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--window", type=_positive, default=1,
                    help="codes outstanding at once (default 1: each waits for its Ack)")
     s.add_argument("--session", action="store_true",
-                   help="send them inside an open, armed session, and check its scale stream "
-                        "(needs --revs)")
-    _add_revs(s, required=False)
-    s = sub.add_parser("dose", help="open, arm, Dose(K), wait for the pulses, close")
+                   help="send them inside an open, armed session, and check its scale stream")
+    s = sub.add_parser("dose", help="open, arm, one reward of K doses, wait for its result, close")
     s.add_argument("k", type=_k, metavar="K")
     s.add_argument("--hold", type=_seconds, default=0.0,
-                   help="seconds to stay open after the pulses")
-    _add_revs(s)
+                   help="seconds to stay open after the result")
+    s.add_argument("--stop-after", type=_seconds, default=None, metavar="S",
+                   help="send Stop S seconds after the reward was accepted")
+    s = sub.add_parser("clear", help="lift the refusal after an anomaly, once the pump's totals have been compared")
+    s.add_argument("number", type=_positive, metavar="N", help="the reward's number")
     s = sub.add_parser("heartbeat-off", help="stop heartbeats and check the disarm")
     s.add_argument("--dose", type=_k, default=None, metavar="K",
-                   help="send Dose(K) --dose-after s into the silence, while still armed")
+                   help="ask for a reward of K doses --dose-after s into the silence, while still armed")
     s.add_argument("--dose-after", type=_under_1_s, default=0.5, metavar="S",
                    help="seconds after the last heartbeat (default %(default)s; under 1)")
-    _add_revs(s)
     s = sub.add_parser("scale-dump", help="collect Scale frames and check the index run")
     s.add_argument("--seconds", type=_seconds, default=None,
                    help="how long (default: until Ctrl-C)")
     s.add_argument("--out", default=None, help="write the samples here as CSV")
-    _add_revs(s)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     p = parser()
     args = p.parse_args(argv)
-    if args.command == "code" and args.session and args.revs is None:
-        p.error("code --session opens a session: --revs is required")
     out = sys.stdout
     previous = {}
     if threading.current_thread() is threading.main_thread():
@@ -870,7 +860,6 @@ def main(argv: list[str] | None = None) -> int:
         except Busy as e:
             print(f"REFUSED to start: {e}", file=out, flush=True)
             return EXIT_BUSY
-        link.strict_witness = args.strict_witness
         with link:
             rc = EXIT_OK
             try:

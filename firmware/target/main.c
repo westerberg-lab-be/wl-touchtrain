@@ -28,6 +28,7 @@
 #include "hardware/sync.h"
 #include "hardware/timer.h"
 #include "hardware/watchdog.h"
+#include "pico/rand.h"
 #include "pico/stdlib.h"
 
 #include "adc.h"
@@ -193,7 +194,7 @@ int main(void)
     plat_txq_init(&txq);
     plat_index_ring_init(&index_ring);
     plat_light_init(&light);
-    bc_reset(&core);
+    bc_reset(&core, get_rand_32());     /* the start's number: tells the host of a reset */
 
     adc_init();
     gpio_add_raw_irq_handler_masked(1u << PIN_BARCODE, barcode_irq);
