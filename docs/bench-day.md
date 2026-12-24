@@ -825,8 +825,8 @@ this repository, fourth version. How to do each is **[composed]**.
 Record `rwd_cmd` and `rwd_dlvr` on the recorder and `WITNESS` on the scope. Drink goes into a cup on a balance. Use the liquid, tube,
 preset and battery that the kiosk will have.
 
-**1. Every time of the light.** Run `bench dose` with 1, 2, 3, 15, 17 and 40 doses, twenty times each, and with 137 five times. Leave
-at least 0.3 s between rewards. Take each dark and each light from the recorder's edges and write down the shortest and the longest:
+**1. Every time of the light.** Run `bench dose` with 1, 2, 3, 15, 17 and 40 doses, twenty times each, and with 137 five times. **At most
+275 doses fit in 60 s,** and `bench` fails when one is refused: wait 62 s after every six rewards of 40, every sixteen of 17, every eighteen of 15 and every two of 137. Take each dark and each light from the recorder's edges and write down the shortest and the longest:
 
 | What | Expected, from paper | The bridge's limit |
 |---|---|---|
@@ -834,13 +834,22 @@ at least 0.3 s between rewards. Take each dark and each light from the recorder'
 | Dark, the first of a run | 69–72 ms | at least 60 ms |
 | Dark, a middle dose | 36–39 ms | at least 30 ms |
 | Dark, the last of a run | 46–51 ms | at least 30 ms |
-| Dark, a second dose whose command came late | 46–84 ms | at least 55 ms if the pulse was sent after the return |
 | Dark, the first after the rest | 94–99 ms | at least 70 ms |
 | The longest dark of a healthy dose | 110 ms, 130 ms at the slower preset | at most 300 ms |
 | Light between two doses of a run | 22.4–22.6 ms | at least 18 ms |
 | From the pulse to the dark, motor at rest | 3–5 ms | — |
 
-**Pass:** every reward `DONE`, `odd_darks` and `odd_lights` 0, and **every measured time at least 3 ms inside its limit**. If one is not, the
+**1b. The times that `bench` can't cause.** The board always has the next pulse waiting, so a late one does not happen with it, and the limit of 55 ms and the
+pump's standstill are only guards. Measure them with a signal generator in the board's place: a second fibre transmitter, driven with pulses of 10 ms, on the
+juicer's request fibre. Watch the pump's light on the scope.
+
+| What | How | Expected, from paper | The bridge's limit |
+|---|---|---|---|
+| Dark, a second dose whose command came late | two pulses, the second 60 to 160 ms after the first in steps of 2 ms, five times each | 46–84 ms | at least 55 ms if the pulse came after the light's return, else 30 ms |
+| How long the motor must stand for its 16 doses before a rest to begin again | 10 doses, a pause after the last return of 30 to 60 ms in steps of 1 ms, 10 doses: is there a rest after the 16th? | 45 ms | in doubt from 35 to 50 ms |
+| Dark after a missing dose | five jams, at least 100 good doses between them | at least 3.4 s | `WENT_DARK` from 200 ms, looked at 300 ms after the last return |
+
+**Pass, 1 and 1b:** every reward `DONE`, `odd_darks` and `odd_lights` 0, and **every measured time at least 3 ms inside its limit**. If one is not, the
 constants in `witness.py` and `bridge_core.c` change, the vectors are made again, and the counting rule goes back to the lab owner.
 
 **2. The count.** After each reward compare three numbers: `confirmed`, the rises of `rwd_cmd`, and how much the pump's `given` has risen on its

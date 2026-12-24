@@ -279,6 +279,19 @@ def test_a_stopped_reward_passes_with_what_was_sent_confirmed(capsys):
     assert "PASS dose: reward 1, STOPPED" in out and "PASS dose: reward 2, DONE" in out
 
 
+@pytest.mark.parametrize("args, change, says", [
+    (("dose", "60", "--stop-after", "0.4"), lambda r: {"confirmed": r.confirmed - 1}, "ended STOPPED: sent"),
+    (("heartbeat-off", "--dose", "15"), lambda r: {"confirmed": r.confirmed - 1}, "ended NO_HEARTBEAT: sent"),
+    (("heartbeat-off", "--dose", "15"), lambda r: {"sent": 10, "confirmed": 10}, "ended NO_HEARTBEAT: sent 10 (at most 9)"),
+], ids=["a stopped reward with a dose missing", "a loss with a dose missing", "a pulse after the loss"])
+def test_a_result_that_is_not_right_fails_the_run(monkeypatch, capsys, args, change, says):
+    real = bench._result
+    monkeypatch.setattr(bench, "_result", lambda *a: dataclasses.replace(r := real(*a), **change(r)))
+    with FakeBridge() as fake:
+        assert run(fake, *args) == bench.EXIT_FAULT
+    assert says in capsys.readouterr().out
+
+
 def test_a_dark_light_times_out_before_any_dose_is_sent_and_still_closes(capsys):
     with FakeBridge(witness=lambda t: True) as fake:
         assert run(fake, "dose", "3") == bench.EXIT_FAULT

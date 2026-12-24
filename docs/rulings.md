@@ -1556,6 +1556,8 @@ nothing is measured.
 - **Added while building** (by the controller): the dark must have begun after the oldest outstanding pulse was sent; and while it is in doubt whether the
   pump's 16 doses before its rest have begun again, both counts are kept, as a set of bits.
 - **Why:** doses run on with 22.5 ms of light between them, which protocol 3 took for a glitch.
+- **Never reached in simulation:** the doubt about the rest, and the 55 ms. The board sends each pulse 18 ms after a return, or before it. They are guards; in C the
+  doubt has no test of its own.
 - **Cost if wrong:** in simulation too few doses are confirmed, and the reward ends early. Too many only with a false flash of
   18 ms or more during a dose that fails, or a false dark as long as a dose. wl-xcon's comparison with the pump's totals is for that.
 - **Superseded by:** — (it supersedes R91, R92, R96 and R105.)

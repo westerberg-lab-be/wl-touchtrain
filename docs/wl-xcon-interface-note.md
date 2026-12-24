@@ -237,9 +237,9 @@ offset  0      1       2..3      4..4+n-1   4+n..5+n
 | `0x02` | host → MCU | `Session` | `<B` | 1 | `open`: 0 closed, 1 open; any other value is `bad_arg` |
 | `0x03` | host → MCU | `Heartbeat` | — | 0 | |
 | `0x04` | host → MCU | `Code` | `<H` | 2 | `word`: u16, `0x0000`–`0xFFFF` |
-| `0x05` | host → MCU | `Dose` | `<IB` | 5 | `reward` u32: not 0. `k` u8: not 0. Either 0 is `bad_arg` |
+| `0x05` | host → MCU | `Dose` | `<IB` | 5 | `reward` u32. 0 is a valid frame and never accepted (§4). `k` u8: 0 is `bad_arg` |
 | `0x06` | host → MCU | `Stop` | — | 0 | |
-| `0x07` | host → MCU | `ClearAnomaly` | `<I` | 4 | `reward` u32: not 0 |
+| `0x07` | host → MCU | `ClearAnomaly` | `<I` | 4 | `reward` u32. 0 never matches (§4) |
 | `0x80` | MCU → host | `Ack` | `<HQ` | 10 | `seq` u16 (the answered frame's), `t_mcu_us` u64 |
 | `0x81` | MCU → host | `HelloAck` | `<BIBBHI` | 13 | `proto` u8, `fw` u32, `board_rev` u8, `most_doses` u8, `most_a_minute` u16, `boot` u32 |
 | `0x82` | MCU → host | `Scale` | `<IiiB` | 13 | `index` u32, `ch0` i32, `ch1` i32, `status` u8 |
@@ -399,7 +399,7 @@ corrupted link:
 - A frame that passed its CRC and then failed is answered with a `Nack` carrying the header's
   `seq`:
   - `bad_version` gets `Nack(BAD_VERSION)`;
-  - `Dose` with `reward` or `k` 0 gets `Nack(K_RANGE)`;
+  - `Dose` with `k` 0 gets `Nack(K_RANGE)`;
   - every other `unknown_type`, `bad_length` or `bad_arg` gets `Nack(BAD_ARG)`. A protocol 3
     `Session` (2 bytes) under version 4 is `bad_length`;
   - so does a well-formed MCU → host type received by the MCU.
@@ -433,14 +433,14 @@ merges in wl-xcon.
 **The bridge carries dose counts only.** A dose is about 0.065 mL on paper, 0.0725 mL with another tube.
 wl-xcon weighs a fixed part per reward and a part per dose, **through this board**, and turns volumes into
 counts. **Weigh again if one of these changes:** the pulse and its gap (10 and 50 ms), how many doses wait
-ahead (one), the 18 ms of light before the next pulse, or the pump's preset. `HelloAck.fw` changes with each
-of the first three; the preset is `cfg` on the pump's status line (§9). **The bridge can't see the preset:** checking it is
+ahead (one), the 18 ms of light before the next pulse, or the pump's preset. `HelloAck.fw` is raised with each
+of the first three (a test in this repository holds the number to them); the preset is `cfg` on the pump's status line (§9). **The bridge can't see the preset:** checking it is
 wl-xcon's part.
 
 ### Asking for a reward
 
 `Dose(reward, k)` asks for `k` doses under the host's own number. **The numbers only rise, also across the
-host's restarts,** so the host keeps the last one on disk, and 0 is never used. After a refusal the same
+host's restarts,** so the host keeps the last one on disk, and 0 is never used (it is always `REPEATED`). After a refusal the same
 number may be used again. The checks run in this order, and the first that applies is the answer:
 
 | Answer | When |
@@ -530,7 +530,11 @@ port. Only a board that starts again forgets it: `Reward.reward` is then 0 and `
 **After a crash of the host** the first `Reward` after `HelloAck` settles the reward that was running, if
 `boot` and `reward` are those the host had written down before it asked. A `boot` that differs means that the board
 started again: whatever was sent and not settled is unknown, to be settled by the pump's totals. If the reward was still ending, `Reward`
-comes twice: first the one before, then its own.
+comes twice: first the one before, then its own. **A `Reward` with an older number, and a `State` after it with `owed` and `unsent` 0, under the same
+`boot`, means that the board never accepted the last `Dose`:** no pulse of it was sent, and its number may be used again.
+
+**Another host's numbers count too.** The bench client takes the last number plus one. If it was used on a board that has not restarted since,
+wl-xcon's next number may be `REPEATED`; it then goes on above `Reward.reward`, or the board is restarted.
 
 ### The anomaly
 
@@ -922,7 +926,7 @@ As of note revision 10 (2026-12-24).
   §7's index counting, as one pure function of state and inputs, and `policy-v4.json`, generated from it: 44 named scenarios and 20
   seeded ones;
 - the C core, `firmware/core/bridge_core.c`: held to both vector files, to the model tick by tick in random runs
-  with a simulated fast pump, planted flashes and flickers, lost and doubled pulses, a stuck light, resets and closings of
+  with a simulated fast pump, planted flashes and flickers, pulses that the pump takes for two, a stuck light and closings of
   the port, and to a decode fuzz, also under AddressSanitizer and UBSan (`tests/test_c_core.py`,
   `tests/test_c_fast_reward.py`). Cross-compiled for the RP2350's Cortex-M33, it calls no float or
   allocator routine and has no recursion;

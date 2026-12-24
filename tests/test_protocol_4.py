@@ -1,6 +1,8 @@
 """Protocol 4's messages (docs/superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md, "Frames")."""
 
+import re
 import struct
+from pathlib import Path
 
 import pytest
 
@@ -48,3 +50,14 @@ def test_the_reasons_of_a_refusal():
 def test_the_ways_a_reward_ends():
     assert {e.name: e.value for e in p.RewardEnd} == {
         "NONE": 0, "DONE": 1, "NOT_CONFIRMED": 2, "WENT_DARK": 3, "CLOSED": 4, "NO_HEARTBEAT": 5, "PORT_CLOSED": 6, "STOPPED": 7}
+
+
+def test_what_a_weighing_rests_on_has_its_own_firmware_number():
+    """wl-xcon keeps a weighing under HelloAck.fw (interface note, section 4). Changed one of these? Give the firmware the next number, and add a
+    line here: never change an old one."""
+    firmware = Path(__file__).resolve().parents[1] / "firmware"
+    header, cmake = (firmware / "core/bridge_core.h").read_text(), (firmware / "target/CMakeLists.txt").read_text()
+    number = int(re.search(r"set\(BC_FW_VERSION (\d+) CACHE", cmake)[1])
+    built = tuple(int(re.search(rf"#define {name} (\d+)u", header)[1]) for name in
+                  ("BC_DOSE_HIGH_US", "BC_DOSE_LOW_MIN_US", "BC_OUTSTANDING_MAX", "BC_LIT_US"))
+    assert {1: (10_000, 50_000, 2, 18_000)}[number] == built

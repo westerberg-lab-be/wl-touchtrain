@@ -11,7 +11,7 @@ import pytest
 from wl_xarcade.bridge.fast_pump import MS
 from fast_rig import Rig
 
-from wl_xarcade.bridge.protocol import ClearAnomaly, Code, Dose, Heartbeat, Hello, Session, Stop, encode
+from wl_xarcade.bridge.protocol import Ack, ClearAnomaly, Code, Dose, Heartbeat, Hello, Nack, NackReason, Session, Stop, encode
 
 FIRMWARE = Path(__file__).resolve().parents[1] / "firmware"
 
@@ -72,6 +72,47 @@ def test_the_minute_limit(runner):
     r.run(12_000)
     r.dose(4, 100)
     same(runner, r.run(300))
+
+
+def test_the_edges_of_the_minute(runner):
+    """One pulse late in second 1 and 274 after it: one more has to wait for second 62, since in second 61 the first is only 59 s old."""
+    r = Rig(1, boot=0).open()
+
+    def ask(at_ms, number, k):
+        r.run(at_ms - r.now / MS)
+        return r.dose(number, k)
+    assert isinstance(ask(1_900, 1, 1), Ack) and r.pulses == [1_900 * MS]
+    assert isinstance(ask(2_300, 2, 137), Ack) and isinstance(ask(13_000, 3, 137), Ack)
+    refused = ask(61_050, 4, 1)
+    assert isinstance(refused, Nack) and refused.reason == NackReason.MINUTE_LIMIT
+    assert isinstance(ask(62_050, 4, 1), Ack)
+    # Second 62 uses second 1's place again: its count starts anew, so 274 more fit once the others are old.
+    assert isinstance(ask(86_000, 5, 137), Ack) and isinstance(ask(97_000, 6, 137), Ack)
+    assert ask(109_000, 7, 1).reason == NackReason.MINUTE_LIMIT
+    same(runner, r.run(300))
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_a_pulse_that_the_pump_takes_for_two(runner, seed):
+    """It gives a dose too many. The light can't tell whose it is, but the board never confirms more than it sent, or than came."""
+    rnd, rise = random.Random(seed), {"at": None, "split": False}
+
+    def line(now, high):
+        if not high:
+            rise["at"] = None
+        elif rise["at"] is None:
+            rise.update(at=now, split=rnd.random() < .1)
+        return high and not (rise["split"] and 4 * MS <= now - rise["at"] < 6 * MS)
+    r = Rig(seed, boot=0, line=line).open()
+    for number in range(1, 6):
+        r.dose(number, 20)
+        r.run(2_500)
+        r.tick(ClearAnomaly(number))
+        r.run(300)
+    results = r.results()
+    assert [x.reward for x in results] == [1, 2, 3, 4, 5] and len(r.pump.given) > len(r.pulses)
+    assert all(x.confirmed <= x.sent <= 20 for x in results) and sum(x.confirmed for x in results) <= len(r.pump.given)
+    same(runner, r)
 
 
 @pytest.mark.parametrize("seed", range(20))

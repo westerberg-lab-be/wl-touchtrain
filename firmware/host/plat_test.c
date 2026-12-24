@@ -305,6 +305,10 @@ static void test_overlong_crafted(void)
                 size_t pay = 60 + rnd() % 1500;
                 uint16_t seq = (uint16_t)rnd();
                 size_t n = long_valid(vers[v], types[t], seq, pay, zeros, frame);
+                CHECK(n > pay && n <= sizeof frame, "crafted frame is %zu bytes", n);
+                if (n <= pay || n > sizeof frame) {
+                    return;     /* also tells gcc 16 that frame[n - 2] is inside the frame */
+                }
                 plat_frame_t f;
                 CHECK(split_one(frame, n, &f), "crafted splits");
                 bc_frame_t a;

@@ -574,8 +574,12 @@ def rehearse(out: Path, *, program: Path, minutes: float, seed: int, every_s: fl
                     broke.append(f"\"{name}\" could not be done: {e}")
                     return
                 done.append(Done(name, began, time.monotonic_ns(), parts))
-                sizes["camera program"].append(memory_mb(camera.run.pid))
-                sizes["board"].append(memory_mb(board.run.pid))
+                try:
+                    sizes["camera program"].append(memory_mb(camera.run.pid))
+                    sizes["board"].append(memory_mb(board.run.pid))
+                except (OSError, ValueError) as e:
+                    broke.append(f"the programs' memory could not be read, and no fault was caused after \"{name}\": {e}")
+                    return
 
         def watch() -> None:
             last = time.monotonic_ns()

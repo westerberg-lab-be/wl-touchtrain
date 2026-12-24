@@ -50,6 +50,7 @@ def result(n, asked, sent, confirmed, end):
     (lambda r: (setattr(r["rewards"][0], "result", result(1, 2, 2, 2, RewardEnd.DONE)), r["events"].__setitem__(4, Event(T + 4, "dropped", "2"))),
      "the board confirmed 2 doses of reward 1, and the pump gave 1"),
     (lambda r: setattr(r["rewards"][0], "result", result(1, 2, 1, 1, RewardEnd.DONE)), "the board says it sent 1 pulses for reward 1, and 2 came"),
+    (lambda r: setattr(r["rewards"][0], "result", result(1, 2, 3, 2, RewardEnd.STOPPED)), "the board says it sent 3 pulses for reward 1, and 2 came"),
     (lambda r: r["events"].insert(3, Event(T + 3, "rise", "9")), "3 pulses waited at the pump at once"),
     (lambda r: setattr(r["rewards"][0], "stopped_at", T + 1), "a pulse came after reward 1 had been stopped"),
     (lambda r: (setattr(r["rewards"][0], "given", "uncertain"), r["done"].insert(0, Done("x", T, T + 1))),
@@ -379,6 +380,16 @@ def test_a_rehearsal_in_which_something_breaks_by_itself_says_so(tmp_path, monke
     report, wrong = rehearse.rehearse(tmp_path / "out", program=binary("kiosk-camera"), minutes=0.35, seed=5, every_s=5.0, names=["nothing that is known"])
     assert any(says in w for w in wrong), report
     assert "**0 problems" not in report
+
+
+def test_a_rehearsal_that_can_cause_no_more_faults_says_so(tmp_path, monkeypatch):
+    """A computer without `ps`: the thread that causes the faults ended there, and the report had no problem."""
+    def no_ps(pid):
+        raise FileNotFoundError(2, "No such file or directory", "ps")
+    monkeypatch.setattr(rehearse, "BACK_LIMIT_S", 6.0)
+    monkeypatch.setattr(rehearse, "memory_mb", no_ps)
+    _, wrong = rehearse.rehearse(tmp_path / "out", program=binary("kiosk-camera"), minutes=0.2, seed=3, every_s=1.0, names=["the board resets"])
+    assert [w for w in wrong if "'ps'" in w], wrong
 
 
 def test_told_to_stop_it_leaves_nothing_running(tmp_path):
