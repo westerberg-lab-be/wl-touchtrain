@@ -37,6 +37,23 @@ missing or changed is refused by its name. The networks come from [`networks/con
 - **Nobody has checked who drinks yet**, so wl-xcon is told `judge_off`. The program judges all the same and writes a row a reward to
   `<day>/judged.csv`, for people to compare with the pictures. A reward still open when the program ends has no row.
 
+### Making the model folder
+
+On a workstation, with the kiosk's pictures and wl-xcon's sessions copied to it. None of what this makes goes into this repository.
+
+1. For some days, `pictures.training = true`, and staff name the animal at the screen in wl-xcon, one at a time. Plan for 300 pictures of
+   each animal over 10 days.
+2. `python camera/networks/convert.py NETWORKS`, once ([its README](networks/README.md)).
+3. `python -m wl_xarcade.faceid.enroll join …` names each picture by its time, finds its face, and lists the namings it left out: with no
+   end, longer than the limit you give, or while the camera saw another animal.
+4. Look at each page in `WORK/sheets`, the most doubtful faces first, and put the line it makes in `WORK/struck.txt`.
+5. `python -m wl_xarcade.faceid.enroll fit --name NAME WORK MODEL` writes the model folder and `report.md`. The report counts, on days
+   held back, how often each animal is named rightly, wrongly or not at all, at each threshold, and how often it would be given another's
+   name if it were a stranger. **The PI reads it and sets the threshold in wl-xcon.**
+6. Copy MODEL to the kiosk, name it in `recognition.folder`, and start the program again.
+
+`join` and `fit` never write over a folder.
+
 `kiosk-faces FOLDER [THREADS]` prints what the networks find in JPEG files, and the milliseconds each stage took.
 
 ## Files

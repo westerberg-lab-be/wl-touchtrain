@@ -392,3 +392,11 @@ front of the screen, and the side boards had screw holes that met no other board
 - **Growing memory is not always a leak.** Resident memory climbed in steps because lines queued while `fsync` ran; with an `fsync` that
   does nothing (`LD_PRELOAD`) it was flat over 100,000 pictures. Find which one it is before setting a test's limit.
 - **`sys.exit("")` ends with status 1.** Any string does, an empty one too.
+- **A library that loads a checkpoint may change it without a word.** RF-DETR shrank its position weights to the default size and went on.
+  Compare every loaded weight with the file's.
+- **A planted fault has to build.** Six "caught" faults had only failed to compile. Build first, say so if it fails, then run the tests.
+- **A row's wall time is when it was written, not when the thing happened.** wl-xcon writes a naming at the end of a trial. Two starts of a
+  computer pass the same numbers on the running clock, so match each stretch between two starts to one of them, and use nothing from
+  before the stretch began.
+- **A warning that ends at the first good moment comes back at the next bad one,** and fills the log. Let some time pass first.
+- **Pytest puts a test's name in the environment.** Bytes as a parameter made it too long for a program to be started at all. Give `ids`.

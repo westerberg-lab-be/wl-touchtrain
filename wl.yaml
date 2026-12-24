@@ -240,6 +240,29 @@ third_party:
     why: >-
       Reads the camera program's settings. Fetched by hash, as wl-xeyes does. Nothing to
       install.
+  - name: onnxruntime
+    constraint: "==1.32.0"
+    where: dws
+    why: >-
+      Runs the camera program's face networks on the processor. camera/CMakeLists.txt
+      fetches its own builds by hash and installs one beside the program, so nothing is to
+      be installed. The Python package of the same version is only for converting the
+      networks (pyproject.toml's networks extra).
+  - name: pytorch
+    constraint: "==2.16.0"
+    where: dws
+    why: >-
+      camera/networks/convert.py loads the published face networks with it and writes them
+      as ONNX. The versions in pyproject.toml's networks extra are those the conversion was
+      checked with (2026-12-23): another rfdetr may resize weights without a word.
+  - name: numpy
+    where: dws
+    why: >-
+      The enrolling tool (wl_xarcade/faceid/enroll.py) fits the animals' model with it, and
+      the camera program's tests compute what the networks should find. The enroll extra.
+  - name: pillow
+    where: dws
+    why: The enrolling tool's sheets of faces, and the camera tests' pictures. The enroll extra.
   - name: make
     where: dws
     why: Runs firmware/host/Makefile, which tests/test_c_core.py and tests/test_plat.py invoke.

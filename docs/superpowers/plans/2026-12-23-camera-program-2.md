@@ -48,8 +48,8 @@ All three were converted and run in ONNX Runtime 1.32.0 on 21 public pictures tu
 
 ### Task 0: Owed from part 1
 
-- [ ] `tests/test_camera_program.py`: on the small disk, fill it to a set number of bytes so that a row is taken in part; the log then reads back whole.
-- [ ] `docs/picture-log-note.md`: a reader skips any line without exactly the right fields, wherever it is. `tests/camera_log.py` does.
+- [x] `tests/test_camera_program.py`: on the small disk, fill it to a set number of bytes so that a row is taken in part; the log then reads back whole.
+- [x] `docs/picture-log-note.md`: a reader skips any line without exactly the right fields, wherever it is. `tests/camera_log.py` does.
 
 ### Task 1: The converting tool
 
@@ -58,9 +58,9 @@ All three were converted and run in ONNX Runtime 1.32.0 on 21 public pictures tu
 **Interfaces, produced:** `convert.py OUT` fetches the three files by commit and SHA-256, writes `faces.onnx` (384), `landmarks.onnx` (256), `vectors.onnx` (224)
 and `networks.json` (each file's checksum, input size, source and licence).
 
-- [ ] Tests: a changed download is refused; a checkpoint holding a class that would run code runs nothing (`tensors_only`); every weight loaded equals the file's; ONNX and
+- [x] Tests: a changed download is refused; a checkpoint holding a class that would run code runs nothing (`tensors_only`); every weight loaded equals the file's; ONNX and
   PyTorch agree within 0.001. Those that need the files are skipped without `KIOSK_NETWORKS`.
-- [ ] Run (fails), write, run (passes), commit.
+- [x] Run (fails), write, run (passes), commit.
 
 ### Task 2: The model folder, read in C++ and in Python
 
@@ -69,8 +69,8 @@ and `networks.json` (each file's checksum, input size, source and licence).
 **Interfaces, produced:** `Model load_model(folder)`; `model.json`: `format` 1, `name`, `networks` (three, each `file`, `sha256`, `size`), `face_least` (score), `known` (`file`, `sha256`: rows of an
 animal's index and 384 float32), `animals`, `unknown_beyond` (distance), `sure` (rising steps from distance margin to confidence), `agree` (pictures).
 
-- [ ] Tests: every field missing, unknown or wrong, and every file missing or changed, is refused alike by both; no known animals is allowed.
-- [ ] Run, write, run, commit.
+- [x] Tests: every field missing, unknown or wrong, and every file missing or changed, is refused alike by both; no known animals is allowed.
+- [x] Run, write, run, commit.
 
 ### Task 3: Deciding who, and who drinks
 
@@ -81,9 +81,9 @@ animal's index and 384 float32), `animals`, `unknown_beyond` (distance), `sure` 
 - Nearest known pictures by cosine distance, the mean of the 5 nearest for each animal; the best animal's margin over the second gives the confidence.
 - The name's confidence is 0 until `agree` pictures in a row name it, and again after a gap of 1 s, a new run or another name.
 - Spout: a circle in the picture, from new settings `[spout]` `x`, `y`, `radius`, `dark_below`, `unlike_above`, refused by name as others are.
-- [ ] Tests: two animals, a stranger, a close call, a flicker between names, two faces, one face found twice, no animals enrolled, a hidden mouth, a dark spout, a spout covered. A planted fault that
+- [x] Tests: two animals, a stranger, a close call, a flicker between names, two faces, one face found twice, no animals enrolled, a hidden mouth, a dark spout, a spout covered. A planted fault that
   names a stranger must fail them.
-- [ ] Run, write, run, commit.
+- [x] Run, write, run, commit.
 
 ### Task 4: The networks in the program
 
@@ -92,17 +92,24 @@ animal's index and 384 float32), `animals`, `unknown_beyond` (distance), `sure` 
 **Interfaces, produced:** `std::vector<Face> Networks::see(const Picture&)`; `networks-check PICTURE...` prints faces and milliseconds a stage.
 
 - Before a vector is taken the face is turned until its eyes are level, and cut to 224 × 224.
-- [ ] Tests: ONNX Runtime by checksum on both systems; made-up tiny networks for what every run can test; with `KIOSK_NETWORKS` and `KIOSK_PHOTOS`, C++ and Python agree on boxes, points and vectors.
-- [ ] The unheard judging: a file `judged.csv` beside the log, a row a reward, marked `unheard`. The feed still says `judge_off`.
-- [ ] Run, write, run, commit.
+- [x] Tests: ONNX Runtime by checksum on both systems; made-up tiny networks for what every run can test; with `KIOSK_NETWORKS` and `KIOSK_PHOTOS`, C++ and Python agree on boxes, points and vectors.
+- [x] The unheard judging: a file `judged.csv` beside the log, a row a reward, marked `unheard`. The feed still says `judge_off`.
+- [x] Run, write, run, commit.
 
 ### Task 5: The enrolling tool
 
 **Files:** `wl_xarcade/faceid/enroll.py`, `tests/test_enroll.py`.
 
 - Joins kept pictures to wl-xcon's record of who staff named and when: **agree its form with wl-xcon first.**
-- [ ] Tests on made-up animals with known answers: days never split, a wrong label found on the sheet, a day unlike the others, each animal left out in turn, the report's counts right by hand.
-- [ ] Run, write, run, commit.
+- [x] Tests on made-up animals with known answers: days never split, a wrong label found on the sheet, a day unlike the others, each animal left out in turn, the report's counts right by hand.
+- [x] Run, write, run, commit.
+
+### As built, where it differs
+
+- `agree`, `point_least` and `nearest` are in the model folder too, and `[spout]` has `reach` and `picture` (one taken at the installation).
+- `networks-check` is `kiosk-faces`, a program of its own: the enrolling tool gets its vectors from it, so that there is one way to prepare a
+  picture and not two to hold together.
+- The enrolling tool has two steps, `join` and `fit`, with the sheets between them.
 
 ### Task 6: Whole, and reviewed
 
