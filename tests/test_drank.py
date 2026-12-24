@@ -10,40 +10,61 @@ from wl_xarcade.faceid import drank
 
 S = 1_000_000_000
 ZERO = 1_800_000_000 * S            # UTC when the kiosk's running clock was 0
-JUDGED = "utc_ns,session,n,dose_at,result,animal,animals,unknown_drinker,confidence,reason,run,first_frame,last_frame,heard"
+JUDGED = "utc_ns,session,n,dose_at,result,animal,animals,unknown_drinker,confidence,reason,run,first_frame,last_frame,heard,end_at,model"
 IDS = ["a01", "a02", "a03"]
 
 
 class Pictures:
-    """The camera program's folder, a reward every 20 s."""
+    """The camera program's folder: a reward every 20 s, and its pictures 5 a second from 1 s before the dose to 3 s after its end."""
 
     def __init__(self, folder):
-        self.folder, self.rows, self.kept, self.at = folder, {}, {}, 100 * S
+        self.folder, self.at, self.rows, self.count = folder, 100 * S, 0, 0
+        self.boot("r1")
 
-    def reward(self, result="animal", animals=("a01",), confidence=0.97, *, n=None, session="s1", unknown=False, reason="", pictures=3, day="2027-01-15", heard="no",
-               zero=ZERO):
-        self.at += 20 * S
-        rows = self.rows.setdefault(day, [])
-        n = n or len(rows) + 1
-        rows.append([zero + self.at + 4 * S, session, n, self.at, result, animals[0] if animals else "", " ".join(animals), "yes" if unknown else "no",
-                     confidence if confidence is not None else "", reason, "r1", 1, 9, heard])
-        for k in range(pictures):
-            frame, mono = self.at // S * 30 + k, self.at + k * S // 5
-            self.kept.setdefault(day, []).append(["r1", frame, mono, zero + mono, "reward", n])
-            (self.folder / day).mkdir(parents=True, exist_ok=True)
-            (self.folder / day / f"r1-{frame:08d}.jpg").write_bytes(b"\xff\xd8")
+    def boot(self, run, zero=ZERO, day="2027-01-15"):
+        """The computer started, or only the camera did if `zero` is the same."""
+        self.run, self.zero, self.day = run, zero, day
+        there = self.folder / day
+        there.mkdir(parents=True, exist_ok=True)
+        start = {"format": 1, "run": run, "boot_id": f"boot{zero}", "mono_ns": 0, "utc_ns": zero, "width": 64, "height": 48}
+        (there / f"20270115T000000Z-{run}.csv").write_text("# " + json.dumps({"start": start}) + "\nframe,camera_ns,mono_ns,utc_ns,exposure_ns,complete\n")
         return self
 
-    def write(self):
-        for day in self.rows:
-            (self.folder / day).mkdir(parents=True, exist_ok=True)
-            for name, head, rows in (("judged.csv", JUDGED, self.rows[day]), ("kept.csv", "run,frame,mono_ns,utc_ns,why,reward", self.kept.get(day, []))):
-                (self.folder / day / name).write_text("\n".join([head, *(",".join(map(str, r)) for r in rows)]) + "\n")
-        return self.folder
+    def line(self, name, head, values, day=None):
+        path = self.folder / (day or self.day) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists():
+            path.write_text(head + "\n")
+        with path.open("a") as file:
+            file.write(",".join(map(str, values)) + "\n")
+
+    def reward(self, result="animal", animals=("a01",), confidence=0.97, *, n=None, session="s1", unknown=False, reason="", heard="no", after=20.0, row=True,
+               lasts=0.4, end=True, model="m1", late=4.0, pictures=(-1.0, 3.4), but=()):
+        self.at += round(after * S)
+        self.rows += 1
+        self.n = n or self.rows
+        at, until = self.at, self.at + round(lasts * S)
+        if row:
+            self.line("judged.csv", JUDGED, [self.zero + at + round(late * S), session, self.n, at, result, animals[0] if result == "animal" else "", " ".join(animals),
+                                             "yes" if unknown else "no", confidence if result == "animal" else "", reason, self.run, 1, 9, heard, until if end else "", model])
+        for k in range(round(pictures[0] * 5), round(pictures[1] * 5) + 1):
+            if k / 5 not in but:
+                self.picture(at + k * S // 5, self.n)
+        return self
+
+    def picture(self, mono, n, day=None):
+        self.count += 1
+        self.line("kept.csv", "run,frame,mono_ns,utc_ns,why,reward", [self.run, self.count, mono, self.zero + mono, "reward", n], day)
+        (self.folder / (day or self.day) / f"{self.run}-{self.count:08d}.jpg").write_bytes(b"\xff\xd8")
 
 
-def sample(p, tmp_path, rewards=100, **more):
-    return drank.sample(p.write(), tmp_path / "work", animals=IDS, rewards=rewards, seed=more.pop("seed", 1), **more)
+@pytest.fixture
+def p(tmp_path):
+    return Pictures(tmp_path / "pictures")
+
+
+def sample(p, tmp_path, rewards=1000, **more):
+    return drank.sample(p.folder, tmp_path / "work", **{"animals": IDS, "rewards": rewards, "seed": 1, **more})
 
 
 def shown(tmp_path):
@@ -57,7 +78,7 @@ def truth(tmp_path):
 
 
 def answer(tmp_path, seen, by="kk"):
-    """`seen`: from a reward's row to what the person marks."""
+    """`seen`: from a reward's row to what the person marks, None for nothing."""
     path = tmp_path / f"answers-{by}.csv"
     with path.open("w", newline="") as file:
         out = csv.writer(file)
@@ -69,56 +90,93 @@ def answer(tmp_path, seen, by="kk"):
     return path
 
 
+def report(tmp_path, *paths):
+    return drank.report(tmp_path / "work", list(paths))
+
+
 def table(report, heading):
     lines = report.split(f"## {heading}\n")[1].split("\n## ")[0].splitlines()
     rows = [[c.strip() for c in line.strip("|").split("|")] for line in lines if line.startswith("|")]
     return [dict(zip(rows[0], r)) for r in rows[2:]]
 
 
-def test_the_page_shows_a_rewards_pictures_in_order_and_not_what_was_judged(tmp_path):
-    p = Pictures(tmp_path / "pictures")
-    p.reward(animals=("a02",), confidence=0.876).reward("nobody", (), None).reward("not_judged", (), None, reason="view_blocked", session="secret")
+# The sample ------------------------------------------------------------------------------------------------------------------------
+
+def test_the_page_shows_a_rewards_pictures_in_order_and_not_what_was_judged(p, tmp_path):
+    p.reward(animals=("a02",), confidence=0.876).reward("nobody", ()).reward("not_judged", (), reason="view_blocked", session="secret")
     sample(p, tmp_path)
     page = (tmp_path / "work" / "page.html").read_text()
-    for told in ("0.876", "view_blocked", "not_judged", "secret", "confidence"):
+    for told in ("0.876", "view_blocked", "not_judged", "secret", "confidence", "m1"):
         assert told not in page
     rewards = shown(tmp_path)
     assert len(rewards) == 3 and all(set(r) == {"number", "pictures"} for r in rewards.values())
-    for number, r in rewards.items():
-        assert len(r["pictures"]) == 3 and [q["ms"] for q in r["pictures"]] == [0, 200, 400]
+    for r in rewards.values():
+        assert [q["ms"] for q in r["pictures"]] == list(range(0, 3401, 200))        # from the dose to 3 s after its end
         assert all(q["src"].startswith("file://") and q["src"].endswith(".jpg") for q in r["pictures"])
-        assert str(truth(tmp_path)[number]["dose_at"] // S * 30) in r["pictures"][0]["src"]
     assert "http://" not in page and "https://" not in page
 
 
-def test_the_same_number_in_another_session_or_after_a_restart_is_another_reward(tmp_path):
-    p = Pictures(tmp_path / "pictures")
-    p.reward(n=1, session="s1").reward(n=1, session="s2")
-    p.at = 100 * S                                                          # the computer started again: its clock too
-    p.reward(n=1, session="s3", zero=ZERO + 7200 * S, day="2027-01-16", pictures=2)
+def test_only_the_time_that_was_judged_is_shown_not_the_next_rewards(p, tmp_path):
+    p.reward().reward(after=2.0)
     sample(p, tmp_path)
-    assert sorted(len(r["pictures"]) for r in shown(tmp_path).values()) == [2, 3, 3]
+    ends = {truth(tmp_path)[n]["n"]: r["pictures"][-1]["ms"] for n, r in shown(tmp_path).items()}
+    assert ends == {1: 1800, 2: 3400}
 
 
-def test_a_reward_over_midnight_has_the_pictures_of_both_days(tmp_path):
-    p = Pictures(tmp_path / "pictures").reward(pictures=4)
-    p.kept["2027-01-16"] = [p.kept["2027-01-15"].pop()]
-    p.rows["2027-01-16"] = []
-    folder = p.write()
-    [last] = [f for f in (folder / "2027-01-15").glob("*.jpg") if f.name.endswith(f"{p.kept['2027-01-16'][0][1]:08d}.jpg")]
-    last.rename(folder / "2027-01-16" / last.name)
-    drank.sample(folder, tmp_path / "work", animals=IDS, rewards=9, seed=1)
+def test_a_reward_that_has_no_row_lends_its_pictures_to_no_other(p, tmp_path):
+    """One still open when its session ended, and the next session's first, with the same number."""
+    p.reward(n=1, row=False).reward(n=1, session="s2", after=5.0)
+    sample(p, tmp_path)
     [r] = shown(tmp_path).values()
-    assert len(r["pictures"]) == 4
+    assert r["pictures"][0]["ms"] == 0 and len(r["pictures"]) == 18
 
 
-def test_the_sample_is_by_chance_and_the_same_for_the_same_seed(tmp_path):
-    p = Pictures(tmp_path / "pictures")
-    for k in range(60):
-        p.reward(day=f"2027-01-{15 + k // 20}")
+def test_another_start_of_the_computer_is_told_apart_by_its_log(p, tmp_path):
+    p.reward(n=1)
+    p.at = 100 * S
+    p.boot("r2", zero=ZERO + 300 * S).reward(n=1, pictures=(-1.0, 3.6))            # the same number at the same time of the running clock
+    sample(p, tmp_path)
+    assert sorted(len(r["pictures"]) for r in shown(tmp_path).values()) == [18, 18]
+    assert all(len({q["src"].rpartition("/")[2][:2] for q in r["pictures"]}) == 1 for r in shown(tmp_path).values())
+
+
+def test_a_judgment_written_long_after_its_reward_still_has_its_pictures(p, tmp_path):
+    p.reward(late=3000.0)
+    sample(p, tmp_path)
+    assert len(shown(tmp_path)) == 1
+
+
+def test_a_reward_over_midnight_has_the_pictures_of_both_days(p, tmp_path):
+    p.reward(pictures=(-1.0, 1.0))
+    for k in range(6, 18):
+        p.picture(p.at + k * S // 5, 1, day="2027-01-16")
+    sample(p, tmp_path)
+    [r] = shown(tmp_path).values()
+    assert len(r["pictures"]) == 18
+
+
+@pytest.mark.parametrize("how", [{"pictures": (-1.0, -0.4)}, {"pictures": (1.4, 3.4)}, {"pictures": (-1.0, 2.0)}, {"but": (1.0, 1.2, 1.4, 1.6, 1.8)}],
+                         ids=["before only", "a late start", "an early end", "a gap"])
+def test_a_reward_whose_time_is_not_covered_by_pictures_is_left_out_and_counted(p, tmp_path, how):
+    p.reward().reward(**how)
+    told = sample(p, tmp_path)
+    assert len(shown(tmp_path)) == 1 and "1 with too few pictures" in told
+    assert "1 with too few pictures" in report(tmp_path, answer(tmp_path, lambda r: "a01"))
+
+
+def test_a_reward_with_no_end_is_judged_for_33_s(p, tmp_path):
+    p.reward(end=False, pictures=(-1.0, 33.0)).reward(end=False, pictures=(-1.0, 30.0), after=60)
+    sample(p, tmp_path)
+    [r] = shown(tmp_path).values()
+    assert r["pictures"][-1]["ms"] == 33000
+
+
+def test_the_sample_is_by_chance_and_the_same_for_the_same_seed(p, tmp_path):
+    for _ in range(40):
+        p.reward()
     told = sample(p, tmp_path, rewards=20)
     first = [r["dose_at"] for r in truth(tmp_path).values()]
-    assert len(first) == 20 and first != sorted(first) and "20 of 60" in told
+    assert len(first) == 20 and first != sorted(first) and "20 of 40" in told
     (tmp_path / "work").rename(tmp_path / "one")
     sample(p, tmp_path, rewards=20)
     assert [r["dose_at"] for r in truth(tmp_path).values()] == first
@@ -127,89 +185,52 @@ def test_the_sample_is_by_chance_and_the_same_for_the_same_seed(tmp_path):
     assert [r["dose_at"] for r in truth(tmp_path).values()] != first
 
 
-def test_rewards_nobody_can_check_are_counted_and_left_out(tmp_path):
-    p = Pictures(tmp_path / "pictures").reward().reward(pictures=0).reward(heard="yes")
-    told = sample(p, tmp_path)
-    assert len(shown(tmp_path)) == 1 and "1 with no pictures" in told
-
-
-def test_a_torn_row_is_passed_over(tmp_path):
-    p = Pictures(tmp_path / "pictures").reward().reward()
-    with (p.write() / "2027-01-15" / "judged.csv").open("a") as file:
-        file.write("18000")
-    drank.sample(tmp_path / "pictures", tmp_path / "work", animals=IDS, rewards=9, seed=1)
+def test_two_models_are_never_counted_together(p, tmp_path):
+    p.reward().boot("r2", day="2027-01-16").reward(model="m2").reward(model="m2")
+    with pytest.raises(drank.Refused, match="m1, m2"):
+        sample(p, tmp_path)
+    sample(p, tmp_path, model="m2")
     assert len(shown(tmp_path)) == 2
+    assert "m2" in report(tmp_path, answer(tmp_path, lambda r: "a01"))
+    with pytest.raises(drank.Refused, match="m3"):
+        drank.sample(p.folder, tmp_path / "other", animals=IDS, rewards=9, seed=1, model="m3")
 
 
-@pytest.mark.parametrize("result, animals, unknown, seen, right", [
-    ("animal", ("a01",), False, "a01", True), ("animal", ("a01",), False, "a02", False), ("animal", ("a01",), False, "a01 a02", False),
-    ("animal", ("a01",), False, "a01 ?", False), ("animal", ("a01",), False, "?", False), ("animal", ("a01",), False, "nobody", False),
-    ("animal", ("a01", "a02"), False, "a02 a01", True), ("animal", ("a01", "a02"), False, "a01", False),
-    ("animal", ("a01",), True, "a01 a03", True), ("animal", ("a01",), True, "a01 ?", True), ("animal", ("a01",), True, "a01", False), ("animal", ("a01",), True, "a02 a03", False),
-    ("nobody", (), False, "nobody", True), ("nobody", (), False, "a01", False), ("nobody", (), False, "?", False)])
-def test_what_counts_as_right(result, animals, unknown, seen, right):
-    assert drank.right(result, animals, unknown, frozenset(seen.split())) is right
+def test_days_may_be_chosen_and_the_report_counts_each(p, tmp_path):
+    p.reward().boot("r2", day="2027-01-16").reward().reward().boot("r3", day="2027-01-17").reward()
+    sample(p, tmp_path, first="2027-01-15", last="2027-01-16")
+    got = report(tmp_path, answer(tmp_path, lambda r: "a01"))
+    assert [(r["Day"], r["Rewards"]) for r in table(got, "Each day")] == [("2027-01-15", "1"), ("2027-01-16", "2")]
 
 
-def test_the_report_counts_right_and_wrong_at_each_threshold(tmp_path):
-    p = Pictures(tmp_path / "pictures")
-    for _ in range(40):
-        p.reward(animals=("a01",), confidence=0.99)
-    for _ in range(10):
-        p.reward(animals=("a02",), confidence=0.6)
-    for _ in range(8):
-        p.reward("nobody", (), None)
-    for _ in range(5):
-        p.reward("not_judged", (), None, reason="unsure", day="2027-01-16")
+def test_a_reward_that_was_heard_and_a_torn_row_are_passed_over(p, tmp_path):
+    p.reward().reward(heard="yes")
+    with (p.folder / p.day / "judged.csv").open("a") as file:
+        file.write("18000")
     sample(p, tmp_path)
-    one = answer(tmp_path, lambda r: {"a01": "a01", "a02": "a03" if r["n"] % 2 else "a02"}.get(r["animal"], "nobody" if r["result"] == "nobody" and r["n"] % 8 else "a01"))
-    report = drank.report(tmp_path / "work", [one])
-    rows = {r["Threshold"]: r for r in table(report, "When it named an animal")}
-    assert [rows["0"][k] for k in ("Named", "Right", "Wrong")] == ["50", "45", "5"]
-    assert [rows["0.8"][k] for k in ("Named", "Right", "Wrong")] == ["40", "40", "0"]
-    assert rows["0.8"]["Wrong, at most"] == "8.8%"                              # Wilson's upper bound for 0 of 40, 95% both sides
-    [nobody] = table(report, "When it said that nobody drank")
-    assert [nobody[k] for k in ("Said", "Right", "Wrong")] == ["8", "7", "1"]
-    [left] = table(report, "When it could not judge")
-    assert (left["Reason"], left["Rewards"], left["An animal could be named by a person"]) == ("unsure", "5", "5")
-    assert "2 days" in report
+    assert len(shown(tmp_path)) == 1
 
 
-def test_each_wrong_answer_is_listed_with_its_number_and_a_link(tmp_path):
-    p = Pictures(tmp_path / "pictures").reward(animals=("a01",), confidence=0.93).reward(animals=("a02",))
-    sample(p, tmp_path)
-    report = drank.report(tmp_path / "work", [answer(tmp_path, lambda r: "a02")])
-    [row] = table(report, "Each wrong answer")
-    assert (row["Said"], row["Seen"], row["Confidence"]) == ("a01", "a02", "0.93") and "file://" in row["First picture"]
-
-
-def test_what_a_person_cannot_tell_or_two_see_differently_is_not_counted(tmp_path):
-    p = Pictures(tmp_path / "pictures")
-    for _ in range(10):
-        p.reward()
-    sample(p, tmp_path)
-    one = answer(tmp_path, lambda r: "unclear" if r["n"] == 1 else "a01" if r["n"] < 9 else None, by="kk")
-    two = answer(tmp_path, lambda r: "a02" if r["n"] == 2 else "a01" if r["n"] < 6 else None, by="ab")
-    report = drank.report(tmp_path / "work", [one, two])
-    assert table(report, "When it named an animal")[0]["Named"] == "6"            # 3 to 8; 1 has an "unclear", 2 is seen two ways, 9 and 10 nobody looked at
-    assert "2 rewards nobody has looked at" in report and "1 that a person could not tell" in report and "1 that two people saw differently" in report
-    assert "of 4 that two people could tell, they agreed on 3" in report
-
-
-@pytest.mark.parametrize("change, why", [
-    (lambda s: s.replace(",a01", ",a09"), "a09"), (lambda s: s.replace(",a01", ",nobody a01"), "nobody"), (lambda s: s.replace(",a01", ","), "row"),
-    (lambda s: re.sub(r"\n[0-9a-f]+,", "\nother,", s), "another sample"), (lambda s: s.replace("kk,", "kk,9"), "9"), (lambda s: s + s.splitlines()[1] + "\n", "twice")])
-def test_answers_that_make_no_sense_are_refused(tmp_path, change, why):
-    p = Pictures(tmp_path / "pictures").reward()
-    sample(p, tmp_path)
-    path = answer(tmp_path, lambda r: "a01")
-    path.write_text(change(path.read_text().replace("\r\n", "\n")))
+@pytest.mark.parametrize("wrong, why", [({"rewards": 0}, "rewards"), ({"rewards": -1}, "rewards"), ({"animals": ["a01", "nobody"]}, "nobody"),
+                                        ({"animals": ["a01", "unclear"]}, "unclear"), ({"animals": ["A 1"]}, "A 1"), ({"animals": ["a02"]}, "a01")])
+def test_a_sample_that_makes_no_sense_is_refused(p, tmp_path, wrong, why):
+    p.reward()
     with pytest.raises(drank.Refused, match=why):
-        drank.report(tmp_path / "work", [path])
+        sample(p, tmp_path, **wrong)
+    assert not (tmp_path / "work").exists()
 
 
-def test_it_never_writes_over_a_folder_and_names_a_wrong_one(tmp_path):
-    p = Pictures(tmp_path / "pictures").reward()
+@pytest.mark.parametrize("name", ["kept.csv", "judged.csv"])
+def test_a_damaged_number_is_refused_by_its_file(p, tmp_path, name):
+    p.reward()
+    path = p.folder / p.day / name
+    path.write_text(path.read_text().replace(str(p.at), "12x", 1) if name == "judged.csv" else path.read_text().replace("r1,1,", "r1,x,", 1))
+    with pytest.raises(drank.Refused, match=name):
+        sample(p, tmp_path)
+
+
+def test_it_never_writes_over_a_folder_and_names_a_wrong_one(p, tmp_path):
+    p.reward()
     sample(p, tmp_path)
     with pytest.raises(drank.Refused, match="work"):
         sample(p, tmp_path)
@@ -219,32 +240,146 @@ def test_it_never_writes_over_a_folder_and_names_a_wrong_one(tmp_path):
     assert not (tmp_path / "other").exists()
 
 
-def test_an_animal_the_person_could_not_have_chosen_is_refused(tmp_path):
-    p = Pictures(tmp_path / "pictures").reward(animals=("a07",))
-    with pytest.raises(drank.Refused, match="a07"):
-        sample(p, tmp_path)
+# The report ------------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("claim, animals, unknown, seen, right", [
+    ("animal", ("a01",), False, "a01", True), ("animal", ("a01",), False, "a02", False), ("animal", ("a01",), False, "a01 a02", False),
+    ("animal", ("a01",), False, "a01 ?", False), ("animal", ("a01",), False, "?", False), ("animal", ("a01",), False, "nobody", False),
+    ("nobody", (), False, "nobody", True), ("nobody", (), False, "a01", False), ("nobody", (), False, "?", False),
+    ("several", ("a01", "a02"), False, "a02 a01", True), ("several", ("a01", "a02"), False, "a01", False), ("several", ("a01", "a02"), False, "a01 a02 a03", False),
+    ("several", ("a01",), True, "a01 a03", True), ("several", ("a01",), True, "a01 ?", True), ("several", ("a01",), True, "a01", False),
+    ("several", ("a01",), True, "a02 a03", False), ("several", (), True, "a01", False),
+    ("not_enrolled", (), True, "?", True), ("not_enrolled", (), True, "a01", False), ("not_enrolled", (), True, "nobody", False)])
+def test_what_counts_as_right(claim, animals, unknown, seen, right):
+    assert drank.right(claim, animals, unknown, frozenset(seen.split())) is right
 
 
-def test_the_camera_programs_own_files_are_read(tmp_path):
-    from camera_build import ROOT
-    source = (ROOT / "camera" / "src" / "unheard.cpp").read_text()
-    assert f'"{JUDGED}"' in source and f'"{",".join(drank.JUDGED)}"' in source
-    assert '"run,frame,mono_ns,utc_ns,why,reward"' in (ROOT / "camera" / "src" / "keep.cpp").read_text()
+def test_the_report_counts_right_and_wrong_at_each_threshold(p, tmp_path):
+    for _ in range(40):
+        p.reward(animals=("a01",), confidence=0.99)
+    for _ in range(10):
+        p.reward(animals=("a02",), confidence=0.6)
+    for _ in range(8):
+        p.reward("nobody", ())
+    for _ in range(5):
+        p.reward("not_judged", (), reason="unsure", unknown=True)
+    sample(p, tmp_path)
+    got = report(tmp_path, answer(tmp_path, lambda r: {"a01": "a01", "a02": "a03" if r["n"] % 2 else "a02"}.get(
+        r["animal"], "nobody" if r["result"] == "nobody" and r["n"] % 8 else "a01")))
+    rows = {r["Threshold"]: r for r in table(got, "When it named an animal")}
+    assert [rows["0"][k] for k in ("Named", "Right", "Wrong")] == ["50", "45", "5"]
+    assert [rows["0.8"][k] for k in ("Named", "Right", "Wrong")] == ["40", "40", "0"]
+    assert rows["0.8"]["Wrong, at most"] == "8.8%"                              # Wilson's upper bound for 0 of 40, 95% both sides
+    [nobody] = table(got, "When it said that nobody drank")
+    assert [nobody[k] for k in ("Said", "Right", "Wrong")] == ["8", "7", "1"]
+    [left] = table(got, "When it could not judge")
+    assert (left["Reason"], left["Rewards"], left["A person could name an animal"]) == ("unsure", "5", "5")
 
 
-def test_an_answers_file_saved_by_a_spreadsheet_loses_no_answer(tmp_path):
-    p = Pictures(tmp_path / "pictures").reward().reward()
+def test_a_wrong_several_is_a_wrong_answer(p, tmp_path):
+    """It is `not_judged`, but it says who drank, and the reward may be credited to nobody for it."""
+    p.reward("not_judged", ("a01", "a02"), reason="several").reward("not_judged", (), reason="not_enrolled", unknown=True)
+    sample(p, tmp_path)
+    got = report(tmp_path, answer(tmp_path, lambda r: "a03"))
+    assert {r["It said"]: (r["Said"], r["Wrong"]) for r in table(got, "When it said that several, or a stranger, drank")} == {
+        "several": ("1", "1"), "not_enrolled": ("1", "1")}
+    assert sorted(r["Said"] for r in table(got, "Each wrong answer")) == ["?", "a01 a02"]
+    assert "## When it could not judge\n\nNever." in got
+
+
+def test_a_persons_unclear_never_hides_a_mistake_another_saw(p, tmp_path):
+    for _ in range(30):
+        p.reward(confidence=0.99)
+    sample(p, tmp_path)
+    one = answer(tmp_path, lambda r: "a02" if r["n"] <= 4 else "a01", by="kk")
+    two = answer(tmp_path, lambda r: "unclear" if r["n"] <= 4 else "a01", by="ab")
+    for order in ([one, two], [two, one]):
+        got = report(tmp_path, *order)
+        row = table(got, "When it named an animal")[-1]
+        assert [row[k] for k in ("Named", "Right", "Wrong")] == ["30", "26", "4"] and len(table(got, "Each wrong answer")) == 4
+
+
+def test_what_nobody_can_settle_is_counted_beside_each_threshold_and_listed(p, tmp_path):
+    for _ in range(10):
+        p.reward(confidence=0.99)
+    p.reward("nobody", ())
+    sample(p, tmp_path)
+    order = [r["n"] for r in truth(tmp_path).values()]
+    skipped = next(n for n in order[:5] if n != 11)                             # with others answered after it
+    unclear, differ = [n for n in order if n not in (skipped, 11)][:2]
+    one = answer(tmp_path, lambda r: None if r["n"] == skipped else "unclear" if r["n"] in (unclear, 11) else "a01", by="kk")
+    two = answer(tmp_path, lambda r: "a02" if r["n"] == differ else None, by="ab")
+    got = report(tmp_path, one, two)
+    row = table(got, "When it named an animal")[0]
+    assert [row[k] for k in ("Named", "Right", "Wrong", "Cannot tell", "Seen differently", "Skipped")] == ["10", "7", "0", "1", "1", "1"]
+    assert row["Wrong, if all unsettled are"] == "30.0%"
+    assert [table(got, "When it said that nobody drank")[0][k] for k in ("Said", "Right", "Cannot tell")] == ["1", "0", "1"]
+    assert {(r["Said"], r["Why"]) for r in table(got, "Each unsettled answer")} == {("a01", "cannot tell"), ("a01", "seen differently"), ("a01", "skipped"), ("nobody", "cannot tell")}
+
+
+def test_rewards_not_reached_yet_count_for_nothing_since_the_order_is_by_chance(p, tmp_path):
+    for _ in range(10):
+        p.reward()
+    sample(p, tmp_path)
+    got = report(tmp_path, answer(tmp_path, lambda r: "a01" if r["number"] <= 6 else None))
+    row = table(got, "When it named an animal")[0]
+    assert (row["Named"], row["Skipped"]) == ("6", "0") and "4 were not reached" in got
+
+
+def test_people_are_compared_with_each_other(p, tmp_path):
+    for _ in range(6):
+        p.reward()
+    sample(p, tmp_path)
+    got = report(tmp_path, answer(tmp_path, lambda r: "a01", by="kk"), answer(tmp_path, lambda r: {1: "a02", 2: "unclear"}.get(r["n"], "a01") if r["n"] < 6 else None, by="ab"))
+    assert "Of 4 rewards that two people could tell, they agreed on 3" in got
+    assert "Nobody checked a second time" in report(tmp_path, answer(tmp_path, lambda r: "a01", by="kk"))
+
+
+def test_one_person_is_not_two(p, tmp_path):
+    p.reward()
+    sample(p, tmp_path)
+    with pytest.raises(drank.Refused, match="kk answered reward 1 twice"):
+        report(tmp_path, answer(tmp_path, lambda r: "a01", by="kk"), answer(tmp_path, lambda r: "a01", by="KK "))
+
+
+def test_each_wrong_answer_is_listed_with_its_number_and_a_link(p, tmp_path):
+    p.reward(animals=("a01",), confidence=0.93).reward(animals=("a02",))
+    sample(p, tmp_path)
+    [row] = table(report(tmp_path, answer(tmp_path, lambda r: "a02")), "Each wrong answer")
+    assert (row["Said"], row["Seen"], row["Confidence"]) == ("a01", "a02", "0.93") and "file://" in row["First picture"]
+
+
+@pytest.mark.parametrize("change, why", [
+    (lambda s: s.replace(",a01", ",a09"), "a09"), (lambda s: s.replace(",a01", ",nobody a01"), "nobody"), (lambda s: s.replace(",a01", ","), "row"),
+    (lambda s: re.sub(r"\n[0-9a-f]+,", "\nother,", s), "another sample"), (lambda s: s.replace("kk,", "kk,9"), "9"), (lambda s: s + s.splitlines()[1] + "\n", "twice")])
+def test_answers_that_make_no_sense_are_refused(p, tmp_path, change, why):
+    p.reward()
+    sample(p, tmp_path)
+    path = answer(tmp_path, lambda r: "a01")
+    path.write_text(change(path.read_text().replace("\r\n", "\n")))
+    with pytest.raises(drank.Refused, match=why):
+        report(tmp_path, path)
+
+
+def test_an_answers_file_saved_by_a_spreadsheet_loses_no_answer(p, tmp_path):
+    p.reward().reward()
     sample(p, tmp_path)
     path = answer(tmp_path, lambda r: "a01")
     path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes().rstrip())           # a mark before the first line, and no end to the last
-    assert table(drank.report(tmp_path / "work", [path]), "When it named an animal")[0]["Named"] == "2"
+    assert table(report(tmp_path, path), "When it named an animal")[0]["Named"] == "2"
 
 
 @pytest.mark.parametrize("text", [None, "", "work;by;number;seen\nx;kk;1;a01\n", "work,by,number,seen\nx,kk\n"], ids=["missing", "empty", "semicolons", "short row"])
-def test_what_is_not_a_file_of_answers_is_refused_by_name(tmp_path, text):
-    p = Pictures(tmp_path / "pictures").reward()
+def test_what_is_not_a_file_of_answers_is_refused_by_name(p, tmp_path, text):
+    p.reward()
     sample(p, tmp_path)
     if text is not None:
         (tmp_path / "wrong.csv").write_text(text)
     with pytest.raises(drank.Refused, match="wrong.csv"):
-        drank.report(tmp_path / "work", [tmp_path / "wrong.csv"])
+        report(tmp_path, tmp_path / "wrong.csv")
+
+
+def test_the_camera_programs_own_file_is_read():
+    from camera_build import ROOT
+    source = (ROOT / "camera" / "src" / "unheard.cpp").read_text()
+    assert f'"{JUDGED}"' in source and JUDGED == ",".join(drank.JUDGED)

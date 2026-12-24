@@ -213,7 +213,12 @@ void Keeper::write(Disk& disk, const std::string& folder, const KeepSettings& se
   char name[32];
   std::snprintf(name, sizeof name, "-%08lld.jpg", static_cast<long long>(p.frame));
   const std::string path = there + "/" + p.run + name;
-  if (!std::filesystem::exists(path)) write_whole(path, jpeg(smaller ? half(p) : p, settings.quality));  // there already if kept for another reason
+  if (disk.day != day) disk.halves.clear();
+  if (!std::filesystem::exists(path) || (!smaller && disk.halves.contains(path))) {  // otherwise it was kept for another reason
+    write_whole(path, jpeg(smaller ? half(p) : p, settings.quality));
+    if (smaller) disk.halves.insert(path);
+    else disk.halves.erase(path);
+  }
   if (disk.day != day) {
     disk.list = std::make_unique<LineFile>(there + "/kept.csv", true, "run,frame,mono_ns,utc_ns,why,reward");
     disk.day = day;

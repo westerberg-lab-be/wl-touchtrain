@@ -1,3 +1,4 @@
 # ONNX Runtime comes built, without the thread sanitizer, which therefore cannot see how its threads agree. Now and then it reports the
-# library's own tasks: made with `new` on one thread, freed on a worker. Only what has the library itself on its stack is left out.
+# library's own tasks: made with `new` on one thread, freed on a worker. Only what has the library itself on its stack is left out. That
+# would also hide a race in a callback of ours that it ran, or on a buffer that it reads while we write: give it neither.
 race:libonnxruntime.so

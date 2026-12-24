@@ -143,3 +143,13 @@ def test_reward_pictures_may_be_kept_at_half_size_but_not_while_staff_name_the_a
 def test_pictures_of_unsure_faces_are_always_whole(tmp_path):
     play(tmp_path, **RATE, keep={**KEEP, "training": False, "reward_half": True}, offer=["unsure"])
     assert [size(p) for p in files(tmp_path)] == [(32, 24)]
+
+
+def test_an_unsure_face_during_a_reward_is_whole_too(tmp_path):
+    """It is the one people look at closely, whichever reason comes first."""
+    keep = {**KEEP, "training": False, "reward_half": True, "reward_per_s": 50.0, "unsure_per_s": 5.0}
+    play(tmp_path, **RATE, keep=keep, offer=["unsure"], events=[{"t": 0.3, "do": "dose", "n": 1, "at": 0.3}])
+    whole = {r["frame"] for r in kept(tmp_path) if r["why"] == "unsure"}
+    both = whole & {r["frame"] for r in kept(tmp_path) if r["why"] == "reward"}
+    assert len(both) >= 3 and {size(r["path"]) for r in kept(tmp_path) if r["frame"] in whole} == {(32, 24)}
+    assert {size(r["path"]) for r in kept(tmp_path) if r["frame"] not in whole} == {(16, 12)}

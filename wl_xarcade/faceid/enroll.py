@@ -125,11 +125,13 @@ class Kept:
     boot: str
     mono: int
     utc: int
+    size: tuple[int, int] | None    # of the camera's pictures, in its log
 
 
 def kept_pictures(folder: Path) -> tuple[list[Kept], dict[str, int], list[str]]:
     """Every picture on the disk, once; when each start of the computer's running clock was 0, in UTC; and what was left out."""
     boot_of: dict[str, str] = {}
+    size_of: dict[str, tuple[int, int] | None] = {}
     zero: dict[str, int] = {}
     was_set: dict[str, str] = {}
     for log in sorted(folder.glob("*/*T*Z-*.csv")):
@@ -145,14 +147,19 @@ def kept_pictures(folder: Path) -> tuple[list[Kept], dict[str, int], list[str]]:
         if abs(zero.setdefault(boot, at) - at) > SLACK:
             was_set.setdefault(boot, log.parent.name)       # its times cannot be matched to wl-xcon's
         boot_of[start["run"]] = boot
+        size_of[start["run"]] = (start["width"], start["height"]) if "width" in start else None
     out: dict[Path, Kept] = {}
     for listed in sorted(folder.glob("*/kept.csv")):
         for row in csv.DictReader(io.StringIO(listed.read_bytes().rpartition(b"\n")[0].decode())):
             if None in row.values() or None in row or row["run"] not in boot_of or boot_of[row["run"]] in was_set:
                 continue
-            path = listed.parent / f"{row['run']}-{int(row['frame']):08d}.jpg"
+            try:
+                frame, mono, utc = int(row["frame"]), int(row["mono_ns"]), int(row["utc_ns"])
+            except ValueError as e:
+                raise Refused(f"{listed} is damaged: {e}") from None
+            path = listed.parent / f"{row['run']}-{frame:08d}.jpg"
             if path.exists():
-                out[path] = Kept(path, boot_of[row["run"]], int(row["mono_ns"]), int(row["utc_ns"]))
+                out[path] = Kept(path, boot_of[row["run"]], mono, utc, size_of[row["run"]])
     return sorted(out.values(), key=lambda k: (k.utc, k.path)), zero, [f"left out: all pictures of a start of the computer, {day}: its clock was set meanwhile" for day in was_set.values()]
 
 
@@ -212,9 +219,13 @@ def join(pictures: Path, sessions: Iterable[Path], networks: Path, work: Path, *
     paths = [k.path for k in kept if k.path in name_of]
     day_of = {k.path: f"{datetime.fromtimestamp(k.utc / S, there):%Y-%m-%d}" for k in kept}
     out, without = [], Counter()
+    size_of = {k.path: k.size for k in kept}
     for path, seen in zip(paths, faces(model.folder, paths), strict=True):
         if seen["path"] != str(path):
             raise Refused(f"kiosk-faces answered for {seen['path']}, not for {path}")
+        if "error" not in seen and size_of[path] not in (None, (seen["width"], seen["height"])):
+            without["kept at half size, with pictures.reward_half"] += 1
+            continue
         if "error" in seen or len(seen["faces"]) != 1:
             without["unreadable" if "error" in seen else "with several faces" if seen["faces"] else "with no face"] += 1
             continue

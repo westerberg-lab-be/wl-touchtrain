@@ -71,7 +71,7 @@ class Kiosk:
         """What kiosk-faces would say."""
         load_model(folder)
         for p in paths:
-            yield {"path": str(p), "width": 64, "height": 48, "ms": {}, "faces": [
+            yield {"path": str(p), **dict(zip(("width", "height"), Image.open(p).size)), "ms": {}, "faces": [
                 {"box": [8, 8, 40, 40], "score": 0.9, "points": [[20, 20, 1]] * 68, "vector": list(v)} for v in self.shown[str(p)]]}
 
 
@@ -145,6 +145,16 @@ def test_a_picture_has_the_name_that_staff_gave_at_its_time(tmp_path, networks):
     k.staff("enrolling_ended")
     join(k, networks, tmp_path / "work")
     assert [(f["path"], f["animal"], f["day"]) for f in used(tmp_path / "work")] == [(str(p), a, "2027-03-01") for p, a in [(one[0], "a01"), (one[1], "a01"), (two[0], "a02")]]
+
+
+def test_pictures_kept_at_half_size_are_left_out_and_counted(tmp_path, networks):
+    k = Kiosk(tmp_path).day(0)
+    log = k.folder / f"{k.run}.csv"
+    log.write_text(log.read_text().replace('"format": 1', '"format": 1, "width": 64, "height": 48'))
+    whole, half = k.named("a01", V, V)
+    Image.new("L", (32, 24)).save(half)
+    assert "1 kept at half size" in join(k, networks, tmp_path / "work")
+    assert [f["path"] for f in used(tmp_path / "work")] == [str(whole)]
 
 
 def test_pictures_with_two_faces_or_none_are_left_out_and_one_kept_twice_counts_once(tmp_path, networks):

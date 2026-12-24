@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -72,6 +73,7 @@ class Keeper {
     std::string day;
     std::unique_ptr<LineFile> list;
     bool full = false, failed = false;
+    std::set<std::string> halves;  ///< the day's pictures that are at half size so far
     std::atomic<int> waiting{0};
   };
 

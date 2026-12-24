@@ -467,6 +467,7 @@ def test_who_drank_is_judged_unheard_until_it_is_trusted(program, path, tmp_path
     [row] = judged(tmp_path)
     assert (row["heard"], row["session"], row["n"], row["dose_at"], row["result"], row["animal"], row["run"]) == ("no", "s1", "1", str(at), "animal", "m07", first.run)
     assert int(row["first_frame"]) <= int(row["last_frame"])
+    assert (row["end_at"], row["model"]) == (str(at + S // 5), "scripted")
 
 
 def test_with_judging_trusted_there_is_no_unheard_judging(program, path, tmp_path):  # noqa: F811
