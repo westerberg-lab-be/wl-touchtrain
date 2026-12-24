@@ -363,7 +363,11 @@ def problems(rewards: list[Reward], words: list[Word], events: list[Event], stra
 
     def stalled(begin: int, end: int) -> int:
         """How much of that time this computer stood still."""
-        return sum(max(0, min(b, end) - max(a, begin)) for a, b in stalls)
+        total = 0
+        for a, b in sorted(stalls):                 # the board and this program may both have seen the same one
+            total += max(0, min(b, end) - max(a, begin))
+            begin = max(begin, b)
+        return total
 
     of: dict[str, Event] = {}                       # what became of each pulse
     for e in events:
@@ -435,7 +439,7 @@ def problems(rewards: list[Reward], words: list[Word], events: list[Event], stra
         judged_until = min(r.end_at + 3 * S if r.end_at else r.at + 30 * S, following.at if following else math.inf)
         for came, since in r.heard:
             due = max(judged_until, since)
-            if came > due + round((ANSWER_S + 1) * S) + stalled(due, came) and not camera(r.at, came):
+            if came > due + round((ANSWER_S + 1) * S) + stalled(due, came) and not camera(r.at, due + round((ANSWER_S + 1) * S)):
                 out.append(f"the camera's answer to reward {r.n} came {(came - due) / S - ANSWER_S:.1f} s later than it may")
         for a in set(r.answers):
             what = f"reward {r.n}: the camera says {a.result} {a.animal or a.reason or ''}".strip()

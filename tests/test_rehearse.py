@@ -168,6 +168,22 @@ def test_an_answer_that_comes_late_is_told(run):
     assert problems(**run) == []
 
 
+def test_what_happens_after_an_answer_was_due_does_not_excuse_it(run):
+    run["rewards"][0].heard = [(T + 15 * S, T - S)]         # it was due by T + 8 s
+    run["losses"] = [T + 13 * S]
+    many(run, 3, T + 14 * S)
+    assert problems(**run) == ["the camera's answer to reward 1 came 8.0 s later than it may"]
+    run["losses"] = [T + 7 * S]
+    assert problems(**run) == []
+
+
+def test_a_stall_that_two_saw_counts_once(run):
+    run["rewards"][0].given, run["rewards"][0].k, run["done"] = "uncertain", 3, [Done("a fault", T, T + 1)]
+    run["events"][5:5] = [Event(T + 8 * S, "rise", "7"), Event(T + 8 * S + 1, "delivered", "7")]
+    run["stalls"] = [(T + 3 * S, T + 6 * S), (T + 4 * S, T + 7 * S)]
+    assert problems(**run) == ["pulse 7 came 6.0 s after reward 1 had ended"]
+
+
 def test_a_pulse_long_after_its_reward_had_ended_is_told(run):
     run["rewards"][0].given, run["done"] = "uncertain", [Done("a fault", T, T + 1)]
     run["rewards"][0].k = 3
