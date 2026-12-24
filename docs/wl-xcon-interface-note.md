@@ -958,7 +958,7 @@ at the sample rate in the table below.
 | 0 | overrun: at least one ch1-ADC conversion before this one was not read, so `index` has skipped |
 | 1 | `ch0` clipped: the code is at the ADC's positive or negative full scale |
 | 2 | `ch1` clipped |
-| 3–7 | 0 in protocol 2 |
+| 3–7 | 0 in protocol 3 |
 
 **Pairing `scale_drdy` edges with `index`, offline.** Count falling edges only. A session's
 first ch1 edge is the first `scale_drdy` falling edge at least 30 ms after its
