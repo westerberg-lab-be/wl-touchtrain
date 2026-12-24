@@ -33,7 +33,7 @@ def test_a_day_and_a_half_of_the_service(path):  # noqa: F811
     service.start()
     host = Host(path)
     sizes = {}
-    for k in range(1, 140_011):                 # one frame a second
+    for k in range(1, 160_011):                 # one frame a second
         clock[0] = k * S
         service._tell({"reading": {"seen": "nobody", "animal": None, "confidence": None, "at": k * S, "run": "r1", "frame": k, "animals": []},
                        "look": {"at": k * S, "run": "r1", "frame": k, "spout_seen": True, "drinkers": ["m07"], "unknown_drinker": False,
@@ -45,12 +45,13 @@ def test_a_day_and_a_half_of_the_service(path):  # noqa: F811
         if k % 1000 == 5:
             if k > 1000:
                 assert host.next(Drank).n == k - 5
-            if k in (40_005, 140_005):
+            if k in (60_005, 160_005):
                 sizes[k] = rss_kb(service._run.pid)
     host.close()
     service.stop()
-    # Measured 2026-12-23: it settles over the first 40,000 and then stays within 50 KB. This is 2 bytes a frame.
-    assert sizes[140_005] < sizes[40_005] + 200, sizes
+    # Measured 2026-12-24 over 560,000 frames: it settles over the first 60,000, sometimes later than 40,000. Then it grows by 0.4 KB a
+    # reward, whose answer it keeps for the session, and by 0.1 bytes a frame at most. This limit is 2 bytes a frame.
+    assert sizes[160_005] < sizes[60_005] + 200, sizes
 
 
 def test_the_camera_its_ring_and_the_disk(tmp_path):
