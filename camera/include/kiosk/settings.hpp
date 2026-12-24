@@ -17,6 +17,7 @@ struct SettingsError : std::runtime_error {
 struct Settings {
   std::string socket;
   CameraSettings camera;
+  std::chrono::nanoseconds quiet;
   int simulated_width, simulated_height, simulated_lose_every;
   std::string script;
   std::string pictures;  ///< the folder

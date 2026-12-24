@@ -10,6 +10,8 @@ rate_hz = 30.0
 exposure_ms = 2.0
 pause_s = 1.0           # between runs, at least 1: the recorder tells a run's first edge by it
 silent_s = 5.0          # with no picture for this long, the camera is started again
+run_h = 24.0            # a run this old gives way to a new one,
+quiet_s = 60.0          # once no face was seen for this long
 ring_s = 5.0            # how far back pictures are held, more than pictures.before_s
 
 [simulated]             # a gray picture, and no animals

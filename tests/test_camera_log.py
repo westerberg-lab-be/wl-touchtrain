@@ -124,6 +124,14 @@ def test_a_half_written_last_line_is_dropped(tmp_path):
         assert torn.stop is None and torn.pictures == log.pictures[:rows] and torn.start == log.start
 
 
+def test_a_line_with_the_wrong_fields_is_skipped_wherever_it_is(tmp_path):
+    _, [log], _ = play(tmp_path)
+    lines = log.path.read_bytes().split(b"\n")
+    lines[10] = lines[10][:20] + lines[11]
+    log.path.write_bytes(b"\n".join(lines[:11] + lines[12:]))
+    assert read_log(log.path).pictures == log.pictures[:8] + log.pictures[10:]
+
+
 def test_a_setting_the_camera_refuses_ends_the_program(tmp_path):
     run = start(tmp_path, exposure_ms=-1.0)
     _, said = run.communicate(timeout=20)

@@ -32,7 +32,9 @@ def read_log(path: Path) -> Log:
     first, last = json.loads(lines[0].removeprefix("# ")), None
     if lines[-1].startswith("# "):
         last = json.loads(lines.pop().removeprefix("# "))
-    rows = csv.DictReader(lines[1:])
+    # Nor does one without exactly the right fields: a disk that was full may have kept part of a row.
+    width = lines[1].count(",")
+    rows = csv.DictReader([lines[1], *(r for r in lines[2:] if r.count(",") == width and all(v.isdigit() for v in r.split(",")[:-1]))])
     return Log(path, first["start"], [Picture(int(r["frame"]), int(r["camera_ns"]), int(r["mono_ns"]), int(r["utc_ns"]), int(r["exposure_ns"]),
                                               {"": None, "0": False, "1": True}[r["complete"]]) for r in rows],
                last and last["stop"])

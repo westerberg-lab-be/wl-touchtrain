@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <deque>
 #include <exception>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -39,6 +40,7 @@ struct CameraSettings {
   std::chrono::nanoseconds pause;   ///< between runs, with no exposures: the recorder shows a run's first edge by it
   std::chrono::nanoseconds silent;  ///< with no picture for this long, the camera is started again
   std::chrono::nanoseconds ring;    ///< how far back pictures are held
+  std::chrono::nanoseconds longest = std::chrono::hours(24 * 365);  ///< a run this old ends as soon as it may
 };
 
 class Pictures {
@@ -53,6 +55,8 @@ class Pictures {
 
   void start();
   void stop();
+  /// Whether a run that is old enough may give way to a new one now: nobody is there to miss.
+  void may_renew(bool may) { may_renew_ = may; }
 
   /// The newest picture, if it is not `after`, waiting up to `limit` for one. Throws what ended the camera's thread, if anything did.
   PicturePtr newest(const PicturePtr& after, std::chrono::nanoseconds limit);
@@ -82,6 +86,7 @@ class Pictures {
   std::deque<PicturePtr> ring_;
   std::exception_ptr error_;
   bool stopping_ = false;
+  std::atomic<bool> may_renew_{false};
   std::thread thread_;
 };
 

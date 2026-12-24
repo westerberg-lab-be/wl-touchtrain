@@ -143,9 +143,11 @@ void Pictures::one_run() {
 
 /// Takes pictures until something ends the run, and says what.
 std::string Pictures::take(const Log& log, const std::string& run, std::int64_t& taken) {
-  auto last = std::chrono::steady_clock::now();
+  const auto begun = std::chrono::steady_clock::now();
+  auto last = begun;
   std::int64_t frame = -1;
   while (!stopping()) {
+    if (may_renew_ && std::chrono::steady_clock::now() - begun >= settings_.longest) return "a run long enough, and nobody there";
     const auto next = camera_.next(kLook);
     if (const auto* lost = std::get_if<xeyes::Lost>(&next)) return "lost: " + std::string(lost->why);
     if (const auto* ended = std::get_if<xeyes::Ended>(&next)) return "ended: " + std::string(ended->why);

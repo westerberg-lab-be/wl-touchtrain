@@ -29,11 +29,12 @@ frame,camera_ns,mono_ns,utc_ns,exposure_ns,complete
 | `exposure_ns` | this picture's exposure, as the camera reports it |
 | `complete` | `0`: part of it is missing. Empty: not known, which is every other picture until wl-xeyes' interface can say (its XY-095). `1` is for then |
 | `pictures` | how many pictures reached the program: those that never came are not in it. More than there are rows means that the disk refused some. The camera's own last count is not known here, so pictures lost after the last row show only on the recorder |
-| `why` | why the run ended: `asked to stop`, `lost: …`, `ended: …`, `no picture for 5 s`, `the count went from 65535 to 0`. A program that ends by a fault of its own also says `asked to stop` |
+| `why` | why the run ended: `asked to stop`, `lost: …`, `ended: …`, `no picture for 5 s`, `the count went from 65535 to 0`, `a run long enough, and nobody there`. A program that ends by a fault of its own also says `asked to stop` |
 
 - **A number left out** is a picture that never arrived, or a row the disk refused. Its exposure was made, so its edge should be there.
 - **No last line:** the program or the computer was cut off. The camera may have gone on, so edges after the last row are
   expected.
+- **A line without exactly the right fields,** wherever it is, is to be skipped: the disk took part of it, and could not take it back.
 - **A half-written last line,** one with no newline at its end, is what a power cut leaves. A reader drops it.
 - **Between two runs** there are no exposures for at least 1 s, also when the program or the computer was started again.
 - **If the disk refuses,** full or too slow, rows are left out and the camera goes on. The same file goes on when the disk does, so the

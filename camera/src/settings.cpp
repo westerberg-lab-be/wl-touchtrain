@@ -51,8 +51,8 @@ class Section {
     }
     return *value;
   }
-  std::chrono::nanoseconds seconds(const std::string& key, double least = 0) {
-    return std::chrono::nanoseconds(static_cast<std::int64_t>(number(key, least) * 1e9));
+  std::chrono::nanoseconds seconds(const std::string& key, double least = 0, double unit = 1) {
+    return std::chrono::nanoseconds(static_cast<std::int64_t>(number(key, least) * unit * 1e9));
   }
   [[noreturn]] void refuse(const std::string& key, const std::string& why) const { throw SettingsError(name_ + "." + key + " " + why); }
   void done() const {
@@ -95,7 +95,9 @@ Settings load_settings(const std::string& path) {
 
   Section camera(file, "camera");
   camera.only("kind", "simulated");
-  s.camera = {camera.number("rate_hz"), camera.number("exposure_ms"), camera.seconds("pause_s", 1.0), camera.seconds("silent_s"), camera.seconds("ring_s")};
+  s.camera = {camera.number("rate_hz"), camera.number("exposure_ms"), camera.seconds("pause_s", 1.0), camera.seconds("silent_s"), camera.seconds("ring_s"),
+              camera.seconds("run_h", 0, 3600)};
+  s.quiet = camera.seconds("quiet_s");
   camera.done();
 
   Section simulated(file, "simulated");

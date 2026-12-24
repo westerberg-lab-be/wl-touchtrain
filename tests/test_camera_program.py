@@ -224,6 +224,7 @@ def test_a_disk_that_hangs_does_not_keep_the_program_alive(program, path, tmp_pa
 
 @pytest.mark.skipif("KIOSK_SMALL_DISK" not in os.environ, reason="needs a small disk of its own (camera/linux/test.sh)")
 def test_a_disk_that_was_full_costs_rows_and_not_the_log(program, path, tmp_path):  # noqa: F811
+    import pathlib
     import shutil
     import tempfile
     small = tempfile.mkdtemp(dir=os.environ["KIOSK_SMALL_DISK"])
@@ -240,11 +241,14 @@ def test_a_disk_that_was_full_costs_rows_and_not_the_log(program, path, tmp_path
                     pass
         time.sleep(1.0)
         full = host.next(Reading).frame
+        [part] = pathlib.Path(small).glob("*/2*.csv")
+        cut = part.read_bytes()
+        # The disk gives whole pages, so it took part of a row and then refused: a page's end would be the file's, had we not cut back.
+        assert cut.endswith(b"\n") and len(cut) % 4096 != 0
         os.unlink(small + "/filler")
         time.sleep(1.0)
         said = end(run)
         host.close()
-        import pathlib
         [log] = [read_log(p) for p in pathlib.Path(small).glob("*/2*.csv")]
         frames = [p.frame for p in log.pictures]
         assert max(b - a for a, b in zip(frames, frames[1:])) > 100 and frames[0] == 0 and frames[-1] > full
@@ -258,3 +262,16 @@ def test_the_example_script_runs(program, path, tmp_path):  # noqa: F811
     host = Host(path, HostHello("s1", "cage4", ("m07",)))
     assert host.next(Reading).seen == "nobody"
     host.close()
+
+
+def test_an_old_run_gives_way_to_a_new_one_once_nobody_is_there(program, path, tmp_path):  # noqa: F811
+    """wl-xcon copies each run into every session it overlaps, so none may last for months. Never while an animal is there."""
+    script = {"animals": ["m07"], "steps": [{"at_ms": 0, "seen": "confirmed", "animal": "m07"}, {"at_ms": 3000}]}
+    run = program(script=script, camera__run_h=1.0 / 3600, camera__quiet_s=0.5)
+    time.sleep(6.5)
+    end(run)
+    _, logs = rows_and_logs(tmp_path)
+    assert len(logs) >= 2 and logs[0].stop["why"] == "a run long enough, and nobody there"
+    lasted = [(k.pictures[-1].mono_ns - k.pictures[0].mono_ns) / S for k in logs[:2]]
+    assert 3.4 < lasted[0] < 4.2
+    assert logs[1].pictures[0].mono_ns - logs[0].stop["mono_ns"] >= S

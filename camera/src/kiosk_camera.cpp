@@ -58,7 +58,7 @@ void run(const kiosk::Settings& s) {
   std::unique_ptr<kiosk::Pictures> pictures;
   kiosk::Keeper keeper(storage, s.pictures, s.keep, [&](std::int64_t from, std::int64_t to) { return pictures->between(from, to); });
   pictures = std::make_unique<kiosk::Pictures>(*camera, storage, s.pictures, s.camera, [&](const kiosk::PicturePtr& p) { keeper.picture(p); });
-  kiosk::Recognized source(*pictures, *recognizer, keeper);
+  kiosk::Recognized source(*pictures, *recognizer, keeper, s.quiet);
   kiosk::Service service(source, s.socket, kiosk::monotonic_ns, "kiosk-camera", [&](const kiosk::feed::Msg& msg) {
     if (const auto* dose = std::get_if<kiosk::feed::Dose>(&msg)) keeper.dose(*dose);
     if (const auto* end = std::get_if<kiosk::feed::DoseEnd>(&msg)) keeper.dose_end(*end);

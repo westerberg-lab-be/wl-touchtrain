@@ -112,6 +112,8 @@ std::optional<Frame> Recognized::next() {
   seen.reading.at = seen.look.at = picture->at;
   seen.reading.run = seen.look.run = picture->run;
   seen.reading.frame = seen.look.frame = picture->frame;
+  if (seen.face || !face_at_) face_at_ = picture->at;
+  pictures_.may_renew(picture->at - *face_at_ >= quiet_);
   if (seen.face) keeper_.offer(picture, Why::training);
   if (seen.unsure_face) keeper_.offer(picture, Why::unsure);
   return Frame{std::move(seen.reading), std::move(seen.look), small_jpeg(*picture)};
