@@ -36,18 +36,24 @@ curve for this sensor stands at 0.41 of the peak at 940 nm.
   (Vishay TSSP58038), shaded. Test it before buying a lamp.
 - **Data:** the full picture at 30 a second is 150 MB/s, three times as much. The camera program's kept pictures and memory limits
   were set for the smaller one; crop or shrink, and check.
-- **Into J11:** 5 V from the PC's side to CAM_IN_P, the GPIO line to CAM_IN_N, the GPIO's ground to that 5 V's return. J11's own
-  optocoupler still isolates. With the line on, about 2.6 mA at worst flows in J11's LED, and it needs 1 mA (3.3 V would give 1.1 mA).
-  With the line off, the camera's internal pull-up (about 650 Ω) leads to a voltage that Basler does not state. **Measure it first:**
-  at 3.3 V up to about 0.6 mA would still flow, some of it in the LED, which may not count as off. Computed, not measured.
+- **Into J11, with no change to the board:** 5 V from the PC's side to CAM_IN_P; the camera's pin 4 (Line 2) to CAM_IN_N; its pin 6 to
+  that 5 V's return. No output of this camera is isolated, so J11's own optocoupler does it. Basler's drawing shows how it switches
+  (docs.baslerweb.com, "Circuit Diagrams", ace 2, GPIO output):
+  - **Line on:** about 2.6 mA at worst in J11's LED, which needs 1 mA. The camera's own 3.3 V would not be enough.
+  - **Line off:** nothing flows. The pull-up inside (3.3 V, about 650 Ω) sits behind a diode that blocks the 5 V.
+  - **Set Line 2 as output, its source to Exposure Active, and `LineInverter` on.** `CAM_FRAME` is then low during the exposure, as with
+    the Blackfly. Without the inverter it is low between exposures.
+
+  Computed, not measured. Check both levels and the direction on the bench.
 
 **Before it is decided:**
 
 1. Stock, a delivery date and a price from a seller. wl-xcon's session saw about €509 in a search result, and 18 in stock at a US dealer.
-2. Whether an infrared filter is fitted: Basler gives the range as 0.4 to 1.1 µm, which argues against one.
-3. That Exposure Active can go out on a GPIO of this model, which way round, and the pull-up's voltage.
-4. That Aravis runs it.
-5. That the lens covers 2/3 inch and is sharp at 940 nm, and that the filter does not darken the edges of so wide a view.
+2. Whether an infrared filter is fitted: none is listed for the mono model, and the color model's page does list one.
+3. That Aravis runs it. No report either way was found. By wl-xcon's session's reading, 0.9 has an open bug that stops a Basler USB
+   camera after one picture, and 0.8 is reported to work. The way out is the maker's pylon, which may not be passed on, so each user
+   would install it.
+4. That the lens covers 2/3 inch and is sharp at 940 nm, and that the filter does not darken the edges of so wide a view.
 
 ## The fallback, as chosen earlier on 2026-12-23
 
