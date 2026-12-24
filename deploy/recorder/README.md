@@ -13,9 +13,20 @@ The general steps are wl-sync's (`deploy/README.md`, "Setting up the OS"). Why e
 3. **Start from the USB drive,** with the SD slot empty, on a network that gives addresses. Then `sudo apt update && sudo apt full-upgrade`, and restart.
 4. **Copy it to the NVMe:** wl-sync's step 5 (`rpi-clone`). **That erases the NVMe.** Switch off, take the USB drive out, switch on.
 5. **Fetch this repository:** `sudo apt install -y git`, then `git clone https://github.com/westerberg-lab-be/wl-xarcade`.
-6. **Run ours:** `cd wl-xarcade && sudo deploy/recorder/install.sh 2>&1 | tee ~/recorder-install.log`. It is safe to run again.
-7. **Do what it prints at the end,** a restart among it.
+6. **Run ours:** `cd wl-xarcade && sudo deploy/recorder/install.sh 2>&1 | tee ~/recorder-install.log`. It is safe to run again, and refuses while the
+   recorder's service is on. **Its last lines have to begin with "Installed."** Without them it stopped on the way: see the log, and run it again.
+7. **Do what it prints at the end,** a restart among it. If `check.sh` then names the start order, set `BOOT_ORDER=0xf2461` with `sudo rpi-eeprom-config --edit`
+   and restart. *(Not confirmed: that both work on a CM5 that has started from its NVMe. Raspberry Pi's own way for the Compute Module is `rpiboot`, from another computer.)*
 8. **Check:** `deploy/recorder/check.sh`, as yourself. It changes nothing and names anything that is not right.
+
+## Turning it on, after the bench day
+
+Until then run it by hand as yourself, with `--out` under `/tmp`: `/data/kiosk0` is root's.
+
+1. `sudo systemctl enable --now wl-sync`.
+2. **Look at the newest recording under `/data/kiosk0` at once.** If the service can't open its pins it starts again every second and records nothing. The first line of
+   the file has `gpio_map` with `lick` on 24, and `timebase` `rp1-pio` or `rp1-pio-si`. With `split` there are no event codes, or their clock drifts: stop and look at `journalctl -u wl-sync`.
+3. After an hour with a good clock, and between sessions, restart it once: it then has its rate file, and says `rp1-pio-si` (wl-sync's `deploy/README.md`, "The PIO rate file").
 
 ## What it sets up
 

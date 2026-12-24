@@ -16,6 +16,8 @@ dtparam=i2c_arm=on
 dtparam=audio=on
 camera_auto_detect=1
 display_auto_detect=1
+dtparam=spi=on
+enable_uart=1
 arm_64bit=1
 
 [cm4]
@@ -24,6 +26,7 @@ otg_mode=1
 [cm5]
 dtoverlay=dwc2,dr_mode=host
 C
+    truncate -s -1 /boot/firmware/config.txt        # a last line without its end
 }
 stock
 
@@ -36,20 +39,21 @@ if [ "$part" = refuses ]; then
     grep -q "Compute Module 5" /tmp/out || fail "does not say what it wants: $(cat /tmp/out)"
     printf 'Raspberry Pi Compute Module 5 Rev 1.0\0' >/tmp/board/model
     mv /etc/rpi-issue /tmp/; no "plain Debian" bash /w/install.sh; mv /tmp/rpi-issue /etc/
+    fake systemctl '[ "$*" = "is-active --quiet wl-sync" ]'; no "the recorder is on" bash /w/install.sh; rm /usr/local/sbin/systemctl; hash -r
     rm /boot/firmware/config.txt; no "no config.txt" bash /w/install.sh
-    echo "ok (refuses): no account, an unknown option, another board, plain Debian, no config.txt"
+    echo "ok (refuses): no account, an unknown option, another board, plain Debian, a recorder that is on, no config.txt"
     exit
 fi
 
 # What the kernel and the firmware would say on a good recorder.
 fake vcgencmd 'case $1 in get_throttled) echo throttled=0x0;; bootloader_version) printf "2026/01/09 12:00:00\nversion abc (release)\ntimestamp 1767960000\n";; esac'
 fake rpi-eeprom-config 'echo "[all]"; echo "BOOT_ORDER=0xf2461"'
-fake pinctrl 'case $2 in 16) echo "16: ip    pd | lo // GPIO16 = input";; *) for p in 0 1 2 3; do echo " $p: no    pn | -- // GPIO$p = none"; done;; esac'
+fake pinctrl 'case $2 in 16) echo "16: ip    pd | lo // GPIO16 = input";; *) for p in $(seq 0 15); do echo " $p: no    pn | -- // GPIO$p = none"; done;; esac'
 fake gpiodetect 'echo "gpiochip0 [pinctrl-rp1] (54 lines)"'
 fake timedatectl 'echo NTPSynchronized=yes'
 fake hostname 'echo wl-kiosk0-sync'
 fake findmnt 'echo /dev/nvme0n1p2'
-fake systemctl 'case "$*" in "is-active systemd-timesyncd") echo active;; "is-enabled wl-sync") echo ${WL_ENABLED:-disabled}; [ "${WL_ENABLED:-}" = enabled ];; *--failed*) ;; esac'
+fake systemctl 'case "$*" in "is-active systemd-timesyncd") echo active;; "is-enabled wl-sync") echo ${WL_ENABLED:-disabled}; [ "${WL_ENABLED:-}" = enabled ];; *--failed*) ;; "cat wl-sync") echo "ExecStart=/usr/local/bin/wl-sync record --board kiosk --out /data/kiosk0";; *--quiet*) exit 1;; esac'
 
 if [ "$part" = install ]; then
     bash /w/install.sh >/tmp/out 2>&1 || fail "the first run: $(tail -20 /tmp/out)"
@@ -59,7 +63,7 @@ if [ "$part" = install ]; then
     c=/boot/firmware/config.txt
     [ "$(tail -8 $c | grep -c .)" = 8 ] && grep -A7 '^\[all\]$' $c | grep -q '^force_eeprom_read=0' || fail "our lines are not under [all] at the end: $(cat $c)"
     for l in force_eeprom_read=0 gpio=16=ip,pd camera_auto_detect=0 display_auto_detect=0; do [ "$(grep -c "^$l$" $c)" = 1 ] || fail "$l is not there once"; done
-    grep -qE '^(dtparam=i2c|camera_auto_detect=1|display_auto_detect=1)' $c && fail "a line that uses the code pins is still on: $(cat $c)"
+    grep -qE '^(dtparam=i2c|dtparam=spi|enable_uart=1|camera_auto_detect=1|display_auto_detect=1)' $c && fail "a line that uses the code pins is still on: $(cat $c)"
     grep -q '^dtoverlay=dwc2,dr_mode=host' $c && grep -q '^dtparam=audio=on' $c || fail "it took out lines that are not ours to change"
     grep -q '^dtparam=i2c_arm=on' $c.before-wl-kiosk || fail "the first config.txt was not kept"
     grep -q "^Storage=persistent" <(systemd-analyze cat-config systemd/journald.conf) || fail "the log is not kept"
@@ -83,16 +87,20 @@ fi
 
 # check: a good recorder passes, and each single fault is named.
 . /w/versions
-printf '%s\n' '[all]' force_eeprom_read=0 gpio=16=ip,pd camera_auto_detect=0 display_auto_detect=0 >/boot/firmware/config.txt
-export WL_ROOT=/tmp/r; mkdir -p $WL_ROOT/{proc/device-tree/chosen/power,sys/class/ieee80211,dev,opt,usr/local/lib,etc/wl-sync}
+{ echo arm_64bit=1; cat /w/config.txt; } >/boot/firmware/config.txt
+export WL_ROOT=/tmp/r; mkdir -p $WL_ROOT/{proc/device-tree/chosen/power,sys/class/ieee80211,dev,opt,usr/local/lib,usr/local/bin,data/kiosk0}
 printf '\0\0\x13\x88' >$WL_ROOT/proc/device-tree/chosen/power/max_current
-touch $WL_ROOT/dev/pio0 $WL_ROOT/usr/local/lib/libwlsync_pio.so $WL_ROOT/etc/wl-sync/session-token; chgrp gpio $WL_ROOT/dev/pio0; chmod 660 $WL_ROOT/dev/pio0
+touch $WL_ROOT/dev/pio0 $WL_ROOT/usr/local/lib/libwlsync_pio.so; printf '#!/bin/sh\n' >$WL_ROOT/usr/local/bin/wl-sync; chmod 755 $WL_ROOT/usr/local/bin/wl-sync; chgrp gpio $WL_ROOT/dev/pio0; chmod 660 $WL_ROOT/dev/pio0
 fake git "echo $WL_SYNC"
 mkdir -p /etc/systemd/journald.conf.d; cp /w/files/50-wl-kiosk-journal.conf /etc/systemd/journald.conf.d/
 usermod -aG gpio someone
 look() { su someone -c "PATH=$PATH WL_ROOT=$WL_ROOT WL_MODEL_FILE=$WL_MODEL_FILE bash /w/check.sh" >/tmp/out 2>&1; }
 look || fail "a good recorder does not pass: $(cat /tmp/out)"
 grep -q "^Ready" /tmp/out || fail "it does not say Ready"
+cp /usr/local/sbin/pinctrl /tmp/pinctrl     # once wl-sync has recorded, its PIO has the pins, as function a7
+fake pinctrl 'case $2 in 16) echo "16: a7    pd | lo // GPIO16 = PIO16";; *) for p in $(seq 0 15); do echo " $p: a7    pn | lo // GPIO$p = PIO$p"; done;; esac'
+look || fail "a good recorder does not pass after a recording: $(cat /tmp/out)"
+cp /tmp/pinctrl /usr/local/sbin/pinctrl
 broken() { # name of the line, and what breaks it; the fake is put back afterwards
     local what=$1 was; rm -rf /tmp/keep; cp -a /usr/local/sbin /tmp/keep; cp -a $WL_ROOT /tmp/keep-r; cp /boot/firmware/config.txt /tmp/keep-c
     eval "$2"
@@ -106,16 +114,23 @@ broken "power" "fake vcgencmd 'case \$1 in get_throttled) echo throttled=0x50000
 broken "5 A" "printf '\0\0\x0b\xb8' >$WL_ROOT/proc/device-tree/chosen/power/max_current"
 broken "bootloader" "fake vcgencmd 'case \$1 in get_throttled) echo throttled=0x0;; *) echo timestamp 1750000000;; esac'"
 broken "start order" "fake rpi-eeprom-config 'echo BOOT_ORDER=0xf641'"
-broken "force_eeprom_read=0" "sed -i s/force_eeprom_read=0// /boot/firmware/config.txt"
-broken "I2C" "sed -i '1i dtparam=i2c_arm=on' /boot/firmware/config.txt"
+broken "config.txt ends with our lines" "sed -i /^force_eeprom_read=0/d /boot/firmware/config.txt"
+broken "config.txt ends with our lines" "echo camera_auto_detect=1 >>/boot/firmware/config.txt"
+broken "config.txt ends with our lines" "sed -i 's/^\[all\]/[pi4]/' /boot/firmware/config.txt"
+for l in dtparam=i2c_arm=on dtparam=spi=on enable_uart=1; do broken "I2C, SPI or serial" "sed -i '1i $l' /boot/firmware/config.txt"; done
 broken "strobe" "fake pinctrl 'case \$2 in 16) echo \"16: ip    pu | hi // GPIO16 = input\";; *) echo \" 0: no    pn | -- // GPIO0 = none\";; esac'"
 broken "code lines" "fake pinctrl 'case \$2 in 16) echo \"16: ip    pd | lo // GPIO16 = input\";; *) echo \" 2: a3    pu | hi // GPIO2 = SDA1\";; esac'"
+broken "code lines" "fake pinctrl 'case \$2 in 16) echo \"16: ip    pd | lo // GPIO16 = input\";; *) echo \" 9: a0    pn | -- // GPIO9 = SPI0_MISO\";; esac'"
 broken "radio" "mkdir $WL_ROOT/sys/class/ieee80211/phy0"
 broken "pio0" "chmod 600 $WL_ROOT/dev/pio0"
 broken "GPIO chip" "fake gpiodetect 'echo \"gpiochip0 [other] (32 lines)\"'"
 broken "clock is set" "fake timedatectl 'echo NTPSynchronized=no'"
-broken "timesyncd" "fake systemctl 'case \"\$*\" in *--failed*) ;; *) echo inactive;; esac'"
+broken "timesyncd" "fake systemctl 'case \"\$*\" in *--failed*) ;; \"cat wl-sync\") echo ExecStart=/usr/local/bin/wl-sync record --board kiosk --out /data/kiosk0;; *) echo inactive;; esac'"
 broken "name" "fake hostname 'echo raspberrypi'"
 broken "wl-sync is at" "fake git 'echo 0000000'"
 broken "shim" "rm $WL_ROOT/usr/local/lib/libwlsync_pio.so"
-echo "ok (check): a good recorder passes, and 17 single faults are each named"
+broken "wl-sync runs" "printf '#!/bin/sh\nexit 1\n' >$WL_ROOT/usr/local/bin/wl-sync"
+broken "wl-sync runs" "rm $WL_ROOT/usr/local/bin/wl-sync"
+broken "its service has the kiosk's board" "fake systemctl 'case \"\$*\" in \"is-active systemd-timesyncd\") echo active;; \"cat wl-sync\") echo ExecStart=/usr/local/bin/wl-sync record --out /data/rig0 --fake;; esac'"
+broken "/data/kiosk0" "rmdir $WL_ROOT/data/kiosk0"
+echo "ok (check): a good recorder passes, before and after a recording, and 26 single faults are each named"

@@ -16,14 +16,16 @@ person=${SUDO_USER:-}
 model=$(tr -d '\0' <"${WL_MODEL_FILE:-/proc/device-tree/model}" 2>/dev/null || true)
 [[ $model == "Raspberry Pi Compute Module 5"* ]] || die "This is ${model:-no Raspberry Pi}. The recorder is a Compute Module 5."
 [ -f $boot ] || die "No $boot."
+! systemctl is-active --quiet wl-sync || die "The recorder is on. Between sessions: sudo systemctl stop wl-sync, then this, then sudo systemctl start wl-sync."
 
 apt-get update
 apt-get install -y --no-install-recommends build-essential git gpiod python3-venv python3-dev
 
-# The firmware's settings. The first eight lines of the code bus are also the CM5's I2C pins, so nothing else may use them.
+# The firmware's settings. The event codes come in on GPIO0 to 15, so no I2C, SPI or serial port may use those pins.
 [ -e $boot.before-wl-kiosk ] || cp $boot $boot.before-wl-kiosk
 { sed -E -e '/^# wl-kiosk recorder: these lines/,/^# wl-kiosk recorder: end/d' \
-         -e 's/^((dtparam=i2c(_arm|_vc|1|0)?(=on)?|camera_auto_detect=1|display_auto_detect=1|force_eeprom_read=1)[[:space:]]*)$/#\1/' $boot
+         -e 's/^((dtparam=i2c(_arm|_vc|1|0)?(=on)?|camera_auto_detect=1|display_auto_detect=1|force_eeprom_read=1|dtparam=spi=on|enable_uart=1)[[:space:]]*)$/#\1/' $boot
+  [ -z "$(tail -c 1 $boot)" ] || echo            # its last line had no end
   cat config.txt; } >$boot.new
 sync $boot.new; mv $boot.new $boot; sync
 

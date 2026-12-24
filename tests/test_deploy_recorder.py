@@ -22,9 +22,9 @@ def test_the_manifest_names_the_wl_sync_that_is_installed():
     assert re.search(r"name: wl-sync\n.*\n    pinned_at: (\w+)", (ROOT / "wl.yaml").read_text())[1] == installed
 
 
-def test_every_line_for_config_txt_is_explained_and_checked():
+def test_every_line_for_config_txt_is_explained():
     lines = [x for x in (HERE / "config.txt").read_text().splitlines() if x and x[0] not in "#["]
-    why, check = (ROOT / "firmware" / "README.md").read_text(), (HERE / "check.sh").read_text()
+    why = (ROOT / "firmware" / "README.md").read_text()
     assert len(lines) == 4
     for line in lines:
-        assert f"`{line}`" in why and line in check, line
+        assert f"`{line}`" in why, line

@@ -500,8 +500,9 @@ of light; shorter light belongs to the dark it is in. It counts as a dose only i
 
 If a pulse came 35 to 50 ms after a return, the bridge can't know whether the motor stood still long enough
 for the 16 to begin again. It then asks for the 70 ms only once it is sure (`rest_counts` in `policy.py`).
-**With this board that never happens, so no scenario has it, and a stand-in may leave it out.** When nothing is outstanding, the last pulse came at least 30 ms before
-the return, and the next goes out 60 ms after that pulse or 18 ms after the return: at most 30 ms after the return.
+**With this board that never happens, so no scenario has it, and a stand-in may leave it out.** Within a reward, when nothing is outstanding, the last pulse came at least 30 ms before
+the return, and the next goes out 60 ms after that pulse or 18 ms after the return: at most 30 ms after the return. A new reward's first
+pulse comes after more than 200 ms of light (`juicer_ready`), which is surely long enough.
 
 Light and dark of any other length during a reward are counted in `odd_lights` and `odd_darks`: a healthy
 reward has neither.
