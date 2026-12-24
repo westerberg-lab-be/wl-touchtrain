@@ -254,7 +254,7 @@ def test_a_late_board_does_not_take_a_real_dose_for_a_stall():
 
 @pytest.mark.parametrize("low, high", [(35, 50), (50, 80), (18, 120)])
 def test_replies_far_too_late_lose_no_dose_in_our_model(monkeypatch, low, high):
-    """This board replies within 30 ms of the light's return. wl-xreward's simulation lost rewards from 50 ms on (2026-12-24); ours does not."""
+    """This board replies within 30 ms of the light's return, or 50 while a dose is outstanding. wl-xreward's simulation lost rewards from 50 ms on (2026-12-24); ours does not."""
     gap, chance = policy.DOSE_LOW_MIN_US, random.Random(low)
     r = Rig(low).open()
     r.dose(1, 40)
