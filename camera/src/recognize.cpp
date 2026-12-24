@@ -105,6 +105,7 @@ std::unique_ptr<Recognizer> scripted(const std::string& path) {
 }
 
 std::optional<Frame> Recognized::next() {
+  if (unheard_) unheard_->tick(monotonic_ns());
   auto picture = pictures_.newest(last_, 100ms);
   if (!picture) return std::nullopt;
   last_ = picture;
@@ -112,6 +113,7 @@ std::optional<Frame> Recognized::next() {
   seen.reading.at = seen.look.at = picture->at;
   seen.reading.run = seen.look.run = picture->run;
   seen.reading.frame = seen.look.frame = picture->frame;
+  if (unheard_) unheard_->look(seen.look, monotonic_ns());
   if (seen.face || !face_at_) face_at_ = picture->at;
   pictures_.may_renew(picture->at - *face_at_ >= quiet_);
   if (seen.face) keeper_.offer(picture, Why::training);

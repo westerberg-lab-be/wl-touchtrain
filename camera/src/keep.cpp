@@ -26,6 +26,7 @@ const char* name_of(Why why) { return why == Why::training ? "training" : why ==
 
 std::int64_t gap(double per_s) { return static_cast<std::int64_t>(1e9 / per_s); }
 
+constexpr std::int64_t kCaughtUp = 10 * kSecond;     // with none left out for so long, a slow disk is news again
 constexpr std::int64_t kRemembered = 600 * kSecond;  // how long a reward may be told again
 
 std::int64_t plus(std::int64_t a, std::int64_t b) {
@@ -160,11 +161,10 @@ void Keeper::consider(const PicturePtr& p) {
 
 void Keeper::keep(const PicturePtr& p, Why why, std::optional<std::int64_t> reward) {
   if (disk_->waiting >= settings_.most_waiting) {
-    if (!slow_) warn("the disk is too slow: leaving pictures out");
-    slow_ = true;
+    if (!left_out_ || p->at - *left_out_ > kCaughtUp) warn("the disk is too slow: leaving pictures out");
+    left_out_ = p->at;
     return;
   }
-  if (disk_->waiting == 0) slow_ = false;
   ++disk_->waiting;
   std::string row = p->run + "," + std::to_string(p->frame) + "," + std::to_string(p->at) + "," + std::to_string(p->utc_ns) + "," + name_of(why) +
                     "," + (reward ? std::to_string(*reward) : "");

@@ -6,6 +6,9 @@
 #include <nlohmann/json.hpp>
 
 #include "kiosk/judge.hpp"
+#include "kiosk/keep.hpp"
+#include "kiosk/looking.hpp"
+#include "kiosk/settings.hpp"
 
 using json = nlohmann::json;
 
@@ -27,6 +30,14 @@ int main() {
         judge = std::make_unique<kiosk::Judge>(*model, kiosk::Spout{s[0], s[1], s[2]});
       } catch (const kiosk::ModelError& e) {
         reply = {{"field", e.field}, {"says", e.what()}};
+      }
+    } else if (ask["op"] == "spout") {
+      try {
+        const kiosk::SpoutView view({ask["x"], ask["y"], ask["reach"], ask["picture"], ask["dark_below"], ask["unlike_above"]}, ask["width"], ask["height"]);
+        reply = json::array();
+        for (const std::string path : ask["pictures"]) reply.push_back(view.visible(kiosk::read_jpeg(path)));
+      } catch (const kiosk::SettingsError& e) {
+        reply = {{"error", e.what()}};
       }
     } else {
       std::vector<kiosk::Face> faces;

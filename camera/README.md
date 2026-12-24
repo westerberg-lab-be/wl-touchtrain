@@ -5,13 +5,14 @@
 ([the log's note](../docs/picture-log-note.md)) and keeps some of them. The design is
 [here](../docs/superpowers/specs/2026-12-23-camera-program-design.md).
 
-**So far the camera is simulated and what it sees is scripted.** The face networks are part 2, and the driver for the real
-camera is wl-xeyes' to write. Nothing here has seen an animal.
+**So far the camera is simulated.** What it sees is scripted, or looked for in the simulated pictures by the face networks. The driver for
+the real camera is wl-xeyes' to write. Nothing here has seen an animal of ours, and nothing about its accuracy or its speed on the
+kiosk is known.
 
 ## Build and run
 
 Needs CMake 3.28, Ninja, a C++20 compiler and TurboJPEG 3 (Fedora: `turbojpeg-devel`; macOS: `brew install jpeg-turbo`). The first
-build fetches three pinned sources.
+build fetches three pinned sources and ONNX Runtime 1.32.0, by checksum.
 
 ```
 cmake -S camera -B camera/build -G Ninja && cmake --build camera/build
@@ -23,6 +24,21 @@ camera/build/kiosk-camera --settings my-settings.toml
 `wl-kiosk-camera`, which `deploy/host/install.sh` installs and leaves off. The pictures' list, `kept.csv`, has a row for each reason a
 picture was kept: one near two rewards has a row for each.
 
+## Recognition
+
+With `recognition.kind = "networks"` the program looks at the pictures with a **model folder**: three networks, the known animals'
+pictures as numbers, and `model.json`, which describes them with each file's checksum (`wl_xarcade/faceid/model.py`). Whatever is
+missing or changed is refused by its name. The networks come from [`networks/convert.py`](networks/README.md).
+
+- **Who is there:** a face is compared with the known pictures. Its confidence is 0 until several pictures in a row name the same animal.
+  A face far from all of them is `unknown`, and two faces are `several`.
+- **Who drinks:** the mouth near the spout. Staff take a picture at the installation, with nobody there, and mark the spout in it
+  (`[spout]` in the settings).
+- **Nobody has checked who drinks yet**, so wl-xcon is told `judge_off`. The program judges all the same and writes a row a reward to
+  `<day>/judged.csv`, for people to compare with the pictures. A reward still open when the program ends has no row.
+
+`kiosk-faces FOLDER [THREADS]` prints what the networks find in JPEG files, and the milliseconds each stage took.
+
 ## Files
 
 | | |
@@ -30,10 +46,15 @@ picture was kept: one near two rewards has a row for each.
 | `feed`, `answers`, `service` | the feed. The same as `wl_xarcade/faceid/` in Python, which is the reference |
 | `pictures` | the camera's thread, its log, and the last few seconds |
 | `keep`, `storage` | which pictures go to the disk, and the one thread that writes there |
+| `model`, `networks`, `judge` | the model folder, its networks, and deciding from the faces they find |
+| `looking`, `unheard` | the recognizer made of those, the spout's view, and the judging that nobody hears |
 | `recognize`, `settings`, `kiosk_camera` | what a picture shows, the settings, and the program |
+| `kiosk_faces` | the networks on JPEG files |
 | `*_check` | tools for the tests only |
 
 ## Tests
 
 `pytest tests/test_camera_*.py` builds it and runs everything here. `camera/linux/test.sh` does so in Fedora 44, three times at
-once: as it ships, with the memory sanitizers, and with the thread sanitizer.
+once: as it ships, with the memory sanitizers, and with the thread sanitizer. The networks are tested with tiny made-up ones
+(`tests/tiny_networks.py`). The real ones are compared with Python where `KIOSK_NETWORKS` is a folder that `convert.py` made,
+`KIOSK_PHOTOS` one of JPEG files, and Python has `onnxruntime`.

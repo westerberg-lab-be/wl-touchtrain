@@ -72,8 +72,8 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(onnxruntime)
 find_library(ONNXRUNTIME onnxruntime PATHS ${onnxruntime_SOURCE_DIR}/lib NO_DEFAULT_PATH REQUIRED)
 
-add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/judge.cpp src/keep.cpp src/model.cpp
-            src/networks.cpp src/pictures.cpp src/recognize.cpp src/service.cpp src/settings.cpp src/storage.cpp src/when.cpp)
+add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/judge.cpp src/keep.cpp src/looking.cpp src/model.cpp
+            src/networks.cpp src/pictures.cpp src/recognize.cpp src/service.cpp src/settings.cpp src/storage.cpp src/unheard.cpp src/when.cpp)
 find_package(Threads REQUIRED)
 find_path(TURBOJPEG_INCLUDE turbojpeg.h REQUIRED)  # Fedora: turbojpeg-devel; macOS: brew install jpeg-turbo
 find_library(TURBOJPEG turbojpeg REQUIRED)

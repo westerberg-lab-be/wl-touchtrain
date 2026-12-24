@@ -1041,6 +1041,18 @@ the beam, run these one after another, since one process holds the port **[compo
 mean in the second CSV is about one dose above its mean in the first. This needs wl-juicer
 (Part C).
 
+### 16a. How fast the face networks are
+
+*(Added 2026-12-23. It needs the kiosk's computer and the camera program, not the carrier.)* The design asks for at least 5 pictures a
+second, each within 300 ms of its arrival. That leaves 200 ms a picture. With wl-xcon drawing on the screen, and `faces.txt` holding the
+names of at least 100 pictures with one face each, from the camera's own size:
+
+    for n in 1 2 3 4; do kiosk-faces /etc/wl-kiosk/model $n < faces.txt > speed-$n.jsonl; done
+
+- **Pass:** for some number of threads, `faces + landmarks + vectors` is below 200 ms in 95 of 100 pictures, and wl-xcon's log shows no
+  more late frames than without it. Put the smallest such number in `recognition.threads`.
+- **Fail:** the networks need the graphics card, or smaller ones, and that is a decision to make, not a setting to change.
+
 ### 17. The photodiode
 
 **Cite.** README row 12 (`firmware/README.md:293-317` at `1349bd3`), rulings R40, R44 and R49;

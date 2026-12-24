@@ -180,3 +180,25 @@ def test_who_drinks(eyes, faces, visible, want):
 def test_the_drinkers_confidence_is_the_lowest(eyes):
     seen = eyes.see(face(A02, AT_SPOUT, (300, 260, 530, 560)), face(toward(41), AT_SPOUT, (510, 260, 740, 560)))
     assert sorted(seen["drinkers"]) == ["a01", "a02"] and seen["sure_of_drinkers"] == 0.5
+
+
+def test_the_spout_is_seen_only_where_and_as_it_was(tool, tmp_path):
+    import numpy as np
+    from PIL import Image
+    r = np.random.default_rng(1)
+    there = np.full((60, 80), 100.0)
+    there[25:35, 38:42] = 220                               # the spout, bright on gray
+    there[28:32, 30:50] = 180
+    moved = np.roll(there, 9, axis=1)
+    covered = there.copy()
+    covered[20:40, 28:52] = 130 + r.normal(0, 12, (20, 24))
+    elsewhere = there.copy()
+    elsewhere[:15] = 255                                    # something bright, far from it
+    pictures = {"same": there, "noisy": there + r.normal(0, 6, there.shape), "dimmer": there * 0.6, "brighter": there * 1.1 + 5, "elsewhere": elsewhere,
+                "dark": there * 0.1, "moved": moved, "covered": covered, "plain": there * 0 + 120, "smaller": there[:50, :70]}
+    for name, gray in pictures.items():
+        Image.fromarray(np.clip(gray, 0, 255).astype("u1")).save(tmp_path / f"{name}.jpg", quality=95)
+    ask = {"op": "spout", "x": 40, "y": 30, "reach": 10, "picture": str(tmp_path / "same.jpg"), "dark_below": 25, "unlike_above": 0.4, "width": 80, "height": 60,
+           "pictures": [str(tmp_path / f"{n}.jpg") for n in pictures]}
+    [seen] = tool.many([ask])
+    assert dict(zip(pictures, seen)) == {n: n in ("same", "noisy", "dimmer", "brighter", "elsewhere") for n in pictures}

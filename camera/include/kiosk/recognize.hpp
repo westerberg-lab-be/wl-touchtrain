@@ -11,6 +11,7 @@
 #include "kiosk/keep.hpp"
 #include "kiosk/pictures.hpp"
 #include "kiosk/service.hpp"
+#include "kiosk/unheard.hpp"
 
 namespace kiosk {
 
@@ -39,8 +40,8 @@ std::unique_ptr<Recognizer> scripted(const std::string& path);
 /// The feed's source: the newest picture each time, recognized. Pictures that come meanwhile are passed over.
 class Recognized final : public Source {
  public:
-  Recognized(Pictures& pictures, Recognizer& recognizer, Keeper& keeper, std::chrono::nanoseconds quiet)
-      : pictures_(pictures), recognizer_(recognizer), keeper_(keeper), quiet_(quiet.count()) {}
+  Recognized(Pictures& pictures, Recognizer& recognizer, Keeper& keeper, std::chrono::nanoseconds quiet, Unheard* unheard = nullptr)
+      : pictures_(pictures), recognizer_(recognizer), keeper_(keeper), quiet_(quiet.count()), unheard_(unheard) {}
   std::string model() const override { return recognizer_.model(); }
   std::set<std::string> animals() const override { return recognizer_.animals(); }
   bool judges_drinking() const override { return recognizer_.judges_drinking(); }
@@ -51,6 +52,7 @@ class Recognized final : public Source {
   Recognizer& recognizer_;
   Keeper& keeper_;
   const std::int64_t quiet_;  ///< with no face for this long, nobody is there
+  Unheard* const unheard_;    ///< judges beside the service, if the recognizer does not claim to
   std::optional<std::int64_t> face_at_;
   PicturePtr last_;
 };

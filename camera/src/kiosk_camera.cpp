@@ -45,12 +45,16 @@ struct Deadline {
 
 void run(const kiosk::Settings& s) {
   std::unique_ptr<kiosk::Recognizer> recognizer;
-  try {
-    recognizer = kiosk::scripted(s.script);
-  } catch (const std::exception& e) {
-    throw kiosk::SettingsError("recognition.script: " + std::string(e.what()));
+  if (s.networks) {
+    recognizer = kiosk::looking(*s.networks, s.simulated_width, s.simulated_height);
+  } else {
+    try {
+      recognizer = kiosk::scripted(s.script);
+    } catch (const std::exception& e) {
+      throw kiosk::SettingsError("recognition.script: " + std::string(e.what()));
+    }
   }
-  kiosk::warn("the camera is simulated and what it sees is scripted: no animal is being looked at");
+  kiosk::warn(std::string("the camera is simulated") + (s.networks ? "" : " and what it sees is scripted") + ": no animal is being looked at");
   const auto camera = simulated(s);
 
   // Each is used by those after it, so they end in the other order, and the disk's work is done last.
@@ -58,11 +62,14 @@ void run(const kiosk::Settings& s) {
   std::unique_ptr<kiosk::Pictures> pictures;
   kiosk::Keeper keeper(storage, s.pictures, s.keep, [&](std::int64_t from, std::int64_t to) { return pictures->between(from, to); });
   pictures = std::make_unique<kiosk::Pictures>(*camera, storage, s.pictures, s.camera, [&](const kiosk::PicturePtr& p) { keeper.picture(p); });
-  kiosk::Recognized source(*pictures, *recognizer, keeper, s.quiet);
+  std::optional<kiosk::Unheard> unheard;
+  if (!recognizer->judges_drinking()) unheard.emplace(storage, s.pictures, kiosk::monotonic_ns());
+  kiosk::Recognized source(*pictures, *recognizer, keeper, s.quiet, unheard ? &*unheard : nullptr);
   kiosk::Service service(source, s.socket, kiosk::monotonic_ns, "kiosk-camera", [&](const kiosk::feed::Msg& msg) {
     if (const auto* dose = std::get_if<kiosk::feed::Dose>(&msg)) keeper.dose(*dose);
     if (const auto* end = std::get_if<kiosk::feed::DoseEnd>(&msg)) keeper.dose_end(*end);
     if (const auto* hello = std::get_if<kiosk::feed::HostHello>(&msg)) keeper.hello(*hello);
+    if (unheard) unheard->message(msg, kiosk::monotonic_ns());
   });
   {
     const Deadline deadline;  // its time begins when this block is left, by whatever way

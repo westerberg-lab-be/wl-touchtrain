@@ -89,7 +89,7 @@ class Keeper {
   std::mutex lock_;
   Pace training_, unsure_;
   std::deque<Reward> rewards_;  ///< the last ones, kept a while after their pictures are in: they may be told again
-  bool slow_ = false;
+  std::optional<std::int64_t> left_out_;  ///< when a picture last was, for the disk being slow
 };
 
 }  // namespace kiosk

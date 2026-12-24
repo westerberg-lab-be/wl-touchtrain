@@ -275,3 +275,117 @@ def test_an_old_run_gives_way_to_a_new_one_once_nobody_is_there(program, path, t
     lasted = [(k.pictures[-1].mono_ns - k.pictures[0].mono_ns) / S for k in logs[:2]]
     assert 3.4 < lasted[0] < 4.2
     assert logs[1].pictures[0].mono_ns - logs[0].stop["mono_ns"] >= S
+
+
+# The networks ----------------------------------------------------------------------------------------------------------------------
+
+def with_networks(folder, socket, **changed):
+    """Settings for the tiny networks and no known animals. The installation's picture has a pattern where the spout is."""
+    import numpy as np
+    from PIL import Image
+
+    from test_camera_networks import model
+    if not (folder / "model").exists():
+        model(folder)
+        there = np.full((48, 64), 90, "u1")
+        there[20:28:2, 28:36] = 200
+        Image.fromarray(there).save(folder / "spout.jpg", quality=95)
+    all_ = settings(folder, socket)
+    all_["recognition"] = {"kind": "networks", "folder": str(folder / "model"), "threads": 1}
+    all_["spout"] = {"x": 32.0, "y": 24.0, "reach": 5.0, "picture": str(folder / "spout.jpg"), "dark_below": 20.0, "unlike_above": 0.5}
+    for name, value in changed.items():
+        section, key = name.split("__")
+        all_[section][key] = value
+    return all_
+
+
+def test_the_networks_run_in_the_program(tmp_path, path):  # noqa: F811
+    run = subprocess.Popen([binary("kiosk-camera"), "--settings", str(write(tmp_path, with_networks(tmp_path, path)))], stderr=subprocess.PIPE, env=ENV)
+    try:
+        for _ in range(400):
+            if os.path.exists(path) or run.poll() is not None:
+                break
+            time.sleep(0.02)
+        host = Host(path, HostHello("s1", "cage4", ("a01",)))
+        assert host.hello.model == "made up" and host.hello.unknown_animals == ("a01",) and not host.hello.judges_drinking
+        readings = [host.next(Reading) for _ in range(5)]
+        assert {(r.seen, r.animals) for r in readings} == {("several", ())}     # a middle gray, whose halves the tiny network takes for faces
+        host.close()
+        end(run)
+    finally:
+        run.kill()
+        run.communicate()
+
+
+@pytest.mark.parametrize("name, value", [
+    ("recognition__threads", 0), ("recognition__folder", "/nowhere"), ("spout__x", -1.0), ("spout__x", 64.0), ("spout__y", 47.0), ("spout__reach", 0),
+    ("spout__picture", "/nowhere.jpg"), ("spout__dark_below", 300), ("spout__unlike_above", 3)])
+def test_a_network_setting_that_makes_no_sense_is_refused_by_name(tmp_path, path, name, value):  # noqa: F811
+    assert name.replace("__", ".") in refused(tmp_path, with_networks(tmp_path, path, **{name: value}))
+
+
+def test_the_networks_settings_are_all_needed_and_the_scripts_not_taken(tmp_path, path):  # noqa: F811
+    good = with_networks(tmp_path, path)
+    for section in ("recognition", "spout"):
+        for key in good[section]:
+            missing = {s: {k: v for k, v in b.items() if (s, k) != (section, key)} for s, b in good.items()}
+            assert f"{section}.{key}" in refused(tmp_path, missing)
+        assert f"{section}.not_ours" in refused(tmp_path, {**good, section: {**good[section], "not_ours": 1}})
+    assert "spout" in refused(tmp_path, {s: b for s, b in good.items() if s != "spout"})
+    assert "spout" in refused(tmp_path, {**settings(tmp_path, path), "spout": good["spout"]})
+
+
+def test_a_changed_model_folder_is_refused_and_what_changed_is_named(tmp_path, path):  # noqa: F811
+    good = with_networks(tmp_path, path)
+    with (tmp_path / "model" / "vectors.onnx").open("ab") as file:
+        file.write(b"x")
+    assert "networks.vectors.sha256" in refused(tmp_path, good)
+
+
+def test_an_installation_picture_of_another_size_or_with_nothing_at_the_spout_is_refused(tmp_path, path):  # noqa: F811
+    from PIL import Image
+    good = with_networks(tmp_path, path)
+    Image.new("L", (64, 48), 90).save(tmp_path / "spout.jpg")
+    assert "spout.picture" in refused(tmp_path, good)
+    Image.effect_noise((32, 24), 60).save(tmp_path / "spout.jpg")
+    assert "spout.picture" in refused(tmp_path, good)
+
+
+# Judging that nobody hears ---------------------------------------------------------------------------------------------------------
+
+def judged(folder):
+    return [r for p in sorted((folder / "pictures").glob("*/judged.csv")) for r in csv.DictReader(p.open())]
+
+
+def test_who_drank_is_judged_unheard_until_it_is_trusted(program, path, tmp_path):  # noqa: F811
+    run = program(recognition__script=str(tmp_path / "unheard.json")) if (tmp_path / "unheard.json").write_text(json.dumps(
+        {**SCRIPT, "judges_drinking": False})) else None
+    host = Host(path, HostHello("s1", "cage4", ("m07",)))
+    first = host.next(Reading)
+    at = time.monotonic_ns()
+    host.send(Dose(1, at), DoseEnd(1, at + S // 5, "yes"))
+    answer = host.next(Drank)
+    assert (answer.result, answer.reason, answer.animal) == ("not_judged", "judge_off", None)
+    for _ in range(80):
+        if judged(tmp_path):
+            break
+        time.sleep(0.1)
+    host.close()
+    host = Host(path, HostHello("s1", "cage4", ("m07",)))           # the same session again: no second row
+    host.next(Reading)
+    host.close()
+    end(run)
+    [row] = judged(tmp_path)
+    assert (row["heard"], row["session"], row["n"], row["dose_at"], row["result"], row["animal"], row["run"]) == ("no", "s1", "1", str(at), "animal", "m07", first.run)
+    assert int(row["first_frame"]) <= int(row["last_frame"])
+
+
+def test_with_judging_trusted_there_is_no_unheard_judging(program, path, tmp_path):  # noqa: F811
+    run = program()
+    host = Host(path, HostHello("s1", "cage4", ("m07",)))
+    at = time.monotonic_ns()
+    host.send(Dose(1, at), DoseEnd(1, at + S // 5, "yes"))
+    assert host.next(Drank).result == "animal"
+    host.close()
+    end(run)
+    assert judged(tmp_path) == []

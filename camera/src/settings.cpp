@@ -40,13 +40,14 @@ class Section {
       refuse(key, "is a whole number from " + std::to_string(least) + (most < std::numeric_limits<int>::max() ? " to " + std::to_string(most) : ""));
     return static_cast<int>(*value);
   }
-  /// Above 0, and at least `least`.
-  double number(const std::string& key, double least = 0) {
+  /// Above 0, and from `least` to `most`.
+  double number(const std::string& key, double least = 0, double most = 1e6) {
     const auto& node = take(key);
     const auto value = node.is_number() ? node.value<double>() : std::nullopt;
-    if (!value || !std::isfinite(*value) || *value <= 0 || *value < least || *value > 1e6) {
+    if (!value || !std::isfinite(*value) || *value <= 0 || *value < least || *value > most) {
       std::ostringstream why;
       why << (least > 0 ? "is a number, at least " : "is a number above ") << least;
+      if (most < 1e6) why << " and up to " << most;
       refuse(key, why.str());
     }
     return *value;
@@ -84,9 +85,13 @@ Settings load_settings(const std::string& path) {
     where << path << ": " << e.description() << " (" << e.source().begin << ")";
     throw SettingsError(where.str());
   }
+  Section recognition(file, "recognition");
+  const std::string kind = recognition.text("kind");
+  if (kind != "scripted" && kind != "networks") recognition.refuse("kind", "is \"networks\" or \"scripted\"");
+  std::set<std::string_view> sections{"feed", "camera", "simulated", "recognition", "pictures"};
+  if (kind == "networks") sections.insert("spout");
   for (const auto& [key, value] : file)
-    if (!std::set<std::string_view>{"feed", "camera", "simulated", "recognition", "pictures"}.contains(key.str()))
-      throw SettingsError(std::string(key.str()) + " is not a setting");
+    if (!sections.contains(key.str())) throw SettingsError(std::string(key.str()) + " is not a setting" + (key == "spout" ? " of scripted recognition" : ""));
 
   Settings s{};
   Section feed(file, "feed");
@@ -106,9 +111,14 @@ Settings load_settings(const std::string& path) {
   s.simulated_lose_every = simulated.whole("lose_every", 0);
   simulated.done();
 
-  Section recognition(file, "recognition");
-  recognition.only("kind", "scripted");
-  s.script = recognition.text("script");
+  if (kind == "scripted") {
+    s.script = recognition.text("script");
+  } else {
+    Section spout(file, "spout");
+    s.networks = {recognition.text("folder"), recognition.whole("threads", 1, 64),
+                  {spout.number("x"), spout.number("y"), spout.number("reach"), spout.text("picture"), spout.number("dark_below", 0, 255), spout.number("unlike_above", 0, 2)}};
+    spout.done();
+  }
   recognition.done();
 
   Section pictures(file, "pictures");
