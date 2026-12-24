@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
@@ -25,13 +26,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from .bridge import policy
-from .bridge.witness import DARK_MAX_US, LIT_US, Edge, minimum_dark
+from .bridge.witness import DARK_MAX_US, LIT_US, LONG_LIT_US, Edge, minimum_dark
 
 NEED = {1: 20, 2: 20, 3: 20, 15: 20, 17: 20, 40: 20, 137: 5}       # rewards of each size
 WEIGHED = (1, 2, 3, 15, 137)
 MARGIN_US = 3_000                       # every time has to be so far inside its limit
-PULSE_OFF_US = 200                      # a pulse's length: two ticks of the board
+PULSE_OFF_US = 1_000                    # a pulse's length and the pause after it: the recorder's own lateness is not measured yet
 REWARD_ML, MINUTE_ML = 10.0, 20.0
+DOSE_ML = 0.065                         # what the pump is built for; a third more or less is taken for a mistake in the CSV
 OFF_THE_LINE = 0.10                     # a weighing further from the fit than this is looked at again
 GENERATOR = ("The times that only a signal generator can cause (step 13a, 1b): a second dose whose command came late, and how long the motor must "
              "stand for its 16 doses to begin again. And the dark after a missing dose.")
@@ -78,7 +80,7 @@ class Check:
 def read_segments(paths: list[Path]) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
     """The edges of the board's dose line and of the pump's light, as (time in us, level), each in the order of time."""
     lines: dict[str, list[tuple[int, int]]] = {"rwd_cmd": [], "rwd_dlvr": []}
-    runs = set()
+    runs, numbers = set(), []
     for path in paths:
         with path.open(encoding="utf-8") as f:
             try:
@@ -91,6 +93,7 @@ def read_segments(paths: list[Path]) -> tuple[list[tuple[int, int]], list[tuple[
             runs.add(head.get("process_uuid"))
             if len(runs) > 1:
                 raise Unusable("the files are of two runs of the recorder, whose times can't be compared")
+            numbers.append(head.get("segment_index", len(numbers)))
             for name in lines:
                 if name not in pins:
                     raise Unusable(f"{path.name} has no line {name}")
@@ -99,12 +102,18 @@ def read_segments(paths: list[Path]) -> tuple[list[tuple[int, int]], list[tuple[
                 if not line.endswith("\n"):         # cut off while it was written
                     break
                 kind, *rest = line.strip().split(",")
-                if kind == "E":
-                    at, pin, level = map(int, rest)
-                    if pin in of:
-                        of[pin].append((at, level))
-                elif kind == "L" and rest[1] == "E" and (not rest[2] or int(rest[2]) in of):
+                try:
+                    if kind == "E":
+                        at, pin, level = map(int, rest)
+                        if pin in of:
+                            of[pin].append((at, level))
+                    lost = kind == "L" and rest[1] == "E" and (not rest[2] or int(rest[2]) in of)
+                except (ValueError, IndexError):
+                    raise Unusable(f"{path.name}: the line {line.strip()!r} can't be read") from None
+                if lost:
                     raise Unusable(f"{path.name}: the recorder lost edges at {rest[0]} us, so a time or a count could be wrong. Record again")
+    if missing := set(range(min(numbers), max(numbers))) - set(numbers):
+        raise Unusable(f"segment {min(missing)} is not among the files")
     for name, edges in lines.items():
         edges.sort()
         if any(a[1] == b[1] for a, b in zip(edges, edges[1:])):
@@ -130,14 +139,17 @@ def _rises(light: list[tuple[int, int]]) -> tuple[list[Edge], list[int]]:
 
 
 def check(series: Path, segments: list[Path], *, need: dict[int, int] = NEED, pump_given: int | None = None) -> Check:
-    results = [json.loads(line) for line in series.read_text().splitlines() if line]
+    try:
+        results = [json.loads(line) for line in series.read_text().splitlines() if line]
+    except ValueError:
+        raise Unusable(f"{series.name} is cut off, or is no file of `bench series`") from None
     if not results:
         raise Unusable(f"{series.name} has no result")
     line, light = read_segments(segments)
     row = {what: Row(what, limit=limit) for what, limit in (
         ("Dark, a single dose", "60 to 300"), ("Dark, the first of a run", "60 to 300"), ("Dark, a middle dose", "30 to 300"),
         ("Dark, the last of a run, or the last before a rest", "30 to 300"), ("Dark, the first after the rest", "70 to 300"),
-        ("Light between two doses of a run", "at least 18"), ("From the pulse to the dark, motor at rest", ""))}
+        ("Light between two doses of a run", "18, and 30 unless the dark after it is long enough for that"), ("From the pulse to the dark, motor at rest", ""))}
     c = Check(results, list(row.values()))
     say = c.problems.append
 
@@ -184,7 +196,7 @@ def check(series: Path, segments: list[Path], *, need: dict[int, int] = NEED, pu
             continue
         e = rises[n]
         if not policy._is_dose(b, e):
-            strange[reward] += bool(b.sends)
+            strange[reward] += reward is not None           # before the first pulse it may do as it likes
             continue
         k, i = results[reward]["asked"], doses[reward] + 1
         after_rest = policy.rest_due(b.rest)
@@ -193,7 +205,10 @@ def check(series: Path, segments: list[Path], *, need: dict[int, int] = NEED, pu
         if i == 1:
             row["From the pulse to the dark, motor at rest"].add(e.dark_from_us - b.sends[0])
         else:
-            row["Light between two doses of a run"].add(e.lit_before_us, e.lit_before_us - LIT_US)
+            room_lit = e.lit_before_us - LIT_US
+            if e.dark_us < minimum_dark(e.lit_before_us + MARGIN_US, sent_after_rise=False, after_rest=after_rest):     # a little more light, and no dose
+                room_lit = min(room_lit, LONG_LIT_US - e.lit_before_us)
+            row["Light between two doses of a run"].add(e.lit_before_us, room_lit)
         b.sends, b.rest, turned, doses[reward] = b.sends[1:], policy.after_dose(b.rest), e.rise_us, i
         kind = ("the first after the rest" if after_rest else "a single dose" if k == 1 else "the first of a run" if i == 1
                 else "the last of a run, or the last before a rest" if i == k or policy.rest_due(b.rest) else "a middle dose")
@@ -203,7 +218,9 @@ def check(series: Path, segments: list[Path], *, need: dict[int, int] = NEED, pu
         if doses[i] != r["confirmed"]:
             say(f"reward {r['reward']}: the board confirmed {r['confirmed']} doses, and its own rule on the recording gives {doses[i]}")
         if strange[i]:
-            say(f"reward {r['reward']}: {strange[i]} darks on the recording are no doses")
+            say(f"during or after reward {r['reward']}: {strange[i]} darks on the recording are no doses")
+    if light and light[-1][1]:
+        say(f"the pump's light is still dark at the end of the recording, since {light[-1][0]} us")
     if short:
         say(f"the light came on for less than 18 ms {len(short)} times, first at {short[0]} us")
     for w in c.rows:
@@ -222,6 +239,7 @@ class Weighing:
     rows: list[tuple[int, int, float]]
     problems: list[str]
     doubt: tuple[float, float, float]           # the fit's variances: of a, of b, and what they share
+    largest: float = 0.0                        # one reward of the most doses, by its own weighings alone, at most
 
     def reward(self, k: int) -> float:
         return self.a + self.b * k
@@ -235,6 +253,15 @@ class Weighing:
     def most_b(self) -> float:
         return self.b + 3 * self.doubt[1] ** 0.5
 
+    @property
+    def most_reward(self) -> float:
+        return max(self.most(policy.MOST_DOSES), self.largest)
+
+    @property
+    def most_minute(self) -> float:
+        """In large rewards."""
+        return policy.MOST_A_MINUTE * max(self.most_b, self.most_reward / policy.MOST_DOSES)
+
 
 def weigh(path: Path, density: float = 1.0) -> Weighing:
     with path.open(newline="") as f:
@@ -242,7 +269,7 @@ def weigh(path: Path, density: float = 1.0) -> Weighing:
             rows = [(int(r["doses"]), int(r["rewards"]), float(r["grams"])) for r in csv.DictReader(f)]
         except (KeyError, TypeError, ValueError) as e:
             raise Unusable(f"{path.name} needs the columns doses, rewards and grams, with numbers: {e!r}") from None
-    if len({k for k, _, _ in rows}) < 2 or len(rows) < 3 or any(k < 1 or n < 1 or not g > 0 for k, n, g in rows):
+    if len({k for k, _, _ in rows}) < 2 or len(rows) < 3 or any(k < 1 or n < 1 or not 0 < g < math.inf for k, n, g in rows):
         raise Unusable(f"{path.name} needs three weighings or more, of at least two sizes, all above 0")
     ml = [(k, n, g / density / n) for k, n, g in rows]          # one reward; it weighs in the fit by how many were taken
     sw = sum(n for _, n, _ in ml)
@@ -257,10 +284,19 @@ def weigh(path: Path, density: float = 1.0) -> Weighing:
                    for k in WEIGHED if times[k] < 3]
     w.problems += [f"{n} rewards of {k} doses gave {y * n:.3f} mL, and the line gives {w.reward(k) * n:.3f}" for k, n, y in ml
                    if abs(y - w.reward(k)) > OFF_THE_LINE * abs(w.reward(k))]
-    if w.most(policy.MOST_DOSES) >= REWARD_ML:
-        w.problems.append(f"{policy.MOST_DOSES} doses can be {w.most(policy.MOST_DOSES):.2f} mL, and a reward has to stay under {REWARD_ML:g}")
-    if w.most_b * policy.MOST_A_MINUTE >= MINUTE_ML:
-        w.problems.append(f"{policy.MOST_A_MINUTE} doses can be {w.most_b * policy.MOST_A_MINUTE:.2f} mL, and a minute has to stay under {MINUTE_ML:g}")
+    w.problems += [f"one weighing of {k} doses gave {y:.2f} mL a reward, and a reward has to stay under {REWARD_ML:g}" for k, n, y in ml if y >= REWARD_ML]
+    if not DOSE_ML * 2 / 3 < b < DOSE_ML * 4 / 3:
+        w.problems.append(f"a dose is {b:.4f} mL, and the pump is built for {DOSE_ML}: is grams the total of all the rewards on that line?")
+    # The largest reward by itself too: its own mean and three times its own scatter, whatever the small ones say.
+    largest = [(n, y) for k, n, y in ml if k == policy.MOST_DOSES]
+    if len(largest) > 1:
+        mean = sum(n * y for n, y in largest) / sum(n for n, _ in largest)
+        w.largest = mean + 3 * (sum(n * (y - mean) ** 2 for n, y in largest) / (len(largest) - 1)) ** 0.5
+    most, minute = w.most_reward, w.most_minute
+    if most >= REWARD_ML:
+        w.problems.append(f"{policy.MOST_DOSES} doses can be {most:.2f} mL, and a reward has to stay under {REWARD_ML:g}")
+    if minute >= MINUTE_ML:
+        w.problems.append(f"{policy.MOST_A_MINUTE} doses can be {minute:.2f} mL, and a minute has to stay under {MINUTE_ML:g}")
     return w
 
 
@@ -279,8 +315,8 @@ def report(c: Check, preset: str = "", segments: list[Path] = ()) -> str:
     if w := c.weighing:
         most, singles = policy.MOST_DOSES, w.most(1) * policy.MOST_A_MINUTE
         out += ["## The weighing", "", f"One reward of N doses gives {w.a:.4f} + {w.b:.5f} x N mL, from {len(w.rows)} weighings.", "",
-                f"- {most} doses: {w.reward(most):.2f} mL, at most {w.most(most):.2f} with the fit's doubt.",
-                f"- {policy.MOST_A_MINUTE} doses in a minute, in large rewards: at most {w.most_b * policy.MOST_A_MINUTE:.2f} mL.",
+                f"- {most} doses: {w.reward(most):.2f} mL, at most {w.most_reward:.2f} with the doubt of the line and the scatter of its own weighings.",
+                f"- {policy.MOST_A_MINUTE} doses in a minute, in large rewards: at most {w.most_minute:.2f} mL.",
                 f"- The same as single doses, if so many could be asked for: at most {singles:.2f} mL."
                 + (" **Over 20 mL: for the lab owner to look at.**" if singles >= MINUTE_ML else ""),
                 "- Raising the limits of 137 and 275 is the lab owner's decision.", ""]

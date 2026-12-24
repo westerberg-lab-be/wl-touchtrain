@@ -242,7 +242,7 @@ they were written with: `wl_touchtrain` is now `wl_xarcade`, and `gen_touchtrain
   at bring-up.
 - **Why:** drift (cell 24 mg/°C, ADS1220 offset 16–61 mg/°C) exceeds noise.
 - **Cost if wrong:** (no cost recorded)
-- **Superseded by:** —
+- **Superseded by:** **R121** (the drip tray has no scale).
 
 ### R24 — A started dose pulse is never cut by policy
 - **Decided:** on heartbeat loss or close the queue clears and the enable drops only after the
@@ -1598,6 +1598,7 @@ nothing is measured.
   drains into a cup, and nothing weighs it. Water given counts as water received.
 - **Not chosen:** a cup with marks that staff read when they empty it; the load cell under the cup, as designed.
 - **Why:** it was extra evidence only. No reward limit uses it, and wl-xcon only logs its samples.
-- **On the board:** nothing changes. J13 stays empty and its converter stays fitted, because the reservoir's channel starts after it.
+- **On the board:** nothing changes. Its converter stays fitted, because the reservoir's channel starts after it. A plug with two resistors on J13 holds it at 0 V
+  (`docs/bench-day.md` step 8; our call), so that its clip flag stays clear.
 - **Cost if wrong:** an animal that lets water run into the tray is recorded as having had it. The lick sensor and the camera are the only sign.
 - **Superseded by:** — (it supersedes D14's weighed drip catch.)

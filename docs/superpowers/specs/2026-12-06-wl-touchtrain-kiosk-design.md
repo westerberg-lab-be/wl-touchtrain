@@ -779,7 +779,7 @@ declaring an edge before a design exists puts a guess into the graph.
   times).
 - **The mass module's schedule.** If it slips, the fallback is a kiosk reservoir load cell on
   the same ADC. That would reopen D14 with the PI, not be decided silently.
-- **The undrunk-dose rate**: unknown until Phase 4. That is the point of §9.
+- **The undrunk-dose rate**: unknown, and it stays so (R121).
 - **Whether one camera can hold the face and the spout tip in focus and frame together**
   (§8.2, R73). The Phase 2 mock-up answers it. If it cannot, R73 comes back to the user (a
   separate spout camera adds hardware), not decided silently.

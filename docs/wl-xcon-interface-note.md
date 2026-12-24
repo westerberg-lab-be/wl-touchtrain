@@ -730,8 +730,8 @@ at the sample rate in the table below.
   `scale_drdy` (Pi GPIO25), so sample *n* has the recorder time of the run's *n*-th edge (the
   pairing rule below). Each open starts a new run at 0. A run reaching 2³² samples is outside
   this contract.
-- **`ch0`**: a load cell's channel, **not connected on the kiosk** (R121, 2026-12-24: the drip tray has no scale). Its codes mean nothing, and its clip flag
-  may be set: keep or drop them, and judge nothing by them. What follows about `ch0` holds if a cell is ever fitted. **`ch1`**: the mass module's ±5 V output, through a
+- **`ch0`**: a load cell's channel, **not connected on the kiosk** (R121, 2026-12-24: the drip tray has no scale). A plug on the connector
+  holds it near 0. Its codes mean nothing: keep or drop them, and judge nothing by them. What follows about `ch0` holds if a cell is ever fitted. **`ch1`**: the mass module's ±5 V output, through a
   divider. Both are **raw ADC codes**: the ADC's two's-complement conversion result,
   sign-extended to i32.
 - **On board revision 1, the two channels come from two ADCs** (the table below). `ADC_DRDY`,
@@ -747,7 +747,7 @@ at the sample rate in the table below.
 | Bit | Meaning |
 |---|---|
 | 0 | overrun: at least one ch1-ADC conversion before this one was not read, so `index` has skipped |
-| 1 | `ch0` clipped: the code is at the ADC's positive or negative full scale. On the kiosk nothing is connected there (R121), so it may stay set: no alarm |
+| 1 | `ch0` clipped: the code is at the ADC's positive or negative full scale. On the kiosk no cell is connected there (R121), only a plug that should keep it clear; if it is set, no alarm |
 | 2 | `ch1` clipped |
 | 3–7 | 0 in protocol 4 |
 

@@ -165,10 +165,11 @@ def test_the_program_ends_with_1_on_a_problem_and_writes_the_report(tmp_path, re
     assert pc.main(args) == 2 and "is there already" in capsys.readouterr().err
 
 
-def test_from_the_bench_program_to_the_report(tmp_path):
+def test_from_the_bench_program_to_the_report(tmp_path, monkeypatch):
     """bench series on the fake bridge, a recording of its two lines, and the check of both."""
     from fake_bridge import FakeBridge
     from wl_xarcade import bench
+    monkeypatch.setattr(bench, "MINUTE_HOST_S", 0.5)
     series, seg, edges, last = tmp_path / "s.jsonl", tmp_path / "seg-0.log", [], [False, None]
     with FakeBridge() as fake:
         step = fake.pump.step
@@ -279,3 +280,103 @@ def test_two_pulses_too_close_are_told(tmp_path, recorded):
     fall, rise = line[i][0], line[i + 1][0]
     moved = [(fall + 40 * MS if (t, g, v) == (rise, GPIO["rwd_cmd"], 1) else t, g, v) for t, g, v in edges]
     assert f"only 40.0 ms between two pulses at {fall} us, and the board leaves 50 ms" in check(tmp_path, sorted(moved), results).problems
+
+
+# Found by the independent review (2026-12-24): each of these passed, or crashed.
+
+def test_a_pump_that_runs_unasked_between_rewards_is_told(tmp_path, recorded):
+    edges, results = recorded
+    _, end = dark(edges, 0)
+    c = check(tmp_path, with_light(edges, (end + 60 * MS, 1), (end + 140 * MS, 0)), results)
+    assert "during or after reward 1: 1 darks on the recording are no doses" in c.problems
+
+
+def test_a_light_that_stays_dark_after_the_last_reward_is_told(tmp_path, recorded):
+    edges, results = recorded
+    c = check(tmp_path, with_light(edges, (edges[-1][0] + 60 * MS, 1)), results)
+    assert any("still dark at the end" in p for p in c.problems), c.problems
+
+
+def test_what_the_light_does_before_the_first_pulse_is_not_judged(tmp_path, recorded):
+    edges, results = recorded
+    first = min(t for t, g, v in edges if g == GPIO["rwd_cmd"])
+    before = [(t, g, v) for t, g, v in edges if t >= first]          # the light was on already
+    assert check(tmp_path, with_light(before, (first - 900 * MS, 1), (first - 400 * MS, 0)), results).problems == []
+
+
+def test_one_weighed_reward_over_10_ml_fails(tmp_path):
+    path = tmp_path / "w.csv"
+    small = "".join(f"{k},20,{20 * .0665 * k:.4f}\n" for k in (1, 2, 3, 15) for _ in range(3))
+    path.write_text("doses,rewards,grams\n" + small + "137,1,8.80\n137,1,9.00\n137,1,10.05\n")
+    problems = pc.weigh(path).problems
+    assert any("one weighing of 137 doses gave 10.05 mL a reward" in p for p in problems), problems
+
+
+def test_large_rewards_that_differ_much_fail_though_the_line_is_good(tmp_path):
+    path = tmp_path / "w.csv"
+    small = "".join(f"{k},20,{20 * .0665 * k:.4f}\n" for k in (1, 2, 3, 15) for _ in range(9))
+    path.write_text("doses,rewards,grams\n" + small + "137,1,8.70\n137,1,9.10\n137,1,9.60\n")
+    assert any("137 doses can be 1" in p for p in pc.weigh(path).problems)
+
+
+@pytest.mark.parametrize("dose", [0.065 / 20, 0.04, 0.09])
+def test_a_dose_far_from_what_the_pump_is_built_for_is_told(tmp_path, dose):
+    assert any("is grams the total" in p for p in pc.weigh(weights(tmp_path, 0.0, dose)).problems)
+
+
+@pytest.mark.parametrize("grams", ["inf", "nan"])
+def test_a_weight_that_is_no_number_is_refused(tmp_path, grams):
+    path = tmp_path / "w.csv"
+    path.write_text(f"doses,rewards,grams\n1,1,0.065\n2,1,0.13\n3,1,{grams}\n")
+    with pytest.raises(pc.Unusable, match="three weighings"):
+        pc.weigh(path)
+
+
+def test_a_light_just_under_30_ms_is_too_close(tmp_path):
+    """Over 30 ms of light the board wants a dark of 60 ms, and a middle dose has 38: that reward would fail."""
+    light, at = [], 1_004_000
+    for d in (80, 38, 48):                                  # one run of 3, with 29.6 ms of light between
+        light += [(at, GPIO["rwd_dlvr"], 1), (at + d * MS, GPIO["rwd_dlvr"], 0)]
+        at += d * MS + 29_600
+    edges = light + [(p + dt, GPIO["rwd_cmd"], v) for p in (1_000_000, 1_060_000, 1_135_000) for dt, v in ((0, 1), (10 * MS, 0))]
+    results = [{"boot": 1, "fw": 1, "reward": 1, "asked": 3, "sent": 3, "confirmed": 3, "end": "DONE", "odd_darks": 0, "odd_lights": 0}]
+    c = check(tmp_path, sorted(edges), results, need={3: 1}, pump_given=3)
+    assert any(p.startswith("Light between two doses of a run: 29.6 to 29.6 ms, less than 3 ms") for p in c.problems), c.problems
+
+
+def test_a_recorder_that_stamps_a_little_late_does_not_fail_a_good_pump(tmp_path, recorded):
+    edges, results = recorded
+    late = sorted((t + (i * 7919) % 400, g, v) for i, (t, g, v) in enumerate(edges))
+    assert check(tmp_path, late, results).problems == []
+
+
+def test_a_missing_segment_is_refused(tmp_path, recorded):
+    edges, results = recorded
+    paths = []
+    for n in (0, 2):
+        paths.append(tmp_path / f"seg-{n}.log")
+        paths[-1].write_text(json.dumps({**HEADER, "segment_index": n}) + "\n")
+    (tmp_path / "s").write_text(json.dumps(results[0]) + "\n")
+    with pytest.raises(pc.Unusable, match="segment 1 is not among the files"):
+        pc.check(tmp_path / "s", paths)
+
+
+@pytest.mark.parametrize("line", ["E,12,x,1", "E,12", "L,1"])
+def test_a_line_that_can_not_be_read_is_refused(tmp_path, recorded, line):
+    with pytest.raises(pc.Unusable, match="can't be read"):
+        check(tmp_path, *recorded, more=[line])
+
+
+def test_a_series_file_cut_off_is_refused(tmp_path, recorded):
+    check(tmp_path, *recorded)
+    series = tmp_path / "series.jsonl"
+    series.write_text(series.read_text()[:-20])
+    with pytest.raises(pc.Unusable, match="series.jsonl"):
+        pc.check(series, [tmp_path / "seg-0.log"])
+
+
+def test_a_minute_is_judged_by_the_worse_of_the_line_and_the_largest_rewards():
+    w = pc.Weighing(0.0, 0.065, [], [], (0.0, 0.0001 ** 2, 0.0), largest=9.98)
+    assert w.most_minute == pytest.approx(275 * 9.98 / 137)
+    w.largest = 0.0
+    assert w.most_minute == pytest.approx(275 * 0.0653)

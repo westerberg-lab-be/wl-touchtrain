@@ -20,7 +20,7 @@ source is right, and this file is the one to fix. The sources are:
   R47, R49, R54, and protocol 4's R115 to R120). They are recorded in
   [`docs/rulings.md`](rulings.md);
 - **the interface note**, [`docs/wl-xcon-interface-note.md`](wl-xcon-interface-note.md), at
-  revision 11 (protocol 4), for what `bench` sends and what the bridge answers;
+  revision 12 (protocol 4), for what `bench` sends and what the bridge answers;
 - the requests for bench checks in `hardware/part-selection.md` and `hardware/carrier/review.md`,
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
@@ -145,8 +145,8 @@ boot safety meanwhile.
   `deploy/README.md` "Installing wl-sync and its hardware backend" says (wl-sync
   `deploy/README.md:618`), and configured as in step 2.
 - **The instruments:** a 4-channel scope, a logic analyser (step 18), a DMM, a bench supply
-  that goes to 0.1 V for the mass input (step 8), a 12 V supply for J4, a known weight for
-  the load cell, and a pipette for a 50 µL drop.
+  that goes to 0.1 V for the mass input (step 8), a 12 V supply for J4, a balance for step 13a, and the
+  plug for J13 (step 8).
 - **The front module and the camera** for Part D: the lick module on its M12 cable, the
   photodiode on its shielded cable, and the face camera on J11.
 - **wl-juicer, built, calibrated and able to arm,** for Part C (above), and **the fibre cords**
@@ -469,7 +469,9 @@ Moved from `firmware/README.md`, unchanged:
 >      ADS131M02's input impedance, which is not guaranteed). Record the measured ratio for the
 >      board; the host divides by it.
 
-**J13 stays empty** (R121: the kiosk has no drip scale), so nothing is asked of ch0 but that it converts. README row 7's load cell line falls away. Put a bench supply on the mass BNC (J12). Then:
+**J13 gets a plug, not a load cell** (R121: the kiosk has no drip scale): two resistors of 1 kΩ, 1%, one from pin 1 (excitation +) to pins 3 and 4
+(both signals) and one from there to pin 2 (excitation −). The converter then sees 0 V, as from a balanced cell. By design its codes stay near 0 and its clip flag clear **[composed]**:
+look at both in the CSV. README row 7's load cell line falls away. Put a bench supply on the mass BNC (J12). Then:
 
     bench scale-dump --seconds 600 --out /tmp/scale-600.csv
 
@@ -828,8 +830,14 @@ all times from the recorder's file by the board's own rule, checks 1 and 2, and 
     bench series 1x20 2x20 3x20 15x20 17x20 40x20 137x5 --out /tmp/series.jsonl
     .venv/bin/python -m wl_xarcade.pump_check /tmp/series.jsonl SEGMENT... --preset q250 --pump-given N --weighings w.csv --out pump.md
 
-Start the recorder just before the series and stop it just after; give all of its files. N is how much the pump's `given` rose. `w.csv` has the columns `doses,rewards,grams`.
-It lists what it did not see, and never says that the whole step has passed. *(2026-12-24; tried only on the simulated pump.)*
+- **The recorder runs for this series alone.** Stop step 3's, start one with its own folder (`--out /tmp/wl-bench/series`), and stop it after the last reward. Any other pulse or
+  movement of the pump in its files counts as a problem.
+- Its files are on the recorder and the series file is on the kiosk's computer: copy the `seg-*.log`, all of them, over before `pump_check`.
+- N is how much the pump's `given` rose from just before the series to just after. Leave the option out and it stays open.
+- `w.csv` has the columns `doses,rewards,grams`, a line for each weighing: so many rewards of so many doses weighed **so much together**. The 137s one reward at a time, at least three.
+- `bench series` waits 62 s first, and takes about 10 minutes for this plan.
+
+It lists what it did not see, and never says that the whole step has passed. It does not judge the light before the first pulse. *(2026-12-24; tried only on the simulated pump.)*
 
 **1. Every time of the light.** Or by hand: run `bench dose` with 1, 2, 3, 15, 17 and 40 doses, twenty times each, and with 137 five times. **At most
 275 doses fit in 60 s,** and `bench` fails when one is refused: wait 62 s after every six rewards of 40, every sixteen of 17, every eighteen of 15 and every two of 137. Take each dark and each light from the recorder's edges and write down the shortest and the longest:
@@ -838,11 +846,11 @@ It lists what it did not see, and never says that the whole step has passed. *(2
 |---|---|---|
 | Dark, a single dose or the first after more than 30 ms of light | 79–84 ms | at least 60 ms |
 | Dark, the first of a run | 69–72 ms | at least 60 ms |
-| Dark, a middle dose | 36–39 ms | at least 30 ms |
+| Dark, a middle dose | 36–39 ms; now and then up to 51, when a pulse comes just after the pump has decided to stop | at least 30 ms |
 | Dark, the last of a run | 46–51 ms | at least 30 ms |
 | Dark, the first after the rest | 94–99 ms | at least 70 ms |
 | The longest dark of a healthy dose | 110 ms, 130 ms at the slower preset | at most 300 ms |
-| Light between two doses of a run | 22.4–22.6 ms | at least 18 ms |
+| Light between two doses of a run | 22.4–22.6 ms | at least 18 ms, and at most 30 ms: after more, a dark under 60 ms is no dose |
 | From the pulse to the dark, motor at rest | 3–5 ms | — |
 
 **1b. The times that `bench` can't cause.** The board always has the next pulse waiting, so a late one does not happen with it, and the limit of 55 ms and the

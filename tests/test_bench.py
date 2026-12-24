@@ -313,18 +313,31 @@ def test_a_series_waits_for_room_before_it_asks(tmp_path, monkeypatch, capsys):
     assert second - first >= 0.4
 
 
-def test_a_series_after_other_rewards_waits_for_a_free_minute(tmp_path, monkeypatch, capsys):
+@pytest.fixture(autouse=True)
+def short_minute(monkeypatch):
     monkeypatch.setattr(bench, "MINUTE_HOST_S", 0.5)
+
+
+def test_a_series_always_waits_for_a_free_minute_first(tmp_path, capsys):
+    """A board that has restarted knows of no reward and has forgotten its minute, so what it says proves nothing."""
     with FakeBridge() as fake:
-        assert run(fake, "dose", "1") == 0
         assert run(fake, "series", "1x1", "--out", str(tmp_path / "s.jsonl")) == 0
+        opened = [t for t, _, m in fake.received if isinstance(m, Session) and m.open][0]
+        assert [t for t, _, m in fake.received if isinstance(m, Dose)][0] - opened >= 0.5
     assert "for a free minute" in capsys.readouterr().out
+
+
+def test_a_series_that_can_not_begin_leaves_no_file(tmp_path, capsys):
+    with FakeBridge(hello_proto=3) as fake:
+        assert run(fake, "series", "1x1", "--out", str(tmp_path / "s")) != 0
+    assert not (tmp_path / "s").exists()
 
 
 @pytest.mark.parametrize("given, k, wait", [
     ([], 137, 0), ([(10, 137)], 137, 0), ([(10, 137), (30, 137)], 1, 0), ([(10, 137), (30, 137)], 2, 32), ([(10, 137), (30, 137)], 138, 32),
     ([(10, 100), (20, 100), (30, 75)], 75, 32), ([(10, 100), (20, 100), (30, 75)], 101, 42), ([(-30, 275)], 1, 0)])
-def test_how_long_a_series_waits_for_room(given, k, wait):
+def test_how_long_a_series_waits_for_room(given, k, wait, monkeypatch):
+    monkeypatch.setattr(bench, "MINUTE_HOST_S", 62.0)
     assert bench._wait_for_room(given, 40, k, 275) == wait
 
 

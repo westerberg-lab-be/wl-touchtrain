@@ -642,19 +642,19 @@ def _wait_for_room(given: list[tuple[float, int]], now: float, k: int, most: int
 
 
 def cmd_series(link: Link, a) -> None:
+    _begin(link)
+    ack = link.hello_ack
+    if too_many := [k for k, _ in a.plan if k > ack.most_doses]:
+        raise Fault(f"{too_many[0]} doses are more than the {ack.most_doses} this bridge gives in one reward")
     try:
         file = open(a.out, "x")
     except OSError as e:
         raise Fault(f"{a.out}: {e.strerror}. A series needs a new file") from None
     with file as out:
-        _begin(link)
-        ack = link.hello_ack
-        if too_many := [k for k, _ in a.plan if k > ack.most_doses]:
-            raise Fault(f"{too_many[0]} doses are more than the {ack.most_doses} this bridge gives in one reward")
         _open_session(link)
-        if link.result and link.result.reward:
-            link.log(f"the bridge has given rewards before, perhaps just now: waiting {MINUTE_HOST_S:.0f} s for a free minute")
-            link.pump(MINUTE_HOST_S)
+        # Always: a board that has restarted knows of no reward, and has forgotten its minute (note §4).
+        link.log(f"waiting {MINUTE_HOST_S:.0f} s for a free minute, since rewards may have been given just now")
+        link.pump(MINUTE_HOST_S)
         given: list[tuple[float, int]] = []
         for k, times in a.plan:
             for _ in range(times):
