@@ -616,7 +616,7 @@ missing dose the pump is dark for about 5 s and then tries once more by itself; 
 CLEAR is held for 2 s (wl-juicer's page for this repository, fourth version of 2026-12-24). Its missing doses never come later.
 
 **Arming and the decoder below are the present box's.** wl-juicer replaces both with the fast pump. Read its own documents
-again before this part, and use its decoder for the fast pump when there is one.
+again before this part. Its decoder for the fast pump does not exist yet; wl-juicer plans to deliver it with the fast firmware, before the bench day.
 
 **Arming wl-juicer, from its own documents.** It "powers up in FAULT and stays there until it
 is explicitly armed — witness HIGH, `ARM` de-asserted, no dose possible. Arming requires the
@@ -842,6 +842,14 @@ preset and battery that the kiosk will have.
 **1b. The times that `bench` can't cause.** The board always has the next pulse waiting, so a late one does not happen with it, and the limit of 55 ms and the
 pump's standstill are only guards. Measure them with a signal generator in the board's place: a second fibre transmitter, driven with pulses of 10 ms, on the
 juicer's request fibre. Watch the pump's light on the scope.
+
+Precautions, from wl-juicer's session (2026-12-24; nothing is built yet, so they come from its design):
+- Water in the tube and the spout in a cup. **Never with an animal connected.**
+- Pulses of 10 ms with at least 50 ms low between them, in short bursts. The generator's output is low when it is off or being set: a line held high gives one
+  dose, and then the pump stays dark until the line has been low for 1 s.
+- **At most 275 doses in 60 s, those from `bench` included.** Beyond that the pump locks until CLEAR is held for 2 s. The first row needs 510 doses and the
+  second 620: give at most 270, then wait 62 s.
+- Drive the fibre transmitter within its rated current, as the carrier does (R60).
 
 | What | How | Expected, from paper | The bridge's limit |
 |---|---|---|---|
