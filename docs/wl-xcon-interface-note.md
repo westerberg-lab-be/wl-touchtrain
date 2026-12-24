@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 10, 2026-12-24.** Protocol 4 is for wl-juicer's
+**Written 2026-12-06. Protocol version 4. Note revision 11, 2026-12-24.** Protocol 4 is for wl-juicer's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -13,6 +13,9 @@ approved by the lab owner on 2026-12-24). What changed for a host:
 - **At most 275 doses in any 60 s.** A reward that doesn't fit is refused whole.
 - `Session` has no `revs`. `HelloAck` tells the limits and a number of the board's start (§1).
 - `QUEUE_FULL` and `REVS_UNKNOWN` are gone; `BUSY`, `MINUTE_LIMIT`, `REPEATED` and `WRONG_REWARD` are new (§3).
+
+Revision 11, the same day, changes no byte and no behaviour. It answers wl-xcon's nine points on revision 10: when an unanswered `Dose` counts as never
+accepted, no number used again, the minute that can be 61 s, `ready`, the latch, the port's lock and the firmware's number (all in §4, the lock in §1).
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -186,6 +189,10 @@ The reference host is this repository's bench client: `_open_session` in
 `wl_xarcade/bench.py` sends the close before every open. The tests are the restart tests in
 `tests/test_policy.py` and, for the bench client,
 `test_open_on_a_port_a_previous_process_left_open_closes_first` in `tests/test_bench.py`.
+
+**The port's lock.** One program at a time. The bench client takes `flock(LOCK_EX | LOCK_NB)` on the opened tty, before it touches the line's settings, and refuses to start if
+another holds it (pyserial's `exclusive=True` is the same lock). wl-xcon takes it too and keeps it as long as the port is open; then `bench` can't start. When wl-xcon is not running, `bench dose` gives
+water and `bench clear` lifts the anomaly outside wl-xcon's record: **`bench` is not for a kiosk in service.** wl-xcon's own latch is not lifted by it.
 
 **What a version is.** Protocol version 4 is the frame layout, the type and enum values, and the
 behaviour in §1–§5 and §7. Any change to those is version 5. Clarifying this note without changing the bytes
@@ -433,15 +440,16 @@ merges in wl-xcon.
 **The bridge carries dose counts only.** A dose is about 0.065 mL on paper, 0.0725 mL with another tube.
 wl-xcon weighs a fixed part per reward and a part per dose, **through this board**, and turns volumes into
 counts. **Weigh again if one of these changes:** the pulse and its gap (10 and 50 ms), how many doses wait
-ahead (one), the 18 ms of light before the next pulse, or the pump's preset. `HelloAck.fw` is raised with each
-of the first three (a test in this repository holds the number to them); the preset is `cfg` on the pump's status line (§9). **The bridge can't see the preset:** checking it is
+ahead (one), the 18 ms of light before the next pulse, or the pump's preset. `HelloAck.fw` is raised with
+every change of the code that counts and paces the doses (a test in this repository holds the number to that code);
+the preset is `cfg` on the pump's status line (§9). **The bridge can't see the preset:** checking it is
 wl-xcon's part.
 
 ### Asking for a reward
 
 `Dose(reward, k)` asks for `k` doses under the host's own number. **The numbers only rise, also across the
-host's restarts,** so the host keeps the last one on disk, and 0 is never used (it is always `REPEATED`). After a refusal the same
-number may be used again. The checks run in this order, and the first that applies is the answer:
+host's restarts,** so the host keeps the last one on disk, and 0 is never used (it is always `REPEATED`). **Give every
+`Dose` a new number, also after a refusal,** so that each number has one entry in the host's record. The bridge would take a refused number again. The checks run in this order, and the first that applies is the answer:
 
 | Answer | When |
 |---|---|
@@ -451,7 +459,7 @@ number may be used again. The checks run in this order, and the first that appli
 | `Nack(REPEATED)` | the number is not above the highest one accepted since the board started |
 | `Nack(BUSY)` | a reward is running |
 | `Nack(JUICER_NOT_READY)` | `State.juicer_ready` is 0: the light has not been on for more than 200 ms, less than 600 ms have passed since the board started, or an anomaly is latched (below) |
-| `Nack(MINUTE_LIMIT)` | `k` and the pulses sent in the last 60 s come to more than `HelloAck.most_a_minute`, 275. Counted in whole seconds and rounded against the reward |
+| `Nack(MINUTE_LIMIT)` | `k` and the pulses sent in the last 60 s come to more than `HelloAck.most_a_minute`, 275. Counted in whole seconds, both ends included, so a pulse can count for up to 61 s. A host that counts for itself takes 62 s |
 | `Ack` | the reward is accepted, and its first pulse rises at once |
 
 **A `Nack` means that no pulse of it was sent, and there will be no `Reward` for it.** An `Ack` means
@@ -524,14 +532,17 @@ port. Only a board that starts again forgets it: `Reward.reward` is then 0 and `
   the stop, and the anomaly latches as after any stall with the light on.
 - The 300 ms run from the later of the last confirmed return and the oldest outstanding pulse.
 - `ready` 1 means that the light was on and no anomaly was latched when the result was made. **It doesn't mean that the next
-  `Dose` would be taken:** the light must have been on for 200 ms, which `State.juicer_ready` tells.
+  `Dose` would be taken:** the light must have been on for 200 ms, which `State.juicer_ready` tells, about 0.2 s later. **Wait for `State.juicer_ready`, not for this.**
 - `first_sent_us` and `last_confirmed_us` are on the clock of `Ack.t_mcu_us` (§6), 0 if there was none.
 
 **After a crash of the host** the first `Reward` after `HelloAck` settles the reward that was running, if
 `boot` and `reward` are those the host had written down before it asked. A `boot` that differs means that the board
 started again: whatever was sent and not settled is unknown, to be settled by the pump's totals. If the reward was still ending, `Reward`
-comes twice: first the one before, then its own. **A `Reward` with an older number, and a `State` after it with `owed` and `unsent` 0, under the same
-`boot`, means that the board never accepted the last `Dose`:** no pulse of it was sent, and its number may be used again.
+comes twice: first the one before, then its own. 
+
+**When a `Dose` was never accepted.** Send `Hello` after the `Dose`, on the same port or a new one, and judge only by what follows that `HelloAck`: if its
+`Reward` has an older number, the `State` directly after it has `owed` and `unsent` 0, and `boot` is the same, the board never accepted the `Dose` and sent no pulse of it.
+**Never judge by a `State` without that `Hello`:** one that was already on its way shows 0 and 0 too, while the reward is running.
 
 **Another host's numbers count too.** The bench client takes the last number plus one. If it was used on a board that has not restarted since,
 wl-xcon's next number may be `REPEATED`; it then goes on above `Reward.reward`, or the board is restarted.
@@ -548,6 +559,9 @@ result. Opening or closing the session or the port, and `Hello`, leave it. **The
 compared the pump's own totals, or when staff confirm** ([decided by the lab owner](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md)).
 Until wl-xcon reads the pump's status line at the kiosk (its XC-750), a person has to. A reset of the board forgets the
 latch, so the host keeps it too and doesn't ask for a reward before the comparison.
+
+**`WENT_DARK` does not latch,** although doses are missing there too: the pump itself was dark and says why on its status line. A host that wants a comparison before the next
+reward after every missing dose keeps its own latch for both.
 
 A dark of 500 ms or more is never a dose. `State.witness_fault` shows it for as long as it lasts and latches
 nothing: the pump arming, PRIME, PURGE and its own recovery look like that, and so do a pump without power
@@ -917,7 +931,7 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 10 (2026-12-24).
+As of note revision 11 (2026-12-24).
 
 **Built and tested** (this repository, under `pytest`):
 

@@ -1,5 +1,6 @@
 """Protocol 4's messages (docs/superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md, "Frames")."""
 
+import hashlib
 import re
 import struct
 from pathlib import Path
@@ -53,11 +54,11 @@ def test_the_ways_a_reward_ends():
 
 
 def test_what_a_weighing_rests_on_has_its_own_firmware_number():
-    """wl-xcon keeps a weighing under HelloAck.fw (interface note, section 4). Changed one of these? Give the firmware the next number, and add a
-    line here: never change an old one."""
+    """wl-xcon keeps a weighing and the bench's record under HelloAck.fw (interface note, section 4). So the number stands for the code that counts and
+    paces the doses, without its comments and spaces. Changed that code? Give the firmware the next number (firmware/target/CMakeLists.txt) and add a
+    line here. A line may be replaced only while no board has run its number; none has yet (2026-12-24)."""
     firmware = Path(__file__).resolve().parents[1] / "firmware"
-    header, cmake = (firmware / "core/bridge_core.h").read_text(), (firmware / "target/CMakeLists.txt").read_text()
-    number = int(re.search(r"set\(BC_FW_VERSION (\d+) CACHE", cmake)[1])
-    built = tuple(int(re.search(rf"#define {name} (\d+)u", header)[1]) for name in
-                  ("BC_DOSE_HIGH_US", "BC_DOSE_LOW_MIN_US", "BC_OUTSTANDING_MAX", "BC_LIT_US"))
-    assert {1: (10_000, 50_000, 2, 18_000)}[number] == built
+    number = int(re.search(r"set\(BC_FW_VERSION (\d+) CACHE", (firmware / "target/CMakeLists.txt").read_text())[1])
+    code = "".join((firmware / name).read_text() for name in ("core/bridge_core.h", "core/bridge_core.c", "target/dose.c", "target/main.c"))
+    code = re.sub(r"\s+", "", re.sub(r"/\*.*?\*/|//[^\n]*", "", code, flags=re.S))
+    assert {1: "573f2f845e3ab5d0"}[number] == hashlib.sha256(code.encode()).hexdigest()[:16]
