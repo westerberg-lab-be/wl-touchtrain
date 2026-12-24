@@ -351,6 +351,77 @@ def test_an_installation_picture_of_another_size_or_with_nothing_at_the_spout_is
     assert "spout.picture" in refused(tmp_path, good)
 
 
+def test_an_animal_and_what_it_drinks_go_from_the_networks_to_the_feed(tmp_path, path):  # noqa: F811
+    """The simulated picture is one gray. A tiny network finds a face in it, whose vector is then known beforehand, and its mouth is the
+    first point of the crop's lower half."""
+    import numpy as np
+
+    import tiny_networks as tiny
+    from test_camera_model import NUMBERS
+    from test_camera_networks import MEAN, SPREAD
+    from wl_xarcade.faceid.model import write_model
+    all_ = with_networks(tmp_path, path)
+    gray = np.repeat(((128 / 255 - MEAN) / SPREAD).ravel(), 128)
+    a01 = gray / np.linalg.norm(gray)
+    a02 = np.eye(384)[0]
+    write_model(tmp_path / "known", name="two", networks=tiny.write(tmp_path, faces=tiny.faces(boxes=((0.5, 0.5, 0.5, 0.8),))), animals=["a01", "a02"],
+                known=[(0, list(a01)), (1, list(a02))], **NUMBERS)
+    all_["recognition"]["folder"] = str(tmp_path / "known")
+
+    def answer(x, y, **spout):
+        all_["spout"] = {**all_["spout"], "x": x, "y": y, "reach": 4.0, **spout}
+        run = subprocess.Popen([binary("kiosk-camera"), "--settings", str(write(tmp_path, all_))], stderr=subprocess.PIPE, env=ENV)
+        try:
+            for _ in range(400):
+                if os.path.exists(path) or run.poll() is not None:
+                    break
+                time.sleep(0.02)
+            host = Host(path, HostHello("s" + str(x), "cage4", ("a01", "a02")))
+            assert host.hello.unknown_animals == ()
+            seen = [host.next(Reading) for _ in range(12)]
+            assert {(r.seen, r.animal) for r in seen} == {("confirmed", "a01")} and seen[-1].confidence == 0.99
+            at = time.monotonic_ns()
+            host.send(Dose(1, at), DoseEnd(1, at + 1, "yes"))
+            assert host.next(Drank).reason == "judge_off"
+            for _ in range(80):
+                rows = [r for r in judged(tmp_path) if r["session"] == "s" + str(x)]
+                if rows:
+                    break
+                time.sleep(0.1)
+            host.close()
+            end(run)
+            return rows[0]
+        finally:
+            run.kill()
+            run.communicate()
+
+    # The face is 32 x 38.4 about (32, 24): its crop is 48 a side, so the mouth is at its left edge and middle height.
+    drank = answer(9.0, 25.0, dark_below=1.0, picture=patterned(tmp_path))
+    assert (drank["result"], drank["animal"], drank["animals"]) == ("animal", "a01", "a01") and float(drank["confidence"]) == 0.99
+    away = answer(56.0, 8.0)                                            # nothing there but plain gray, so the spout is not seen
+    assert (away["result"], away["reason"], away["animal"]) == ("not_judged", "view_blocked", "")
+
+
+def patterned(folder):
+    import numpy as np
+    from PIL import Image
+    Image.fromarray(np.random.default_rng(1).integers(0, 255, (48, 64), "u1")).save(folder / "pattern.jpg", quality=95)
+    return str(folder / "pattern.jpg")
+
+
+def test_recognition_slower_than_the_camera_gives_fewer_readings_never_old_ones(program, path, tmp_path):  # noqa: F811
+    script = tmp_path / "slow.json"
+    script.write_text(json.dumps({**SCRIPT, "takes_ms": 700}))
+    run = program(recognition__script=str(script))
+    host = Host(path, HostHello("s1", "cage4", ("m07",)))
+    seen = [(host.next(Reading), time.monotonic_ns()) for _ in range(5)]
+    frames = [r.frame for r, _ in seen]
+    assert all(b - a >= 15 for a, b in zip(frames[1:], frames[2:]))     # the newest each time: 21 pictures come meanwhile
+    assert all(now - r.at < 1.4 * S for r, now in seen)
+    host.close()
+    assert end(run).count("recognition is too slow") == 1
+
+
 # Judging that nobody hears ---------------------------------------------------------------------------------------------------------
 
 def judged(folder):

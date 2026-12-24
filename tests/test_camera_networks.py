@@ -137,8 +137,8 @@ def test_a_box_that_is_cut_or_senseless_does_no_harm(tmp_path, box):
 
 @pytest.mark.parametrize("which, made", [
     ("faces", b"not a network"), ("faces", tiny.landmarks(32)), ("faces", tiny.faces(64)), ("landmarks", tiny.landmarks(points=67)), ("landmarks", tiny.vectors()),
-    ("vectors", tiny.vectors(size=128)), ("vectors", b"")],
-    ids=["not one", "another", "another size", "67 points", "a third", "too long a vector", "empty"])
+    ("vectors", tiny.vectors(size=128)), ("vectors", b""), ("vectors", tiny.vectors(kind=10)), ("vectors", tiny.vectors(kind=11)), ("vectors", tiny.vectors(kind=3))],
+    ids=["not one", "another", "another size", "67 points", "a third", "too long a vector", "empty", "half numbers", "doubles", "whole numbers"])
 def test_a_network_of_another_kind_or_size_is_refused_by_name(tmp_path, which, made):
     networks = tiny.write(tmp_path)
     networks[which][0].write_bytes(made)

@@ -55,6 +55,7 @@ class Recognized final : public Source {
   Unheard* const unheard_;    ///< judges beside the service, if the recognizer does not claim to
   std::optional<std::int64_t> face_at_;
   PicturePtr last_;
+  std::optional<std::int64_t> slow_at_;  ///< when it last was too slow
 };
 
 }  // namespace kiosk

@@ -398,5 +398,9 @@ front of the screen, and the side boards had screw holes that met no other board
 - **A row's wall time is when it was written, not when the thing happened.** wl-xcon writes a naming at the end of a trial. Two starts of a
   computer pass the same numbers on the running clock, so match each stretch between two starts to one of them, and use nothing from
   before the stretch began.
+- **A held-out animal has to be held out of everything.** Leaving its pictures out of the comparison, but not out of the fit, reported 0.6%
+  of strangers named where the truth was 18%.
+- **Overlap by the smaller box makes one of two animals.** A small face in front of a large one lies inside its box.
+- **A command's time may be when it was taken, not when it was given.** wl-xcon takes staff's between trials.
 - **A warning that ends at the first good moment comes back at the next bad one,** and fills the log. Let some time pass first.
 - **Pytest puts a test's name in the environment.** Bytes as a parameter made it too long for a program to be started at all. Give `ids`.

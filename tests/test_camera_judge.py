@@ -124,8 +124,17 @@ def test_two_faces_are_several_whoever_they_are(eyes):
 
 def test_one_face_found_twice_is_one_animal(eyes):
     for _ in range(3):
-        seen = eyes.see(face(A01), face(A02, box=(10, 110, 190, 350), score=0.6), face(A02, box=(60, 200, 120, 260), score=0.7))
+        seen = eyes.see(face(A01), face(A02, box=(10, 110, 190, 350), score=0.6))
     assert (seen["seen"], seen["animal"], seen["confidence"]) == ("confirmed", "a01", 0.99)
+
+
+@pytest.mark.parametrize("one, two", [((0, 0, 400, 400), (300, 100, 420, 220)), ((200, 200, 560, 560), (440, 440, 570, 570)), ((0, 0, 400, 400), (100, 100, 200, 200))])
+@pytest.mark.parametrize("surer", [0, 1])
+def test_a_small_face_partly_or_wholly_in_a_large_one_is_a_second_animal(eyes, one, two, surer):
+    """A face near the camera may hide most of one behind it. Taking them for one would name an animal, and lose the other."""
+    for _ in range(4):
+        seen = eyes.see(face(A01, box=one, score=0.9 - 0.1 * surer), face(A02, box=two, score=0.8 + 0.1 * surer))
+        assert (seen["seen"], set(seen["animals"])) == ("several", {"a01", "a02"})
 
 
 def test_a_face_scored_too_low_or_with_no_size_is_none(eyes):
@@ -172,13 +181,15 @@ OVER = (380, 260, 620, 560)     # a face in front of the spout
     ([face(A01, AT_SPOUT, (300, 260, 530, 560)), face(A01, AT_SPOUT, (510, 260, 740, 560))], True, (True, ["a01"], False, True)),
 ])
 def test_who_drinks(eyes, faces, visible, want):
-    seen = eyes.see(*faces, spout_visible=visible)
+    for _ in range(3):
+        seen = eyes.see(*faces, spout_visible=visible)
     assert (seen["spout_seen"], sorted(seen["drinkers"]), seen["unknown_drinker"], seen["unsure"]) == want
     assert (seen["sure_of_drinkers"] is None) == (not seen["drinkers"])
 
 
 def test_the_drinkers_confidence_is_the_lowest(eyes):
-    seen = eyes.see(face(A02, AT_SPOUT, (300, 260, 530, 560)), face(toward(41), AT_SPOUT, (510, 260, 740, 560)))
+    for _ in range(3):
+        seen = eyes.see(face(A02, AT_SPOUT, (300, 260, 530, 560)), face(toward(41), AT_SPOUT, (510, 260, 740, 560)))
     assert sorted(seen["drinkers"]) == ["a01", "a02"] and seen["sure_of_drinkers"] == 0.5
 
 
@@ -202,3 +213,28 @@ def test_the_spout_is_seen_only_where_and_as_it_was(tool, tmp_path):
            "pictures": [str(tmp_path / f"{n}.jpg") for n in pictures]}
     [seen] = tool.many([ask])
     assert dict(zip(pictures, seen)) == {n: n in ("same", "noisy", "dimmer", "brighter", "elsewhere") for n in pictures}
+
+
+def drinking(seen):
+    return seen["drinkers"], seen["unsure"], seen["spout_seen"]
+
+
+def test_a_drinker_is_named_only_after_three_pictures(eyes):
+    """Until then the picture says that it cannot tell, so that a reward with no more than these is not judged, and not nobody's."""
+    at = face(A02, AT_SPOUT, OVER)
+    assert [drinking(eyes.see(at)) for _ in range(4)] == [([], False, False)] * 2 + [(["a02"], False, True)] * 2
+
+
+def test_a_drinker_named_in_one_picture_only_makes_the_reward_unsure(eyes):
+    right, wrong = face(A01, AT_SPOUT, OVER), face(A02, AT_SPOUT, OVER)
+    seen = [drinking(eyes.see(f)) for f in (right, right, right, wrong, right, right, right, right, right, right, right)]
+    assert not any("a02" in d for d, _, _ in seen)
+    assert [u for _, u, _ in seen].count(True) == 1             # said once, when it had not come again for a second
+
+
+def test_two_drinkers_side_by_side_are_each_agreed_on(eyes):
+    left, right = (300, 260, 530, 560), (510, 260, 740, 560)
+    for _ in range(3):
+        eyes.see(face(A01, AT_SPOUT, left))
+    seen = [eyes.see(face(A01, AT_SPOUT, left), face(A02, AT_SPOUT, right)) for _ in range(3)]
+    assert [sorted(s["drinkers"]) for s in seen] == [["a01"], ["a01"], ["a01", "a02"]]

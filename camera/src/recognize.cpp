@@ -2,6 +2,7 @@
 
 #include <fstream>
 #include <stdexcept>
+#include <thread>
 
 #include <nlohmann/json.hpp>
 
@@ -11,6 +12,8 @@ namespace {
 using namespace std::chrono_literals;
 using json = nlohmann::json;
 
+constexpr std::int64_t kSlow = 500'000'000;               // for one picture: with over a second no animal is ever sure
+constexpr std::int64_t kSlowAgain = 600 * kSecond;         // with none slow for so long, it is news again
 constexpr int kFeedWidth = 800;    // the console's picture is halved until it is no wider,
 constexpr int kFeedQuality = 75;   // and so stays far below the feed's limit
 
@@ -23,9 +26,10 @@ void only(const json& obj, const std::set<std::string>& allowed, const std::stri
 class Scripted final : public Recognizer {
  public:
   explicit Scripted(const json& script) {
-    only(script, {"animals", "judges_drinking", "steps"}, "a script");
+    only(script, {"animals", "judges_drinking", "steps", "takes_ms"}, "a script");
     animals_ = script.value("animals", std::set<std::string>{});
     judges_ = script.value("judges_drinking", false);
+    takes_ = std::chrono::milliseconds(script.value("takes_ms", 0));  // each picture: a slow recognizer
     feed::check_ids({animals_.begin(), animals_.end()}, "animals");
     for (const auto& step : script.value("steps", json::array())) {
       only(step, {"at_ms", "seen", "animal", "confidence", "animals", "drinkers", "unknown_drinker", "unsure", "spout_seen"}, "a step");
@@ -57,6 +61,7 @@ class Scripted final : public Recognizer {
   std::set<std::string> animals() const override { return animals_; }
   bool judges_drinking() const override { return judges_; }
   Seen see(const Picture& p) override {
+    std::this_thread::sleep_for(takes_);
     if (!begun_) begun_ = p.at;
     const double passed_ms = static_cast<double>(p.at - *begun_) / 1e6;
     const Seen* now = &steps_.front().second;
@@ -68,6 +73,7 @@ class Scripted final : public Recognizer {
  private:
   std::set<std::string> animals_;
   bool judges_ = false;
+  std::chrono::milliseconds takes_{};
   std::vector<std::pair<double, Seen>> steps_;
   std::optional<std::int64_t> begun_;
 };
@@ -109,7 +115,12 @@ std::optional<Frame> Recognized::next() {
   auto picture = pictures_.newest(last_, 100ms);
   if (!picture) return std::nullopt;
   last_ = picture;
+  const std::int64_t began = monotonic_ns();
   Seen seen = recognizer_.see(*picture);
+  if (const std::int64_t took = monotonic_ns() - began; took > kSlow) {  // otherwise it would only look like animals nobody knows
+    if (!slow_at_ || began - *slow_at_ > kSlowAgain) warn("recognition is too slow: a picture took " + std::to_string(took / 1'000'000) + " ms");
+    slow_at_ = began;
+  }
   seen.reading.at = seen.look.at = picture->at;
   seen.reading.run = seen.look.run = picture->run;
   seen.reading.frame = seen.look.frame = picture->frame;

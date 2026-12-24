@@ -48,14 +48,14 @@ def _tensor(name, array):
     return b"".join(_f(1, d) for d in array.shape) + _f(2, kind) + _f(8, name) + _f(9, array.tobytes())
 
 
-def _value(name, shape):
+def _value(name, shape, kind=1):
     dims = b"".join(_f(1, _f(1, d)) for d in shape)
-    return _f(1, name) + _f(2, _f(1, _f(1, 1) + _f(2, dims)))
+    return _f(1, name) + _f(2, _f(1, _f(1, kind) + _f(2, dims)))
 
 
 def network(nodes, constants, image, outputs):
     graph = b"".join(_f(1, n) for n in nodes) + _f(2, "tiny") + b"".join(_f(5, _tensor(k, v)) for k, v in constants.items())
-    graph += _f(11, _value("image", image)) + b"".join(_f(12, _value(n, s)) for n, s in outputs)
+    graph += _f(11, _value("image", image)) + b"".join(_f(12, _value(*o)) for o in outputs)
     return _f(1, 8) + _f(7, graph) + _f(8, _f(1, "") + _f(2, 17))
 
 
@@ -91,11 +91,13 @@ def landmarks(size=SIZES["landmarks"], points=68):
         {"weights": weights, "black": np.full(points, 0.485, "<f4"), "mask": mask}, (1, 3, size, size), [("heatmaps", (1, points, CELLS, CELLS))])
 
 
-def vectors(size=SIZES["vectors"], length=384):
+def vectors(size=SIZES["vectors"], length=384, kind=None):
+    """`kind`: ONNX's number of another type of number to answer in."""
     return network([
         _node("AveragePool", ["image"], "cells", kernel_shape=[size // 8, size // 16], strides=[size // 8, size // 16]),
-        _node("Reshape", ["cells", "shape"], "vector")],
-        {"shape": np.array([1, length], "<i8")}, (1, 3, size, size), [("vector", (1, length))])
+        _node("Reshape", ["cells", "shape"], "plain" if kind else "vector"),
+        *([_node("Cast", ["plain"], "vector", to=kind)] if kind else [])],
+        {"shape": np.array([1, length], "<i8")}, (1, 3, size, size), [("vector", (1, length), kind or 1)])
 
 
 def write(folder, **others):

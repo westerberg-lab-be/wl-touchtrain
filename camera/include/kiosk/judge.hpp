@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -50,6 +51,14 @@ class Judge {
 
   const Model& model_;
   const Spout spout_;
+  /// An animal's pictures in a row at the spout: it is a drinker once enough agree, as for who is there.
+  struct Drinking {
+    std::string run{};
+    std::int64_t last = 0;
+    std::vector<double> confidences{};
+    bool agreed = false;
+  };
+  std::map<std::size_t, Drinking> drinking_;
   // The pictures in a row that name one animal.
   std::optional<std::size_t> animal_;
   std::string run_;

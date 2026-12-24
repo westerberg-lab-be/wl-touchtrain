@@ -113,4 +113,4 @@ animal's index and 384 float32), `animals`, `unknown_beyond` (distance), `sure` 
 
 ### Task 6: Whole, and reviewed
 
-- [ ] A made-up folder through the whole program and the real socket; the whole suite in parallel parts, here and in Fedora 44; one fresh reviewer on the branch; `wl.yaml`, READMEs. Then ask to merge and push.
+- [x] A made-up folder through the whole program and the real socket; the whole suite in parallel parts, here and in Fedora 44; one fresh reviewer on the branch; `wl.yaml`, READMEs. Then ask to merge and push.

@@ -1,7 +1,8 @@
 """From pictures that staff named to the camera program's model folder (docs/superpowers/specs/2026-12-23-camera-program-design.md, §7).
 
     pip install -e '.[enroll]'
-    python -m wl_xarcade.faceid.enroll join --pictures DIR --sessions SESSION... --networks DIR --longest-naming-min 30 --kiosk-faces PROGRAM WORK
+    python -m wl_xarcade.faceid.enroll join --pictures DIR --sessions SESSION... --networks DIR --longest-naming-min 30 --longest-trial-s 60
+        --timezone Europe/Brussels --kiosk-faces PROGRAM WORK
     python -m wl_xarcade.faceid.enroll fit --name NAME WORK MODEL
 
 `join` gives each kept picture the name staff had given in wl-xcon at its time, finds its face, and makes a sheet of each animal's faces in
@@ -16,6 +17,7 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import hashlib
 import html
 import io
 import json
@@ -25,12 +27,14 @@ import tempfile
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import numpy as np
 
 from .feed import FeedError, check_ids
-from .model import NETWORKS, load_model, write_model
+from .model import NETWORKS, ModelError, load_model, write_model
 
 S = 1_000_000_000
 SLACK = 2 * S                   # how far the computer's two clocks may drift apart in a day
@@ -123,10 +127,11 @@ class Kept:
     utc: int
 
 
-def kept_pictures(folder: Path) -> tuple[list[Kept], dict[str, int]]:
-    """Every picture on the disk, once, and when each start of the computer's running clock was 0, in UTC."""
+def kept_pictures(folder: Path) -> tuple[list[Kept], dict[str, int], list[str]]:
+    """Every picture on the disk, once; when each start of the computer's running clock was 0, in UTC; and what was left out."""
     boot_of: dict[str, str] = {}
     zero: dict[str, int] = {}
+    was_set: dict[str, str] = {}
     for log in sorted(folder.glob("*/*T*Z-*.csv")):
         with log.open() as file:
             line = file.readline()
@@ -138,17 +143,17 @@ def kept_pictures(folder: Path) -> tuple[list[Kept], dict[str, int]]:
             raise Refused(f"{log}: not a log this tool can read")
         boot, at = start["boot_id"], start["utc_ns"] - start["mono_ns"]
         if abs(zero.setdefault(boot, at) - at) > SLACK:
-            raise Refused(f"{log}: the computer's clock was set while it ran, so its times cannot be matched to wl-xcon's")
+            was_set.setdefault(boot, log.parent.name)       # its times cannot be matched to wl-xcon's
         boot_of[start["run"]] = boot
     out: dict[Path, Kept] = {}
     for listed in sorted(folder.glob("*/kept.csv")):
         for row in csv.DictReader(io.StringIO(listed.read_bytes().rpartition(b"\n")[0].decode())):
-            if None in row.values() or None in row or row["run"] not in boot_of:
+            if None in row.values() or None in row or row["run"] not in boot_of or boot_of[row["run"]] in was_set:
                 continue
             path = listed.parent / f"{row['run']}-{int(row['frame']):08d}.jpg"
             if path.exists():
                 out[path] = Kept(path, boot_of[row["run"]], int(row["mono_ns"]), int(row["utc_ns"]))
-    return sorted(out.values(), key=lambda k: (k.utc, k.path)), zero
+    return sorted(out.values(), key=lambda k: (k.utc, k.path)), zero, [f"left out: all pictures of a start of the computer, {day}: its clock was set meanwhile" for day in was_set.values()]
 
 
 def boot_of_naming(n: Naming, zero: dict[str, int]) -> str | None:
@@ -159,12 +164,21 @@ def boot_of_naming(n: Naming, zero: dict[str, int]) -> str | None:
 
 
 def join(pictures: Path, sessions: Iterable[Path], networks: Path, work: Path, *, longest_min: float,
-         faces: Callable[[Path, list[Path]], Iterable[dict]]) -> str:
+         longest_trial_s: float, timezone: str, faces: Callable[[Path, list[Path]], Iterable[dict]]) -> str:
     """Makes `work`, and returns what to tell the person who runs it. `faces(model folder, pictures)` is kiosk-faces."""
     if work.exists():
         raise Refused(f"{work} exists: name a new folder")
-    kept, zero = kept_pictures(pictures)
-    told, name_of = [], {}
+    try:
+        there = ZoneInfo(timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise Refused(f"{timezone} is not a time zone, such as Europe/Brussels") from None
+    described = json.loads((networks / "networks.json").read_text())
+    for w in NETWORKS:
+        if hashlib.sha256((networks / described[w]["file"]).read_bytes()).hexdigest() != described[w]["sha256"]:
+            raise Refused(f"{networks / described[w]['file']} is not the file that networks.json describes")
+    kept, zero, told = kept_pictures(pictures)
+    # wl-xcon takes a command between trials and gives it that time, so an animal may have left up to a trial before its naming ends.
+    late, name_of, too_late = round(longest_trial_s * S), {}, set()
     for session in sessions:
         try:
             found = namings(session / "kiosk" / "session.jsonl")
@@ -183,7 +197,9 @@ def join(pictures: Path, sessions: Iterable[Path], networks: Path, work: Path, *
             else:
                 for k in kept:
                     if k.boot == boot and n.begin <= k.mono < n.end and k.utc >= n.since:
-                        if name_of.setdefault(k.path, n.animal) != n.animal:
+                        if k.mono >= n.end - late:
+                            too_late.add(k.path)
+                        elif name_of.setdefault(k.path, n.animal) != n.animal:
                             raise Refused(f"{k.path.name} was named twice, as {name_of[k.path]} and {n.animal}: is a session given twice, or from another kiosk?")
                 continue
             told.append(f"left out: session {session.name}, a naming of {n.animal}: {why}")
@@ -191,11 +207,10 @@ def join(pictures: Path, sessions: Iterable[Path], networks: Path, work: Path, *
         raise Refused("no picture was kept while an animal was named" + "".join(f"\n  {t}" for t in told))
 
     work.mkdir(parents=True)
-    described = json.loads((networks / "networks.json").read_text())
     model = write_model(work / "networks", name="networks alone", networks={w: (networks / described[w]["file"], described[w]["size"]) for w in NETWORKS},
                         animals=[], known=[], face_least=FACE_LEAST, point_least=POINT_LEAST, unknown_beyond=0.0, nearest=NEAREST, sure=[], agree=AGREE)
     paths = [k.path for k in kept if k.path in name_of]
-    day_of = {k.path: k.path.parent.name for k in kept}
+    day_of = {k.path: f"{datetime.fromtimestamp(k.utc / S, there):%Y-%m-%d}" for k in kept}
     out, without = [], Counter()
     for path, seen in zip(paths, faces(model.folder, paths), strict=True):
         if seen["path"] != str(path):
@@ -204,12 +219,17 @@ def join(pictures: Path, sessions: Iterable[Path], networks: Path, work: Path, *
             without["unreadable" if "error" in seen else "with several faces" if seen["faces"] else "with no face"] += 1
             continue
         [face] = seen["faces"]
+        if not abs(np.linalg.norm(np.array(face["vector"], dtype=float)) - 1) < 1e-4:
+            without["with no proper vector"] += 1
+            continue
         out.append({"number": len(out) + 1, "animal": name_of[path], "day": day_of[path], "path": str(path), "box": face["box"], "vector": face["vector"]})
     if not out:
         raise Refused(f"no picture has one face: {dict(without)}")
     (work / "faces.jsonl").write_text("".join(json.dumps(f) + "\n" for f in out))
     (work / "struck.txt").write_text("")
     write_sheets(out, work / "sheets")
+    if too_late:
+        told.append(f"left out: {len(too_late)} from the last {longest_trial_s:g} s of a naming, which is written late")
     told += [f"left out: {count} {what}" for what, count in sorted(without.items())]
     told += [f"{a}: {n} pictures, {len({f['day'] for f in out if f['animal'] == a})} days" for a, n in sorted(Counter(f["animal"] for f in out).items())]
     return "\n".join(told)
@@ -298,6 +318,23 @@ def fit_sure(margin: np.ndarray, right: np.ndarray) -> list[tuple[float, float]]
     return [(least, c) for k, (least, c) in enumerate(steps) if c > 0 and (k + 1 == len(steps) or steps[k + 1][0] > least)]
 
 
+def calibrate(x: np.ndarray, y: np.ndarray, day: np.ndarray, animals: int) -> tuple[float, list[tuple[float, float]]]:
+    """Where strangers begin, and the steps from margin to confidence. Each picture is compared with those of the other days, never its
+    own day's; then again as if its own animal were in no picture, as a stranger."""
+    distances = nearest_means(x, x, y, animals, NEAREST, allowed=day[:, None] != day[None])
+    rows = np.arange(len(y))
+    strangers = distances.copy()
+    strangers[rows, y] = np.inf
+    line = fit_line(distances[rows, y], strangers.min(1))
+    margins, right = [], []
+    for given, known in ((distances, True), (strangers, False)):
+        who, first, margin = first_two(given, line)
+        named = first <= line
+        margins.append(margin[named])
+        right.append((who == y)[named] & known)
+    return line, fit_sure(np.concatenate(margins), np.concatenate(right))
+
+
 def struck(work: Path, faces: list[dict]) -> set[int]:
     path, out = work / "struck.txt", set()
     animal_of = {f["number"]: f["animal"] for f in faces}
@@ -342,27 +379,19 @@ def fit(work: Path, folder: Path, *, name: str) -> str:
     test = np.array([f["day"] in held for f in faces])
     n = len(animals)
 
-    # Each picture to fit on, against those of the other days to fit on: a picture is never compared with its own day's.
     fx, fy, fd = x[~test], y[~test], day[~test]
-    distances = nearest_means(fx, fx, fy, n, NEAREST, allowed=fd[:, None] != fd[None])
-    rows = np.arange(len(fy))
-    strangers = distances.copy()
-    strangers[rows, fy] = np.inf            # as if its own animal were in no picture
-    line = fit_line(distances[rows, fy], strangers.min(1))
-    margins, right = [], []
-    for given, known in ((distances, True), (strangers, False)):
-        who, first, margin = first_two(given, line)
-        named = first <= line
-        margins.append(margin[named])
-        right.append((who == fy)[named] & known)
-    sure = fit_sure(np.concatenate(margins), np.concatenate(right))
-
+    line, sure = calibrate(fx, fy, fd, n)
     tx, ty, td = x[test], y[test], day[test]
-    against = nearest_means(tx, fx, fy, n, NEAREST)
-    alone = against.copy()
-    alone[np.arange(len(ty)), ty] = np.inf
+    said = decide(nearest_means(tx, fx, fy, n, NEAREST), line, sure)
+    # Each animal as a stranger, to a model fitted without it: its line and its confidences too.
+    as_strangers = np.full(len(ty), -1), np.zeros(len(ty))
+    for k in range(n) if n >= 3 else ():
+        others, mine = fy != k, ty == k
+        if mine.any():
+            ox, oy = fx[others], fy[others] - (fy[others] > k)
+            as_strangers[0][mine], as_strangers[1][mine] = Judged(ox, oy, n - 1, NEAREST, *calibrate(ox, oy, fd[others], n - 1))(tx[mine])
     report = write_report(name=name, animals=animals, days=days, held=held, fitting=fitting, struck_out=len(out), y=y, day=day, ty=ty, td=td, line=line, sure=sure,
-                          said=decide(against, line, sure), as_strangers=decide(alone, line, sure))
+                          said=said, as_strangers=as_strangers)
     parts = load_model(work / "networks")
     write_model(folder, name=name, networks={w: (parts.folder / f"{w}.onnx", parts.sizes[w]) for w in NETWORKS}, animals=animals,
                 known=[(int(which), list(vector)) for which, vector in zip(y, x)], face_least=FACE_LEAST, point_least=POINT_LEAST, unknown_beyond=line, nearest=NEAREST,
@@ -400,7 +429,8 @@ def write_report(*, name, animals, days, held, fitting, struck_out, y, day, ty, 
         f"# The model {name}", "",
         f"{len(y)} pictures of {len(animals)} animals on {len(days)} days; {struck_out} struck out by hand.", "",
         f"Fitted on: {', '.join(fitting)}", "", f"Held back: {', '.join(held)}", "",
-        "Every number below is from the days held back, against the pictures of the other days alone. The model itself then knows the pictures of all days. "
+        "What it names is counted on the days held back, by a model that knows the pictures of the other days alone. The model written here then knows those of all "
+        "days: it recognizes a little more, and takes a stranger for one of them a little more often. "
         "Each picture is judged by itself; the camera program also waits until "
         f"{AGREE} in a row agree. Pictures of one day are alike, so these numbers are less certain than so many pictures suggest.", ""]
     if few:
@@ -410,13 +440,14 @@ def write_report(*, name, animals, days, held, fitting, struck_out, y, day, ty, 
         _table(["Threshold", "Animal", "Right", "Wrong", "Not named"], [[t, a, *counts(ty == k, t)] for t in THRESHOLDS for k, a in enumerate(animals)]), "",
         "## Each animal, on the days held back", "", "Named at any confidence above 0.", "",
         _table(["Animal", "Pictures", "Right", "Wrong", "Not named"], [[a, int((ty == k).sum()), *counts(ty == k, 0)] for k, a in enumerate(animals)]), "",
-        "## Each animal as a stranger", "", "Its own pictures taken out of the model: how often it is given another animal's name.", "",
-        _table(["Animal", "Pictures", "Named as another", *(f"at {t}" for t in THRESHOLDS)],
+        "## Each animal as a stranger", "", f"How often it is given another animal's name by a model made without it. That is only {len(animals)} strangers, all from this group: an animal that looks like one "
+        "of these can do worse, so take these numbers as the least to expect." if len(animals) >= 3 else "Not known: it takes three animals.", "",
+        *([_table(["Animal", "Pictures", "Named as another", *(f"at {t}" for t in THRESHOLDS)],
                [[a, int((ty == k).sum()), *(int(((ty == k) & (stranger >= 0) & (stranger_sure > 0) & (stranger_sure >= t)).sum()) for t in (0, *THRESHOLDS))]
-                for k, a in enumerate(animals)]), "",
+                for k, a in enumerate(animals)]), ""] if len(animals) >= 3 else []),
         "## Each day held back", "", "A day on which fewer than half as many as usual are named rightly is unlike the others: look at its pictures.", "",
         _table(["Day", "Pictures", "Right", "Wrong", "Not named", "Unlike the others"], per_day), "",
-        "## What was fitted", "",
+        "## What was fitted", "", "On the days fitted on.", "",
         f"A face farther than {line:.4f} from every animal is a stranger. Confidence by the margin over the second animal: "
         + ("; ".join(f"from {m:.4f}, {c:.2f}" for m, c in sure) or "none, so nothing is ever named with confidence") + ".", ""]
     return "\n".join(lines)
@@ -493,6 +524,8 @@ def main() -> None:
     one.add_argument("--sessions", type=Path, nargs="+", required=True, help="wl-xcon's session folders, of the same kiosk")
     one.add_argument("--networks", type=Path, required=True, help="the folder that camera/networks/convert.py made")
     one.add_argument("--longest-naming-min", type=float, required=True, help="a naming longer than this was probably left on: it is left out, and listed")
+    one.add_argument("--longest-trial-s", type=float, required=True, help="wl-xcon may write a naming's end this late: its last pictures are left out")
+    one.add_argument("--timezone", required=True, help="the kiosk's, such as Europe/Brussels: a day begins at its midnight")
     one.add_argument("--kiosk-faces", default="kiosk-faces", help="that program")
     one.add_argument("work", type=Path)
     two = do.add_parser("fit", help="make the model folder and its report")
@@ -502,11 +535,12 @@ def main() -> None:
     given = parse.parse_args()
     try:
         if given.do == "join":
-            print(join(given.pictures, given.sessions, given.networks, given.work, longest_min=given.longest_naming_min, faces=by_program(given.kiosk_faces)))
+            print(join(given.pictures, given.sessions, given.networks, given.work, longest_min=given.longest_naming_min,
+                       longest_trial_s=given.longest_trial_s, timezone=given.timezone, faces=by_program(given.kiosk_faces)))
             print(f"\nNow look at {given.work / 'sheets'}, write the wrong ones in {given.work / 'struck.txt'}, and run `fit`.")
         else:
             print(fit(given.work, given.model, name=given.name))
-    except Refused as e:
+    except (Refused, ModelError) as e:
         sys.exit(f"enroll: {e}")
 
 

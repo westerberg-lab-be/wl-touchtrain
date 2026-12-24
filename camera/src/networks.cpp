@@ -91,6 +91,7 @@ class Net {
       std::vector<Output> out;
       for (const auto& value : got) {
         const auto info = value.GetTensorTypeAndShapeInfo();
+        if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) throw ModelError(field_, "does not answer in 32-bit floating-point numbers");
         const float* data = value.GetTensorData<float>();
         out.push_back({info.GetShape(), {data, data + info.GetElementCount()}});
       }

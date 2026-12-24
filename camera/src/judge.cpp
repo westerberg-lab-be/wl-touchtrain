@@ -3,19 +3,21 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <set>
 
 namespace kiosk {
 namespace {
 
 constexpr std::int64_t kGapNs = 1'000'000'000;  // a longer time without the animal, and the pictures are not in a row
-constexpr float kSame = 0.6F;                   // of the smaller box: two boxes that share so much are one face
+constexpr float kSame = 0.5F;                   // two boxes whose shared part is so much of both together are one face
 constexpr std::size_t kMouth = 48;              // the points from here on are the mouth's
 
 float area(const Face& f) { return std::max(0.F, f.x1 - f.x0) * std::max(0.F, f.y1 - f.y0); }
 
 bool same_face(const Face& a, const Face& b) {
   const float w = std::min(a.x1, b.x1) - std::max(a.x0, b.x0), h = std::min(a.y1, b.y1) - std::max(a.y0, b.y0);
-  return w > 0 && h > 0 && w * h > kSame * std::min(area(a), area(b));
+  // Never by the smaller box alone: a small face in front of a large one, or behind it, is another animal's.
+  return w > 0 && h > 0 && w * h > kSame * (area(a) + area(b) - w * h);
 }
 
 }  // namespace
@@ -92,6 +94,7 @@ Seen Judge::see(std::int64_t at, const std::string& run, std::vector<Face> faces
   seen.look.spout_seen = spout_visible;
   seen.face = !one_each.empty();
   std::vector<Named> names;
+  bool agreeing = false;
   for (const auto& f : one_each) names.push_back(name(f));
 
   if (names.size() == 1 && names[0].animal) {
@@ -109,6 +112,7 @@ Seen Judge::see(std::int64_t at, const std::string& run, std::vector<Face> faces
           seen.reading.animals.push_back(model_.animals[*n.animal]);
   }
 
+  std::set<std::size_t> at_spout;
   for (std::size_t i = 0; i < one_each.size(); ++i) {
     const Face& f = one_each[i];
     const bool covers = f.x0 <= spout_.x && spout_.x <= f.x1 && f.y0 <= spout_.y && spout_.y <= f.y1;
@@ -122,14 +126,35 @@ Seen Judge::see(std::int64_t at, const std::string& run, std::vector<Face> faces
     seen.look.spout_seen = true;
     if (!names[i].animal) {
       seen.look.unknown_drinker = true;
-    } else if (const auto& animal = model_.animals[*names[i].animal];
-               names[i].confidence == 0 || std::find(seen.look.drinkers.begin(), seen.look.drinkers.end(), animal) != seen.look.drinkers.end()) {
+    } else if (names[i].confidence == 0 || !at_spout.insert(*names[i].animal).second) {
       seen.look.unsure = true;  // not sure of its name, or two faces with one name
     } else {
-      seen.look.drinkers.push_back(animal);
-      seen.look.confidence = std::min(seen.look.confidence.value_or(1), names[i].confidence);
+      auto& row = drinking_[*names[i].animal];
+      if (row.run != run || at - row.last > kGapNs) {
+        if (!row.agreed && !row.confidences.empty()) seen.look.unsure = true;
+        row = {};
+      }
+      row.run = run;
+      row.last = at;
+      row.confidences.push_back(names[i].confidence);
+      if (row.confidences.size() > static_cast<std::size_t>(model_.agree)) row.confidences.erase(row.confidences.begin());
+      if (row.confidences.size() < static_cast<std::size_t>(model_.agree)) {
+        agreeing = true;
+        continue;
+      }
+      row.agreed = true;
+      seen.look.drinkers.push_back(model_.animals[*names[i].animal]);
+      seen.look.confidence = std::min(seen.look.confidence.value_or(1), *std::min_element(row.confidences.begin(), row.confidences.end()));
     }
   }
+  if (agreeing) seen.look.spout_seen = false;  // somebody drinks and cannot be named yet: a reward with no more than this is nobody's to judge
+  // One that never came to be agreed on: a wrong name, or an animal that drank too briefly to tell.
+  std::erase_if(drinking_, [&](const auto& entry) {
+    const Drinking& row = entry.second;
+    if (row.run == run && at - row.last <= kGapNs) return false;
+    if (!row.agreed) seen.look.unsure = true;
+    return true;
+  });
   return seen;
 }
 

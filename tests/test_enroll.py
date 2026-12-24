@@ -1,6 +1,7 @@
 """The enrolling tool (wl_xarcade/faceid/enroll.py), on made-up animals whose answers are known: a kiosk's folders as the camera program
 and wl-xcon write them, with a stand-in for kiosk-faces that knows who each picture shows."""
 
+import hashlib
 import json
 import re
 from datetime import datetime, timedelta, timezone
@@ -93,6 +94,14 @@ class Animals:
         return unit(self.of[animal] + self.today + self.spread * unit(self.r.normal(size=LENGTH)))
 
 
+def pairs(apart, **how):
+    """Four animals, of which two and two look alike."""
+    animals = Animals(4, **how)
+    for a, b in (("a01", "a02"), ("a03", "a04")):
+        animals.of[b] = unit(animals.of[a] + apart * animals.of[b])
+    return animals
+
+
 @pytest.fixture
 def networks(tmp_path):
     made = tmp_path / "networks"
@@ -100,13 +109,14 @@ def networks(tmp_path):
     told = {}
     for which, (path, size) in tiny_networks.write(tmp_path).items():
         path.rename(made / f"{which}.onnx")
-        told[which] = {"file": f"{which}.onnx", "size": size}
+        told[which] = {"file": f"{which}.onnx", "size": size, "sha256": hashlib.sha256((made / f"{which}.onnx").read_bytes()).hexdigest()}
     (made / "networks.json").write_text(json.dumps(told))
     return made
 
 
-def join(kiosk, networks, work, longest_min=30.0):
-    return enroll.join(kiosk.pictures, sorted(kiosk.sessions.iterdir()), networks, work, longest_min=longest_min, faces=kiosk.faces)
+def join(kiosk, networks, work, longest_min=30.0, longest_trial_s=0.0, timezone="UTC"):
+    return enroll.join(kiosk.pictures, sorted(kiosk.sessions.iterdir()), networks, work, longest_min=longest_min, longest_trial_s=longest_trial_s,
+                       timezone=timezone, faces=kiosk.faces)
 
 
 def used(work):
@@ -235,6 +245,72 @@ def test_a_folder_of_work_is_never_written_over(tmp_path, networks):
         join(k, networks, tmp_path / "work")
 
 
+def test_the_last_pictures_of_a_naming_are_left_out_because_its_end_is_written_late(tmp_path, networks):
+    """wl-xcon takes a command between trials, so the animal may have changed up to a trial before the end it writes."""
+    k = Kiosk(tmp_path).day(0)
+    k.staff("asserted", "a01")
+    good = [k.show(V, after_s=5) for _ in range(4)]
+    k.show(V, after_s=5)
+    k.show(V, after_s=5)
+    k.mono += 1
+    k.staff("asserted", "a02")
+    k.mono += S
+    k.staff("assertion_ended", "a02")                       # shorter than a trial: nothing of it is sure
+    told = join(k, networks, tmp_path / "work", longest_trial_s=10.0)
+    assert [f["path"] for f in used(tmp_path / "work")] == [str(p) for p in good]
+    assert "2 from the last 10 s of a naming" in told
+
+
+def test_a_changed_network_is_refused_by_name(tmp_path, networks):
+    k = Kiosk(tmp_path).day(0)
+    k.named("a01", V)
+    with (networks / "landmarks.onnx").open("ab") as file:
+        file.write(b"x")
+    with pytest.raises(enroll.Refused, match="landmarks.onnx"):
+        join(k, networks, tmp_path / "work")
+    assert not (tmp_path / "work").exists()
+
+
+def test_a_day_is_the_kiosks_own_and_not_greenwichs(tmp_path, networks):
+    k = Kiosk(tmp_path).day(0, after_s=16 * 3600 - 102)     # 18:58 in Chicago, two seconds before midnight in UTC once the clock reads 100
+    k.named("a01", *[V] * 8)
+    join(k, networks, tmp_path / "work", timezone="America/Chicago")
+    assert {f["day"] for f in used(tmp_path / "work")} == {"2027-03-01"} and len(used(tmp_path / "work")) == 8
+
+
+def test_a_boot_whose_clock_was_set_is_left_out_alone(tmp_path, networks):
+    k = Kiosk(tmp_path).day(0)
+    k.named("a01", V)
+    log = k.folder / f"{k.run}.csv"
+    k.day(1)
+    k.named("a01", V)
+    first, *rest = log.read_text().split("\n")
+    start = json.loads(first[2:])["start"]
+    start["run"], start["utc_ns"] = "20270301T090000Z-ffff", start["utc_ns"] + 3 * S
+    (log.parent / "20270301T090000Z-ffff.csv").write_text("# " + json.dumps({"start": start}) + "\n" + "\n".join(rest))
+    told = join(k, networks, tmp_path / "work")
+    assert {f["day"] for f in used(tmp_path / "work")} == {"2027-03-02"}
+    assert "2027-03-01" in told and "clock was set" in told
+
+
+def test_a_picture_named_twice_is_refused(tmp_path, networks):
+    k = Kiosk(tmp_path).day(0)
+    k.named("a01", V)
+    other = k.sessions / "s7" / "kiosk"
+    other.mkdir(parents=True)
+    (other / "session.jsonl").write_text(k.log.read_text().replace("a01", "a02"))
+    with pytest.raises(enroll.Refused, match="named twice"):
+        join(k, networks, tmp_path / "work")
+
+
+@pytest.mark.parametrize("bad", [[0.0] * LENGTH, [float("nan")] * LENGTH, [2.0] + [0.0] * (LENGTH - 1)])
+def test_a_face_with_no_proper_vector_is_left_out(tmp_path, networks, bad):
+    k = Kiosk(tmp_path).day(0)
+    k.named("a01", V, bad)
+    assert "1 with no proper vector" in join(k, networks, tmp_path / "work")
+    assert len(used(tmp_path / "work")) == 1
+
+
 # From names to a model -------------------------------------------------------------------------------------------------------------
 
 def colony(tmp_path, networks, animals, days=9, each=12, odd_day=None, wrong=()):
@@ -283,6 +359,51 @@ def test_a_stranger_is_seldom_named_and_the_report_counts_it(tmp_path, networks)
     assert all(int(r["Pictures"]) == 3 * 12 and int(r["Named as another"]) <= 2 for r in rows)
 
 
+def test_a_stranger_is_judged_by_a_model_that_never_saw_it(tmp_path, networks):
+    """Its line and its confidences too: here they are worked out again, from the other animals' pictures alone."""
+    animals = pairs(0.4, spread=0.9, days=0.5)
+    colony(tmp_path, networks, animals)
+    report = enroll.fit(tmp_path / "work", tmp_path / "model", name="first")
+    held = set(re.search(r"Held back: (.*)", report)[1].split(", "))
+    faces, names, total = used(tmp_path / "work"), list(animals.of), 0
+    days = sorted({f["day"] for f in faces})
+    for r in table(report, "Each animal as a stranger"):
+        others = [a for a in names if a != r["Animal"]]
+        known = [f for f in faces if f["animal"] != r["Animal"] and f["day"] not in held]
+        x, y = np.array([f["vector"] for f in known]), np.array([others.index(f["animal"]) for f in known])
+        line, sure = enroll.calibrate(x, y, np.array([days.index(f["day"]) for f in known]), 3)
+        mine = np.array([f["vector"] for f in faces if f["animal"] == r["Animal"] and f["day"] in held])
+        who, confidence = enroll.Judged(x, y, 3, enroll.NEAREST, line, sure)(mine)
+        assert int(r["at 0.5"]) == ((who >= 0) & (confidence >= 0.5)).sum()
+        total += int(r["Named as another"])
+    assert total > 0
+
+
+def test_with_two_animals_nothing_is_said_of_strangers(tmp_path, networks):
+    colony(tmp_path, networks, Animals(2), days=4)
+    report = enroll.fit(tmp_path / "work", tmp_path / "model", name="first")
+    assert "takes three animals" in report and "| Named as another" not in report
+
+
+def test_strangers_lower_the_confidence_that_a_margin_gives():
+    """In both groups the animals' own pictures are told apart without fault, but in one a stranger is often taken for its like."""
+    lowest = []
+    for animals in (pairs(0.9, spread=0.6, days=0.3), pairs(0.6, spread=0.9, days=0.5)):
+        x, y, day = [], [], []
+        for d in range(6):
+            animals.new_day()
+            for k, a in enumerate(animals.of):
+                x += [animals.picture(a) for _ in range(12)]
+                y += [k] * 12
+                day += [d] * 12
+        x, y, day = np.array(x), np.array(y), np.array(day)
+        line, sure = enroll.calibrate(x, y, day, 4)
+        far = enroll.nearest_means(x, x, y, 4, enroll.NEAREST, allowed=day[:, None] != day[None])
+        assert (far.argmin(1) == y).all()                   # with no strangers every margin would earn the same trust
+        lowest.append(min(c for _, c in sure))
+    assert lowest[1] < 0.8 < lowest[0]
+
+
 def test_two_animals_that_look_alike_get_no_high_confidence(tmp_path, networks):
     animals = Animals(4)
     animals.of["a02"] = unit(animals.of["a01"] + 0.05 * animals.of["a02"])
@@ -304,6 +425,19 @@ def test_a_wrong_name_is_first_on_the_sheet_and_gone_once_struck_out(tmp_path, n
     sheet = (tmp_path / "work" / "sheets" / "a01.html").read_text()
     assert int(re.search(r'data-number="(\d+)"', sheet)[1]) == bad
     assert sheet.count("data-number=") == 9 * 12 and "http" not in sheet
+
+
+def test_a_whole_day_named_wrongly_is_first_on_the_sheet(tmp_path, networks):
+    """Compared with its own day's pictures, each would look right."""
+    colony(tmp_path, networks, Animals(3), each=6, wrong={(4, "a01", i) for i in range(6)})
+    bad = {f["number"] for f in used(tmp_path / "work") if f["animal"] == "a01" and f["day"] == "2027-03-05"}
+    sheet = (tmp_path / "work" / "sheets" / "a01.html").read_text()
+    assert {int(n) for n in re.findall(r'data-number="(\d+)"', sheet)[:6]} == bad
+
+
+def test_a_picture_struck_out_is_not_in_the_model(tmp_path, networks):
+    colony(tmp_path, networks, Animals(3), wrong={(4, "a01", 5)})
+    [bad] = [f["number"] for f in used(tmp_path / "work") if f["animal"] == "a01" and f["day"] == "2027-03-05" and f["path"].endswith("-00000006.jpg")]
     (tmp_path / "work" / "struck.txt").write_text(f"a01: {bad}\n")
     enroll.fit(tmp_path / "work", tmp_path / "model", name="first")
     assert len(load_model(tmp_path / "model").known) == 3 * 9 * 12 - 1
@@ -393,7 +527,7 @@ def test_it_runs_as_a_program_with_the_real_kiosk_faces(tmp_path, networks):
     k.mono += 1
     k.staff("assertion_ended")
     done = subprocess.run([sys.executable, "-m", "wl_xarcade.faceid.enroll", "join", "--pictures", k.pictures, "--sessions", k.sessions / "s0", "--networks", networks,
-                           "--longest-naming-min", "30", "--kiosk-faces", binary("kiosk-faces"), tmp_path / "work"], capture_output=True, text=True)
+                           "--longest-naming-min", "30", "--longest-trial-s", "0", "--timezone", "Europe/Brussels", "--kiosk-faces", binary("kiosk-faces"), tmp_path / "work"], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert len(used(tmp_path / "work")) == 3 and "a01: 3 pictures" in done.stdout
     done = subprocess.run([sys.executable, "-m", "wl_xarcade.faceid.enroll", "fit", "--name", "x", tmp_path / "work", tmp_path / "model"], capture_output=True, text=True)

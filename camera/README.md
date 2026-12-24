@@ -32,7 +32,7 @@ missing or changed is refused by its name. The networks come from [`networks/con
 
 - **Who is there:** a face is compared with the known pictures. Its confidence is 0 until several pictures in a row name the same animal.
   A face far from all of them is `unknown`, and two faces are `several`.
-- **Who drinks:** the mouth near the spout. Staff take a picture at the installation, with nobody there, and mark the spout in it
+- **Who drinks:** the mouth near the spout, and the same name in several pictures in a row there too. Staff take a picture at the installation, with nobody there, and mark the spout in it
   (`[spout]` in the settings).
 - **Nobody has checked who drinks yet**, so wl-xcon is told `judge_off`. The program judges all the same and writes a row a reward to
   `<day>/judged.csv`, for people to compare with the pictures. A reward still open when the program ends has no row.
@@ -45,7 +45,8 @@ On a workstation, with the kiosk's pictures and wl-xcon's sessions copied to it.
    each animal over 10 days.
 2. `python camera/networks/convert.py NETWORKS`, once ([its README](networks/README.md)).
 3. `python -m wl_xarcade.faceid.enroll join …` names each picture by its time, finds its face, and lists the namings it left out: with no
-   end, longer than the limit you give, or while the camera saw another animal.
+   end, longer than the limit you give, or while the camera saw another animal. It also leaves out the end of each naming, as long as your
+   longest trial: wl-xcon writes a command's time between trials, so the animal may have gone before.
 4. Look at each page in `WORK/sheets`, the most doubtful faces first, and put the line it makes in `WORK/struck.txt`.
 5. `python -m wl_xarcade.faceid.enroll fit --name NAME WORK MODEL` writes the model folder and `report.md`. The report counts, on days
    held back, how often each animal is named rightly, wrongly or not at all, at each threshold, and how often it would be given another's
