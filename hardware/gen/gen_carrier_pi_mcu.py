@@ -2,7 +2,7 @@
 RP2350B module), the Raspberry Pi 5's 40-pin header, the 16-bit code bus and strobe between
 them, and the host's USB-C port.
 
-House idiom (carrier_sheet.py; wl-juicer's gen_juicer_interface.py): a global label at every
+House idiom (carrier_sheet.py; wl-xreward's gen_juicer_interface.py): a global label at every
 pin, no wires. This sheet places the MCU and the Pi header, so every MCU and Pi pin that
 belongs to another sheet's circuit also gets its global label here (CONSUMED_NETS); the
 other sheet labels the same name at its own part, and the two join.

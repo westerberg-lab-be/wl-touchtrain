@@ -243,7 +243,7 @@ def test_every_high_run_is_exactly_10ms_unless_a_reset_falls_inside_it():
 
 
 def check_dose_line(records) -> None:
-    """The promise wl-juicer relies on: the reward line is driven HIGH only
+    """The promise wl-xreward relies on: the reward line is driven HIGH only
     inside a pulse of an acknowledged dose. `records` are the ticks where
     something that matters happens: {"reset", "rise", "acked_k", "discarded",
     "dose_mcu", "dose_oe"}. The dose line implies its enable on every tick. A
@@ -357,7 +357,7 @@ def all_names() -> list[str]:
 
 
 def test_the_dose_line_is_high_only_inside_an_acked_pulse():
-    # Ruling F. wl-juicer relies on this: the reward line goes HIGH only inside
+    # Ruling F. wl-xreward relies on this: the reward line goes HIGH only inside
     # a pulse of an acknowledged dose, and a pulse discarded is never sent.
     acked = 0
     for name in all_names():

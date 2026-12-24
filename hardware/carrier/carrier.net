@@ -11912,7 +11912,7 @@
 				(field
 					(name "Manufacturer") "Microchip Technology")
 				(field
-					(name "BOM Comments") "14-SOIC USB-UART for wl-juicer's status (R79); self-powered, VDD and VUSB on +3V3")
+					(name "BOM Comments") "14-SOIC USB-UART for wl-xreward's status (R79); self-powered, VDD and VUSB on +3V3")
 				(field
 					(name "Footprint") "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm")
 				(field
@@ -11937,7 +11937,7 @@
 			)
 			(property
 				(name "BOM Comments")
-				(value "14-SOIC USB-UART for wl-juicer's status (R79); self-powered, VDD and VUSB on +3V3")
+				(value "14-SOIC USB-UART for wl-xreward's status (R79); self-powered, VDD and VUSB on +3V3")
 			)
 			(property
 				(name "Sheetname")

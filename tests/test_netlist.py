@@ -4,7 +4,7 @@ The sheet tests (test_sheet_*.py) each check one sheet's circuit. This file chec
 single sheet can: properties of the union of all five, read from KiCad's own netlist of the
 root schematic (carrier_netlist.py).
 
-THE WALK (check_carrier_netlist.reachable), adapted from wl-juicer's tests/test_netlist.py:
+THE WALK (check_carrier_netlist.reachable), adapted from wl-xreward's tests/test_netlist.py:
 
   * A part whose pins are all passive (R, C, diode, fuse, connector, switch) is crossed
     between any two of its pins. Two parts are split into galvanic groups instead, because
@@ -14,7 +14,7 @@ THE WALK (check_carrier_netlist.reachable), adapted from wl-juicer's tests/test_
   * mode "passive": an IC is never crossed, nor a gate. That is "a copper-and-passives
     path", the question for rails, isolation and the reward LED (the dose BNC until R77).
   * mode "signal": an IC is crossed from an input pin to the output pins of the same unit
-    (wl-juicer's model), and also to the passive pins of that unit, which is how a gate
+    (wl-xreward's model), and also to the passive pins of that unit, which is how a gate
     steers a channel (Task 12 fix round 1: a FET with its gate on an MCU net and its channel
     onto the dose BNC got past the walk before). Never input to input, never output back
     to input. That is "can a pin's level propagate there", the question for "no path

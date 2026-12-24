@@ -60,7 +60,7 @@ KV = TVS["esd_contact_min_kv"] * 1e3
 
 
 def test_the_tvs_is_off_across_the_mass_modules_output():
-    """VWM 8 V clears wl-juicer's +-5 V (its plan, Task M7 step 1) in both directions."""
+    """VWM 8 V clears wl-xreward's +-5 V (its plan, Task M7 step 1) in both directions."""
     assert TVS["bidirectional"]
     assert TVS["vwm_v"] > 5.0
 

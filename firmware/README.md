@@ -1,7 +1,7 @@
 # firmware
 
 The bridge MCU's firmware: a Pimoroni PGA2350 (RP2350B) on the kiosk carrier, between the
-kiosk host (USB) and the recorder, wl-juicer's dose input and the scale ADCs. The contract it
+kiosk host (USB) and the recorder, wl-xreward's dose input and the scale ADCs. The contract it
 implements is [`docs/wl-xcon-interface-note.md`](../docs/wl-xcon-interface-note.md).
 
 | Directory | What |
@@ -15,7 +15,7 @@ implements is [`docs/wl-xcon-interface-note.md`](../docs/wl-xcon-interface-note.
 **No policy in `target/`. No `if` in `target/` decides whether a dose or a code may happen; that
 lives in `core/bridge_core.c`, where it is held to the oracle on every vector. If you find yourself
 writing an `if` in `target/` that decides whether a reward may happen, it belongs in the core, and
-in the oracle first.** (wl-juicer's rule for its own platform layer, `wl-juicer/firmware/README.md`
+in the oracle first.** (wl-xreward's rule for its own platform layer, `wl-juicer/firmware/README.md`
 "The boundary", carried over.)
 
 Every rising edge on `DOSE_MCU` while `DOSE_OE` is up is a real water delivery. The target samples
@@ -273,7 +273,7 @@ N", so this is where each one went:
 | Row | What | Step in `docs/bench-day.md` |
 |---|---|---|
 | 1 | Tick duration (Debug build, `tt_tick_max_us`) | 7 |
-| 2 | Reset safety (scope through power-on, RUN, watchdog reset) | 10, and 15 with wl-juicer |
+| 2 | Reset safety (scope through power-on, RUN, watchdog reset) | 10, and 15 with wl-xreward |
 | 3 | Watchdog (needs a fault-injection build) | 11 |
 | 4 | USB, the 20 ms answer round trip, and D+ with VBUS (R34) | 5 |
 | 5 | Codes, `tt_code_refusals` | 6, 7 |

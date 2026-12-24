@@ -38,7 +38,7 @@ OPA376xxDBV), BPW34, TLP291, BAT54S. The Pi header is Connector:Raspberry_Pi_4, 
 40-pin header is the Pi 5's. Front-module (M12 8-pos), camera (2-pos) and 12 V connectors
 are Connector_Generic / Screw_Terminal symbols: their pin allocation is a Task 11 [call].
 
-Format and geometry follow wl-juicer's gen_wl_juicer_lib.py: symbols are written bare
+Format and geometry follow wl-xreward's gen_wl_juicer_lib.py: symbols are written bare
 (no library prefix; extract_symbol() adds "wl-xarcade:" on read), child units are
 "<Name>_0_1" (body) and "<Name>_1_1" (pins), and every coordinate is a multiple of
 1.27 mm.

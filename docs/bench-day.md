@@ -3,7 +3,7 @@
 This is one ordered checklist, done by hand at the bench. It takes a carrier that has passed
 `hardware/carrier/bringup.md` and runs every bench row the board owns. *(Written 2026-12-07,
 plan Task 14 Step 2, at `c22e087`. Updated 2026-12-24 for
-protocol 4 and wl-juicer's fast pump: step 13a measures every time of the pump's light and weighs the dose.)*
+protocol 4 and wl-xreward's fast pump: step 13a measures every time of the pump's light and weighs the dose.)*
 
 The sources stay the authority. This file puts their steps in order and gives each step's
 command and pass line. It changes none of them. Where a step here and its source differ, the
@@ -25,23 +25,25 @@ source is right, and this file is the one to fix. The sources are:
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
   `wl_sync/log.py`, `wl_sync/rp1/pio_capture.py`;
-- **wl-juicer's fibre contract**, `docs/fiber-interface-draft.md` at `origin/wl-juicer-build`
+- **wl-xreward's fibre contract**, `docs/fiber-interface-draft.md` at `origin/wl-juicer-build`
   `d0b9144`, for the three links (§2.1 the transmitter, §2.2 the receivers and the cap rule, §4
   fail-safe, §10 and §11 the status line and its reader);
-- **wl-juicer at origin/main `199ca6a`**, for the witness decoder and for arming:
+- **wl-xreward at origin/main `199ca6a`**, for the witness decoder and for arming:
   `wl_juicer/witness.py`, `wl_juicer/supervisor.py`, and
-  `docs/superpowers/specs/2026-09-12-wl-juicer-design.md`.
+  `docs/superpowers/specs/2026-09-12-wl-juicer-design.md`. wl-xreward was called wl-juicer until
+  2026-12-24. From its `3baeee8` on, the package is `wl_xreward`: import `wl_xreward.witness`
+  there, and `wl_juicer.witness` at the older commits that this page cites.
 
 **The board's jacks are SMA (ruling R76); the juicer's links are fibre (ruling R77).** J12 mass
 and J8 barcode each have a cable to a BNC on the back box. In these steps "the mass BNC (J12)" and
 the like mean that line: use the box's BNC, or put the SM-BF50+ adapter (SMA male to BNC female) on
 the jack itself. With adapters, leave an empty jack between two BNC plugs: they are wider than the
-12.6 mm pitch. J6 and J7, the dose and witness jacks, are gone. The links to wl-juicer are three
+12.6 mm pitch. J6 and J7, the dose and witness jacks, are gone. The links to wl-xreward are three
 threaded-ST ports on the board's left edge (R84): **U16** the reward transmitter, **U17** the
 witness receiver and **U18** the status receiver, whose USB-C is **J14**. "The dose line" means the
 reward LED's gate, **`DOSE_5V`** (Q4's gate, R32's pad), and "the witness" means `WITNESS_IN` (U6
 pin 2), the node after U17's DATA and its 680 Ω pull-up (R61). The contract for the links is
-wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer-build` `d0b9144`.
+wl-xreward's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer-build` `d0b9144`.
 
 **How to read a step.**
 - **Cite.** Every step cites its source, either as file:line or as a ruling.
@@ -66,8 +68,8 @@ running, no anomaly (note §4). More than 275 doses in 60 s are refused.
 also after `bench` is started again. Read the pump's totals on its status line first, write down what they say, then
 `bench clear N` with the reward's number (note §4).
 
-**The fast pump's present figures are wl-juicer's calculation** (`wl_xarcade/bridge/witness.py` and `policy.py` hold ours). Part C needs that
-pump: with wl-juicer's present box the doses take 0.3 s and more, and every reward ends as `WENT_DARK`.
+**The fast pump's present figures are wl-xreward's calculation** (`wl_xarcade/bridge/witness.py` and `policy.py` hold ours). Part C needs that
+pump: with wl-xreward's present box the doses take 0.3 s and more, and every reward ends as `WENT_DARK`.
 
 **The recorder's name.** The command today is **`wl-sync record --board kiosk`**. wl-sync's
 `kiosk` board profile is merged on wl-sync's origin/main at `72da929` (`wl_sync/pins.py:213-221`;
@@ -102,20 +104,20 @@ the date and the measured values. Do not edit the pass lines here to match a res
 
 ## The order, and what it needs
 
-| Part | Steps | wl-juicer | Board rework |
+| Part | Steps | wl-xreward | Board rework |
 |---|---|---|---|
 | A. Before the day, and the recorder | 1-3 | no | no |
 | B. The board alone: power, the fibre rail, USB, codes, scales, light, reset | 4-11 (4a, 4b) | no | no |
-| C. With wl-juicer: witness, status port, dose, heartbeat loss, boot safety | 12-15 (12a-12c) | **armed** (12a: only a fibre cord to pull) | no |
+| C. With wl-xreward: witness, status port, dose, heartbeat loss, boot safety | 12-15 (12a-12c) | **armed** (12a: only a fibre cord to pull) | no |
 | D. The front module and the camera | 16-17 | no | no |
 | E. The recorder's boot, and its heat | 18, 18a | no | no |
 | F. The negative controls that rework the board | 19-21 | **disconnected** | resistors R30 and R61 lifted, then refitted |
 | G. Afterwards | 22 | — | — |
 
-**Part C needs a wl-juicer box that exists and arms. Today there is none.** wl-juicer's
-manifest at `199ca6a` says "No PCB layout yet, nothing ordered, nothing built" (wl-juicer
+**Part C needs a wl-xreward box that exists and arms. Today there is none.** wl-xreward's
+manifest at `199ca6a` says "No PCB layout yet, nothing ordered, nothing built" (wl-xreward
 `wl.yaml`, `status.phase`). Its battery threshold has no value either, and until it has one
-"the battery is NOT ok" (wl-juicer `wl_juicer/supervisor.py:116-121`), so a box built from
+"the battery is NOT ok" (wl-xreward `wl_juicer/supervisor.py:116-121`), so a box built from
 today's policy would never arm. Steps 12-15 wait for both. Step 10 runs the scope-only part of
 boot safety meanwhile.
 
@@ -149,7 +151,7 @@ boot safety meanwhile.
   plug for J13 (step 8).
 - **The front module and the camera** for Part D: the lick module on its M12 cable, the
   photodiode on its shielded cable, and the face camera on J11.
-- **wl-juicer, built, calibrated and able to arm,** for Part C (above), and **the fibre cords**
+- **wl-xreward, built, calibrated and able to arm,** for Part C (above), and **the fibre cords**
   (50/125 µm multimode, ST-ST; the length is assumed to be 3 m until the owner fixes it).
 - **The dust caps, checked on arrival.** The ports' caps are DSTCP-ST (L-com). The contract
   wants the receivers' caps opaque, "metal or black, **never clear**" (§2.2): the guaranteed dark
@@ -241,7 +243,7 @@ it again.
 
 ## B. The board alone: power, USB, codes, scales, light, reset
 
-wl-juicer stays disconnected through Part B. The recorder keeps running.
+wl-xreward stays disconnected through Part B. The recorder keeps running.
 
 ### 4. Power-on: rails, the light, the dose line
 
@@ -271,7 +273,7 @@ the Pi, so the carrier comes up with it. Then, on the host:
 
 ### 4a. `+5V_FIB` and its regulator, with the reward LED lit (R82)
 
-**Cite.** Ruling R82; `hardware/part-selection.md` §17.2 and §17.6; wl-juicer's contract §2.1
+**Cite.** Ruling R82; `hardware/part-selection.md` §17.2 and §17.6; wl-xreward's contract §2.1
 (the transmitter's 60 mA at the far end's own rail corners).
 
 Without a juicer and without a fibre in U16. Scope `+5V_FIB` (U15 pin 6, at its 10 µF output
@@ -530,7 +532,7 @@ Moved from `firmware/README.md`, unchanged:
 
 > 9. **Light.** Each pattern's timing by eye or scope; dark when the MCU is held in reset.
 
-**A stand-in for the armed juicer.** With wl-juicer disconnected, the witness reads HIGH,
+**A stand-in for the armed juicer.** With wl-xreward disconnected, the witness reads HIGH,
 because the carrier's side reads a dark or missing fibre as a fault (3.07 V or more,
 `hardware/part-selection.md` §17.3). With a session open, that turns the light red after
 500 ms (note §5). So for this step, light U17 continuously, which is what an armed, idle juicer does
@@ -567,7 +569,7 @@ and `bench`'s `State` lines:
   (`:940`). Measure the voltage at J5 pin 1 with the light on, and check that each tier is
   fully lit at it **[composed]**.
 
-### 10. Reset safety, with a scope and no wl-juicer
+### 10. Reset safety, with a scope and no wl-xreward
 
 **Cite.** README row 2 (`firmware/README.md:234-236` at `1349bd3`); plan row 2's boot cycles
 (`plan:977-978`); the plan's failure mode 4 (`plan:103-105`).
@@ -578,7 +580,7 @@ and `bench`'s `State` lines:
 
 Scope `DOSE_MCU` (U4 pin 2), `DOSE_OE` (U4 pin 1) and the dose line `DOSE_5V` (Q4's gate; the
 BNC of README row 2 is gone, R77). Trigger on any edge of it, in normal mode, so a single edge is held on screen. Then do the plan's cycles
-**[composed: the count is the plan row's, the scope in place of wl-juicer is this step's]**:
+**[composed: the count is the plan row's, the scope in place of wl-xreward is this step's]**:
 
 - 100 power cycles of the Pi;
 - 100 presses of SW2 (RUN);
@@ -593,7 +595,7 @@ for the MCU and USB cycles. While the Pi is off, the recorder is off too.
 - In the segment, `rwd_cmd rising` is 0 for the MCU and USB cycles **[composed]**.
 - The watchdog reset is step 11's: no fault-injection build is committed.
 
-This is not plan row 2's pass, which counts witnessed doses with wl-juicer armed (step 15).
+This is not plan row 2's pass, which counts witnessed doses with wl-xreward armed (step 15).
 It shows the line stays LOW without the juicer's input load. It runs now because step 15
 cannot.
 
@@ -609,19 +611,19 @@ cannot.
 
 ---
 
-## C. With wl-juicer: witness, dose, heartbeat loss, boot safety
+## C. With wl-xreward: witness, dose, heartbeat loss, boot safety
 
 **One reward at a time.** `bench` waits for each reward's result, so the next command can follow at once. After a
 missing dose the pump is dark for about 5 s and then tries once more by itself; a second one within 100 doses locks it until
-CLEAR is held for 2 s (wl-juicer's page for this repository, fourth version of 2026-12-24). Its missing doses never come later.
+CLEAR is held for 2 s (wl-xreward's page for this repository, fourth version of 2026-12-24). Its missing doses never come later.
 
-**Arming and the decoder below are the present box's.** wl-juicer replaces both with the fast pump. Read its own documents
-again before this part. Its decoder for the fast pump does not exist yet; wl-juicer plans to deliver it with the fast firmware, before the bench day.
+**Arming and the decoder below are the present box's.** wl-xreward replaces both with the fast pump. Read its own documents
+again before this part. Its decoder for the fast pump does not exist yet; wl-xreward plans to deliver it with the fast firmware, before the bench day.
 
-**Arming wl-juicer, from its own documents.** It "powers up in FAULT and stays there until it
+**Arming wl-xreward, from its own documents.** It "powers up in FAULT and stays there until it
 is explicitly armed — witness HIGH, `ARM` de-asserted, no dose possible. Arming requires the
 supervisor to have seen a liquid line, a reservoir above the float switch, a valid dose preset
-(§4.2) and a healthy battery" (wl-juicer design spec §6.2.1,
+(§4.2) and a healthy battery" (wl-xreward design spec §6.2.1,
 `docs/superpowers/specs/2026-09-12-wl-juicer-design.md:1587-1590`). The policy is
 `should_arm` (`wl_juicer/supervisor.py:85-90`): not priming or purging, the battery OK, the
 reservoir above the float switch, a legal DIP preset (1-4 whole revolutions), and liquid in
@@ -630,14 +632,14 @@ announcement, and then "the line then settles LOW = armed" (design spec §2.2.1,
 **So the check that it is armed is the witness reading LOW.** Prime the line, fill the
 reservoir, set the DIP preset, and fit a charged battery.
 
-**Decoding the witness, from wl-juicer's own decoder.** The decoder is
-`wl_juicer/witness.py` in wl-juicer (it is not in this repository). It has
+**Decoding the witness, from wl-xreward's own decoder.** The decoder is
+`wl_juicer/witness.py` in wl-xreward (it is not in this repository). It has
 `decode(transitions, config, record_end_ms)` (`witness.py:483-486` at `199ca6a`), with
 `Transition(t_ms, level)` (`:138-141`), "the level the line takes AT t_ms", and a
 `JuicerConfig(revolutions_per_dose, revolution_period_ms, ul_per_dose, air_sensor_fitted,
 float_switch_fitted)` (`:106-111`) from the box's calibration. Its doses are the `Dose`
 events (`:144`). It expects "the recording ... to begin with the line LOW (armed, idle)", so
-start the recorder before the juicer arms. The call, on a machine with wl-sync and wl-juicer
+start the recorder before the juicer arms. The call, on a machine with wl-sync and wl-xreward
 installed in one venv **[composed]**:
 
     import pathlib, sys
@@ -667,30 +669,30 @@ Moved from `firmware/README.md`, unchanged but for one phrase in row 11, re-time
 R71 (it said "decided at plan Task 13"; the fallback is named in `hardware/part-selection.md`
 §15.4):
 
-> 8. **Inputs.** `WITNESS` reads HIGH when wl-juicer's witness line is HIGH (polarity through the
+> 8. **Inputs.** `WITNESS` reads HIGH when wl-xreward's witness line is HIGH (polarity through the
 >    buffer); `BARCODE` edges keep `recorder_ok` true.
 
-> 11. **Witness levels at our pin, per board, at commissioning (ruling R39).** With wl-juicer
+> 11. **Witness levels at our pin, per board, at commissioning (ruling R39).** With wl-xreward
 >     connected and powered, measure `WITNESS_IN` (the SN74LVC1G17's input, after our 100 Ω) in
->     both states: wl-juicer sinking (armed, idle) and released (during a dose). Pass: the LOW is
+>     both states: wl-xreward sinking (armed, idle) and released (during a dose). Pass: the LOW is
 >     ≤ VT− min **0.89 V** (`sn74lvc1g17.vt_neg_min_v_3v`) and the released HIGH is ≥ VT+ max
 >     **2.74 V** (`sn74lvc1g17.vt_pos_max_v_4v5`). The design predicts 0.365–0.425 V and 2.99 V at
 >     66 °C (`hardware/part-selection.md` §7, §15.4). If the HIGH fails, the fallback is a receiver
->     with a lower guaranteed VIH, decided on wl-juicer's per-board figures, before or at
+>     with a lower guaranteed VIH, decided on wl-xreward's per-board figures, before or at
 >     bring-up. No circuit change before then.
 
 `WITNESS_IN` is U6 pin 2. The released HIGH is held for a dose's length, so catch it on the
 scope during `bench dose 1` **[composed]**.
 
 **Pass:** README row 11's, above. And README row 8's first half: "`WITNESS` reads HIGH when
-wl-juicer's witness line is HIGH (polarity through the buffer)". `WITNESS` is U6 pin 4 and
+wl-xreward's witness line is HIGH (polarity through the buffer)". `WITNESS` is U6 pin 4 and
 header pin 16.
 
 **On the fibre carrier** the quoted README row 11 is read at the receiver: the LOW is U17's lit
 DATA, VOL ≤ 0.5 V at 8 mA, through the 680 Ω pull-up to `WITNESS_IN` (R61, §17.3), and the HIGH is
 dark, 3.07 V or more. The pass lines (≤ 0.89 V and ≥ 2.74 V) are unchanged. The old figure,
-wl-juicer's opto sinking through 100 Ω and a BAT54S, is retired with J7. Send the two levels and
-`WITNESS_IN`'s dark level to wl-juicer: its counterpart note (r4) asks for them with the board's
+wl-xreward's opto sinking through 100 Ω and a BAT54S, is retired with J7. Send the two levels and
+`WITNESS_IN`'s dark level to wl-xreward: its counterpart note (r4) asks for them with the board's
 serial.
 
 ### 12a. `WITNESS` reads HIGH whenever there is no lit fibre
@@ -721,13 +723,13 @@ is out**, with an opaque (metal or black, never clear) cap, and **unplug at the 
 so a lit fibre is not left shining at an open receiver. An uncapped receiver can read room light as
 "armed, idle" (contract §2.2).
 
-### 12b. The status port: a CDC port on the CM5, and wl-juicer's lines
+### 12b. The status port: a CDC port on the CM5, and wl-xreward's lines
 
-**Cite.** Ruling R79; wl-juicer's contract §10 (item 5) and §11; `docs/wl-xcon-interface-note.md`
+**Cite.** Ruling R79; wl-xreward's contract §10 (item 5) and §11; `docs/wl-xcon-interface-note.md`
 "The juicer status port".
 
 The status port is J14, the carrier's second USB-C, to the CM5 IO Board. U18's DATA feeds the
-MCP2221A (U19) and its pull-up R62, 1.8 kΩ. With wl-juicer powered and its status fibre in U18,
+MCP2221A (U19) and its pull-up R62, 1.8 kΩ. With wl-xreward powered and its status fibre in U18,
 and the CM5's `dmesg` open:
 
     sudo dmesg | tail
@@ -740,7 +742,7 @@ device **[composed]**. Then, with the cable and the juicer left in place, power-
 
 **Pass:**
 - The port enumerates as a CDC port (`cdc_acm`, a `/dev/ttyACM<n>`), and `cat` shows
-  wl-juicer's status lines at **115200 8N1, no inversion** (contract §10 item 5): lines that start
+  wl-xreward's status lines at **115200 8N1, no inversion** (contract §10 item 5): lines that start
   `JUICER seq=`, end `*HH`, and include **`cfg=<N>rev`** (for example `cfg=2rev,air,float`).
 - **After the CM5's USB power cycle the port enumerates again** with no one touching the carrier.
   The MCP2221A's RST is tied to `+3V3` through 10 k, not to VBUS (`hardware/gen/gen_carrier_fibre.py`, its RST note), so a power cycle of the
@@ -771,9 +773,9 @@ Moved from `firmware/README.md`, unchanged but for one bracketed R65 note:
 >    around them, and `DOSE_OE` falling with the pulse after a close mid-pulse (R24).
 
 > 10. **+5V at the dose buffer, under load (ruling R37).** Scope `+5V` at the SN74AHCT1G126's VCC
->     pin while a `Dose(3)` drives wl-juicer's input, with the Pi 5 under its usual load. Pass:
+>     pin while a `Dose(3)` drives wl-xreward's input, with the Pi 5 under its usual load. Pass:
 >     ≥ 4.5 V throughout, including the pulse edges. The bounded dose current (0.613 mA against
->     wl-juicer's 0.5 mA) uses the buffer's VOH 3.8 V row, which holds only at VCC ≥ 4.5 V, and no
+>     wl-xreward's 0.5 mA) uses the buffer's VOH 3.8 V row, which holds only at VCC ≥ 4.5 V, and no
 >     Raspberry Pi document found states a minimum for the Pi 5's +5V [R65: for the CM5 one does,
 >     "at least 4.75 V and remain above this level during operation", CM5 datasheet §3.1; below]
 >     (`design.dose_vcc_min_v`; `hardware/part-selection.md` §5).
@@ -785,7 +787,7 @@ monotonically to at least 4.75 V and remain above this level during operation." 
 pass, ≥ 4.5 V at the buffer, is unchanged; read the IO Board's 5 V as well, at the same time.
 
 Scope `DOSE_MCU` (U4 pin 2), `DOSE_OE` (U4 pin 1), `DOSE_5V` (Q4's gate), and `+5V` at the
-buffer's VCC (U4 pin 5). With the Pi under its usual load and wl-juicer armed:
+buffer's VCC (U4 pin 5). With the Pi under its usual load and wl-xreward armed:
 
     bench dose 3
 
@@ -819,7 +821,7 @@ The negative control (the pull-up lifted) is step 20.
 
 **This step comes before any animal uses the kiosk.** It is the lab owner's condition for the counting rule (2026-12-24, R116).
 
-**Cite.** The approved design, `docs/superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md`; note §4; wl-juicer's page for
+**Cite.** The approved design, `docs/superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md`; note §4; wl-xreward's page for
 this repository, fourth version. How to do each is **[composed]**.
 
 Record `rwd_cmd` and `rwd_dlvr` on the recorder and `WITNESS` on the scope. Drink goes into a cup on a balance. Use the liquid, tube,
@@ -858,7 +860,7 @@ It lists what it did not see, and never says that the whole step has passed. It 
 pump's standstill are only guards. Measure them with a signal generator in the board's place: a second fibre transmitter, driven with pulses of 10 ms, on the
 juicer's request fibre. Watch the pump's light on the scope.
 
-Precautions, from wl-juicer's session (2026-12-24; nothing is built yet, so they come from its design):
+Precautions, from wl-xreward's session (2026-12-24; nothing is built yet, so they come from its design):
 - Water in the tube and the spout in a cup. **Never with an animal connected.**
 - Pulses of 10 ms with at least 50 ms low between them, in short bursts. The generator's output is low when it is off or being set: a line held high gives one
   dose, and then the pump stays dark until the line has been low for 1 s.
@@ -878,7 +880,7 @@ constants in `witness.py` and `bridge_core.c` change, the vectors are made again
 **2. The count.** After each reward compare three numbers: `confirmed`, the rises of `rwd_cmd`, and how much the pump's `given` has risen on its
 status line. **Pass:** all three are the same, every time.
 
-**3. A missing dose.** During `bench dose 40` jam the pump the way wl-juicer's own bench steps do it. **Pass:** `WENT_DARK`, no pulse after it, also not when the light
+**3. A missing dose.** During `bench dose 40` jam the pump the way wl-xreward's own bench steps do it. **Pass:** `WENT_DARK`, no pulse after it, also not when the light
 returns, and `sent` less `confirmed` is 1 or 2.
 
 **4. Lost pulses.** Pull the reward fibre at the juicer's end and run `bench dose 5`. **Pass:** `NOT_CONFIRMED` with 2 sent and 0 confirmed. Every
@@ -886,7 +888,7 @@ further `bench dose` fails as not ready, also after `bench close`, until `bench 
 
 **5. Stops.** `bench dose 60 --stop-after 1`, ten times. **Pass:** `STOPPED`, `sent` equal to `confirmed`, and no rise of `rwd_cmd` after the stop.
 
-**6. The weighing.** wl-juicer's list: rewards of 1, 2, 3, 15 and 137 doses through this board, each several times, on the balance. Fit a fixed
+**6. The weighing.** wl-xreward's list: rewards of 1, 2, 3, 15 and 137 doses through this board, each several times, on the balance. Fit a fixed
 part per reward and a part per dose. The largest dose that the fit allows, times 137, must stay under 10 mL, and times 275 under 20 mL. Store it with the preset's
 name and this firmware's number. **Raising 137 and 275 is the lab owner's decision.** A raise is a new
 firmware number, which voids the record of 1 and the weighing. So weigh once first, let the owner decide the limits, build with them, and only then do the recorded 1 to 7 and the
@@ -899,7 +901,7 @@ weighing that counts, on that build.
 **Cite.** Interface note §1 and §4; ruling R112. Simulated until now: this is the
 first look at how a closing shows on real USB. **[composed]**
 
-Each row runs with wl-juicer disarmed or its line on a scope, and the scope or the recorder on
+Each row runs with wl-xreward disarmed or its line on a scope, and the scope or the recorder on
 the dose line. Start a long reward, `bench dose 15 --hold 30`, and within half a second:
 
 1. end `bench` with `kill -9 <its process id>`;
@@ -954,7 +956,7 @@ bridge should have refused, and the juicer delivers it.
 
 **Cite.** Plan row 2 (`plan:977-980`); spec §16's boot-safety row (`spec:713`); README row 2.
 
-With wl-juicer armed and its witness recorded:
+With wl-xreward armed and its witness recorded:
 
 - 100 power cycles of the Pi;
 - 100 presses of SW2 (RUN, the MCU's reset);
@@ -1016,9 +1018,9 @@ camera at 30 fps for 60 s, with the recorder running.
 - README row 13's pass (R41), quoted above: "≤ 60 mA in both states", beam made and broken.
   Record the receiver's share.
 
-**Negative control.** A dose with no animal gives no lick edges. With wl-juicer armed, the spout over a cup, and nothing in the beam: `bench dose 1 --hold 5`.
+**Negative control.** A dose with no animal gives no lick edges. With wl-xreward armed, the spout over a cup, and nothing in the beam: `bench dose 1 --hold 5`.
 
-**Pass:** the dose is confirmed, water is in the cup, and `lick` has no edge from the command's start to its end. This needs wl-juicer (Part C).
+**Pass:** the dose is confirmed, water is in the cup, and `lick` has no edge from the command's start to its end. This needs wl-xreward (Part C).
 
 ### 16a. How fast the face networks are
 
@@ -1142,7 +1144,7 @@ belongs to can fail. Do them last, one at a time, and **refit the part before th
 dose buffer's active-high OE, pulled down); part-selection §15.1 (`hardware/part-selection.md:957`,
 "`DOSE_OE` pull-down | 10 kΩ").
 
-**wl-juicer disconnected.** The plan: "on the bench with the juicer **disconnected** and a
+**wl-xreward disconnected.** The plan: "on the bench with the juicer **disconnected** and a
 scope on the BNC: lift the OE pull resistor, and show that a glitch path exists"
 (plan:979-980). The spec allows "the juicer disarmed or a scope only" (spec:713). This file
 follows the plan, which is the stricter of the two.
@@ -1161,7 +1163,7 @@ Refit R30. Run 10 RUN presses of step 10 again: no edge **[composed]**.
 ### 20. The witness pull-up lifted: the failure the pull-up prevents (fibre)
 
 **Cite.** Plan row 4's control (`plan:985-986`) and spec §16 (`spec:714`), re-made for fibre by
-ruling R86; wl-juicer's contract §2.2, "the failure the pull-up rule prevents".
+ruling R86; wl-xreward's contract §2.2, "the failure the pull-up rule prevents".
 
 **The copper control is retired.** It lifted R34 and watched an unplugged BNC float, which is how
 the line stood with a jack. On the fibre carrier a lifted 680 Ω leaves `WITNESS_IN` floating,

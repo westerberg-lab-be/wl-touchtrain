@@ -9,7 +9,7 @@ summary: >-
   The cage-side touchscreen kiosk monkeys train on, as a physical device: panel,
   touch sensor, reward mechanism and host -- the hardware half of
   wl-xcon's S13 kiosk design. It runs wl-xcon, deployed as a
-  single-screen kiosk with tasks from wl-xtasks; it rewards through wl-juicer;
+  single-screen kiosk with tasks from wl-xtasks; it rewards through wl-xreward;
   and the fluid it delivers counts toward the same daily figure as rig work,
   which wl-works holds.
 
@@ -17,7 +17,7 @@ status:
   phase: >-
     Built and tested in this repository, not yet on hardware: the bridge frame
     codec (wl_xarcade/bridge/protocol.py, protocol version 4: for
-    wl-juicer's fast pump, the bridge gives a whole reward by its number,
+    wl-xreward's fast pump, the bridge gives a whole reward by its number,
     paces it with one dose waiting ahead, counts each dose by the pump's
     light and tells one final result, R115 to R120), the light's reader
     (wl_xarcade/bridge/witness.py), the policy oracle and
@@ -26,7 +26,7 @@ status:
     RP2350, its platform C tested on the host and its code strobe in
     simulation) and the bench client (wl_xarcade/bench.py, against a fake
     bridge). The carrier board is designed and placed in KiCad 10 in its
-    fibre revision (ruling R77: the links to wl-juicer are three threaded-ST
+    fibre revision (ruling R77: the links to wl-xreward are three threaded-ST
     ports on its left edge, with a +5V_FIB regulator and an MCP2221A for the
     status port on their own USB-C; the board is 89 x 135.5 mm after R84).
     It is fully routed (hardware/gen/route_carrier.py: a grid router and
@@ -40,7 +40,7 @@ status:
     built. It is a HAT+ on the recorder, which ruling R65 made a CM5 on the
     official CM5 IO Board (NVMe in the IO Board's M.2), placed against the IO
     Board's own KiCad files. The interface note for wl-xcon is at revision 13
-    (protocol 4; its pump times are wl-juicer's calculation, to be measured
+    (protocol 4; its pump times are wl-xreward's calculation, to be measured
     on the first real board before any animal uses it); the
     identity feed for wl-xcon (docs/identity-feed-note.md, revision 1: who is
     at the screen and who drank each reward) is built with a scripted
@@ -48,7 +48,7 @@ status:
     camera program (camera/), which also logs and keeps pictures: its camera is
     simulated and what it sees is scripted. No camera, face model or drinking
     judgement exists yet. The
-    counterpart note for wl-juicer is at revision 4 (short, against
+    counterpart note for wl-xreward is at revision 4 (short, against
     wl-juicer-build d0b9144: what the carrier sends and receives, by the
     contract's sections). The design rulings are recorded in docs/rulings.md,
     protocol 4's as R115 to R120. The fast pump's
@@ -71,7 +71,7 @@ status:
     and the back box: a wall of at most 2.81 mm with the nut alone
     (otherwise HFBR-4411Z hardware), the wall rebate of floorplan.md
     section 8, and seven floor posts (H6, H8 to H13). Protocol 4 is built
-    here, as agreed with wl-xcon and wl-juicer; wl-xcon builds its side next,
+    here, as agreed with wl-xcon and wl-xreward; wl-xcon builds its side next,
     straight to 4 (its XC-749).
     Then order the carrier from PCBWay and bring it up
     (hardware/carrier/bringup.md, with R65's checks: J8's height, the jack
@@ -97,16 +97,16 @@ status:
 # the bridge frame codec is a wire contract with wl-xcon, to be written in an
 # interface note rather than declared here as a software artifact. The packages
 # the summary names that are still not requires edges (wl-xcon, wl-xtasks,
-# wl-juicer, wl-works) stay out until a dependency on them exists in code.
+# wl-xreward, wl-works) stay out until a dependency on them exists in code.
 #
-# The wl-juicer edge is the one with a known shape. wl-juicer takes one link in,
+# The wl-xreward edge is the one with a known shape. wl-xreward takes one link in,
 # a command per dose, and gives one out, the witness line that is "the
 # only evidence a reward occurred" (BNCs in its original spec, J6 in and
 # J5B out at wl-sync; fibre since its Step 9o and our ruling R77, with a third
 # fibre for its status line). The kiosk gets a reduced sync module, per wl-xcon S13 section 2,
 # revised by the PI 2026-09-19; the hardware is this repo's to design. S13
-# section 3 then puts both lines where wl-juicer's own spec wired them.
-# wl-juicer's manifest calls that line an electrical contract, to be written in
+# section 3 then puts both lines where wl-xreward's own spec wired them.
+# wl-xreward's manifest calls that line an electrical contract, to be written in
 # an interface note of the kind wl-xtilt keeps, so no requires edge is expected
 # for it here either.
 
@@ -178,7 +178,7 @@ third_party:
     where: dws
     why: >-
       The carrier board's schematic and layout are KiCad sources, and the floor
-      matches wl-juicer and wl-sync, which generate KiCad 10's modern (property
+      matches wl-xreward and wl-sync, which generate KiCad 10's modern (property
       ...) form; one floor in the lab, not two. kicad-cli runs in the tests: the
       netlist export behind carrier.net (tests/carrier_netlist.py), root ERC
       (tests/test_sheet_*.py), DRC with schematic parity
@@ -322,9 +322,9 @@ third_party:
 # Tools copied from other lab repositories (CLAUDE.md, "When you copy a tool
 # from another repository"). Each equals its original at the commit named,
 # apart from a provenance header (four lines on the KiCad generators, six on
-# piosim.py). The KiCad generators reached this repo through wl-juicer
+# piosim.py). The KiCad generators reached this repo through wl-xreward
 # (3c5d4f4), whose copy is itself wl-sync's; wl-sync is named as the original
-# because 2a2df15 is on its main and wl-juicer's commit is not.
+# because 2a2df15 is on its main and wl-xreward's commit is not.
 learnings:
   - at: docs/learnings.md
     topics: [pcb, kicad, checks, testing, protocol]

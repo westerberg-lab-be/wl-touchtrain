@@ -2,12 +2,12 @@
 the dose drive, which is now the gate of the fibre transmitter's FET, its copy to the recorder,
 the witness buffer, and the barcode output.
 
-House idiom (carrier_sheet.py; wl-juicer's gen_juicer_interface.py): a global label at every
+House idiom (carrier_sheet.py; wl-xreward's gen_juicer_interface.py): a global label at every
 pin, no wires. pi_mcu already labels DOSE_MCU, DOSE_OE, WITNESS and BARCODE at the MCU's pads
 and RWD_CMD, WITNESS and BARCODE at the Pi's header pins; this sheet labels the same names
 at its own parts, and the nets join.
 
-THE FIBRE REVISION (rulings R77, R81; carrier-fibre spec s2.1, s2.2). wl-juicer's links are
+THE FIBRE REVISION (rulings R77, R81; carrier-fibre spec s2.1, s2.2). wl-xreward's links are
 fibre, and their parts are on the fibre sheet (gen_carrier_fibre.py): the HFBR-1414TZ
 transmitter with its 43 Ohm and AO3400A, the HFBR-2412TZ witness receiver with its 680 Ohm
 pull-up, and +5V_FIB. The copper they replace is gone: J6 and J7, their 100 Ohm (R31, R33), their
@@ -53,8 +53,8 @@ WITNESS_IN open-collector, with 680 Ohm 1 % to +3V3 there (design.fib_witness_pu
 part-selection s17.3: <= 1.38 kOhm for our Schmitt's VT+ 2.74 V with 260 uA of leakage,
 >= 419 Ohm for its 8 mA sink). Here WITNESS_IN goes into an SN74LVC1G17 (U6) on +3V3, whose
 output is WITNESS, which pi_mcu fans to Pi GPIO23 and MCU GPIO19. Lit reads LOW (armed and
-idle); dark, unpowered or pulled reads HIGH, a fault, as wl-juicer's decoder wants. The copper
-front end's analysis, which rested on wl-juicer's old opto (R34's 0.1 % part, rulings R36,
+idle); dark, unpowered or pulled reads HIGH, a fault, as wl-xreward's decoder wants. The copper
+front end's analysis, which rested on wl-xreward's old opto (R34's 0.1 % part, rulings R36,
 R71 and R72, witness_in.cir), is retired with it.
 
 THE BARCODE (spec s3.2, s6.2: "keep barcode_out on a connector as insurance"; also the MCU's

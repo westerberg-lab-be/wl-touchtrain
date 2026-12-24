@@ -418,7 +418,7 @@ vf_typ_v_10ma = 1.25
 vf_max_v_10ma = 1.4
 ctr_min_pct_gb_5ma = 100.0       # IF 5 mA, VCE 5 V
 ctr_max_pct_gb_5ma = 600.0       # Rev.3.0 2026-09-30, p.3 s8 and Table 8.1 (the 2014 copy said 400)
-ctr_min_pct_y_5ma = 50.0         # rank Y (wl-juicer's)
+ctr_min_pct_y_5ma = 50.0         # rank Y (wl-xreward's)
 ctr_sat_min_pct_gb_1ma = 30.0    # IF 1 mA, VCE 0.4 V
 vce_sat_max_v_gb = 0.3           # IC 0.2 mA, IF 1 mA
 vf_min_v_10ma = 1.1              # Electrical Characteristics
@@ -440,10 +440,10 @@ bvs_min_vrms_1min = 3750.0       # p.3 Absolute Maximum Ratings, BVS, Note 3: AC
 bvs_typ_v_1s_oil = 10000.0       # Isolation Characteristics, BVS, AC 1 s in OIL (and DC 1 min in oil): TYPICAL, not a rating
 vtr_vpk = 6000.0                 # EN 60747 Isolation Characteristics (p.10): highest permissible overvoltage, transient, tpr 60 s. Stated for the EN 60747-5-5 Option (V4) types; the fitted (GB-TP,SE is not V4
 note = "The 2014-09-22 copy is watermarked Not Recommended for New Design; the current orderable is the (SE series (DigiKey TLP291(GB-TP,SE Active). Its Rev.3.0 (2026-09-30, sha256_current) keeps rank GB, marking GB, and gives TLP291(GB-TP,SE as its own ordering example (p.13 s15.1)"
-feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-juicer's U6/U9 are TLP291(GB,E), wl-juicer efd5a27)"]
+feeds = ["Task 11 sensors (camera input, R26)", "Task 10 (wl-xreward's U6/U9 are TLP291(GB,E), wl-xreward efd5a27)"]
 
 [cdsod323_t08l]
-part = "Bourns CDSOD323-T08L, unidirectional TVS, SOD-323 (wl-juicer's TVS1/TVS2, modelled by Task 10)"
+part = "Bourns CDSOD323-T08L, unidirectional TVS, SOD-323 (wl-xreward's TVS1/TVS2, modelled by Task 10)"
 document = "Bourns CDSOD323-TxxLC TVS Diode Series data sheet"
 revised = "REV. 04/25/23"
 retrieved = "2026-12-06"
@@ -472,7 +472,7 @@ range_0p1pct_10ppm = "4.7 Ohm - 680 kOhm"   # Table 2, RT0603, +-10 ppm/C, +-0.1
 op_temp_c = [-55, 155]           # Table 2, RT0603
 
 [nexperia_bat54]
-part = "Nexperia BAT54,215 (wl-juicer's D4/D5 reverse clamps, D2/D3 before its Step 9g; modelled by Task 10)"
+part = "Nexperia BAT54,215 (wl-xreward's D4/D5 reverse clamps, D2/D3 before its Step 9g; modelled by Task 10)"
 document = "Nexperia BAT54 series product data sheet (BAT54_SER)"
 revised = "Rev. 5, 5 October 2012"
 retrieved = "2026-12-06"
@@ -1194,10 +1194,10 @@ ch1_pin_window_max_v = 17.7        # R42: BNC volts that keep AIN1P <= AVDD + 0.
 ch1_protect_max_v = 8.0            # R42 fix round 2: sustained upper bound = the TVS's VWM (cdsod323_t08lc.vwm_v), under the pin window; above VBR 8.5 V min it conducts and is rated for 8/20 us pulses only
 loadcell_excitation_v = 3.3        # s3: = ADS1220 AVDD, ratiometric
 loadcell_excitation_ma = 8.0       # s3: 3.3 V / 415 Ohm
-dose_loop_ohm = 3800.0             # s5: our 100 + wl-juicer's 100 + 3600
-dose_led_vf_v = 1.2                # s5: wl-juicer spec s4.1's figure
+dose_loop_ohm = 3800.0             # s5: our 100 + wl-xreward's 100 + 3600
+dose_led_vf_v = 1.2                # s5: wl-xreward spec s4.1's figure
 dose_led_floor_ma = 0.68           # s5, ruling R25: (3.8 - 1.2) / 3800, NOMINAL VF; bounded worst case 0.613 mA (R37)
-dose_ctr_needed_pct = 7.4          # s5: 0.05 mA (5 V / 100 kOhm at wl-juicer) / 0.68 mA
+dose_ctr_needed_pct = 7.4          # s5: 0.05 mA (5 V / 100 kOhm at wl-xreward) / 0.68 mA
 dose_oe_pulldown_kohm = 10.0       # s5 [call]
 witness_pullup_kohm = 10.0         # s7 (retired by R77: the copper witness; the fibre pull-up is fib_witness_pullup_ohm)
 witness_pullup_tol_pct = 0.1       # retired by R77 with R34. s15.4, ruling R71: R34 was YAGEO RT0603BRB0710KL, 0.1 % thin film; 9.99-10.01 kOhm (1 % until R71)
@@ -1220,7 +1220,7 @@ vbus_min_v = 4.4                   # ruling R34's lower VBUS
 light_gate_series_ohm = 100.0      # s14.4 [call]
 light_gate_pulldown_kohm = 10.0    # s14.4 [call]: gate node = 2.62 V x 10k/10.1k = 2.59 V >= 2.5 V
 light_12v_bulk_uf = 10.0           # s14.4 [call]
-dose_series_ohm = 100.0            # retired by R77 with J6 and its copper dose line. Task 10: spec s6.5 / wl-juicer spec s2.1 "through 100 Ohm"
+dose_series_ohm = 100.0            # retired by R77 with J6 and its copper dose line. Task 10: spec s6.5 / wl-xreward spec s2.1 "through 100 Ohm"
 dose_in_pulldown_kohm = 10.0       # Task 10 [call]: DOSE_MCU (buffer A) pull-down
 fib_gate_pulldown_kohm = 47.0      # R81: R32, the gate pull-down, re-netted DOSE_BNC -> DOSE_5V (part-selection s17.5). It replaced dose_bnc_pulldown_kohm, retired with J6 and its copper analysis (carrier-fibre Task 3)
 # Fibre revision (R77, R79, R81, R82; part-selection s17).
@@ -1230,19 +1230,19 @@ fib_witness_pullup_ohm = 680.0     # design s2.2: 1 % to +3V3, then the LVC1G17 
 fib_status_pullup_ohm = 1800.0     # design s2.3: 1 % to +3V3 at the MCP2221A's URx (part-selection s17.4)
 fib_supply_v = 5.0                 # R82: +5V_FIB, TPS7B8150, +-1.5 %
 v12_in_max_v = 12.6                # R82 [call]: the 12 V input at its high end (a 12 V supply +5 %)
-fib_thermal_ambient_max_c = 66.0   # R82: a conservative bound: wl-juicer's box interior limit (wl_juicer.interior_max_c), above this carrier's R38(c) 40 C (carrier_ambient_max_c). Not a characterised kiosk temperature
+fib_thermal_ambient_max_c = 66.0   # R82: a conservative bound: wl-xreward's box interior limit (wl_juicer.interior_max_c), above this carrier's R38(c) 40 C (carrier_ambient_max_c). Not a characterised kiosk temperature
 fib_rx_bypass_nf = 100.0           # contract s2.2: pin 2 to pin 3, leads <= 20 mm
 fib_tx_bulk_uf = 10.0              # contract s2.1: 10 uF + 100 nF at the LED resistor
 fib_tx_hf_nf = 100.0               # contract s2.1: "10 uF + 100 nF at the resistor", the 100 nF
 witness_series_ohm = 100.0         # retired by R77 with R33 and the BAT54S D4. spec s6.3 front end: 100 Ohm -> BAT54S -> buffer
 barcode_series_ohm = 100.0         # Task 10 [call]: the house panel series value
 barcode_pulldown_kohm = 100.0      # Task 10 [call]: holds the barcode buffer input while Pi GPIO17 is an input
-witness_low_guard_v = 0.15         # Task 10 [call]: the guard band wl-juicer uses below V_IL (its spec s2.3)
+witness_low_guard_v = 0.15         # Task 10 [call]: the guard band wl-xreward uses below V_IL (its spec s2.3)
 witness_k_age = 0.25               # retired by R77 with the copper witness. ruling R38(b): the design case for the floor and the LOW; no primary source (part-selection s15.2)
 witness_k_age_reported = 0.5       # R38(b): reported beside the design case, not designed to
-dose_r_tol_pct = 1.0               # retired by R77 with J6 and its copper dose line. R37: our dose resistors' tolerance in the bounded case (wl-juicer's R17, R18: wl_juicer.input_r_tol_pct)
+dose_r_tol_pct = 1.0               # retired by R77 with J6 and its copper dose line. R37: our dose resistors' tolerance in the bounded case (wl-xreward's R17, R18: wl_juicer.input_r_tol_pct)
 dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. R65: the header +5V is the CM5's 5 V input, "at least 4.75 V" in operation (CM5 datasheet s3.1); 0.25 V left for J8/J1 and the trace; bench-day step 13
-carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambient 25 +- 15 C (wl-juicer spec s6.4's lab figure)
+carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambient 25 +- 15 C (wl-xreward spec s6.4's lab figure)
 # Task 11, sensors sheet (part-selection s16). [call] unless a source is named.
 front_module_pins = { LICK_5V = 3, LICK_OUT = 5, LICK_GND = 7, GUARD_GND = 8 }  # R44 [call]: the M12 carries the lick module only; 1, 2, 4, 6 spare (1, 2 were PD_K, PD_BIAS until R44)
 pd_pins = { SHIELD = 1, PD_K = 2, PD_A = 3 }  # R44 [call]: 3-pole header, pin n to the NC3FD-LX-BAG's pin n; XLR pin 1 is the 8761's drain, bonded to GND at the carrier only
@@ -1286,9 +1286,9 @@ adc_cs_pullup_kohm = 4.7           # s16 [call]: ADC_CS_N, LC_CS_N; 36/(36+4.7) 
 adc_sync_pulldown_kohm = 10.0      # ruling R33: ADC_SYNC_RST_N pulled DOWN
 
 # ---------------------------------------------------------------------------
-# wl-juicer's side of the two BNC loops, read at wl-juicer-build a7c1132 (Step 9i merged;
+# wl-xreward's side of the two BNC loops, read at wl-juicer-build a7c1132 (Step 9i merged;
 # Step 9f's topology, Step 9h's 1 % resistors and designator map, Step 9i's ruling R-L71).
-# a7c1132 was on wl-juicer's local branch only when read; since pushed: origin/wl-juicer-build
+# a7c1132 was on wl-xreward's local branch only when read; since pushed: origin/wl-juicer-build
 # at 134ff0a contains it (a branch, not main; checked 2026-12-07, counterpart note r3).
 # Not datasheet values: the counterpart board's own committed design. Task 10's SPICE
 # models these. Sources: docs/superpowers/specs/2026-09-12-wl-juicer-design.md (s2.3, s3.1,

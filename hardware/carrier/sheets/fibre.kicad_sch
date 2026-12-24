@@ -3620,7 +3620,7 @@
 			(at 200.66 304.8 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)
-		(property "BOM Comments" "14-SOIC USB-UART for wl-juicer's status (R79); self-powered, VDD and VUSB on +3V3"
+		(property "BOM Comments" "14-SOIC USB-UART for wl-xreward's status (R79); self-powered, VDD and VUSB on +3V3"
 			(at 200.66 304.8 0)
 			(effects (font (size 1.27 1.27)) (hide yes))
 		)

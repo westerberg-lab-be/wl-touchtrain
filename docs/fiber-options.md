@@ -1,16 +1,16 @@
-# The carrier and wl-juicer's fibre: options (draft, 2026-12-16)
+# The carrier and wl-xreward's fibre: options (draft, 2026-12-16)
 
 **Decided 2026-12-19: option B, fibre on the carrier (the owner; ruling R77).** The rest of this
 file is the comparison as it was put.
 
 **Status until then: a draft for the owner, not a decision.** The owner held the carrier's PCBWay order on
-2026-12-14 until wl-juicer's fibre interface was drafted. This file sets out how the carrier can
-meet it, and recommends one way. It is written against wl-juicer's
+2026-12-14 until wl-xreward's fibre interface was drafted. This file sets out how the carrier can
+meet it, and recommends one way. It is written against wl-xreward's
 `docs/fiber-interface-draft.md` at `9e935a2` (origin/wl-juicer-build, Step 9o's merge; reviewed, and
 a draft until the PI signs its welfare review). Re-check against the commit that lands before
 anything is ordered.
 
-## What wl-juicer's draft asks of a peer
+## What wl-xreward's draft asks of a peer
 
 Each statement below is the draft's.
 
@@ -39,7 +39,7 @@ From `hardware/part-selection.md` §5–§7 and `hardware/carrier/carrier-bom-or
   `DOSE_OE` driven HIGH.
 - **Witness in, J7 (SMA):** J7 → 100 Ω → BAT54S (to +3V3 and GND) → node with **R34, 10 kΩ 0.1 % to
   +3V3** → SN74LVC1G17 Schmitt (VT+ ≤ 2.74 V) → the MCU's GPIO19 and the recorder.
-- **No status line.** wl-xcon reads wl-juicer's status through its own USB-UART (kiosk spec,
+- **No status line.** wl-xcon reads wl-xreward's status through its own USB-UART (kiosk spec,
   line 508).
 - **The ports must go through the back box's wall** (a threaded ST through the panel). The carrier
   sits on the CM5 IO Board, inside the box, not at its wall. R76 already runs short cables from the
@@ -129,7 +129,7 @@ status receiver.
 1. Option A or B.
 2. The fibre board's power: 12 V via an LDO (preferred) or USB VBUS.
 3. The panel: the wall's thickness against Broadcom's wall + nut + washer ≤ 5.1 mm
-   (AV02-3593EN, as wl-juicer relays it). The back box's panel thickness is still unknown, the
+   (AV02-3593EN, as wl-xreward relays it). The back box's panel thickness is still unknown, the
    same open item as R76.
 4. If the carrier is ordered as routed, whether the four BNC feedthroughs on the order file drop to
    two. The order file already says to buy nothing until the box is known.

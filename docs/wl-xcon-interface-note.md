@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 13, 2026-12-24.** Protocol 4 is for wl-juicer's
+**Written 2026-12-06. Protocol version 4. Note revision 13, 2026-12-24.** Protocol 4 is for wl-xreward's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -25,12 +25,12 @@ scale stream, the heartbeat, the closing of the port and the numbering of the br
 (R112–R114) are as in revision 9. The earlier revisions' own summaries are in this file's history
 (`git log -p docs/wl-xcon-interface-note.md`; revision 9 at `b88a94b`).
 
-**Every time of the pump's light in this note is from paper** (wl-juicer's page for this repository, fourth
+**Every time of the pump's light in this note is from paper** (wl-xreward's page for this repository, fourth
 version of 2026-12-24). No fast pump and no board exists. The lab owner's condition: the times are measured
 on the first real board before any animal uses it (`docs/bench-day.md`, step 13a).
 
 The kiosk's carrier board has a bridge MCU on USB. It strobes wl-xcon's event codes onto the recorder,
-drives wl-juicer's dose line and counts its doses, streams the scale ADC and runs the room-facing status
+drives wl-xreward's dose line and counts its doses, streams the scale ADC and runs the room-facing status
 light. wl-xcon owns the port: it implements this protocol as `dio.Card`'s first hardware form (the DIO
 "Hardware" form) and never imports this repository (design spec §6.5). **This note, with its vector files,
 is the whole of what this repository owes wl-xcon for the bridge.** It is written so the protocol can be
@@ -83,7 +83,7 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 | Largest frame on the wire | 39 bytes (`Reward`) |
 | Answer deadline | the bridge answers every host frame within **20 ms** of the host's `write()`. The host's fault threshold is a wl-xcon setting, larger, and unmeasured (§3). Answers are matched by `seq` |
 | Heartbeat | host sends every **250 ms**. At **≥ 1 s** without one the MCU disarms and drops the doses not sent; a pulse already started completes (§4) |
-| Dose pulse | **10 ms HIGH, then ≥ 50 ms LOW**, one per dose. The bridge carries **dose counts only**; volume comes from wl-juicer's calibration (§4) |
+| Dose pulse | **10 ms HIGH, then ≥ 50 ms LOW**, one per dose. The bridge carries **dose counts only**; volume comes from wl-xreward's calibration (§4) |
 | Reward | `Dose(reward, k)`: 1 to **137** doses under a number that only rises. One at a time, with one final `Reward` as its result (§4) |
 | Doses outstanding | at most **2**: one runs, one waits. The next pulse goes when the pump's light confirms a dose (§4) |
 | Accepted only | when armed, with the light on for more than **200 ms**, no reward running, no anomaly latched, and within **275 doses in 60 s**; otherwise a `Nack` says why (§4) |
@@ -482,7 +482,7 @@ then on each confirmed dose lets one more pulse go, so that one dose runs and on
 are outstanding**. In simulation 15 doses take 0.93 s and 137 doses 8.8 s. Heartbeats go on all that time.
 
 `rwd_cmd` (Pi GPIO22) is a copy of the line taken after the dose buffer, so the recorder sees the
-pulse that left the board. The volume and the pump's own totals are wl-juicer's.
+pulse that left the board. The volume and the pump's own totals are wl-xreward's.
 
 **A dose is confirmed by the light's return.** The light goes dark while the pump turns and comes back
 when the shaft has made its quarter turn. The bridge looks every 0.1 ms. A return is certain after **18 ms**
@@ -511,7 +511,7 @@ reward has neither.
 than were given, and more in two kinds of case only: a false flash of 18 ms or longer during a dose that then
 fails, or a false dark as long as a dose while a pulse is outstanding, can't be told from a dose. A pulse
 that the pump takes for two gives one dose too many, and the light shows one. **So wl-xcon compares the
-pump's own totals after every reward** (wl-juicer's page for wl-xcon, "Settling").
+pump's own totals after every reward** (wl-xreward's page for wl-xcon, "Settling").
 
 ### The result
 
@@ -587,7 +587,7 @@ boot all leave the line LOW (spec §6.5).
 doses not sent, and answers every `Dose` with `Nack(NOT_ARMED)`.
 
 **A started pulse always completes** (ruling R24): at a stop, a close, a lost heartbeat and a closed port
-alike it runs its full 10 ms, so wl-juicer's input sees each pulse unambiguously.
+alike it runs its full 10 ms, so wl-xreward's input sees each pulse unambiguously.
 
 **Heartbeat loss leaves the session open.** The scale ADCs keep running, and sample indices
 continue. A heartbeat that arrives later does **not** re-arm. **To re-arm after a heartbeat
@@ -810,7 +810,7 @@ reaches the pin as about ±1.0 V, inside the ±1.2 V full scale. The clip codes 
 800000h (Table 8-10).
 
 **Decoding ch1 is not a linear map.** The mass module puts its validity on the same wire as its
-measurement. Decode it with the mass module's band table, wl-juicer's
+measurement. Decode it with the mass module's band table, wl-xreward's
 `docs/superpowers/specs/2026-09-19-wl-juicer-mass-module-design.md` §3.3, which governs. As
 read on 2026-12-06:
 
@@ -841,13 +841,13 @@ Board (spec §6.1–§6.2 and ruling R65):
 | 17 | `barcode_out` | recorder → carrier connector; also the MCU's recorder-alive input (§5) |
 | 20 | `pd1_comp` | photodiode comparator, screen-corner patch |
 | 22 | `rwd_cmd` | the dose line, tapped after the dose buffer (§4) |
-| 23 | `rwd_dlvr` | wl-juicer's witness: a fibre receiver (HFBR-2412TZ) with a 680 Ω pull-up to `+3V3`, then an SN74LVC1G17 (ruling R77). The same buffered line is the bridge MCU's witness input (§4). LOW is lit |
+| 23 | `rwd_dlvr` | wl-xreward's witness: a fibre receiver (HFBR-2412TZ) with a 680 Ω pull-up to `+3V3`, then an SN74LVC1G17 (ruling R77). The same buffered line is the bridge MCU's witness input (§4). LOW is lit |
 | 24 | `lick` | IR lick sensor |
 | 25 | `scale_drdy` | the scale ADC's data-ready, wired directly (§7) |
 | 27 | `cam_frame_beh` | face camera exposure output, opto-isolated |
 | 18, 19, 21, 26 | spare | unwired |
 
-**The witness's path.** wl-juicer's witness fibre ends at the carrier's HFBR-2412TZ (R77); its
+**The witness's path.** wl-xreward's witness fibre ends at the carrier's HFBR-2412TZ (R77); its
 status fibre ends at a second one, which feeds §9's port (R79). The witness receiver's output
 goes through one SN74LVC1G17, whose output fans to Pi GPIO23 (`rwd_dlvr`) and to the bridge
 MCU's GPIO19 (`hardware/gen/gen_carrier_fibre.py`, `gen_carrier_reward.py`). So the recorder and
@@ -873,7 +873,7 @@ map, and its later steps count each line's edges by name.
 
 ## 9. The juicer status port
 
-wl-juicer's status line does **not** come through the bridge. It has its own USB port on the
+wl-xreward's status line does **not** come through the bridge. It has its own USB port on the
 carrier, so it keeps flowing if the bridge firmware stops (ruling R79).
 
 | Property | Value |
@@ -881,10 +881,10 @@ carrier, so it keeps flowing if the bridge firmware stops (ruling R79).
 | Where | the carrier's **second USB-C**, J14, to the kiosk PC. The bridge's is J2 (§1) |
 | Chip | a Microchip **MCP2221A** (U19), a USB-UART bridge with its own USB descriptor; the bridge firmware is not involved |
 | Transport | a USB **CDC-ACM** port on the host (`cdc_acm`, a `/dev/ttyACM<n>`) |
-| Line coding | **115200 baud, 8N1**, as wl-juicer's contract §10 item 5 states |
+| Line coding | **115200 baud, 8N1**, as wl-xreward's contract §10 item 5 states |
 | Inversion | **none.** Mark (idle) is a dark fibre and space is lit, so the receiver's DATA is a normal UART: "No inversion is set" (contract §11) |
-| Line format | **wl-juicer's**, the ASCII `JUICER seq=<u32> armed=<0\|1> why=... cfg=<text> *HH` line of wl-juicer's own `docs/wl-xcon-interface-note.md` §3, ended `\r\n`. The carrier forwards bytes and adds none |
-| Config field | `cfg` begins with the fast pump's preset (`q250`, `q250s50` or `q200`, wl-juicer's page for wl-xcon, sixth version of 2026-12-24; a draft). A host reads it to know which weighing applies. The pump's totals, which wl-xcon compares after each reward (§4), are on the same line |
+| Line format | **wl-xreward's**, the ASCII `JUICER seq=<u32> armed=<0\|1> why=... cfg=<text> *HH` line of wl-xreward's own `docs/wl-xcon-interface-note.md` §3, ended `\r\n`. The carrier forwards bytes and adds none |
+| Config field | `cfg` begins with the fast pump's preset (`q250`, `q250s50` or `q200`, wl-xreward's page for wl-xcon, sixth version of 2026-12-24; a draft). A host reads it to know which weighing applies. The pump's totals, which wl-xcon compares after each reward (§4), are on the same line |
 | Fail-safe | an unpowered or dark status receiver reads HIGH (mark), so the port is silent, not noisy (contract §2.2, §11) |
 | Power | the receiver's `+5V_FIB` is the carrier's, from `+12V` (R82). The MCP2221A is self-powered at 3.3 V |
 
@@ -903,7 +903,7 @@ witness record (contract §11). The line has no timestamp of its own.
 **Checked where.** `docs/bench-day.md` steps 12b (enumeration, the lines, the CM5 USB power cycle)
 and 12c (the receiver's LOW at the MCP2221A's input). None of this has been run on a board.
 
-**Sources.** wl-juicer's `docs/fiber-interface-draft.md` and `docs/wl-xcon-interface-note.md`, both
+**Sources.** wl-xreward's `docs/fiber-interface-draft.md` and `docs/wl-xcon-interface-note.md`, both
 read at `origin/wl-juicer-build` `d0b9144` (2026-12-20): contract §2.2, §10 item 5, §11; the line, §3
 of its note. Rulings R77, R79 and R82 of this repository.
 
@@ -967,7 +967,7 @@ As of note revision 13 (2026-12-24).
 state: a `Dose` of 255 decodes and is refused. Behaviour is in `policy-v4.json`.
 
 **Designed and routed, not built:** the carrier board, in its fibre revision (R77: the reward,
-witness and status links to wl-juicer are fibre, §9). Its parts are chosen (`hardware/part-selection.md`,
+witness and status links to wl-xreward are fibre, §9). Its parts are chosen (`hardware/part-selection.md`,
 which filled §7's row, and §17 for the fibre parts), its schematic is drawn, and it is placed
 (`hardware/carrier/floorplan.md`; 89 × 135.5 mm after R84). It is routed, with its fabrication files in
 `hardware/carrier/fab/`, but not ordered or fabricated; a person orders it and brings it up
@@ -975,7 +975,7 @@ which filled §7's row, and §17 for the fibre parts), its schematic is drawn, a
 note disagree, one of them has a bug, and it is fixed before wl-xcon builds on it.
 
 **Measured: nothing.** No carrier has been fabricated or brought up, and the firmware has not run
-on an RP2350, and no fast pump exists. **Every light time in §4 is wl-juicer's calculation.** Unmeasured too is how a closing shows on real USB: DTR when a program ends or is killed,
+on an RP2350, and no fast pump exists. **Every light time in §4 is wl-xreward's calculation.** Unmeasured too is how a closing shows on real USB: DTR when a program ends or is killed,
 and VBUS when the cable is pulled. The 20 ms answer guarantee, the pulse widths, the heartbeat timeout, the strobe
 timing, the scale noise and the ch1 divider ratio are design values, and the built strobe values
 above are simulated. The bench day measures them ([`docs/bench-day.md`](bench-day.md)). Read this

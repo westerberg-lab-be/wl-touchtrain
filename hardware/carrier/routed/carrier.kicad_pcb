@@ -4544,7 +4544,7 @@
 				)
 			)
 		)
-		(property "BOM Comments" "14-SOIC USB-UART for wl-juicer's status (R79); self-powered, VDD and VUSB on +3V3"
+		(property "BOM Comments" "14-SOIC USB-UART for wl-xreward's status (R79); self-powered, VDD and VUSB on +3V3"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)

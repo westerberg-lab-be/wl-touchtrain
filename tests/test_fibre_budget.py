@@ -1,6 +1,6 @@
 """The carrier's fibre links, budgeted from datasheet-params.toml alone (rulings R77, R79, R81, R82).
 
-Every number is computed from the TOML. The contract is wl-juicer's docs/fiber-interface-draft.md at
+Every number is computed from the TOML. The contract is wl-xreward's docs/fiber-interface-draft.md at
 9e935a2 (s2.1 transmitter, s2.2 receiver and pull-up rule); part-selection s17 carries the prose.
 """
 import tomllib
@@ -95,7 +95,7 @@ def test_regulator_junction_stays_in_its_operating_range_lit_continuously():
 
 
 def test_the_thermal_ambient_is_a_conservative_bound_not_a_kiosk_figure():
-    # 66 C is wl-juicer's box interior limit, above this carrier's own R38(c) 40 C
+    # 66 C is wl-xreward's box interior limit, above this carrier's own R38(c) 40 C
     assert D["fib_thermal_ambient_max_c"] == P["wl_juicer"]["interior_max_c"]
     assert D["fib_thermal_ambient_max_c"] >= D["carrier_ambient_max_c"]
 

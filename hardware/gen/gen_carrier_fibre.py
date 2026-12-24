@@ -1,9 +1,9 @@
-"""Generator for hardware/carrier/sheets/fibre.kicad_sch (carrier-fibre Task 3): wl-juicer's
-links on fibre (rulings R77, R81, R82; carrier-fibre spec s2.1, s2.2, s2.4; wl-juicer's contract,
+"""Generator for hardware/carrier/sheets/fibre.kicad_sch (carrier-fibre Task 3): wl-xreward's
+links on fibre (rulings R77, R81, R82; carrier-fibre spec s2.1, s2.2, s2.4; wl-xreward's contract,
 docs/fiber-interface-draft.md at 9e935a2), and the status path (R79, spec s2.3): an HFBR-2412TZ,
 its pull-up, an MCP2221A and the MCP2221A's own USB-C.
 
-House idiom (carrier_sheet.py; wl-juicer's gen_juicer_interface.py): a global label at every
+House idiom (carrier_sheet.py; wl-xreward's gen_juicer_interface.py): a global label at every
 pin, no wires. The sheet is generated last, after scales, and seeds its reference numbers past
 all five sheets before it, so no existing part renumbers.
 

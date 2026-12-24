@@ -6,7 +6,7 @@ floats, no I/O, so the C core mirrors it directly.
 
 A rise is certain once the light has lasted LIT_US. A shorter light belongs to the dark it is in, and is told as `short light`.
 
-Every time here is wl-juicer's, from paper. They are to be measured on the first real board before any animal uses it.
+Every time here is wl-xreward's, from paper. They are to be measured on the first real board before any animal uses it.
 """
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 footprints, for the parts KiCad 10's installed libraries lack or draw wrongly (plan
 Task 13; hardware/carrier/review.md K4, R50 and Task 13 item 8).
 
-Written in wl-juicer's raw s-expression style (gen_wl_juicer_footprints.py): no uuid and no
+Written in wl-xreward's raw s-expression style (gen_wl_juicer_footprints.py): no uuid and no
 net at library level, which are the instance-time fields kicad_pcb.Board.place() adds.
 Every number below is from the document named beside it.
 
@@ -302,7 +302,7 @@ FOOTPRINTS = {
 
 
 def self_check(modname: str, text: str, expected_pads: int) -> None:
-    """Round-trip through kicad_pcb.py's own parser, as wl-juicer's generator does."""
+    """Round-trip through kicad_pcb.py's own parser, as wl-xreward's generator does."""
     assert text.startswith(f'(footprint "{modname}"'), modname
     block = kicad_pcb._find_balanced(text, 0)
     pads = [c for c in kicad_pcb._split_children(block) if kicad_pcb._child_tag(c) == "pad"]

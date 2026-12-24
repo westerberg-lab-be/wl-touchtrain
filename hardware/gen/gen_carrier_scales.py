@@ -41,10 +41,10 @@ ch1, THE MASS MODULE: TI ADS131M02IPWR (SBAS853A), TSSOP-20 (ads131m02.pins_tsso
     (below) narrows the top: VWM 8 V, VBR 8.5 V min, rated for 8/20 us pulses only, so a
     source held above 8 V would hold it in breakdown. The sustained window is -7.97 V to
     +8 V (design.ch1_protect_max_v = cdsod323_t08lc.vwm_v; its -8 V lies just outside the
-    pin's -7.97 V). A 24 V source is outside it: NOT a protected case. The intended source is wl-juicer's mass
+    pin's -7.97 V). A 24 V source is outside it: NOT a protected case. The intended source is wl-xreward's mass
     module: battery-powered (its plan, docs/superpowers/plans/2026-09-19-wl-juicer-mass-
     module.md, line 5), -5.0 to +5.0 V at its BNC (Task M7 step 1), with its own series
-    resistance, clamps and choke at that BNC (Task M7 step 3); read at wl-juicer 4f3ed4a.
+    resistance, clamps and choke at that BNC (Task M7 step 3); read at wl-xreward 4f3ed4a.
     A sustained fault outside -7.97 .. +8 V is out of scope.
   - Carrier off, module on (fix round 2): AVDD near 0 V, +5 V at the BNC forward-biases the
     AIN1P-to-AVDD diode through ~1.05 V behind ~18.4 kOhm: about 0.45 V and 33 uA, 1/300 of

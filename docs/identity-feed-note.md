@@ -117,7 +117,7 @@ where the two differ, this note holds.
 - **The time judged** runs from `dose` to 3 s after `dose_end`, or to the next `dose` if that is sooner.
   A next `dose` exactly at the end cuts nothing.
 - **Ignore a `drank` whose `n` and `dose_at` you do not know,** such as one from before wl-xcon restarted.
-- **An answer never changes.** Water poured after it, as wl-juicer may do on re-arming, is not judged.
+- **An answer never changes.** Water poured after it, as wl-xreward may do on re-arming, is not judged.
 
 **What to credit** is the PI's rule, and wl-xcon's to apply:
 

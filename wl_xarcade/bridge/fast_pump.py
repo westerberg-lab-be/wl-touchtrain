@@ -1,4 +1,4 @@
-"""wl-juicer's fast pump as its page describes it (step10b/peer-xarcade.md, 2026-12-24): when its light goes dark and returns. For tests of
+"""wl-xreward's fast pump as its page describes it (step10b/peer-xarcade.md, 2026-12-24): when its light goes dark and returns. For tests of
 what the board makes of that light. Simulated from a table on paper; no such pump has been measured."""
 
 import random

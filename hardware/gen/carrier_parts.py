@@ -102,7 +102,7 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
         "pull-up (contract s2.2)"),
     ("Interface_USB:MCP2221AxSL", "MCP2221A-I/SL"): (
         "MCP2221A-I/SL", "Microchip Technology",
-        "14-SOIC USB-UART for wl-juicer's status (R79); self-powered, VDD and VUSB on +3V3"),
+        "14-SOIC USB-UART for wl-xreward's status (R79); self-powered, VDD and VUSB on +3V3"),
     ("wl-xarcade:TPS7B8150DRV", "TPS7B8150QDRVRQ1"): (
         "TPS7B8150QDRVRQ1", "Texas Instruments",
         "+12V to +5V_FIB LDO, WSON-6 2x2 with thermal pad (R82). Solder the pad to GND copper; "

@@ -1,7 +1,7 @@
 """Generator for hardware/carrier/sheets/power_light.kicad_sch (plan Task 9): the carrier's
 rails and the three-colour status light.
 
-House idiom (carrier_sheet.py; wl-juicer's gen_juicer_interface.py): a global label at every
+House idiom (carrier_sheet.py; wl-xreward's gen_juicer_interface.py): a global label at every
 pin, no wires.
 
 +12V. J (Phoenix MC 1,5/2-G-3,81, part-selection s11) -> VIN_12V_RAW -> F, a Bourns

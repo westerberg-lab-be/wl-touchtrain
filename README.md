@@ -3,7 +3,10 @@
 *Formerly wl-touchtrain (renamed 2026-12-23). Dated documents, the rulings and the version 1
 vectors keep the old name.*
 
-The cage-side touchscreen kiosk monkeys train on, as a physical device: panel, touch sensor, reward mechanism and host — the hardware half of wl-xcon's S13 kiosk design. It runs wl-xcon, deployed as a single-screen kiosk with tasks from wl-xtasks; it rewards through wl-juicer; and the fluid it delivers counts toward the same daily figure as rig work, which wl-works holds.
+*Two neighbors have new names too: wl-xreward was wl-juicer, and wl-xgaze was wl-xeyes, both until 2026-12-24. Dated documents, the rulings
+and paths at older commits keep the old names.*
+
+The cage-side touchscreen kiosk monkeys train on, as a physical device: panel, touch sensor, reward mechanism and host — the hardware half of wl-xcon's S13 kiosk design. It runs wl-xcon, deployed as a single-screen kiosk with tasks from wl-xtasks; it rewards through wl-xreward; and the fluid it delivers counts toward the same daily figure as rig work, which wl-works holds.
 
 ## Where the design starts
 
@@ -11,7 +14,7 @@ The cage-side touchscreen kiosk monkeys train on, as a physical device: panel, t
 software and lists its hardware — panel, touch sensor, reward mechanism, host — as §6 item 2.
 That item is this repository. Three questions arrive with it:
 
-- **Driving wl-juicer without a sync box.** wl-juicer takes a command per dose on one link
+- **Driving wl-xreward without a sync box.** wl-xreward takes a command per dose on one link
   and reports each delivered dose on another (BNCs in its original spec, wired to wl-sync; fibre
   since its Step 9o, with a third fibre for its status line, our ruling R77). The kiosk
   gets a reduced sync module (S13 §2, revised by the PI 2026-09-19); the hardware is this
@@ -44,7 +47,7 @@ carrier is a HAT+ on the IO Board's 40-pin header.
 | [`docs/identity-feed-note.md`](docs/identity-feed-note.md) | The identity feed (who is at the screen, who drank), for wl-xcon |
 | [`docs/picture-log-note.md`](docs/picture-log-note.md) | The camera's log of its pictures, for wl-xpreproc and wl-xcon |
 | [`camera/`](camera/README.md) | The camera program, in C++. The camera is simulated and what it sees is scripted, so far |
-| [`docs/wl-juicer-counterpart-note.md`](docs/wl-juicer-counterpart-note.md) | The fibre links (reward, witness, status), for wl-juicer |
+| [`docs/wl-juicer-counterpart-note.md`](docs/wl-juicer-counterpart-note.md) | The fibre links (reward, witness, status), for wl-xreward |
 | [`docs/rulings.md`](docs/rulings.md) | The design rulings R1–R114 that the other documents cite by number |
 | [`firmware/README.md`](firmware/README.md) | The bridge firmware: build, flash, host tests, bench counters |
 | [`wl_xarcade/bench.py`](wl_xarcade/bench.py) | The bench client (`python -m wl_xarcade.bench`) |

@@ -12,7 +12,7 @@ document. The numbers that Tasks 8–11 compute with are in
 - A value that could not be sourced is written **UNVERIFIED**, with the reason.
 - A choice made by judgement rather than by a datasheet is marked **[call]**.
 - The PDFs are not committed. They are vendor documents. Local copies were kept, git-ignored,
-  under `.superpowers/sdd/2026-12-06-carrier-and-bridge/datasheets/`, as wl-juicer keeps its own.
+  under `.superpowers/sdd/2026-12-06-carrier-and-bridge/datasheets/`, as wl-xreward keeps its own.
   The SHA-256 of each copy is in `datasheet-params.toml`.
 - Distributor status was read from the DigiKey Product Information API v4 on 2026-12-06. JLCPCB
   status was read from jlcsearch (the LCSC/JLCPCB parts library). "Basic" and "extended" are
@@ -164,7 +164,7 @@ own link did not download). Read from its specification table:
 | Wiring | +In green, −In black, +Out red, −Out white |
 
 **Capacity [call].** 0.6 kg is the largest 1004 capacity that passes the dose check. 1.2 kg
-halves the signal to 0.124 µV and gives 4.3σ. 0.6 kg holds the cup plus up to wl-juicer's 500 g
+halves the signal to 0.124 µV and gives 4.3σ. 0.6 kg holds the cup plus up to wl-xreward's 500 g
 daily ceiling of undrunk fluid (mass spec §3.3: 0 → 500 g). The cup's mass is not chosen, so the
 headroom is **UNVERIFIED**. A session in which a monkey drinks nothing and the full day's
 allowance drains to the catch is the case that sets it.
@@ -254,10 +254,10 @@ the CDSOD323-T08LC's working voltage is 8 V and its breakdown 8.5 V minimum, and
 8/20 µs pulses only (`cdsod323_t08lc.vwm_v`, `vbr_min_v_1ma`, `ppp_w_8_20us`), so a source held
 between 8.5 V and 17.7 V would hold it in breakdown. **The sustained window is −7.97 V to +8 V**
 (`ch1_protect_max_v`: the TVS's VWM; its −8 V VWM lies just outside the pin's −7.97 V). A 24 V
-source is outside it: **not protected**. The intended source is wl-juicer's mass module:
+source is outside it: **not protected**. The intended source is wl-xreward's mass module:
 battery-powered, −5.0 to +5.0 V at its BNC, with its own series resistance, clamps and choke
-there (wl-juicer `docs/superpowers/plans/2026-09-19-wl-juicer-mass-module.md`, line 5 and Task M7
-steps 1 and 3, read at wl-juicer 4f3ed4a): inside, with 2.97 V and 3.0 V to spare. A sustained
+there (wl-xreward `docs/superpowers/plans/2026-09-19-wl-juicer-mass-module.md`, line 5 and Task M7
+steps 1 and 3, read at wl-xreward 4f3ed4a): inside, with 2.97 V and 3.0 V to spare. A sustained
 fault outside −7.97 … +8 V is out of scope. ESD on the panel BNC is §16.2's TVS.
 
 **With the carrier off and the mass module on.** The module is battery-powered, so it can drive
@@ -358,7 +358,7 @@ its duty cycle is **UNVERIFIED** and it is not chosen.
 ## 5. Dose buffer: TI SN74AHCT1G126 (OE active high), not the 1G125
 
 > **Since R77 (2026-12-19) the dose buffer drives the reward LED's FET gate, not J6.** The
-> copper analysis below (the 100 Ω to J6, wl-juicer's opto input, the loop currents, `dose_out.cir`)
+> copper analysis below (the 100 Ω to J6, wl-xreward's opto input, the loop currents, `dose_out.cir`)
 > is history; §17 is the current design. The buffer's part choice and its OE pull-down stand.
 
 Source: TI SCLS380L, *SN74AHCT1G126*, revised March 2024. DigiKey: SN74AHCT1G126DBVR Active.
@@ -401,8 +401,8 @@ output is already active high (`wl_xarcade/bridge/policy.py`). See §13.
 | tpd, A to Y, CL 15 pF | 5.5 ns max at 25 °C; 7 ns max at −40 to 125 °C | §5.6 |
 | Pins (DBV) | 1 OE, 2 A, 3 GND, 4 Y, 5 VCC | §4 |
 
-**What the dose line drives at wl-juicer (updated at plan Task 10, ruling R36; designators
-and tolerances at counterpart note r2).** wl-juicer's input is Step 9f's, read now on its
+**What the dose line drives at wl-xreward (updated at plan Task 10, ruling R36; designators
+and tolerances at counterpart note r2).** wl-xreward's input is Step 9f's, read now on its
 `wl-juicer-build` at **a7c1132** (Step 9i merged; pushed since: `origin/wl-juicer-build` at
 134ff0a contains it, checked 2026-12-07). Its spec §4.1 (`docs/superpowers/specs/2026-09-12-wl-juicer-design.md`) and
 `hardware/spice/bnc_loops.py` at that commit give the loop as: our buffer → our 100 Ω → coax
@@ -410,7 +410,7 @@ centre → J4 → FB1 (ferrite) → R17 100 Ω 1 % → R18 3.6 kΩ 1 % → U6 LE
 `RWD_RTN` → net tie NT1 → J4's own shell → coax braid → our DGND. Beside the LED, on the line:
 D4, a single BAT54 (anode on `RWD_RTN`), and TVS1, a Bourns **CDSOD323-T08L** (cathode on the
 line). The earlier wording here (rank Y, a BAT54S to their +5V/GND, the LED returning to their
-box GND, the "TLP2361-class" name) described wl-juicer before Step 9f and is retired. Their
+box GND, the "TLP2361-class" name) described wl-xreward before Step 9f and is retired. Their
 designators are published in `hardware/gen/bnc_designators.py` (Step 9h, ruling R-L66): Step
 9g's power-sheet parts moved R14–R20 to R17–R23, D2/D3 to D4/D5 and C29/C30 to C31/C32 (the
 map is in `docs/wl-juicer-counterpart-note.md` §6).
@@ -418,24 +418,24 @@ map is in `docs/wl-juicer-counterpart-note.md` §6).
 **LED current.** The buffer's guaranteed row that covers this load is **VOH ≥ 3.8 V at
 IOH = −8 mA, VCC 4.5 V, −40 to 125 °C** (SCLS380L §5.5). The 4.4 V row is guaranteed only at
 −50 µA, so it does not apply to a ~0.7–1 mA load. The first version of this document used the
-4.4 V row, which was wrong. With wl-juicer's 1.2 V LED figure (its §4.1) and 3800 Ω in the
+4.4 V row, which was wrong. With wl-xreward's 1.2 V LED figure (its §4.1) and 3800 Ω in the
 loop (100 + 100 + 3600):
 
 - **bounded worst case (ruling R37): 0.613 mA** in SPICE. VOH 3.8 V; the LED at **1.4285 V**,
   the TLP291's VF max of 1.4 V (p.3, stated at IF 10 mA and 25 °C; p.5's IF–VF curves rise
   with IF, so it bounds VF at 0.6 mA) plus 15 K × 1.9 mV/K for the lab's 10 °C cold end
-  (wl-juicer spec §2.3's cold end, the lab's 25 ± 15 °C from its §6.4; p.5's ΔVF/ΔTa–IF
+  (wl-xreward spec §2.3's cold end, the lab's 25 ± 15 °C from its §6.4; p.5's ΔVF/ΔTa–IF
   reference curve near 0.6 mA);
-  our 100 Ω and wl-juicer's R17 100 Ω and R18 3.6 kΩ at +1 %; our 47 kΩ at −1 %
+  our 100 Ω and wl-xreward's R17 100 Ω and R18 3.6 kΩ at +1 %; our 47 kΩ at −1 %
   (`tlp291.vf_max_v_10ma`, `tlp291.vf_dvdt_mv_c_06ma`, `wl_juicer.lab_ambient_min_c`,
-  `design.dose_r_tol_pct`, `wl_juicer.input_r_tol_pct`). Against wl-juicer §12's requirement,
+  `design.dose_r_tol_pct`, `wl_juicer.input_r_tol_pct`). Against wl-xreward §12's requirement,
   "switches at ≤ 0.5 mA", the margin is **23 %** (`test_dose_on_current_bounded_worst_case`);
-  wl-juicer's own figure is 1.23× (its §4.1 and §12, ruling R-L66);
-- **nominal VF (wl-juicer §4.1 arithmetic):** (3.8 − 1.2) / 3800 = **0.68 mA** (ruling R25).
-  SPICE with the BNC-side 47 kΩ pull-down and wl-juicer's TVS leakage gives 0.682 mA
+  wl-xreward's own figure is 1.23× (its §4.1 and §12, ruling R-L66);
+- **nominal VF (wl-xreward §4.1 arithmetic):** (3.8 − 1.2) / 3800 = **0.68 mA** (ruling R25).
+  SPICE with the BNC-side 47 kΩ pull-down and wl-xreward's TVS leakage gives 0.682 mA
   (`hardware/spice/dose_out.cir`). The LED is at its nominal 1.2 V here, so this is not a
   worst case;
-- nominal at 5 V: 1.02 mA in SPICE (wl-juicer §4.1's 1.03 mA counts only its own 100 Ω);
+- nominal at 5 V: 1.02 mA in SPICE (wl-xreward §4.1's 1.03 mA counts only its own 100 Ω);
 - the most it can be, VOH = VCC max 5.5 V: 1.15 mA, against the TLP291's 50 mA IF.
 
 **Assumptions in the bounded case.** (1) **VCC ≥ 4.5 V at the buffer**, which the 3.8 V VOH
@@ -443,23 +443,23 @@ row needs. The buffer runs from the recorder header's +5V. Under R65 that is the
 Board's 5 V net, the CM5's own input, which the CM5 datasheet §3.1 holds "at least 4.75 V and
 remain above this level during operation". Only the drop across J8/J1 and the carrier's trace
 (≤ 0.25 V) is assumed (`design.dose_vcc_min_v`), and it is measured on the bench
-(`firmware/README.md`, bench row 10: +5V at the buffer, under load). (2) wl-juicer's R17 and
+(`firmware/README.md`, bench row 10: +5V at the buffer, under load). (2) wl-xreward's R17 and
 R18 were an assumption here until its Step 9h; they are now **1 %** parts in its own
 documents: "`R17` and `R18` are 1 % parts (ruling R-L66): their Value says so (`100 1%`,
 `3.6k 1%`)" (its spec §4.1 at a7c1132).
 
-**What the drive must switch.** U6's phototransistor has R19, 100 kΩ, to wl-juicer's +5 V
+**What the drive must switch.** U6's phototransistor has R19, 100 kΩ, to wl-xreward's +5 V
 (its §4.1). It needs 5 V / 100 kΩ = 0.05 mA, so the CTR needed is **≈ 7.4 %** at the
 nominal-VF 0.68 mA and **≈ 8.2 %** at the bounded 0.613 mA.
 Rank GB is guaranteed at **IF = 1 mA: saturated CTR IC/IF(sat) ≥ 30 % at VCE 0.4 V**, and
 VCE(sat) ≤ 0.3 V at IC 0.2 mA (TLP291 datasheet 2014-09-22, p.4, Coupled Electrical
 Characteristics, Rank GB rows; `tlp291.ctr_sat_min_pct_gb_1ma`). **0.68 mA lies below that
-1 mA guarantee point** (and so does 0.613 mA), so the guarantee does not reach them. wl-juicer's spec §12
+1 mA guarantee point** (and so does 0.613 mA), so the guarantee does not reach them. wl-xreward's spec §12
 per-board row is the proof: on every board, "it switches at ≤ 0.5 mA", at lab ambient and at
 the hot soak. Our bounded worst case, 0.613 mA, is above 0.5 mA, so a board that passes that
 row switches on it (`tests/test_spice_reward.py::test_dose_ctr_needed_against_the_gb_guarantee`).
 
-**Timing.** wl-juicer's input turns off in about 2 ms (TLP291 p.7 switching time at
+**Timing.** wl-xreward's input turns off in about 2 ms (TLP291 p.7 switching time at
 RL = 100 kΩ, its §4.1), so it needs **≥ 5 ms LOW between commands** (its §3.1). The bridge
 holds the line LOW for at least 50 ms (`DOSE_LOW_MIN_US`, `wl_xarcade/bridge/policy.py`).
 Its §3.1 now also records **≥ 1 ms HIGH per command as an accepted minimum** (ruling R-L66);
@@ -538,10 +538,10 @@ from R22, 470 Ω, at (5 V − 1.2 V) / 470 Ω ≈ 8.1 mA nominal and **6.3 mA at
 (VF 1.4 V max, +4.75 V, ~0.4 V across its mux). Its collector goes through R23 (100 Ω) and FB2
 (a ferrite) to J5's centre. Its emitter returns on `WIT_RTN` to J5's own shell, which is our
 DGND through the braid. D5 (a BAT54) and TVS2 (CDSOD323-T08L) sit across it, both anodes on
-`WIT_RTN`. (Until wl-juicer's Step 9g these were R19, R20 and D3.) The rank-Y, emitter-to-GND
+`WIT_RTN`. (Until wl-xreward's Step 9g these were R19, R20 and D3.) The rank-Y, emitter-to-GND
 topology this section used to quote is retired.
 
-**The floor, as wl-juicer states it (ruling R-L71): "10–47 kΩ to +5V or 10–18 kΩ to +3V3 — a
+**The floor, as wl-xreward states it (ruling R-L71): "10–47 kΩ to +5V or 10–18 kΩ to +3V3 — a
 requirement", the floor "10 kΩ nominal with ±1 % allowed, so ≥ 9.90 kΩ actual"** (its spec
 §2.3 and §2.2 at a7c1132; the floor became a requirement under R-L65, the rail-specific
 ceilings came with R-L70/R-L70a). It was "4.7 kΩ or more, 10 kΩ recommended" under R-L64, and
@@ -555,7 +555,7 @@ LOW", which is why R-L65 made 10 kΩ the floor. **The ceilings are computed agai
 LVC541 V_IH; "a receiver with a higher threshold computes its own ceiling"**: ours, the
 LVC1G17 at VT+ max 2.74 V, allows (3.2505 − 2.74) V / 50 µA = 10.2 kΩ, which its §2.3 says
 R34's 10 kΩ ±1 % (at most 10.1 kΩ) meets. Since our ruling R71 R34 is 0.1 %, at most
-10.01 kΩ, which meets it too (§15.4 here; counterpart note r2 §0 tells wl-juicer).
+10.01 kΩ, which meets it too (§15.4 here; counterpart note r2 §0 tells wl-xreward).
 
 **Ours, to +3V3 (plan Task 10, `hardware/spice/witness_in.cir`).** Our pull-up rail is at most
 3.3495 V (AP2112K ±1.5 %), not 5.25 V. Our threshold is the LVC1G17's VT− minimum, 0.89 V
@@ -566,23 +566,23 @@ design case being LED ageing × 0.25 (ruling R38(b)), and × 0.5 reported beside
 |---|---|---|---|---|
 | **10 kΩ (fitted)** | **× 0.25 (design)** | **0.365 V** | **0.425 V** | **0.31 V** |
 | 10 kΩ | × 0.5 (reported) | 0.363 V | 0.4225 V | 0.32 V |
-| 4.7 kΩ (wl-juicer's floor under R-L64, retired) | × 0.5 (reported) | 0.430 V | 0.4885 V | 0.25 V |
+| 4.7 kΩ (wl-xreward's floor under R-L64, retired) | × 0.5 (reported) | 0.430 V | 0.4885 V | 0.25 V |
 
 At × 0.25, 4.7 kΩ asks U9 for 0.61–0.63 mA, more than the 0.35–0.47 mA it can give and stay
 inside the VCE(sat) guarantee, so no LOW is claimed for 4.7 kΩ at the design ageing. 4.7 kΩ was
-wl-juicer's floor under R-L64, never our design.
+wl-xreward's floor under R-L64, never our design.
 
-**The fitted pull-up must clear max(our derived floor, wl-juicer's floor)** (ruling R38(a)).
-Our derived floor at × 0.25 and 66 °C is **8.24 kΩ** (§15.2); wl-juicer's is now 10 kΩ
+**The fitted pull-up must clear max(our derived floor, wl-xreward's floor)** (ruling R38(a)).
+Our derived floor at × 0.25 and 66 °C is **8.24 kΩ** (§15.2); wl-xreward's is now 10 kΩ
 nominal, ±1 % allowed (R-L71), the larger, so it binds. R34, 10 kΩ 0.1 % since ruling R71
 (9.99–10.01 kΩ; 1 % before it), meets it: nominal against nominal, and 9.99 kΩ against its
 9.90 kΩ. (At × 0.5 ours would be 4.0 kΩ;
 reported only.) Unplugged, the node sits at 3.18 V at the low rail, above VT+ max 2.74 V, so
-it reads Fault. With wl-juicer powered and U9 off, the node is 2.99 V at 66 °C with the
+it reads Fault. With wl-xreward powered and U9 off, the node is 2.99 V at 66 °C with the
 leakages interpolated to 66 °C (also with R34 at 10.01 kΩ), but 2.35 V, below VT+ max, on
 the unscaled 85 °C rows (§15.4).
 
-**The earlier "never below 2.2 kΩ" was unsourced.** No wl-juicer document states it. Ruling R21
+**The earlier "never below 2.2 kΩ" was unsourced.** No wl-xreward document states it. Ruling R21
 removed it from this repository's spec. 10 kΩ is kept.
 
 ---
@@ -878,11 +878,11 @@ JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
    `policy.py`'s `adc_drdy` is the ADS131M02's.
 2. **R19, `DOSE_OE_N` → `DOSE_OE`** (active high, pulled down). The plan carries it.
 3. **R25, the dose LED-current floor is 0.68 mA** (§5), and the CTR needed is ≈ 7.4 %. That is the
-   nominal-VF figure; R37 adds the bounded worst case, 0.613 mA (CTR ≈ 8.2 %), against wl-juicer
+   nominal-VF figure; R37 adds the bounded worst case, 0.613 mA (CTR ≈ 8.2 %), against wl-xreward
    §12's 0.5 mA.
-   wl-juicer's §12 row will accept ≤ 0.5 mA.
+   wl-xreward's §12 row will accept ≤ 0.5 mA.
 4. **R26, the camera input is isolated and driven from the camera side** (§9.2).
-5. **R20/R21** (wl-juicer's opto part and the witness floor) are reflected in §5 and §7.
+5. **R20/R21** (wl-xreward's opto part and the witness floor) are reflected in §5 and §7.
 
 **Plan changes for the sheets (Task 11, `scales`):**
 
@@ -907,7 +907,7 @@ JLCPCB's basic library covers 0.1 % resistors only partly, which Task 13 checks.
 - The Basler GPIO pull-up rail and the break-beam's polarity are unknown (§9).
 - **Task 6 must keep `DOSE_OE` from being latched HIGH** across a switched-core power-down
   (RP2350 §9.7; §5 here).
-- wl-juicer's Step 9f return path, its witness floor (now 10 kΩ nominal, ±1 % allowed, a
+- wl-xreward's Step 9f return path, its witness floor (now 10 kΩ nominal, ±1 % allowed, a
   requirement: rulings R-L65, R-L71) and its ≤ 0.5 mA acceptance row are committed at
   wl-juicer-build a7c1132, pushed since (`origin/wl-juicer-build` at 134ff0a contains it;
   §5, §7; updated at counterpart notes r2 and r3).
@@ -997,7 +997,7 @@ view puts the pin-1 dot beside G.
 > §17 holds the fibre design. What stays current: the dose buffer's OE pull-down and the `RWD_CMD`
 > tap's role (§15.1, §17.5).
 
-Every number below is in `datasheet-params.toml` under the key named. wl-juicer's values are
+Every number below is in `datasheet-params.toml` under the key named. wl-xreward's values are
 under `[wl_juicer]`, read at wl-juicer-build a7c1132 (efd5a27 until counterpart note r2; its
 designators from its `hardware/gen/bnc_designators.py`).
 
@@ -1008,7 +1008,7 @@ designators from its `hardware/gen/bnc_designators.py`).
 | Dose buffer | SN74AHCT1G126DBVR on +5V, OE active high (§5) | SCLS380L |
 | `DOSE_OE` pull-down | 10 kΩ [call] | `design.dose_oe_pulldown_kohm`; TI §7.1's rule |
 | `DOSE_MCU` pull-down | 10 kΩ [call] | `design.dose_in_pulldown_kohm`; spec §6.5 |
-| Dose series | 100 Ω | `design.dose_series_ohm`; spec §6.5, wl-juicer §2.1 |
+| Dose series | 100 Ω | `design.dose_series_ohm`; spec §6.5, wl-xreward §2.1 |
 | Gate pull-down (R32; the BNC-side pull-down until R81) | **47 kΩ** | `design.fib_gate_pulldown_kohm`, §17.5 |
 | `RWD_CMD`, witness, barcode buffers | SN74LVC1G17DBVR on +3V3 (§6) | SCES351Y |
 | Witness clamp | BAT54S-7-F, pin 1 to GND, pin 2 to +3V3, pin 3 on the node (§7) | DS11005 p.1, SOT23 BAT54S drawing |
@@ -1017,8 +1017,8 @@ designators from its `hardware/gen/bnc_designators.py`).
 | Barcode input pull-down | 100 kΩ [call] | `design.barcode_pulldown_kohm`; SCES351Y §8.4.1 |
 | Bypass | 100 nF X7R, 0603, one per IC | SCLS380L §8.3, SCES351Y §8.3 ("0.1 µF") |
 | Jacks | Würth 60312002114503 SMA ×3, `SMA_Wurth_60312002114503_Vertical`; BNC at the box's wall (nets keep the name `_BNC`) | §11; ruling R76 |
-| wl-juicer's TVS (modelled, not fitted here) | Bourns CDSOD323-T08L: VWM 8.0 V, VBR ≥ 8.5 V, ID ≤ 2 µA at VWM, 1.0 pF typ | Bourns CDSOD323-TxxLC data sheet REV. 04/25/23, p.1 (`[cdsod323_t08l]`) |
-| wl-juicer's D5 clamp (D3 before its Step 9g; modelled, not fitted here) | Nexperia BAT54,215: IR ≤ 2 µA at VR 25 V, 25 °C (Table 7, a maximum only); Fig 2 typical IR at 25/85/125 °C | Nexperia BAT54 series product data sheet Rev. 5, 2012-10-05 (`[nexperia_bat54]`); nexperia.com refused the download (403), copy from a distributor mirror, hashed |
+| wl-xreward's TVS (modelled, not fitted here) | Bourns CDSOD323-T08L: VWM 8.0 V, VBR ≥ 8.5 V, ID ≤ 2 µA at VWM, 1.0 pF typ | Bourns CDSOD323-TxxLC data sheet REV. 04/25/23, p.1 (`[cdsod323_t08l]`) |
+| wl-xreward's D5 clamp (D3 before its Step 9g; modelled, not fitted here) | Nexperia BAT54,215: IR ≤ 2 µA at VR 25 V, 25 °C (Table 7, a maximum only); Fig 2 typical IR at 25/85/125 °C | Nexperia BAT54 series product data sheet Rev. 5, 2012-10-05 (`[nexperia_bat54]`); nexperia.com refused the download (403), copy from a distributor mirror, hashed |
 
 **The 47 kΩ (retired with J6, R77; R32 is now the gate pull-down, §17.5 and R81).** With the buffer Hi-Z and the juicer unplugged, the line and the `RWD_CMD` tap
 are held only by this resistor, against IOZ 2.5 µA plus the tap's II 5 µA: 0.35 V, under the
@@ -1040,10 +1040,10 @@ U9's sink, from the GB CTR floor at the witness LED's weakest current, derated:
 | Factor | Value | Source |
 |---|---|---|
 | CTR floor, Rank GB | ≥ 100 % at IF 5 mA, VCE 5 V; no credit taken for the rise to 6.3 mA | TLP291 2014-09-22, p.2 rank table (`tlp291.ctr_min_pct_gb_5ma`) |
-| LED current | 6.3 mA, the weakest drive | wl-juicer a7c1132, `bnc_loops.py` ISINK_WORST (`wl_juicer.witness_if_worst_ma`) |
-| Temperature, 25 → 66 °C | IC × 0.75 | TLP291 p.7 IC–Ta reference curve at IF 1 mA, the steeper one, as wl-juicer's §2.3 and its part-selection §13.2 read it (`wl_juicer.witness_ic_k_66c`). Reference, not guaranteed |
-| VCE(sat), 25 → 66 °C | 0.30 V × 1.20 = 0.36 V | TLP291 p.4 guarantee (25 °C) and p.7 VCE(sat)–Ta reference curve, as wl-juicer §2.3 (`wl_juicer.witness_vce_sat_k_66c`) |
-| LED ageing | CTR × 0.25, **the design case** (ruling R38(b)); × 0.5 reported beside it | **The TLP291 datasheet gives no CTR-against-hours curve.** Toshiba's one published figure is generic: application note AKX00788 Rev 3.0, p.12 §2.4.1, "consider the degradation of CTR to be 50% (Dt =0.5)" over ten years, from a life test at IF 20 mA, 25 °C (read in wl-juicer's spec §2.3, which designs to it, ruling R-L65). **× 0.25 is our own extra conservatism beyond that figure**, not a source. Toshiba's FAQ opto-009 says LED degradation dominates; Renesas R08AN0015 (Rev.1.00, 2024-08-30) says such data is supplied per request. wl-juicer's §12 re-measures the witness headroom after 1000 h armed. `design.witness_k_age`, `design.witness_k_age_reported` |
+| LED current | 6.3 mA, the weakest drive | wl-xreward a7c1132, `bnc_loops.py` ISINK_WORST (`wl_juicer.witness_if_worst_ma`) |
+| Temperature, 25 → 66 °C | IC × 0.75 | TLP291 p.7 IC–Ta reference curve at IF 1 mA, the steeper one, as wl-xreward's §2.3 and its part-selection §13.2 read it (`wl_juicer.witness_ic_k_66c`). Reference, not guaranteed |
+| VCE(sat), 25 → 66 °C | 0.30 V × 1.20 = 0.36 V | TLP291 p.4 guarantee (25 °C) and p.7 VCE(sat)–Ta reference curve, as wl-xreward §2.3 (`wl_juicer.witness_vce_sat_k_66c`) |
+| LED ageing | CTR × 0.25, **the design case** (ruling R38(b)); × 0.5 reported beside it | **The TLP291 datasheet gives no CTR-against-hours curve.** Toshiba's one published figure is generic: application note AKX00788 Rev 3.0, p.12 §2.4.1, "consider the degradation of CTR to be 50% (Dt =0.5)" over ten years, from a life test at IF 20 mA, 25 °C (read in wl-xreward's spec §2.3, which designs to it, ruling R-L65). **× 0.25 is our own extra conservatism beyond that figure**, not a source. Toshiba's FAQ opto-009 says LED degradation dominates; Renesas R08AN0015 (Rev.1.00, 2024-08-30) says such data is supplied per request. wl-xreward's §12 re-measures the witness headroom after 1000 h armed. `design.witness_k_age`, `design.witness_k_age_reported` |
 
 Sink at 66 °C: 1.00 × 6.3 mA × 0.75 × 0.25 = **1.18 mA** (× 0.5: 2.36 mA). A pull-up R asks
 I = (rail − VCE(sat)) / (R + 200 Ω), at the rail's +1.5 % end of 3.3495 V. The floor is the
@@ -1057,9 +1057,9 @@ largest R needed by three constraints, at 66 °C (the binding corner):
 | **U9 stays inside the VCE(sat) guarantee** (forced ratio IC/IF ≤ 0.3, the p.4 test point of 2.4 mA at 8 mA, scaled by the same 0.75 and ageing factor) | 0.354 mA | **8.24 kΩ** | 4.02 kΩ |
 | LOW ≤ VT− min 0.89 V − 0.15 V guard | 1.9 mA | 1.37 kΩ | 1.37 kΩ |
 
-**The fitted pull-up must clear max(our derived floor, wl-juicer's floor) = max(8.24 kΩ,
-10 kΩ nominal ±1 %) = 10 kΩ: since R-L65/R-L71 wl-juicer's floor binds, and the fitted 10 kΩ
-0.1 % (ruling R71) meets it** (rulings R38(a), R38(b); wl-juicer R-L71: "10 kΩ nominal with ±1 % allowed, so
+**The fitted pull-up must clear max(our derived floor, wl-xreward's floor) = max(8.24 kΩ,
+10 kΩ nominal ±1 %) = 10 kΩ: since R-L65/R-L71 wl-xreward's floor binds, and the fitted 10 kΩ
+0.1 % (ruling R71) meets it** (rulings R38(a), R38(b); wl-xreward R-L71: "10 kΩ nominal with ±1 % allowed, so
 ≥ 9.90 kΩ actual"). Under R-L64 (4.7 kΩ) ours bound. Since ruling R71 R34 is 0.1 %
 (§15.4), so its low end is 9.99 kΩ. At 10 kΩ and 66 °C the loop asks 0.299 mA, 84 % of the
 0.354 mA saturation limit; R34's −0.1 % end, 9.99 kΩ, is the LOW's corner and is tested too.
@@ -1069,15 +1069,15 @@ largest R needed by three constraints, at 66 °C (the binding corner):
 ### 15.3 TLP291 document status
 
 The 2014-09-22 datasheet copy hashed in `[tlp291]` carries a "Not Recommended for New Design"
-watermark on its curve pages. wl-juicer's `gen_juicer_interface.py` (efd5a27, the `TLP291_RANK`
+watermark on its curve pages. wl-xreward's `gen_juicer_interface.py` (efd5a27, the `TLP291_RANK`
 comment, citing its spec §14) names the current orderable as the (SE series (TLP291(GB,SE and
 TLP291(GB-TP,SE, Active at DigiKey on 2026-12-06), and says its tables are confirmed against
-these before BOM lock. That is wl-juicer's part to order. Our camera input (§9.2) uses
+these before BOM lock. That is wl-xreward's part to order. Our camera input (§9.2) uses
 the same part and inherits the same check.
 
 ### 15.4 The released HIGH at 66 °C (ruling R38(c))
 
-With wl-juicer powered and U9 off, every leakage on its side is drawn through our pull-up,
+With wl-xreward powered and U9 off, every leakage on its side is drawn through our pull-up,
 R34. The node must stay above the LVC1G17's VT+ max, 2.74 V, at the +3V3 rail's low end,
 3.2505 V. The larger the pull-up, the less may leak, so **the budget is taken at R34's
 tolerance end, 10.01 kΩ**: since ruling R71 R34 is a 0.1 % thin-film part, **YAGEO
@@ -1088,28 +1088,28 @@ B = ±0.1 %, B = 10 ppm/°C; Table 2: RT0603 1/10 W at 70 °C, 0.1 % at ±10 ppm
 gives at most **51.00 µA in all, 44.00 µA** once our own 7 µA (LVC1G17 II 5 µA, BAT54S 2 µA,
 the carrier at lab ambient ≤ 40 °C, assumed) is taken out. Our ESD321 at J7 (ruling R46) adds
 ≤ 50 nA, which leaves 43.95 µA. R34's TCR, 10 ppm/°C over the carrier's ≤ 15 K above 25 °C,
-adds ≤ 0.015 %, under 10 nA. The 9.99 kΩ low end still meets wl-juicer's 9.90 kΩ floor
-(§15.2). wl-juicer's interior is at 66 °C.
+adds ≤ 0.015 %, under 10 nA. The 9.99 kΩ low end still meets wl-xreward's 9.90 kΩ floor
+(§15.2). wl-xreward's interior is at 66 °C.
 
-**43 µA is a hard ceiling** (ruling R71). Against wl-juicer's promise of ≤ 43 µA the margin
+**43 µA is a hard ceiling** (ruling R71). Against wl-xreward's promise of ≤ 43 µA the margin
 is about **0.95 µA, about 9.5 mV** at the node (10.01 kΩ, the low rail, the ESD321 counted).
 The 2.74 V it is measured against is VT+ max from SCES351Y §5.5's **VCC 4.5 V row**:
 the table has no 3.3 V row, and its 3 V row's maximum, 1.92 V, is lower, so 2.74 V is
 conservative, but it is the only bound the datasheet guarantees at our rail (§6). The hot
-case rests entirely on wl-juicer's per-board measurement at its §12 hot soak: our own bench
+case rests entirely on wl-xreward's per-board measurement at its §12 hot soak: our own bench
 row 11 checks the released HIGH at lab ambient only, so nothing on our side tests it at
 66 °C.
 
 *Corrected at counterpart note r2, then at ruling R71.* This section used the nominal 10 kΩ
-until r2, and so said 51 µA in all and 44 µA for wl-juicer; wl-juicer adopted that 44 µA as
+until r2, and so said 51 µA in all and 44 µA for wl-xreward; wl-xreward adopted that 44 µA as
 its promise (its Step 9h, ruling R-L69). At the 1 % part's 10.1 kΩ, R34 until R71, a 44 µA
 leak put the node at 2.735 V, under VT+ max. Our
-error, reported to wl-juicer; its ruling R-L71 (Step 9i, a7c1132) now promises **≤ 43 µA at
+error, reported to wl-xreward; its ruling R-L71 (Step 9i, a7c1132) now promises **≤ 43 µA at
 66 °C on every board**, measured at its §12 hot soak on a 5.00 V / 10 kΩ 0.1 % fixture
 (≥ 4.57 V) and sent to us per board (`wl_juicer.witness_leak_promise_ua_66c`). Its design
 estimate is ≈ 18 µA (U9 7.5, D5 8.3, TVS2 2; its part-selection §13.3, spec §14), from
 reference curves, **not a datasheet guarantee**. r2 then took the budget at the 1 % part's
-10.1 kΩ, 50.5 µA in all and 43.5 µA for wl-juicer, which left 43 µA only 0.45 µA (5 mV);
+10.1 kΩ, 50.5 µA in all and 43.5 µA for wl-xreward, which left 43 µA only 0.45 µA (5 mV);
 ruling R71 made R34 0.1 % to widen that. At 10.01 kΩ with exactly 43 µA (counted once:
 the bench's own juicer-side shunt and diode model switched off) SPICE puts the node at
 2.7495 V, 9.5 mV over VT+ max, and 44 µA puts it under
@@ -1118,7 +1118,7 @@ the bench's own juicer-side shunt and diode model switched off) SPICE puts the n
 | Leak at 66 °C | Interpolated (asserted) | Unscaled guaranteed rows (reported) | Source |
 |---|---|---|---|
 | U9 ICEO | 7.5 µA | 50 µA | TLP291 p.3, **ICEO ≤ 50 µA at Ta 85 °C, VCE 48 V** (the guaranteed hot row; `tlp291.iceo_max_ua_85c`). Carried down 19 K along p.6's ICEO–Ta reference curve, a straight line on its log axis from 0 to 110 °C at 0.0435 decade/K (`tlp291.iceo_dec_per_c`): × 0.149. The curve is a reference, not a guarantee |
-| D5 (D3 before wl-juicer's Step 9g), Nexperia BAT54,215 | 8.3 µA | 30 µA | Nexperia BAT54 series Rev. 5, 2012-10-05 (`[nexperia_bat54]`). **Table 7 gives only a maximum, IR ≤ 2 µA at VR 25 V, 25 °C; no typical.** Fig 2 (typical): 0.42 µA at 25 °C and 24 µA at 85 °C at VR 3.3 V; log-interpolated to 66 °C, 6.7 µA; × 1.25, Table 7's 2 µA maximum over Fig 2's own 1.6 µA typical reading at 25 V, 25 °C. The 85 °C column takes Fig 2's 85 °C curve × 1.25 |
+| D5 (D3 before wl-xreward's Step 9g), Nexperia BAT54,215 | 8.3 µA | 30 µA | Nexperia BAT54 series Rev. 5, 2012-10-05 (`[nexperia_bat54]`). **Table 7 gives only a maximum, IR ≤ 2 µA at VR 25 V, 25 °C; no typical.** Fig 2 (typical): 0.42 µA at 25 °C and 24 µA at 85 °C at VR 3.3 V; log-interpolated to 66 °C, 6.7 µA; × 1.25, Table 7's 2 µA maximum over Fig 2's own 1.6 µA typical reading at 25 V, 25 °C. The 85 °C column takes Fig 2's 85 °C curve × 1.25 |
 | TVS2, CDSOD323-T08L | 2 µA (assumed) | 2 µA (assumed) | Bourns REV. 04/25/23 p.1: ID ≤ 2 µA at VWM 8 V, 25 °C. **No temperature data.** Assumed not to exceed 2 µA at 3.3 V and 66 °C |
 | **Node** | **2.99 V, clears 2.74 V by 0.25 V** (also at 10.01 kΩ) | **2.35 V, below 2.74 V** | `test_witness_reads_high_when_released_at_66c`, `test_witness_released_66c_headroom_for_the_record` |
 
@@ -1134,8 +1134,8 @@ that ruling R12 lets wl-xcon hold (`docs/wl-xcon-interface-note.md` §4; the sam
 `DOSE_QUEUE` in `wl_xarcade/bridge/policy.py`), dosing stops, and the recorder log shows
 `Ack`s without witnesses. Each board is checked at commissioning (`firmware/README.md`, bench
 row 11: LOW ≤ 0.89 V and released HIGH ≥ 2.74 V at our pin). If one fails, the fallback is a
-receiver with a lower guaranteed VIH (none verified yet; below), decided on wl-juicer's
-per-board figures, before or at bring-up; wl-juicer's spec §14 names it as our action, fed by its per-board hot-soak leakage
+receiver with a lower guaranteed VIH (none verified yet; below), decided on wl-xreward's
+per-board figures, before or at bring-up; wl-xreward's spec §14 names it as our action, fed by its per-board hot-soak leakage
 figures (§12).
 
 **No verified fallback receiver exists yet (ruling R72, replacing R71's choice).** Three TI
@@ -1176,7 +1176,7 @@ What SCES579J says about the SN74AUP1G17:
    33 Ω parts are on the code bus (ruling R30). The DC load is two CMOS inputs. The edge into
    that trace with a ±4 mA part has not been analysed.
 
-The decision point is unchanged: on wl-juicer's per-board figures, before or at bring-up
+The decision point is unchanged: on wl-xreward's per-board figures, before or at bring-up
 (`tests/test_spice_reward.py::test_no_fallback_receiver_is_verified_yet`).
 
 
@@ -1424,7 +1424,7 @@ hold at 40 °C.
 
 *(This is the plan's "§16"; §16 above is already the Task 11 section, so the next free number is
 used.)* Every number is in `datasheet-params.toml` under the key named, and `tests/test_fibre_budget.py`
-recomputes each derivation below from the TOML. The contract is wl-juicer's
+recomputes each derivation below from the TOML. The contract is wl-xreward's
 `docs/fiber-interface-draft.md` at `9e935a2` (§2.1, §2.2, §4, §12). Design:
 `docs/superpowers/specs/2026-12-19-carrier-fibre-revision-design.md`.
 
@@ -1443,7 +1443,7 @@ recomputes each derivation below from the TOML. The contract is wl-juicer's
 | Status USB-C and its ESD | USB4105-GF-A, TPD2E2U06DRLR (existing rows, a second of each) | `[usb4105]`, `[tpd2e2u06]` |
 
 Only the reward link has a transmitter on this board (the status and witness transmitters are
-wl-juicer's). Both receivers are HFBR-2412TZ; the status one feeds the MCP2221A.
+wl-xreward's). Both receivers are HFBR-2412TZ; the status one feeds the MCP2221A.
 
 ### 17.2 The LED current (contract §2.1)
 
@@ -1485,7 +1485,7 @@ The TPS7B8150QDRVRQ1 (DRV, WSON-6): VIN 3–40 V (45 V for 200 ms), 150 mA, ±1.
 temperature, RθJA 72.8 °C/W (JEDEC), TJ ≤ 150 °C, COUT 1–200 µF with ESR 1 mΩ–5 Ω, CIN 10–22 µF
 recommended. Pins: IN 1, EN 2 (tie to IN), GND 3 and 4, DNC 5, OUT 6, thermal pad to GND.
 - Load: 84.4 mA (LED) + 2 × 10 mA (receivers, ICCL max) = 104.4 mA.
-- The ambient, 66 °C (`design.fib_thermal_ambient_max_c`), is a conservative bound: wl-juicer's box
+- The ambient, 66 °C (`design.fib_thermal_ambient_max_c`), is a conservative bound: wl-xreward's box
   interior limit (`wl_juicer.interior_max_c`), above this carrier's R38(c) 40 °C. It is not a
   characterised kiosk temperature.
 - Both receivers' VCC, 5.0 V ± 1.5 % (4.925 to 5.075 V), sits inside their 4.75–5.25 V range, which

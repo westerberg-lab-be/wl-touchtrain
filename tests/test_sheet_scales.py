@@ -260,7 +260,7 @@ def test_ch1_protected_range_is_the_pin_window_over_the_divider_capped_by_the_tv
     the BNC over the divider: [-1.6, AVDD_min + 0.3] x ratio = -7.97 .. +17.7 V (AVDD at the
     AP2112's -1.5 %). The BNC's CDSOD323-T08LC conducts from VBR 8.5 V (min) and is rated for
     8/20 us pulses only, so the sustained window is capped at its VWM, 8 V, each way:
-    -7.97 .. +8 V. The intended source, wl-juicer's mass module, spans -5.0 .. +5.0 V (its
+    -7.97 .. +8 V. The intended source, wl-xreward's mass module, spans -5.0 .. +5.0 V (its
     plan, Task M7 step 1): inside, with 2.97 V and 3.0 V to spare. A 24 V source is NOT
     protected."""
     r = ch1_ratio()

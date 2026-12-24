@@ -2,7 +2,7 @@
 carrier's schematic hierarchy (a HAT+ on the recorder's 40-pin header: a CM5 on the CM5 IO
 Board since ruling R65).
 
-Six hierarchical sheet symbols and nothing else, the division of labour wl-juicer's
+Six hierarchical sheet symbols and nothing else, the division of labour wl-xreward's
 gen_juicer.py established: no components, no nets, no lib_symbols. Tasks 9-11 each write
 one generator per sheet (hardware/carrier/sheets/<name>.kicad_sch); the fibre revision adds
 the sixth, `fibre`, last. Global labels join nets across sheets by name, so this root needs

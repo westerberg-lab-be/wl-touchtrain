@@ -1,6 +1,6 @@
 """Shared machinery for the carrier's child-sheet generators (gen_carrier_<sheet>.py).
 
-The house idiom is wl-juicer's (gen_juicer_interface.py's docstring): every component pin
+The house idiom is wl-xreward's (gen_juicer_interface.py's docstring): every component pin
 gets a global label at its own schematic coordinate, two pins share a net if and only if
 their labels share text, and no wires are drawn. Global labels join nets across the five
 sheets by name, so the root needs no hierarchical pins.

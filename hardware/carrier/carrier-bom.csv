@@ -66,5 +66,5 @@
 "U15","TPS7B8150QDRVRQ1","Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm","TPS7B8150QDRVRQ1","Texas Instruments","1","+12V to +5V_FIB LDO, WSON-6 2x2 with thermal pad (R82). Solder the pad to GND copper; tie EN to IN"
 "U16","HFBR-1414TZ","wl-xarcade:HFBR_ST_Tx","HFBR-1414TZ","Broadcom Limited","1","820 nm transmitter, threaded ST, plastic T option (AV02-0176EN). Horizontal THT, nose through the box wall (design s4)"
 "U17,U18","HFBR-2412TZ","wl-xarcade:HFBR_ST_Rx","HFBR-2412TZ","Broadcom Limited","2","5 MBd TTL receiver, threaded ST, plastic T option. Open-collector DATA, no internal pull-up (contract s2.2)"
-"U19","MCP2221A-I/SL","Package_SO:SOIC-14_3.9x8.7mm_P1.27mm","MCP2221A-I/SL","Microchip Technology","1","14-SOIC USB-UART for wl-juicer's status (R79); self-powered, VDD and VUSB on +3V3"
+"U19","MCP2221A-I/SL","Package_SO:SOIC-14_3.9x8.7mm_P1.27mm","MCP2221A-I/SL","Microchip Technology","1","14-SOIC USB-UART for wl-xreward's status (R79); self-powered, VDD and VUSB on +3V3"
 "X1","CDC6CE008192ADLER","wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm","CDC6CE008192ADLER","Texas Instruments","1","DLE package"

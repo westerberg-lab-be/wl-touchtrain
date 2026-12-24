@@ -10,7 +10,7 @@ VENDORING CHAIN (ruling R80, 2026-12-19; each hop checked below)
          naming wl-pcbr @ b0f0358, then wl-pcbr's file byte for byte. Every importer here
          sets the library folder to hardware/lib.
 
-Until R80 the chain ran wl-sync 2a2df15 -> wl-juicer 3c5d4f4 -> here. A generated board,
+Until R80 the chain ran wl-sync 2a2df15 -> wl-xreward 3c5d4f4 -> here. A generated board,
 schematic, netlist and fab set were checked byte-identical across the change.
 
 Checks: the sha256 of each file equals the one recorded here (always runs); the file starts

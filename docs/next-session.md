@@ -79,13 +79,13 @@ How to fill a row:
 | 9 | Power off → dark; MCU held in reset → dark | | | | |
 | 9 | Pattern timings | | | | |
 | 9 | The light at its supply voltage (11.2 V?) fully lit | | | | |
-| 10 | Reset safety, scope, no wl-juicer: Pi ×100, RUN ×100, USB ×100 | | | | |
+| 10 | Reset safety, scope, no wl-xreward: Pi ×100, RUN ×100, USB ×100 | | | | |
 | 11 | Watchdog (needs a fault-injection build) | | | | |
-| 12 | `WITNESS_IN` LOW, wl-juicer armed and idle | | | | |
+| 12 | `WITNESS_IN` LOW, wl-xreward armed and idle | | | | |
 | 12 | `WITNESS_IN` released HIGH, during a dose | | | | |
 | 12 | `WITNESS` polarity through the buffer | | | | |
 | 12a | `WITNESS` HIGH with the receiver unpowered, the port capped, the fibre pulled; the cap-and-unplug rule | | | | |
-| 12b | The status port enumerates as CDC; wl-juicer's lines at 115200 8N1 with `cfg=`; re-enumerates after a CM5 USB power cycle | | | | |
+| 12b | The status port enumerates as CDC; wl-xreward's lines at 115200 8N1 with `cfg=`; re-enumerates after a CM5 USB power cycle | | | | |
 | 12c | The status receiver lit: URx ≤ 0.2 VDD − 0.15 V | | | | |
 | 13 | `bench dose 3`: three decoded Doses and three `rwd_cmd` edges | | | | |
 | 13 | Scope: three 10 ms pulses ≥ 50 ms apart, `DOSE_OE` around them | | | | |
@@ -100,7 +100,7 @@ How to fill a row:
 | 13a | The weighing: fixed part, part per dose; 137 under 10 mL, 275 under 20 mL | | | | |
 | 13a | Resets with the fast pump armed: `given` does not rise | | | | |
 | 14 | Heartbeat loss: disarm time; `rwd_cmd` rises (at most 9, first to last ≤ about 0.5 s); `Dose` Nacked until open; re-arm | | | | |
-| 15 | Boot safety, wl-juicer armed: Pi ×100, MCU ×100, USB ×100, zero witnessed doses | | | | |
+| 15 | Boot safety, wl-xreward armed: Pi ×100, MCU ×100, USB ×100, zero witnessed doses | | | | |
 | 16 | Finger in the beam → `lick` edges (recorder or scope) | | | | |
 | 16 | Camera at 30 fps → 30 `cam_frame_beh` edges/s; interval spread | | | | |
 | 16 | `LICK` polarity; `CAM_FRAME` LOW while the output is active | | | | |
