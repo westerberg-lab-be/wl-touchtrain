@@ -50,9 +50,16 @@ curve for this sensor stands at 0.41 of the peak at 940 nm.
 
 1. Stock, a delivery date and a price from a seller. wl-xcon's session saw about €509 in a search result, and 18 in stock at a US dealer.
 2. Whether an infrared filter is fitted: none is listed for the mono model, and the color model's page does list one.
-3. That Aravis runs it. No report either way was found. By wl-xcon's session's reading, 0.9 has an open bug that stops a Basler USB
-   camera after one picture, and 0.8 is reported to work. The way out is the maker's pylon, which may not be passed on, so each user
-   would install it.
+3. Which software reads it. Two ways, neither tried with this camera:
+   - **Aravis,** the open library. No report either way was found. By wl-xcon's session's reading, 0.9 has an open bug that stops a Basler
+     USB camera after one picture, and 0.8 is reported to work.
+   - **pylon, the maker's own.** Tried on 2026-12-23 in Fedora 44 containers (x86_64 and ARM), though Basler names only Ubuntu and
+     CentOS: its Python package, pypylon 26.11, installs, finds its USB part with no library missing, and took 300 pictures of 2448 ×
+     2048 from pylon's own simulated camera at the 30 a second asked for, none lost or out of order, with about a quarter of one
+     processor core. That proves nothing about USB, the exposure signal or the real camera. A real one also needs Basler's udev rules.
+     The license is free of charge for running Basler's cameras, on any number of computers, but forbids passing pylon on, and sets terms
+     for programs built with it. So it could only be an optional part that each user installs, and Basler should be asked whether our
+     Apache-2.0 source may call it. The C++ kit, which our program would need, comes from Basler's website and was not tried.
 4. That the lens covers 2/3 inch and is sharp at 940 nm, and that the filter does not darken the edges of so wide a view.
 
 ## The fallback, as chosen earlier on 2026-12-23
