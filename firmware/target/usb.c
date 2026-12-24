@@ -31,6 +31,7 @@
 #include "tusb.h"
 
 #include "pins.h"
+#include "plat_port.h"
 #include "plat_vbus.h"
 
 #define USB_VID 0x1209u
@@ -41,6 +42,7 @@ volatile uint32_t tt_usb_tx_drops;      /* frames not sent: port closed or TX fu
 volatile uint32_t tt_usb_vbus_changes;  /* debounced VBUS_SENSE changes, each acted on */
 
 static plat_vbus_t vbus;
+static plat_port_t host_port;           /* as the host has it: open or closed */
 
 enum { ITF_NUM_CDC = 0, ITF_NUM_CDC_DATA, ITF_NUM_TOTAL };
 
@@ -131,26 +133,32 @@ void usb_init(void)
     gpio_set_dir(PIN_VBUS_SENSE, GPIO_IN);
     gpio_disable_pulls(PIN_VBUS_SENSE);
     plat_vbus_init(&vbus, time_us_32());
+    plat_port_init(&host_port);
 
     tud_init(0);
     tud_disconnect();                   /* until VBUS has held 10 ms */
 }
 
-static bool was_connected;
-static bool dtr_fell;                   /* since the last poll */
-
-/* TinyUSB's, from tud_task. A host that closes the port drops DTR, and may
- * raise it again before the next poll looks. */
+/* TinyUSB's callbacks, from tud_task. A host that closes the port drops DTR;
+ * what comes and goes between two polls is not missed. */
 void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool rts)
 {
     (void)itf;
     (void)rts;
-    dtr_fell = dtr_fell || !dtr;
+    if (!dtr) {
+        plat_port_fell(&host_port);
+    }
 }
 
 void tud_umount_cb(void)
 {
-    dtr_fell = true;
+    plat_port_fell(&host_port);
+}
+
+void tud_suspend_cb(bool remote_wakeup_en)
+{
+    (void)remote_wakeup_en;
+    plat_port_fell(&host_port);
 }
 
 bool usb_poll(plat_splitter_t *sp, plat_rx_ring_t *ring)
@@ -170,24 +178,22 @@ bool usb_poll(plat_splitter_t *sp, plat_rx_ring_t *ring)
      * (with VBUS gone the stack never hears the unplug: usb_send). Every
      * closing goes to the tick, which ends the session (ruling R112), also one
      * that was followed by an opening within this poll. */
-    bool connected = vbus.on && tud_cdc_connected();
-    bool closed = was_connected && (dtr_fell || !connected);
-    bool opened = connected && (dtr_fell || !was_connected);
-    dtr_fell = false;
-    was_connected = connected;
-    if (closed) {
+    int port = plat_port_step(&host_port, vbus.on && tud_cdc_connected());
+    if (port & PLAT_PORT_CLOSED) {
         plat_rx_ring_close(ring);
     }
     /* A host opening the port starts clean: nothing it did not ask for is
      * waiting in TX, nothing sent before the open is waiting in RX, and no
-     * half frame from before is in the splitter. */
-    if (closed || opened) {
+     * half frame from before is in the splitter. One packet that the
+     * endpoint already has cannot be taken back: the host drops what comes
+     * before its HelloAck (note §1). */
+    if (port != 0) {
         tud_cdc_write_clear();
         tud_cdc_read_flush();
         plat_splitter_init(sp);
-        return opened;
+        return (port & PLAT_PORT_OPENED) != 0;
     }
-    if (!connected) {
+    if (!host_port.open) {
         return false;
     }
 

@@ -179,3 +179,36 @@ def test_a_configured_build_passes_its_cached_version_to_the_core():
                      flags=re.M | re.S)
     assert rule, "no compile rule for bridge_core.c in build.ninja"
     assert f"-DBC_FW_VERSION={m.group(1)}u" in rule.group(0)
+
+
+# --- protocol 3's wiring (rulings R112 to R114): the parts that only the target compiles ---
+
+def _in_order(name: str, *lines: str) -> None:
+    """The file has each of these lines, in this order."""
+    code = _strip_comments((TARGET / name).read_text())
+    at = 0
+    for line in lines:
+        found = re.search(r"\s*".join(map(re.escape, line.split())), code[at:])
+        assert found, f"{name}: {line!r} is missing, or not where it belongs"
+        at += found.end()
+
+
+def test_a_closing_of_the_port_reaches_the_core():
+    for callback in ("void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool rts) {", "void tud_umount_cb(void) {",
+                     "void tud_suspend_cb(bool remote_wakeup_en) {"):
+        body = _strip_comments((TARGET / "usb.c").read_text()).split(callback.split("(")[0] + "(", 1)
+        assert len(body) == 2 and "plat_port_fell(&host_port)" in body[1].split("\n}")[0], callback
+    _in_order("usb.c", "tud_task();", "plat_port_step(&host_port, vbus.on && tud_cdc_connected());",
+              "if (port & PLAT_PORT_CLOSED) { plat_rx_ring_close(ring); }", "tud_cdc_write_clear();", "tud_cdc_read_flush();",
+              "plat_splitter_init(sp);", "return (port & PLAT_PORT_OPENED) != 0;", "tud_cdc_read(&b, 1)")
+    _in_order("main.c", "plat_rx_ring_next(&rx_ring, &closed);", "in.port_closed = closed;", "bc_tick(&core, &in, &out);")
+
+
+def test_a_refused_code_reaches_the_core_on_the_next_tick():
+    _in_order("main.c", "in.code_refused = code_refused;", "bc_tick(&core, &in, &out);", "code_refused = false;",
+              "if (out.has_code_word) {", "bool put = code_out_try_put(out.code_word);", "code_refused = !put;")
+
+
+def test_lost_messages_use_up_their_numbers():
+    _in_order("main.c", "if (usb_poll(&splitter, &rx_ring)) {", "while (plat_txq_get(&txq, &m)) {", "plat_seq_skip(&seq, txq.lost + 1u);",
+              "while (plat_txq_get(&txq, &m)) {", "plat_seq_skip(&seq, txq.lost);", "send(&seq, &m);")

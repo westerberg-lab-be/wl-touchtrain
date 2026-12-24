@@ -349,6 +349,12 @@ class Link:
             self._dispatch(decode_frame(frame), t)
 
     def _dispatch(self, result, t: float) -> None:
+        if self.hello_ack is None:
+            # Up to one USB packet meant for the program before may come first,
+            # and may end in the middle of a frame (note §1).
+            old = result.kind != "bad_version" if isinstance(result, DecodeError) else not isinstance(result[1], HelloAck)
+            if old:
+                return
         if isinstance(result, DecodeError):
             if result.kind == "bad_version":
                 raise Refused(f"a frame from the bridge has another version: {result.detail}")

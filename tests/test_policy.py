@@ -662,10 +662,10 @@ def test_heartbeat_gap_before_the_first_arm_latches_the_loss():
 
 # --- Restart recovery (note §1, §4; ruling R62) ---------------------------------
 #
-# Closing and reopening the port does not reach the policy: the firmware's DTR-up
-# handling only clears the CDC buffers and the frame splitter (firmware/target/usb.c,
-# usb_poll), and the policy has no input for it. So a host process that restarts
-# without an MCU reset finds whatever session the last one left. The note's host rule:
+# Since protocol 3 a closing of the port ends the session (Inputs.port_closed, ruling
+# R112; tests/test_protocol_3.py). These tests are of a restart whose closing did not
+# show, such as a driver that keeps DTR up: the new process finds whatever session the
+# last one left. The note's host rule:
 # after HelloAck, and before the first Session(open=True) on a newly opened port,
 # send Session(open=False), which is always Acked. wl_xarcade/bench.py's
 # _open_session is the reference host and does exactly that.

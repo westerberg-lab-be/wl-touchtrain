@@ -24,7 +24,7 @@ from wl_xarcade import bench
 from wl_xarcade.bridge.policy import Inputs as PolicyInputs
 from wl_xarcade.bridge.policy import tick as policy_tick
 from wl_xarcade.bridge.protocol import (
-    T_CODE, T_DOSE, Code, Dose, Heartbeat, Hello, Nack, NackReason, Session,
+    T_CODE, T_DOSE, Ack, Code, Dose, Heartbeat, Hello, Nack, NackReason, Scale, Session, encode,
 )
 
 from fake_bridge import FakeBridge
@@ -86,8 +86,8 @@ def test_open_closes_first_opens_arms_and_closes_on_exit(capsys):
 
 def test_open_on_a_port_a_previous_process_left_open_closes_first(capsys):
     """Restart recovery (note §1 and §4, r4; ruling R62). A process that died without
-    closing leaves the bridge's session open: closing the port does not close it
-    (firmware/target/usb.c clears only the buffers). An open sent straight after
+    closing leaves the bridge's session open if the port's closing did not show (since protocol
+    3 it ends the session, R112; this fake does not hear it). An open sent straight after
     Hello would be Nack(BAD_ARG), a fault. _open_session closes first, so the open
     is legal: it is the note's reference host for the rule."""
     fake = FakeBridge()
@@ -738,3 +738,17 @@ def test_a_loss_during_the_clean_up_does_not_stop_the_close(capsys):
             fake.lose = 2
             link.request(Session(False))
             assert "WARN 2 messages from the bridge were lost" in link.out.getvalue()
+
+
+@pytest.mark.parametrize("stale", [
+    lambda: encode(Scale(7, 1, 1, 0), 900),                     # a whole frame for the program before
+    lambda: encode(Ack(1, 5), 901),
+    lambda: encode(Scale(7, 1, 1, 0), 900)[:9] + b"\0",        # one cut short
+])
+def test_what_comes_before_the_hello_ack_was_for_another_program(stale):
+    with FakeBridge() as fake:
+        with _linked(fake) as link:
+            os.write(fake.master, stale())
+            bench._begin(link)
+            link.pump(0.5)
+            assert link.state is not None

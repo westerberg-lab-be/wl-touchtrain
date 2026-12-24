@@ -1,6 +1,6 @@
 """The C bridge core (firmware/core/bridge_core.c), built for the host and
 held to the Python oracle: the protocol and policy vector files (protocol
-2: protocol-v3.json and policy-v3.json), a scripted differential run against
+3: protocol-v3.json and policy-v3.json), a scripted differential run against
 policy.tick, a seeded differential run of the witness decoder against
 witness.step, the controller's extra invariants on every scenario, and a
 decode fuzz against decode_frame (also run under AddressSanitizer and UBSan

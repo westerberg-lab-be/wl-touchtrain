@@ -1,6 +1,6 @@
 /*
  * bridge_core.c: see bridge_core.h. The C form of wl_xarcade/bridge/
- * protocol.py, witness.py, policy.py and light.py (protocol 2), held to
+ * protocol.py, witness.py, policy.py and light.py (protocol 3), held to
  * them by the vector files.
  *
  * COBS and CRC-16/CCITT-FALSE are written here, not vendored.

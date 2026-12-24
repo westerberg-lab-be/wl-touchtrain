@@ -1495,7 +1495,7 @@ Made on 2026-12-24 (`docs/superpowers/specs/2026-12-24-protocol-3-link-gaps-desi
 asked for the three changes and agreed to their form; the user approved R112's effect on rewards.
 
 ### R112 — A closed port ends the session at once
-- **Decided:** when the host's port closes, by DTR falling, the bus going idle, an unmount or VBUS
+- **Decided:** when the host's port closes, by DTR falling, the bus being suspended, an unmount or VBUS
   going, the bridge does what `Session(open=False)` does, without an `Ack`: it disarms and discards
   the pulses not started; a pulse already HIGH completes (R24); `owed`, `witnessed`, `unwitnessed`,
   `last_witness_us` and the anomaly stay. Frames not yet taken, and a `Code`'s answer in hand, are
@@ -1523,5 +1523,8 @@ asked for the three changes and agreed to their form; the user approved R112's e
   ring keeps the number dropped before each message it holds, so the jump is in the right place.
   Scale samples lost before a frame was made show in `Scale.index` only.
 - **Why:** a host could not tell a lost `State` from a quiet moment (R110).
+- **Counted from the `HelloAck`** (the review's finding): one packet that the USB endpoint already
+  held for the program before still reaches the next one, so what comes before the `HelloAck` is
+  thrown away, whole or cut short.
 - **Cost if wrong:** none; no byte layout changed, and answers are matched by the host's own `seq`.
 - **Superseded by:** — (it supersedes R110.)

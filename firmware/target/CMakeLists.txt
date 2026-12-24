@@ -36,7 +36,7 @@ target_include_directories(xarcade_bridge PRIVATE
 # -Wconversion stays off because the SDK's inline headers do not build under it.
 set(TT_SOURCES
     main.c dose.c light.c adc.c usb.c code_out.c
-    plat_rx.c plat_tx.c plat_adc.c plat_light.c plat_vbus.c
+    plat_rx.c plat_tx.c plat_adc.c plat_light.c plat_vbus.c plat_port.c
     ${CORE_DIR}/bridge_core.c
 )
 target_sources(xarcade_bridge PRIVATE ${TT_SOURCES})

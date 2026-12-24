@@ -5,9 +5,8 @@
  *
  * Pure C: no SDK, no hardware. Built into the firmware and on the host.
  *
- * USB plumbing only. When VBUS goes, the host is gone; its heartbeat stops
- * and the core latches the loss through its own timeout. Nothing here
- * touches a dose or a code.
+ * USB plumbing only. When VBUS goes, the host is gone; usb.c tells the core
+ * that the port closed (plat_port.h). Nothing here touches a dose or a code.
  */
 #ifndef PLAT_VBUS_H
 #define PLAT_VBUS_H

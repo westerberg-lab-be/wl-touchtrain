@@ -11,6 +11,7 @@
 #include "bridge_core.h"
 #include "plat_adc.h"
 #include "plat_light.h"
+#include "plat_port.h"
 #include "plat_rx.h"
 #include "plat_tx.h"
 #include "plat_vbus.h"
@@ -478,6 +479,28 @@ static void test_a_drop_shows_in_the_seq(void)
     }
     CHECK(dropped > 20 && sent > 500, "%u dropped, %u sent", dropped, sent);
     CHECK(q.drops == dropped, "drops are counted as before");
+}
+
+/* Protocol 3 (R112): what usb.c makes of the port at each poll. */
+static void test_the_port_opens_and_closes(void)
+{
+    plat_port_t p;
+    plat_port_init(&p);
+    CHECK(plat_port_step(&p, false) == 0, "closed from the start");
+    plat_port_fell(&p);
+    CHECK(plat_port_step(&p, false) == 0, "a fall while closed is nothing");
+    CHECK(plat_port_step(&p, true) == PLAT_PORT_OPENED, "opened");
+    CHECK(plat_port_step(&p, true) == 0, "stays open");
+    plat_port_fell(&p);
+    CHECK(plat_port_step(&p, true) == (PLAT_PORT_CLOSED | PLAT_PORT_OPENED), "closed and opened again between two polls");
+    CHECK(plat_port_step(&p, true) == 0, "told once");
+    CHECK(plat_port_step(&p, false) == PLAT_PORT_CLOSED, "closed, though no fall was told (VBUS)");
+    CHECK(plat_port_step(&p, false) == 0, "told once");
+    CHECK(plat_port_step(&p, true) == PLAT_PORT_OPENED, "opened later");
+    plat_port_fell(&p);
+    CHECK(plat_port_step(&p, false) == PLAT_PORT_CLOSED, "closed");
+    plat_port_fell(&p);
+    CHECK(plat_port_step(&p, true) == PLAT_PORT_OPENED, "opened after a fall while closed: no second closing");
 }
 
 /* Protocol 3 (R112): nothing that came before the port closed reaches the
@@ -1440,6 +1463,7 @@ int main(void)
     test_txq();
     test_a_drop_shows_in_the_seq();
     test_the_ring_across_a_closing();
+    test_the_port_opens_and_closes();
     test_run_word();
     test_sequence();
     test_start_valid_and_reads();

@@ -178,9 +178,20 @@ runs, logs the raw scale codes, and does not convert them.
 most one `Hello` outstanding. The MCU does not require `Hello` before other commands: the
 handshake is the host's obligation, and it is the only way the host learns `board_rev`.
 
+**What comes before the `HelloAck` is not for this host.** One USB packet of up to 64 bytes that was
+meant for the program before can still be in the bridge's endpoint, and the next program to open the
+port gets it. It may hold frames of any type, an `Ack` to the old program's `seq` among them, and it
+may end in the middle of a frame, which would spoil the first frame after it. So the host:
+
+1. opens the port, waits 100 ms and throws away its input (`tcflush(TCIFLUSH)`), as
+   `open_port` in `wl_xarcade/bench.py` does;
+2. sends `Hello`;
+3. throws away everything before the `HelloAck`, also what does not decode, except a frame of kind
+   `bad_version` (above);
+4. counts the MCU's header `seq` (§2) from the `HelloAck` on.
+
 **One `State` follows every `HelloAck` directly** (R112), changed or not. A host that has just
-opened the port reads there what the last one left: `owed`, `witnessed` and `unwitnessed`. `Scale`
-frames of a session that has just ended may still come before the `HelloAck`; drop them.
+opened the port reads there what the last one left: `owed`, `witnessed` and `unwitnessed`.
 
 **A closed port ends the session (ruling R112).** When the host closes the port, dies, or the cable
 is pulled, the bridge does at once what `Session(open=False)` does, without an `Ack`: it disarms and
@@ -189,12 +200,14 @@ discards the pulses not yet started, and a pulse already HIGH completes. `owed`,
 the bus going idle or VBUS going (`firmware/target/usb.c`, `usb_poll`), also when the port is opened
 again right after it. Frames that the closed program had sent and the bridge had not yet taken are
 thrown away, and the answer to a `Code` still in hand is not sent. A host's computer that sleeps
-closes the port in this sense, though the host's program still holds it open: its session is gone
-when it wakes.
+closes the port in this sense, though the host's program still holds it open. When it wakes, its
+session is gone, frames it had sent may never be answered, and the header `seq` may have jumped
+without a loss that matters. Its program then starts again from `Hello`, as after an opening.
 
 This needs the host's serial driver to drop DTR when the port is closed, which is Linux's default
-(the `HUPCL` flag). **A host must not clear `HUPCL`.** If it did, the 1 s heartbeat limit (§4) would
-still end the pulses.
+(the `HUPCL` flag), and it happens only when the last file descriptor for the port is closed. **A
+host must not clear `HUPCL`, and opens the port close-on-exec** (`O_CLOEXEC`), so that no child
+process keeps it open. If DTR did not fall, the 1 s heartbeat limit (§4) would still end the pulses.
 
 **Close before the first open (ruling R62).** After `HelloAck`, and before its first
 `Session(open=True, revs)` on a newly opened port, the host still sends `Session(open=False)`. It is
@@ -241,8 +254,8 @@ offset  0      1       2..3      4..4+n-1   4+n..5+n
   all types together, in the order of sending, modulo 65536** (R114). A message that could not be
   sent, because a buffer was full, uses up its number. So within one opening of the port a jump of
   `n` means that `n` messages were lost just before that frame.
-  - The host takes the first frame after each opening as the new start, whatever its number: the
-    counter runs on while no one listens. An MCU reset starts it at 0, but the USB device
+  - The host takes the `HelloAck` after each opening as the new start, whatever its number, and
+    ignores what comes before it (§1): the counter runs on while no one listens. An MCU reset starts it at 0, but the USB device
     disappears too, so it always comes with a new opening.
   - A lost `State` is made good by the next one, since its counters are cumulative, except across
     an open: if a jump comes before an open's `Ack`, or that `Ack` itself is lost, the closing
@@ -360,8 +373,9 @@ counts, and enum member names (such as `"NOT_ARMED"`) for `reason` and `light`.
 ## 3. Commands and their answers
 
 **Every host frame is answered.** The MCU answers each frame the host sends, with an `Ack` or a
-`Nack` that carries that frame's `seq`. The one exception is `Hello`, answered by `HelloAck`
-(§1).
+`Nack` that carries that frame's `seq`. There are three exceptions: `Hello` is answered by
+`HelloAck` (§1), a frame that arrives broken gets silence (below), and what was sent just before the
+port closed gets no answer (§1).
 
 **20 ms is the bridge's guarantee, not the host's threshold.** The bridge's answer arrives within
 **20 ms**, measured from the host's `write()` of the frame. That budget covers the USB path both

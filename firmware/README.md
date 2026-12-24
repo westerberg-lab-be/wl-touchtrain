@@ -86,6 +86,7 @@ host by `tests/test_plat.py` (`make -C firmware/host plat`, plain and under ASan
 | `plat_rx.c` | the CDC byte stream split on `0x00` into frames of ≤ 64 bytes for the tick; the frame ring | splitter, 64-byte bound, over-long verdicts, ring, a closing of the port |
 | `plat_tx.c` | the MCU's header seq (u16 from 0, wrapping; a lost message uses up its number, R114); the message ring | seq over 70 000 frames, ring, drops |
 | `plat_adc.c` | the scale ADCs' start sequence (R18); pairing each sample with its core index | sequence, pairing, codes |
+| `plat_port.c` | the host's openings and closings of the port, also between two polls (R112) | each order |
 | `plat_light.c` | the core's light pattern as tier levels | every pattern's timing |
 
 `tests/test_code_out_pio.py::test_pico_sdk_pioasm_assembles_the_same_words` compares
