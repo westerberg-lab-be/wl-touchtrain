@@ -51,7 +51,8 @@ add_library(xeyes_camera STATIC ${camera_sources} src/xeyes_version.cpp)
 target_include_directories(xeyes_camera SYSTEM PUBLIC ${wl_xeyes_SOURCE_DIR}/include)
 target_compile_definitions(xeyes_camera PRIVATE XEYES_COMMIT="${XEYES_COMMIT}")
 
-add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/keep.cpp src/pictures.cpp src/recognize.cpp src/service.cpp src/settings.cpp src/storage.cpp src/when.cpp)
+add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/judge.cpp src/keep.cpp src/model.cpp
+            src/pictures.cpp src/recognize.cpp src/service.cpp src/settings.cpp src/storage.cpp src/when.cpp)
 find_package(Threads REQUIRED)
 find_path(TURBOJPEG_INCLUDE turbojpeg.h REQUIRED)  # Fedora: turbojpeg-devel; macOS: brew install jpeg-turbo
 find_library(TURBOJPEG turbojpeg REQUIRED)
@@ -68,7 +69,7 @@ install(TARGETS kiosk-camera RUNTIME DESTINATION bin)
 
 # For the tests: the same questions to C++ as to the Python, the service on frames a test pushes,
 # and the camera's thread on a simulated camera.
-foreach(tool camera feed service)
+foreach(tool camera feed judge service)
   add_executable(${tool}-check src/${tool}_check.cpp)
   target_link_libraries(${tool}-check PRIVATE kiosk)
   target_compile_options(${tool}-check PRIVATE -Wall -Wextra -Wpedantic -Werror)

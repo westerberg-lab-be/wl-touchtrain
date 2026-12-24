@@ -48,10 +48,10 @@ def binary(name: str) -> Path:
 
 
 class Check:
-    """`feed-check`: one JSON request a line, one reply."""
+    """`feed-check`, or another such tool: one JSON request a line, one reply."""
 
-    def __init__(self) -> None:
-        self._run = subprocess.Popen([binary("feed-check")], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    def __init__(self, tool: str = "feed-check") -> None:
+        self._run = subprocess.Popen([binary(tool)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
     def many(self, requests: list[dict]) -> list[dict]:
         """In blocks small enough that neither pipe can fill while the other side waits."""
@@ -60,7 +60,7 @@ class Check:
             self._run.stdin.write(json.dumps(r).encode() + b"\n")
             self._run.stdin.flush()
             line = self._run.stdout.readline()
-            assert line, f"feed-check ended at {r!r:.300}"
+            assert line, f"the tool ended at {r!r:.300}"
             replies.append(json.loads(line))
         return replies
 
