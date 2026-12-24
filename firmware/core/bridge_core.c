@@ -175,7 +175,7 @@ static int build(uint8_t type, const uint8_t *p, bc_msg_t *m)
         m->u.state.last_witness_us = get_u64(p + 9);
         return BC_OK;
     case BC_T_NACK:
-        if (p[2] < BC_NACK_BAD_VERSION || p[2] > BC_NACK_REVS_UNKNOWN) {
+        if (p[2] < BC_NACK_BAD_VERSION || p[2] > BC_NACK_CODE_REFUSED) {
             return BC_E_BAD_ARG;
         }
         m->u.nack.seq = get_u16(p);
@@ -284,7 +284,7 @@ static uint8_t *pack(const bc_msg_t *m, uint8_t *p)
         p = put_u16(p, m->u.ack.seq);
         return put_u64(p, m->u.ack.t_mcu_us);
     case BC_T_NACK:
-        if (m->u.nack.reason < BC_NACK_BAD_VERSION || m->u.nack.reason > BC_NACK_REVS_UNKNOWN) {
+        if (m->u.nack.reason < BC_NACK_BAD_VERSION || m->u.nack.reason > BC_NACK_CODE_REFUSED) {
             return NULL;
         }
         p = put_u16(p, m->u.nack.seq);
@@ -643,6 +643,16 @@ static void disarm(bc_state_t *s)
     s->queued = 0;
 }
 
+/* End the session, by the host's close or its port's. The counts stay. */
+static void close_session(bc_state_t *s)
+{
+    if (s->session) {
+        s->session = false;
+        s->hb_lost = false;
+        disarm(s);
+    }
+}
+
 /* Append to out->tx. At most BC_TX_MAX per tick by construction (one Code
  * Ack, ruling N's State before a reset, one answer, step 7's State); the
  * bound check keeps a bug from writing past the array, and
@@ -802,11 +812,7 @@ static void answer(bc_state_t *s, const uint8_t *frame, size_t n, uint64_t now,
                 send_ack(out, seq, now);
             }
         } else {                                /* a close; its revs is ignored */
-            if (s->session) {
-                s->session = false;
-                s->hb_lost = false;
-                disarm(s);
-            }
+            close_session(s);
             send_ack(out, seq, now);
         }
         break;
@@ -874,7 +880,15 @@ void bc_tick(bc_state_t *s, const bc_inputs_t *in, bc_outputs_t *out)
         s->sample_index++;                      /* wraps at 2^32: outside the contract */
     }
 
-    /* 3. The heartbeat deadline, from the last heartbeat; only before any
+    /* 3. A closed port ends the session, and nobody is left to be told what
+     *    became of a Code (R112). It comes before this tick's frame, which
+     *    is of the port's next opening. */
+    if (in->port_closed) {
+        close_session(s);
+        s->has_code_ack = false;
+        s->code_ack_seq = 0;
+    }
+    /*    The heartbeat deadline, from the last heartbeat; only before any
      *    heartbeat since reset does an open get 1 s from itself. */
     if (s->session && !s->hb_lost) {
         uint64_t since = s->has_last_hb ? s->last_hb_us : s->opened_us;
@@ -893,9 +907,14 @@ void bc_tick(bc_state_t *s, const bc_inputs_t *in, bc_outputs_t *out)
         s->queued = 0;
     }
 
-    /* 4. The Ack for the Code handed last tick: its strobe has fallen. */
+    /* 4. The Ack for the Code handed last tick: its strobe has fallen. Or the
+     *    output stage refused it, and it is not on the record (R113). */
     if (s->has_code_ack) {
-        send_ack(out, s->code_ack_seq, now);
+        if (in->code_refused) {
+            send_nack(out, s->code_ack_seq, BC_NACK_CODE_REFUSED);
+        } else {
+            send_ack(out, s->code_ack_seq, now);
+        }
         s->has_code_ack = false;
         s->code_ack_seq = 0;
     }
@@ -922,10 +941,15 @@ void bc_tick(bc_state_t *s, const bc_inputs_t *in, bc_outputs_t *out)
         s->last_send_us = now;
     }
 
-    /* 7. State, on change or after BC_STATE_PERIOD_US. */
+    /* 7. State, on change, after BC_STATE_PERIOD_US, or after a HelloAck: the
+     *    host that opens the port reads what the last one left (R112). */
+    bool hello = false;
+    for (unsigned i = 0; i < out->n_tx; i++) {
+        hello = hello || out->tx[i].type == BC_T_HELLO_ACK;
+    }
     bc_state_msg_t st;
     status(s, now, witness_fault, &st);
-    if (!s->has_last_state || !state_msg_eq(&st, &s->last_state) ||
+    if (hello || !s->has_last_state || !state_msg_eq(&st, &s->last_state) ||
         elapsed(now, s->last_state_us, BC_STATE_PERIOD_US)) {
         send_state(s, &st, now, out);
     }

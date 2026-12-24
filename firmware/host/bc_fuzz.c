@@ -17,7 +17,7 @@ static const char *const kinds[] = {"", "cobs", "short", "crc", "bad_version",
                                     "unknown_type", "bad_length", "bad_arg"};
 static const char *const reasons[] = {"", "BAD_VERSION", "NOT_OPEN", "NOT_ARMED",
                                       "K_RANGE", "QUEUE_FULL", "BAD_ARG",
-                                      "JUICER_NOT_READY", "REVS_UNKNOWN"};
+                                      "JUICER_NOT_READY", "REVS_UNKNOWN", "CODE_REFUSED"};
 static const char *const lights[] = {"OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"};
 
 static void print_msg(uint16_t seq, const bc_msg_t *m)

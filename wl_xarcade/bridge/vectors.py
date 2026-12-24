@@ -4,13 +4,13 @@ that do not import this package (wl-xcon's DIO Hardware form, the C core).
     python -m wl_xarcade.bridge.vectors --protocol
     python -m wl_xarcade.bridge.vectors --policy
 
-write docs/bridge-vectors/protocol-v2.json (the codec) and policy-v2.json
+write docs/bridge-vectors/protocol-v3.json (the codec) and policy-v3.json
 (the policy tick's scenarios). The output is deterministic: fixed inputs,
 fixed random seeds, sorted keys. Re-running it on an unchanged codec and
 policy reproduces the files byte for byte, and tests hold them to that.
 
-The paths follow PROTOCOL_VERSION. protocol-v1.json and policy-v1.json are
-frozen: nothing here writes them, and a test pins their hashes.
+The paths follow PROTOCOL_VERSION. The files of versions 1 and 2 are frozen:
+nothing here writes them, and a test pins their hashes.
 """
 
 from __future__ import annotations
@@ -84,9 +84,9 @@ def _valid_messages() -> list[tuple[Msg, int]]:
         (Code(0x0100), 7),
         (Dose(1), 8),
         (Dose(15), 9),
-        (HelloAck(2, 0, 0), 0),
-        (HelloAck(2, 0xFFFFFFFF, 0xFF), 1),
-        (HelloAck(2, 0x00010000, 1), 2),
+        (HelloAck(3, 0, 0), 0),
+        (HelloAck(3, 0xFFFFFFFF, 0xFF), 1),
+        (HelloAck(3, 0x00010000, 1), 2),
         (Ack(0, 0), 3),
         (Ack(0xFFFF, U64_MAX), 4),
         (Ack(9, 1_234_567), 5),
@@ -150,22 +150,23 @@ def _invalid_frames() -> list[tuple[bytes, str, str]]:
         (_cobs_encode(b"\x01\x05\x01\x00\x00") + b"\x00", "short",
          "5 inner bytes; the minimum is 6 (4 header + 2 CRC)"),
         (_flip_inner(dose1, 4), "crc", "Dose(1) with one payload bit flipped"),
-        (_raw(2, 0x05, 1, b"\x01", crc_xor=0x8000), "crc", "Dose(1) with one CRC bit flipped"),
+        (_raw(3, 0x05, 1, b"\x01", crc_xor=0x8000), "crc", "Dose(1) with one CRC bit flipped"),
         (_raw(0, 0x03, 1, b""), "bad_version", "version byte 0"),
         (_raw(1, 0x05, 1, b"\x01"), "bad_version", "version byte 1, protocol 1"),
-        (_raw(2, 0x00, 1, b""), "unknown_type", "type 0x00 is not assigned"),
-        (_raw(2, 0x84, 1, b""), "unknown_type", "type 0x84 is not assigned"),
-        (_raw(2, 0x01, 1, b"\x00"), "bad_length", "Hello with a 1-byte payload; Hello has none"),
-        (_raw(2, 0x05, 1, b""), "bad_length", "Dose with no payload; Dose has 1 byte"),
-        (_raw(2, 0x02, 1, b"\x01"), "bad_length", "Session with the 1-byte protocol 1 payload; Session has 2"),
-        (_raw(2, 0x83, 1, bytes([0x01, 0x01])), "bad_length", "State with the 2-byte protocol 1 payload; State has 17"),
-        (_raw(2, 0x82, 1, bytes(12)), "bad_length", "Scale with 12 payload bytes; Scale has 13"),
-        (_raw(2, 0x05, 1, b"\x00"), "bad_arg", "Dose k = 0; k is 1..15"),
-        (_raw(2, 0x05, 1, b"\x10"), "bad_arg", "Dose k = 16; k is 1..15"),
-        (_raw(2, 0x02, 1, b"\x02\x01"), "bad_arg", "Session open byte 2; open is 0 or 1"),
-        (_raw(2, 0x8F, 1, b"\x01\x00\x00"), "bad_arg", "Nack reason 0 is not assigned"),
-        (_raw(2, 0x83, 1, bytes([0x80, 0x01]) + bytes(15)), "bad_arg", "State flag bit 7 set; bit 7 is 0"),
-        (_raw(2, 0x83, 1, bytes([0x00, 0x04]) + bytes(15)), "bad_arg", "State light 4 is not assigned"),
+        (_raw(2, 0x05, 1, b"\x01"), "bad_version", "version byte 2, protocol 2"),
+        (_raw(3, 0x00, 1, b""), "unknown_type", "type 0x00 is not assigned"),
+        (_raw(3, 0x84, 1, b""), "unknown_type", "type 0x84 is not assigned"),
+        (_raw(3, 0x01, 1, b"\x00"), "bad_length", "Hello with a 1-byte payload; Hello has none"),
+        (_raw(3, 0x05, 1, b""), "bad_length", "Dose with no payload; Dose has 1 byte"),
+        (_raw(3, 0x02, 1, b"\x01"), "bad_length", "Session with the 1-byte protocol 1 payload; Session has 2"),
+        (_raw(3, 0x83, 1, bytes([0x01, 0x01])), "bad_length", "State with the 2-byte protocol 1 payload; State has 17"),
+        (_raw(3, 0x82, 1, bytes(12)), "bad_length", "Scale with 12 payload bytes; Scale has 13"),
+        (_raw(3, 0x05, 1, b"\x00"), "bad_arg", "Dose k = 0; k is 1..15"),
+        (_raw(3, 0x05, 1, b"\x10"), "bad_arg", "Dose k = 16; k is 1..15"),
+        (_raw(3, 0x02, 1, b"\x02\x01"), "bad_arg", "Session open byte 2; open is 0 or 1"),
+        (_raw(3, 0x8F, 1, b"\x01\x00\x00"), "bad_arg", "Nack reason 0 is not assigned"),
+        (_raw(3, 0x83, 1, bytes([0x80, 0x01]) + bytes(15)), "bad_arg", "State flag bit 7 set; bit 7 is 0"),
+        (_raw(3, 0x83, 1, bytes([0x00, 0x04]) + bytes(15)), "bad_arg", "State light 4 is not assigned"),
     ]
 
 
@@ -206,7 +207,9 @@ POLICY_FORMAT = (
     "or 0. `inputs` lists only the ticks where something happens: \"rx\" is the host frame "
     "the tick receives, as {\"seq\", \"msg\"} or {\"error\": {\"kind\", \"seq\", \"type\"}} "
     "(seq and type are null unless the CRC passed), with its wire bytes in \"frame_hex\"; "
-    "\"barcode_edge\" and \"adc_drdy\" are true on that tick only; \"witness_high\" is a level "
+    "\"barcode_edge\", \"adc_drdy\", \"port_closed\" (the host's port closed since the last tick; "
+    "a frame on that tick is of its next opening) and \"code_refused\" (the output stage refused "
+    "the word that the last tick handed over) are true on that tick only; \"witness_high\" is a level "
     "that holds until the next record that sets it (it starts false). Unlisted ticks have no "
     "frame and no edges. `outputs` is run-length coded: a record holds every output field "
     "for its tick and for each following tick up to the next record. Records start at "
@@ -273,6 +276,8 @@ class _Scenario:
     barcode: set[int]
     drdy: set[int]
     resets: set[int]
+    closed: set[int] = dataclasses.field(default_factory=set)
+    refused: set[int] = dataclasses.field(default_factory=set)
 
 
 def _every(period: int | None, start: int, end: int) -> list[int]:
@@ -283,7 +288,9 @@ def _scenario(name: str, why: str, end_us: int, script=(), *, at=(), hb_every=No
               hb_from=None, hb_until=None, barcode_every=1_000_000, barcode_until=None,
               drdy_every=None, witness=()) -> _Scenario:
     """`script` items go one per tick from t=0: a Msg, raw frame bytes,
-    ("wait", us) or ("reset",). `at` is [(t_us, item)] at fixed times, put
+    ("wait", us), ("reset",), or ("closed",) and ("refused",): the port closed,
+    or the last tick's word was refused, each with a Msg after it if the tick
+    has one too. `at` is [(t_us, item)] at fixed times, put
     on the next free tick. Heartbeats go every `hb_every` from `hb_from`
     (default: one period in) to `hb_until`, each on the next free tick.
     Host frames are numbered seq 1, 2, ... in time order."""
@@ -311,8 +318,14 @@ def _scenario(name: str, why: str, end_us: int, script=(), *, at=(), hb_every=No
         for t_us in _every(hb_every, start, min(end_us, hb_until or end_us)):
             place(t_us, Heartbeat())
     frames, resets, seq = {}, set(), 0
+    told: dict[str, set[int]] = {"closed": set(), "refused": set()}
     for i in sorted(items):
         item = items[i]
+        if isinstance(item, tuple) and item[0] in told:
+            told[item[0]].add(i)
+            if len(item) == 1:
+                continue
+            item = item[1]
         if isinstance(item, tuple) and item[0] == "reset":
             resets.add(i)
         elif isinstance(item, bytes):
@@ -324,7 +337,7 @@ def _scenario(name: str, why: str, end_us: int, script=(), *, at=(), hb_every=No
                                                                   or end_us))}
     drdy = {t // TICK_US for t in _every(drdy_every, 0, end_us)}
     return _Scenario(name, why, end_tick, frames, {t // TICK_US: v for t, v in witness},
-                     barcode, drdy, resets)
+                     barcode, drdy, resets, told["closed"], told["refused"])
 
 
 def _rx_json(rx) -> dict:
@@ -362,9 +375,14 @@ def _play(sc: _Scenario) -> dict:
             rec["barcode_edge"] = True
         if drdy:
             rec["adc_drdy"] = True
+        if i in sc.closed:
+            rec["port_closed"] = True
+        if i in sc.refused:
+            rec["code_refused"] = True
         if rec:
             inputs.append({"i": i, **rec})
-        s, o = tick(s, Inputs((i - base) * TICK_US, rx, level, edge, drdy))
+        s, o = tick(s, Inputs((i - base) * TICK_US, rx, level, edge, drdy, i in sc.closed,
+                              i in sc.refused))
         out = _outputs_json(o)
         if out != prev:
             outputs.append({"i": i, **out})
@@ -379,14 +397,14 @@ def _fixed_scenarios() -> list[_Scenario]:
     # its own seq so the Nack visibly carries the frame's.
     malformed = [f for f, kind, _ in _invalid_frames() if kind in ("cobs", "short", "crc")] + [
         _raw(0, 0x03, 101, b""), _raw(1, 0x05, 102, b"\x01"),
-        _raw(2, 0x00, 103, b""), _raw(2, 0x84, 104, b""),
-        _raw(2, 0x01, 105, b"\x00"), _raw(2, 0x05, 106, b""),
-        _raw(2, 0x05, 107, b"\x00"), _raw(2, 0x05, 108, b"\x10"),
-        _raw(2, 0x02, 109, b"\x02\x01"), _raw(2, 0x83, 110, bytes([0x80, 0x01]) + bytes(15)),
+        _raw(3, 0x00, 103, b""), _raw(3, 0x84, 104, b""),
+        _raw(3, 0x01, 105, b"\x00"), _raw(3, 0x05, 106, b""),
+        _raw(3, 0x05, 107, b"\x00"), _raw(3, 0x05, 108, b"\x10"),
+        _raw(3, 0x02, 109, b"\x02\x01"), _raw(3, 0x83, 110, bytes([0x80, 0x01]) + bytes(15)),
         encode(Ack(1, 2), seq=111),
         encode(State(True, True, True, True, False, False, False, LightPattern.GREEN_SLOW,
                      0, 0, 0, 0), seq=112),
-        encode(Scale(0, 0, 0, 0), seq=113), encode(HelloAck(2, 0, 1), seq=114),
+        encode(Scale(0, 0, 0, 0), seq=113), encode(HelloAck(3, 0, 1), seq=114),
         encode(Nack(1, NackReason.BAD_ARG), seq=115)]
     return [
         # --- Protocol 1's scenarios, for protocol 2: an open names its revs, and
@@ -598,9 +616,9 @@ def _fixed_scenarios() -> list[_Scenario]:
                   "Dose(15) is JUICER_NOT_READY, not QUEUE_FULL, since the queue is not "
                   "empty; QUEUE_FULL comes last in the precedence and cannot fire.",
                   T0 + 1_000,
-                  [_raw(2, 0x05, 201, b"\x10"), Dose(1), OPEN, Dose(1), Heartbeat(),
+                  [_raw(3, 0x05, 201, b"\x10"), Dose(1), OPEN, Dose(1), Heartbeat(),
                    Dose(15), ("wait", T0 - 600), Dose(15), Dose(1), Dose(1),
-                   _raw(2, 0x05, 202, b"\x10")],
+                   _raw(3, 0x05, 202, b"\x10")],
                   hb_every=HB, witness=[(T0 + 200, True)]),
         _scenario("open-with-revs-0-or-5-is-revs-unknown",
                   "An open with revs outside 1-4 is Nack(REVS_UNKNOWN), before the BAD_ARG of "
@@ -840,6 +858,56 @@ def _fixed_scenarios() -> list[_Scenario]:
             "The line is lit for more than 60 ms with doses owed, and each Dose then is "
             "JUICER_NOT_READY: one reward at a time.",
             *_busy_script(), box=Juicer(gap_us=150_000)),
+        # --- Protocol 3's (docs/superpowers/specs/2026-12-24-protocol-3-link-gaps-design.md)
+        _scenario("port-closes-with-pulses-queued",
+                  "R112: the host's port closes after the first of five pulses. The session ends "
+                  "as by a close, with no Ack; the four pulses not started never go out, the ADC "
+                  "stops, and the one sent stays owed.",
+                  T0 + 500_000, [LIT, OPEN, Heartbeat(), Dose(5), ("wait", 20_000), ("closed",)],
+                  drdy_every=100_000),
+        _scenario("port-closes-during-a-pulse",
+                  "R112 and R24: the port closes 5 ms into a pulse. The pulse runs its full 10 ms, "
+                  "with the enable held to its fall, and the second never goes out.",
+                  T0 + 200_000, [LIT, OPEN, Heartbeat(), Dose(2), ("wait", 5_000), ("closed",)]),
+        _scenario("port-closes-and-opens-within-a-second",
+                  "R112: the port closes with pulses queued and is opened again 2 ms later. The "
+                  "new process inherits no session: a Heartbeat arms nothing and a Dose is "
+                  "Nack(NOT_OPEN). Its own close is Acked and changes nothing, and its open is "
+                  "taken. The pulse sent before is still owed.",
+                  T0 + 300_000, [LIT, OPEN, Heartbeat(), Dose(5), ("wait", 20_000), ("closed",),
+                                 ("wait", 2_000), Hello(), Heartbeat(), Dose(1), CLOSE, OPEN,
+                                 Heartbeat(), Dose(1)]),
+        _scenario("port-closes-on-the-tick-of-the-next-openings-frame",
+                  "R112: the closing comes before the tick's frame, which is the next opening's: "
+                  "an open on that tick is Acked, and is not the old session, so nothing is armed.",
+                  T0 + 100_000, [LIT, OPEN, Heartbeat(), Dose(5), ("wait", 20_000),
+                                 ("closed", OPEN)]),
+        _scenario("port-closes-before-a-codes-answer",
+                  "R112: a Code is handed over and the port closes on the next tick. Its answer is "
+                  "forgotten, so the next opening never reads it.",
+                  2_000, [OPEN, Code(7), ("closed",), Hello()]),
+        _scenario("port-closes-after-a-lost-heartbeat",
+                  "R112: the port closes after the heartbeat was lost. The loss ends with its "
+                  "session, and after a new open a Heartbeat arms again.",
+                  1_400_000, [OPEN, Heartbeat(), ("wait", 1_200_000), ("closed",), Hello(), CLOSE,
+                              OPEN, Heartbeat()]),
+        _juicer_scenario("port-closes-and-the-counts-are-kept",
+                         "R112: the port closes while the first of three doses is pumped, and "
+                         "nobody is there when it is witnessed. The State behind the next "
+                         "HelloAck shows it, though nothing changed on that tick; the host's own "
+                         "close does not clear it, and the open does.",
+                         T0 + 1_500_000, [LIT, OPEN, Heartbeat(), Dose(3), ("wait", 100_000),
+                                          ("closed",), ("wait", 1_000_050), Hello(), CLOSE,
+                                          ("wait", 1_000), OPEN], hb_until=1),
+        _scenario("a-refused-code-is-nacked-and-the-next-goes-out",
+                  "R113: the output stage refuses the first of three words. Its answer is "
+                  "Nack(CODE_REFUSED), on the tick its Ack was due, and the two behind it go out "
+                  "and are Acked.",
+                  2_000, [OPEN, Code(7), ("refused", Code(8)), Code(9)]),
+        _scenario("hello-is-followed-by-a-state",
+                  "R112: a State goes out behind every HelloAck, also when nothing has changed "
+                  "since the last one.",
+                  5_000, [("wait", 2_000), Hello(), ("wait", 1_000), Hello()]),
     ]
 
 
@@ -965,7 +1033,8 @@ def _juicer_scenario(name: str, why: str, end_us: int, script=(), *, at=(), box=
         if dark != level:
             witness[i], level = dark, dark
         rx = decode_frame(sc.frames[i]) if i in sc.frames else None
-        s, o = tick(s, Inputs(now, rx, dark, i in sc.barcode, i in sc.drdy))
+        s, o = tick(s, Inputs(now, rx, dark, i in sc.barcode, i in sc.drdy, i in sc.closed,
+                              i in sc.refused))
         if o.dose_mcu and not was:
             box.request()
         was = o.dose_mcu

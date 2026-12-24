@@ -5,10 +5,11 @@
 is called every TICK_US (100 µs). It reads no clock and does no I/O: all
 time is `Inputs.now_us`, the MCU's microsecond counter since its last reset.
 This is the reference oracle. The C core (bridge_core.c) is held to it by
-docs/bridge-vectors/policy-v2.json, and the behaviour is the interface
+docs/bridge-vectors/policy-v3.json, and the behaviour is the interface
 note's (docs/wl-xcon-interface-note.md §3-§5, §7) with protocol 2's witness
 pacing (docs/superpowers/specs/2026-12-16-protocol-2-witness-pacing-design.md
-§4.1-§4.6; wl-juicer's fibre draft §9 rules 1-4).
+§4.1-§4.6; wl-juicer's fibre draft §9 rules 1-4) and protocol 3's three
+changes (docs/superpowers/specs/2026-12-24-protocol-3-link-gaps-design.md).
 
 Within one tick, in this order:
 
@@ -27,7 +28,11 @@ Within one tick, in this order:
    moves an explained count to unwitnessed; otherwise latches the anomaly.
    owed_floor is then None;
 2. an ADC_DRDY edge is counted, if the ADC was running before this tick;
-3. the heartbeat deadline is checked, from the last heartbeat (or from the
+3. if the host's port closed since the last tick, the session is closed as
+   by a Session(open=False), with no Ack, and a Code's answer still due is
+   forgotten (ruling R112). It comes before the tick's frame, which is of the
+   port's next opening: the platform hands over none from before.
+   Then the heartbeat deadline is checked, from the last heartbeat (or from the
    open, if no heartbeat has arrived since reset). It is checked before the
    tick's frame, so a Heartbeat exactly 1 s after the last one is late.
    Then rule 3 (ruling K): while the witness is in fault, the pulses not
@@ -35,7 +40,8 @@ Within one tick, in this order:
    is computed with the revs before this tick's frame, so an open's own tick
    reports the previous revs' T_fault (or 1.45 s if there is none);
 4. the Ack for a Code handed on the previous tick goes out (its strobe has
-   fallen by now);
+   fallen by now), or Nack(CODE_REFUSED) if the output stage refused the
+   word (ruling R113);
 5. the tick's host frame, if any, is answered. A Dose is accepted only if
    juicer_ready, which since R106 includes owed == 0 and queued == 0 (one
    reward at a time), and only if queued + owed + k <= DOSE_QUEUE, where
@@ -50,7 +56,9 @@ Within one tick, in this order:
    State;
 6. the dose pulse generator steps. A rising edge adds 1 to owed and is
    the resync timer's last send (last_send_us);
-7. State goes out if it changed or 1 s has passed since the last one.
+7. State goes out if it changed, or 1 s has passed since the last one, or
+   this tick's frame was a Hello (ruling R112): the host that opens the port
+   reads what the last one left.
 """
 
 from __future__ import annotations
@@ -146,6 +154,8 @@ class Inputs:
     witness_high: bool = False      # wl-juicer's witness line, level
     barcode_edge: bool = False      # a barcode_out edge since the last tick
     adc_drdy: bool = False          # an ADC_DRDY edge since the last tick
+    port_closed: bool = False       # the host's port closed since the last tick
+    code_refused: bool = False      # the output stage refused the last tick's word
 
 
 @dataclass(frozen=True)
@@ -232,6 +242,13 @@ def _disarm(w: SimpleNamespace) -> None:
     w.queued = 0
 
 
+def _close(w: SimpleNamespace) -> None:
+    """End the session, by the host's close or its port's. The counts stay."""
+    if w.session:
+        w.session, w.hb_lost = False, False
+        _disarm(w)
+
+
 def _nack_for(err: DecodeError) -> NackReason | None:
     """Note §3: errors before the CRC passed get no answer."""
     if err.seq is None:
@@ -314,9 +331,7 @@ def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg],
             w.anomaly = False
             tx.append(Ack(seq, now))
     elif isinstance(msg, Session):          # a close; its revs is ignored
-        if w.session:
-            w.session, w.hb_lost = False, False
-            _disarm(w)
+        _close(w)
         tx.append(Ack(seq, now))
     elif isinstance(msg, Heartbeat):
         w.last_hb_us = now
@@ -366,6 +381,10 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
         scale_index = w.sample_index
         w.sample_index += 1
 
+    if inp.port_closed:
+        _close(w)
+        w.code_ack_seq = None               # nobody is left to be told
+
     if w.session and not w.hb_lost:
         # Runs from the last heartbeat, so the loss latches exactly when
         # hb_ok goes false. Only before any heartbeat since reset does an
@@ -386,7 +405,8 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
         w.queued = 0
 
     if w.code_ack_seq is not None:
-        tx.append(Ack(w.code_ack_seq, now))
+        tx.append(Nack(w.code_ack_seq, NackReason.CODE_REFUSED) if inp.code_refused
+                  else Ack(w.code_ack_seq, now))
         w.code_ack_seq = None
 
     code_word = (_answer(w, inp.rx, now, tx, witness_fault)
@@ -405,7 +425,8 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
 
     status = _status(w, now, witness_fault)
     if (w.last_state is None or status != w.last_state
-            or now - w.last_state_us >= STATE_PERIOD_US):
+            or now - w.last_state_us >= STATE_PERIOD_US
+            or any(isinstance(m, HelloAck) for m in tx)):
         _send_state(w, status, now, tx)
 
     out = Outputs(tx=tx, code_word=code_word, strobe=code_word is not None,

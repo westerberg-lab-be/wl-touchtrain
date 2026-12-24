@@ -1,9 +1,10 @@
 /*
- * bc_tickrun.c: one policy-v2.json scenario through bc_tick, for the
+ * bc_tickrun.c: one policy-v3.json scenario through bc_tick, for the
  * sanitizer run in tests/test_c_core.py. Input on stdin, one record a line:
  *
  *   N <ticks> <tick_us>
- *   I <i> <reset 0|1> <witness -1|0|1> <barcode 0|1> <drdy 0|1> <frame_hex|->
+ *   I <i> <reset 0|1> <witness -1|0|1> <barcode 0|1> <drdy 0|1>
+ *     <closed 0|1> <refused 0|1> <frame_hex|->
  *
  * (`witness` -1 leaves the level as it was.) Output is the scenario's
  * run-length "outputs" list, one JSON record a line, emitted when a tick's
@@ -19,7 +20,7 @@
 
 static const char *const reasons[] = {"", "BAD_VERSION", "NOT_OPEN", "NOT_ARMED",
                                       "K_RANGE", "QUEUE_FULL", "BAD_ARG",
-                                      "JUICER_NOT_READY", "REVS_UNKNOWN"};
+                                      "JUICER_NOT_READY", "REVS_UNKNOWN", "CODE_REFUSED"};
 static const char *const lights[] = {"OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"};
 
 #define B(x) ((x) ? "true" : "false")
@@ -87,14 +88,14 @@ static void outputs_json(char *buf, size_t cap, const bc_outputs_t *o)
 
 typedef struct {
     long i;
-    int reset, witness, barcode, drdy;
+    int reset, witness, barcode, drdy, closed, refused;
     char hex[HEX_MAX];
 } rec_t;
 
 static int read_rec(rec_t *r)
 {
-    if (scanf(" I %ld %d %d %d %d %4095s", &r->i, &r->reset, &r->witness, &r->barcode,
-              &r->drdy, r->hex) != 6) {
+    if (scanf(" I %ld %d %d %d %d %d %d %4095s", &r->i, &r->reset, &r->witness, &r->barcode,
+              &r->drdy, &r->closed, &r->refused, r->hex) != 8) {
         return 0;
     }
     return strlen(r->hex) < HEX_MAX - 1 ? 1 : -1;
@@ -124,7 +125,7 @@ int main(void)
     for (long i = 0; i < ticks; i++) {
         uint8_t *frame = NULL;
         size_t flen = 0;
-        bool barcode = false, drdy = false;
+        bool barcode = false, drdy = false, closed = false, refused = false;
         if (have && r.i == i) {
             if (r.reset) {
                 bc_reset(&s);
@@ -135,6 +136,8 @@ int main(void)
             }
             barcode = r.barcode != 0;
             drdy = r.drdy != 0;
+            closed = r.closed != 0;
+            refused = r.refused != 0;
             if (strcmp(r.hex, "-") != 0) {
                 flen = strlen(r.hex) / 2;
                 frame = malloc(flen ? flen : 1);
@@ -160,6 +163,8 @@ int main(void)
         in.witness_high = level;
         in.barcode_edge = barcode;
         in.adc_drdy = drdy;
+        in.port_closed = closed;
+        in.code_refused = refused;
         bc_tick(&s, &in, &out);
         free(frame);
         if (out.n_tx > BC_TX_MAX) {

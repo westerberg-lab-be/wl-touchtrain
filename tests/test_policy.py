@@ -267,10 +267,10 @@ def test_adc_restart_refused_while_open():                # Review Focus 5
 
 def test_hello_is_answered_by_helloack_alone():
     trace = run([Hello()])
-    assert trace.answers == [HelloAck(2, 0, 1)]
+    assert trace.answers == [HelloAck(3, 0, 1)]
     s = BridgeState.reset(fw=0x00010203, board_rev=7)
     _, o = tick(s, Inputs(0, (5, Hello())))
-    assert [m for m in o.tx if isinstance(m, ANSWERS)] == [HelloAck(2, 0x00010203, 7)]
+    assert [m for m in o.tx if isinstance(m, ANSWERS)] == [HelloAck(3, 0x00010203, 7)]
 
 
 def test_every_seq_bearing_frame_gets_exactly_one_answer_with_its_seq():
@@ -558,7 +558,7 @@ def test_mcu_reset_mid_pulse_leaves_line_low_closed_and_index_restarts():
     answers = [m for t, o in zip(trace.times, trace.outs) if t >= t_reset for m in o.tx
                if isinstance(m, ANSWERS)]
     seq = trace.seq_at
-    assert answers[:2] == [HelloAck(2, 0, 1),
+    assert answers[:2] == [HelloAck(3, 0, 1),
                            Nack(seq[t_reset + 200], NackReason.NOT_OPEN)]
     assert answers[2] == Ack(seq[t_reset + 300], 300)      # the MCU clock restarted
     assert trace.answer_at(t_reset + 500) == Nack(seq[t_reset + 500],
@@ -689,7 +689,7 @@ def test_a_restart_inside_1s_finds_the_session_armed_and_its_pulses_running():
     st = _state_before(trace, b)
     assert st.session and st.armed                      # A's session, armed
     assert trace.dose_mcu[b]                            # A's pulse is HIGH as B arrives
-    assert _answer_at(trace, b) == HelloAck(2, 0, 1)
+    assert _answer_at(trace, b) == HelloAck(3, 0, 1)
     assert _answer_at(trace, b + 100) == Nack(trace.seq_at[b + 100], NackReason.BAD_ARG)
     # Left alone, the rest of A's queue runs under B: all five pulses rise.
     assert len(rising_edges(trace.dose_mcu)) == 5

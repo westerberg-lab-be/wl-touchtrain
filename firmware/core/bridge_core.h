@@ -2,8 +2,8 @@
  * bridge_core.h: the bridge MCU's frame codec and policy tick, in C.
  *
  * This is the C form of the Python oracle in wl_xarcade/bridge/
- * (protocol.py, witness.py, policy.py, light.py), protocol 2. It is held to
- * that oracle by docs/bridge-vectors/protocol-v2.json and policy-v2.json,
+ * (protocol.py, witness.py, policy.py, light.py), protocol 3. It is held to
+ * that oracle by docs/bridge-vectors/protocol-v3.json and policy-v3.json,
  * and the decoder by a seeded differential run against witness.py
  * (tests/test_c_core.py). Where this file and the oracle differ, the
  * oracle is right and this file has a bug.
@@ -32,7 +32,7 @@ extern "C" {
 
 /* ---- Protocol (interface note §2) ----------------------------------------- */
 
-#define BC_PROTOCOL_VERSION 2u
+#define BC_PROTOCOL_VERSION 3u
 
 /* Message types: the wire's type byte. */
 enum {
@@ -57,7 +57,8 @@ enum {
     BC_NACK_QUEUE_FULL = 5,
     BC_NACK_BAD_ARG = 6,
     BC_NACK_JUICER_NOT_READY = 7,   /* Dose: the juicer is not ready (R78, R106) */
-    BC_NACK_REVS_UNKNOWN = 8        /* Session open: revs outside 1..4 */
+    BC_NACK_REVS_UNKNOWN = 8,       /* Session open: revs outside 1..4 */
+    BC_NACK_CODE_REFUSED = 9        /* Code: the output stage did not take it (R113) */
 };
 
 /* LightPattern. */
@@ -329,6 +330,11 @@ typedef struct {
     bool witness_high;          /* wl-juicer's witness line, level */
     bool barcode_edge;          /* a barcode_out edge since the last tick */
     bool adc_drdy;              /* an ADC_DRDY edge since the last tick */
+    bool port_closed;           /* the host's port closed since the last tick.
+                                   rx_frame is then of its next opening, never
+                                   from before the closing (R112) */
+    bool code_refused;          /* the output stage refused the word that the
+                                   last tick handed over (R113) */
 } bc_inputs_t;
 
 /* One tick's outputs: policy.py's Outputs. bc_tick zeroes the whole struct
@@ -361,16 +367,19 @@ void bc_reset(bc_state_t *s);
  *   1. the barcode input is recorded; the witness decoder steps and its
  *      event is counted; then rule 4's resync;
  *   2. an ADC_DRDY edge is counted, if the ADC was running before this tick;
- *   3. the heartbeat deadline is checked; then, while the witness is in
+ *   3. a closed port ends the session, as a close does, with no Ack (R112);
+ *      the heartbeat deadline is checked; then, while the witness is in
  *      fault (with the revs before this tick's frame), the pulses not
  *      started are discarded (ruling K);
- *   4. the Ack for a Code handed on the previous tick goes out;
+ *   4. the Ack for a Code handed on the previous tick goes out, or
+ *      Nack(CODE_REFUSED) (R113);
  *   5. the tick's host frame, if any, is decoded and answered. A valid
  *      open first sends the State as it stands, if a field it resets
  *      (witnessed, unwitnessed, last_witness_us, the anomaly) differs from
  *      the last State sent (ruling N), then resets them;
  *   6. the dose pulse generator steps; a rising edge adds 1 to owed;
- *   7. State goes out if it changed or 1 s has passed since the last one.
+ *   7. State goes out if it changed, 1 s has passed since the last one, or
+ *      this tick answered a Hello (R112).
  * So a Dose is answered before the pulse generator steps on the same tick. */
 void bc_tick(bc_state_t *s, const bc_inputs_t *in, bc_outputs_t *out);
 

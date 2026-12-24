@@ -1,4 +1,4 @@
-"""policy-v2.json is the scenario file the C core (plan Task 5) is held to.
+"""policy-v3.json is the scenario file the C core (plan Task 5) is held to.
 These tests keep it true to the oracle, reproducible, readable without this
 package, and covering the plan's Review Focus."""
 
@@ -23,7 +23,7 @@ from wl_xarcade.bridge.vectors import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-VECTORS = ROOT / "docs" / "bridge-vectors" / "policy-v2.json"
+VECTORS = ROOT / "docs" / "bridge-vectors" / "policy-v3.json"
 OUTPUT_FIELDS = {"tx", "code_word", "strobe", "dose_mcu", "dose_oe", "adc_run", "light",
                  "scale_index"}
 
@@ -86,7 +86,8 @@ def walk(sc):
             s, base, before = BridgeState.reset(), i, None
         level = r.get("witness_high", level)
         now, rx = (i - base) * tick_us, rx_from_json(r.get("rx"))
-        inp = Inputs(now, rx, level, r.get("barcode_edge", False), r.get("adc_drdy", False))
+        inp = Inputs(now, rx, level, r.get("barcode_edge", False), r.get("adc_drdy", False),
+                     r.get("port_closed", False), r.get("code_refused", False))
         s, o = tick(s, inp)
         yield Tick(i, now, rx, bool(r.get("reset")), before, s, o, level)
 
@@ -173,6 +174,13 @@ FIXED = {
     "stalled-start-refuses-a-dose-while-one-is-owed",
     "frame-terminator-refuses-a-dose-while-two-are-owed",
     "busy-session-with-a-juicer-that-starts-late",
+    # protocol 3's
+    "port-closes-with-pulses-queued", "port-closes-during-a-pulse",
+    "port-closes-and-opens-within-a-second",
+    "port-closes-on-the-tick-of-the-next-openings-frame",
+    "port-closes-before-a-codes-answer", "port-closes-after-a-lost-heartbeat",
+    "port-closes-and-the-counts-are-kept",
+    "a-refused-code-is-nacked-and-the-next-goes-out", "hello-is-followed-by-a-state",
 }
 
 

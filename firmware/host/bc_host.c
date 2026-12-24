@@ -62,7 +62,7 @@ static const bc_fact_t facts[] = {
     OF(bc_state_t, last_state), OF(bc_state_t, last_state_us),
     SZ(bc_inputs_t), OF(bc_inputs_t, now_us), OF(bc_inputs_t, rx_frame),
     OF(bc_inputs_t, rx_len), OF(bc_inputs_t, witness_high), OF(bc_inputs_t, barcode_edge),
-    OF(bc_inputs_t, adc_drdy),
+    OF(bc_inputs_t, adc_drdy), OF(bc_inputs_t, port_closed), OF(bc_inputs_t, code_refused),
     SZ(bc_outputs_t), OF(bc_outputs_t, n_tx), OF(bc_outputs_t, tx),
     OF(bc_outputs_t, has_code_word), OF(bc_outputs_t, code_word), OF(bc_outputs_t, strobe),
     OF(bc_outputs_t, dose_mcu), OF(bc_outputs_t, dose_oe), OF(bc_outputs_t, adc_run),
@@ -80,7 +80,7 @@ static const bc_fact_t facts[] = {
     {"BC_T_FAULT_US[3]", BC_T_FAULT_US_3}, {"BC_T_FAULT_US[4]", BC_T_FAULT_US_4},
     K(BC_NACK_BAD_VERSION), K(BC_NACK_NOT_OPEN), K(BC_NACK_NOT_ARMED), K(BC_NACK_K_RANGE),
     K(BC_NACK_QUEUE_FULL), K(BC_NACK_BAD_ARG), K(BC_NACK_JUICER_NOT_READY),
-    K(BC_NACK_REVS_UNKNOWN),
+    K(BC_NACK_REVS_UNKNOWN), K(BC_NACK_CODE_REFUSED),
     K(BC_WIT_NONE), K(BC_WIT_DOSE), K(BC_WIT_DARK_EXPLAINS), K(BC_WIT_DARK_OTHER),
 };
 

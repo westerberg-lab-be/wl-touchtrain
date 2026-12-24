@@ -12,7 +12,7 @@ from wl_xarcade.bridge.vectors import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-VECTORS = ROOT / "docs" / "bridge-vectors" / "protocol-v2.json"
+VECTORS = ROOT / "docs" / "bridge-vectors" / "protocol-v3.json"
 
 
 def load():
@@ -60,14 +60,14 @@ def test_valid_vectors_cover_every_type_and_the_boundaries():
     assert {0, (1 << 32) - 1} <= {m["index"] for m in scales}
     assert {m["reason"] for m in msgs if m["type"] == "Nack"} == {
         "BAD_VERSION", "NOT_OPEN", "NOT_ARMED", "K_RANGE", "QUEUE_FULL", "BAD_ARG",
-        "JUICER_NOT_READY", "REVS_UNKNOWN"}
+        "JUICER_NOT_READY", "REVS_UNKNOWN", "CODE_REFUSED"}
     assert {m["light"] for m in msgs if m["type"] == "State"} == {
         "OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"}
 
 
 def test_twenty_two_invalid_frames_cover_every_decode_error_kind():
     invalid = load()["invalid"]
-    assert len(invalid) == 22
+    assert len(invalid) == 23
     assert {v["kind"] for v in invalid} == set(DECODE_ERROR_KINDS)
     for v in invalid:
         assert v["why"]

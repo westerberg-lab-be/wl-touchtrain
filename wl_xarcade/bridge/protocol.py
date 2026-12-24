@@ -21,7 +21,7 @@ import struct
 from dataclasses import dataclass
 from enum import IntEnum
 
-PROTOCOL_VERSION = 2
+PROTOCOL_VERSION = 3
 
 
 class NackReason(IntEnum):
@@ -33,6 +33,7 @@ class NackReason(IntEnum):
     BAD_ARG = 6
     JUICER_NOT_READY = 7
     REVS_UNKNOWN = 8
+    CODE_REFUSED = 9
 
 
 class LightPattern(IntEnum):
