@@ -58,8 +58,13 @@ curve for this sensor stands at 0.41 of the peak at 940 nm.
      2048 from pylon's own simulated camera at the 30 a second asked for, none lost or out of order, with about a quarter of one
      processor core. That proves nothing about USB, the exposure signal or the real camera. A real one also needs Basler's udev rules.
      The license is free of charge for running Basler's cameras, on any number of computers, but forbids passing pylon on, and sets terms
-     for programs built with it. So it could only be an optional part that each user installs, and Basler should be asked whether our
-     Apache-2.0 source may call it. The C++ kit, which our program would need, comes from Basler's website and was not tried.
+     for programs built with it. **Code that calls pylon stays in a private lab repository** (the
+     user, 2026-12-23, as wl-xcon's session reports it); this repository keeps only the camera interface.
+     The C++ kit (pylon 26.11, tar.gz, from Basler's website) was tried the same day: a throwaway reader behind our camera interface
+     compiled in Fedora 44 for x86_64 and fed the program's own picture thread. All 183 numbered pictures arrived, and five that were
+     made to fail were each logged as not whole. That was on an emulated processor, at 28 of the 30 a second asked for, so it says
+     nothing about speed. The simulated camera gives no time stamps and cannot be unplugged; both wait for the real one. Basler's manual
+     lists for this model a time stamp at the exposure's start. The plan is one shared, optional reader for the kiosk's and the behavior cameras.
 4. That the lens covers 2/3 inch and is sharp at 940 nm, and that the filter does not darken the edges of so wide a view.
 
 ## The fallback, as chosen earlier on 2026-12-23
