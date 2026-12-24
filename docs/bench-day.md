@@ -853,8 +853,8 @@ It lists what it did not see, and never says that the whole step has passed. It 
 | Dark, a middle dose | 36–39 ms; now and then up to 51, when a pulse comes just after the pump has decided to stop | at least 30 ms |
 | Dark, the last of a run | 46–51 ms | at least 30 ms |
 | Dark, the first after the rest, with more to come (`40`) | 94–99 ms | at least 70 ms |
-| Dark, the first after the rest that is also the last (`17`) | about 107 ms, up to 117 if the pump's safety net acts (wl-xreward's simulation, 2026-12-24) | at least 70 ms |
-| The longest dark of a healthy dose | 117 ms | at most 300 ms |
+| Dark, the first after the rest that is also the last (`17`) | 105–109 ms, up to 117 if the pump's safety net acts (wl-xreward's simulation, 2026-12-24) | at least 70 ms |
+| The longest dark of a healthy dose | 120 ms, wl-xreward's specification: the 117 with a margin | at most 300 ms |
 | Light between two doses of a run | 22.4–22.6 ms | at least 18 ms, and at most 30 ms: after more, a dark under 60 ms is no dose |
 | From the pulse to the dark, motor at rest | 3–5 ms | — |
 
