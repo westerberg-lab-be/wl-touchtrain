@@ -230,8 +230,9 @@ request edge. Do not issue a new dose while earlier ones are unwitnessed.
 ### 3.6 wl-stack and wl-orchestrator
 
 - **Machine class `kiosk`**, roles "`host`, `sync` expected; wl-touchtrain decides"
-  (`wl-stack/docs/naming.md`). **This design confirms both roles:** `wl-kiosk-host0` and
-  `wl-kiosk-sync0`.
+  (`wl-stack/docs/naming.md`). **This design confirms both roles:** `wl-kiosk0-host` and
+  `wl-kiosk0-sync`. *(Changed 2026-12-23 to the lab's naming of 2026-12-19, in the same file. They were `wl-kiosk-host0` and
+  `wl-kiosk-sync0`.)*
 - Hosts are entries in `wl-stack/hosts.yaml`. `tag:wl-kiosk` is PI-owned (`catalog/tailscale.md`).
 - **Time:** the kiosk host takes time by NTP from Yosemite, `198.18.77.1`, the lab's clock on the isolated lab
   network, and serves the recorder (§7). *(Changed 2026-12-23: this said `time.wl.works`, which is now the
@@ -380,7 +381,7 @@ GPIO0–16, which on a Pi 5 header includes its I²C, SPI and UART pins:
 
 ---
 
-## 6. The reduced sync module (role `sync`, host `wl-kiosk-sync0`)
+## 6. The reduced sync module (role `sync`, host `wl-kiosk0-sync`)
 
 ### 6.1 What it is
 
@@ -510,7 +511,7 @@ It also powers the wl-juicer status isolator's host side if that cable lands on 
 
 ---
 
-## 7. The host (role `host`, host `wl-kiosk-host0`)
+## 7. The host (role `host`, host `wl-kiosk0-host`)
 
 - **Box and OS:** the built PC of D13 running **Fedora 44** with NVIDIA's driver, **no display manager**.
   The back box must hold and cool it: a micro-ATX board and a two-slot card, not a mini PC. How it is
@@ -711,7 +712,7 @@ wl_touchtrain/
   bench.py          bench-only bridge client for bring-up and tests (wl-xcon owns the port in service, §6.5)
   faceid/           camera capture, inference, enrollment tools; publishes identity samples
   readings.py       kiosk-specific readings for wl-works (reservoir, drip catch)
-deploy/             systemd units and setup notes for wl-kiosk-host0 (Fedora 44) and wl-kiosk-sync0
+deploy/             systemd units and setup notes for wl-kiosk0-host (Fedora 44) and wl-kiosk0-sync
 docs/               this spec; interface notes (§14); bench-day; next-session
 tests/              pytest: generator contract tests, firmware core via ctypes, decoders
 ```
@@ -748,7 +749,7 @@ its DIO "Hardware" form (which owns the USB port and logs send times), and Appen
 | wl-juicer | Mass module build (D14 depends on it); status connector choice (its Task 10) | dependency |
 | wl-juicer | ~~Hot-water flush?~~ Answered 2026-12-06: ≤ 45 °C until a head and line with ratings are chosen (§9.4) | answered |
 | wl-works | Readings (`state`, reservoir drop, drip catch, light state) and the evidence of §9; the brainstorm is settled (2026-12-07, §3.3); its §9 asks are addressed to wl-xcon and to us, and their fields are wl-xcon's; Appendix C content via wl-xcon | owed / ask |
-| wl-stack | `hosts.yaml` entries `wl-kiosk-host0` (Fedora 44) and `wl-kiosk-sync0` (Pi OS); roles `host`, `sync` confirmed | ask |
+| wl-stack | `hosts.yaml` entries `wl-kiosk0-host` (Fedora 44) and `wl-kiosk0-sync` (Pi OS); roles `host`, `sync` confirmed | ask |
 | this repo | `wl.yaml`: `runs_on: [kiosk/host, kiosk/sync]`, `builds_on: [dws]`, `third_party` (KiCad ≥10, ngspice, arm-none-eabi-gcc, CadQuery, onnxruntime…), `requires: [wl-sync/wl-xsync]`, `lifecycle` past `scaffolded`; then `wl-check` | owed |
 
 `requires` lists wl-sync/wl-xsync because the recorder runs it. No edge to wl-xcon is declared:
