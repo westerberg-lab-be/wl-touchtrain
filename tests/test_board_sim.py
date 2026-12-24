@@ -3,13 +3,14 @@
 import io
 import os
 import signal
+import subprocess
 import time
 
 import pytest
 
 from wl_xarcade import bench
 from wl_xarcade.bridge.protocol import Ack, ClearAnomaly, Code, Dose, Heartbeat, Nack, RewardEnd, Session, Stop, decode_frame
-from wl_xarcade.rehearse import Board
+from wl_xarcade.rehearse import ROOT, Board
 
 
 @pytest.fixture
@@ -216,6 +217,36 @@ def test_doses_run_on_with_no_more_than_two_at_the_pump_and_a_rest_after_16(boar
     apart = [(b - a) / 1000 for a, b in zip(given, given[1:])]
     assert all(55 <= a <= 125 for a in apart) and sum(a > 90 for a in apart) >= 2          # the rests; the first gap is of a late command
     assert (given[-1] - given[0]) / 39_000 < 75
+
+
+LATE_PULSE = r"""
+#define main simulated_board
+#include "board_sim.c"
+#undef main
+
+/* A dose ends at 1 s, and the next one's pulse came so long before that. Prints how many doses the pump then says it gave since it stood still. */
+int main(int argc, char **argv)
+{
+    pump.turned = true;
+    pump.since_still = 7;
+    pump.last = pump.still = 1000000;
+    pump_pulse(1000000 + atoi(argv[argc - 1]), 8);
+    pump_start();
+    fprintf(stderr, "%u", pump.since_still);
+}
+"""
+
+
+@pytest.mark.parametrize("came, since_still", [(-8_000, 7), (-100, 7), (20_000, 7), (39_000, 7), (43_000, 0)])
+def test_a_pulse_late_in_a_dose_does_not_make_the_pump_forget_its_count(tmp_path, came, since_still):
+    """An unsigned number below 0 did: the pump left out its rest after 16, and the board refused a dose that had been given (found by a
+    rehearsal on 2026-12-24, in 1 of some 100 long rewards)."""
+    host = ROOT / "firmware" / "host"
+    (tmp_path / "t.c").write_text(LATE_PULSE)
+    core, target = ROOT / "firmware" / "core", ROOT / "firmware" / "target"
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", f"-I{core}", f"-I{target}", f"-I{host}", "-o", tmp_path / "t",
+                    target / "plat_rx.c", target / "plat_tx.c", core / "bridge_core.c", tmp_path / "t.c"], check=True)
+    assert subprocess.run([tmp_path / "t", str(came)], capture_output=True, text=True).stderr == str(since_still)
 
 
 def test_a_jam_ends_the_reward_in_the_dark_and_the_missing_doses_never_come(board):

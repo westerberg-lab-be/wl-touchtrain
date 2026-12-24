@@ -4,7 +4,7 @@
  *   board_sim PORT
  *
  * bridge_core.c decides, as in the firmware, and plat_rx.c and plat_tx.c split and number the frames. Simulated here: the USB port, a
- * pseudo-terminal that the link PORT leads to; wl-juicer's fast pump, as wl_xarcade/bridge/fast_pump.py models it from wl-juicer's own table
+ * pseudo-terminal that the link PORT leads to; wl-xreward's fast pump, as wl_xarcade/bridge/fast_pump.py models it from wl-xreward's own table
  * of times, none of them measured; the recorder's barcode, an edge a second. There is no scale, light, watchdog or code output: codes are only told.
  *
  * It says on stdout, a line each, `<monotonic ns> <board's us> <what> [<argument>]`:
@@ -174,7 +174,7 @@ static void pump_start(void)
 {
     uint64_t came = pump.queue[0].came;
     uint64_t begin = came + between(3000, 5000);
-    if (!pump.turned || begin - pump.still >= 45000u) {
+    if (!pump.turned || begin >= pump.still + 45000u) {
         pump.since_still = 0;
     }
     pump_next();

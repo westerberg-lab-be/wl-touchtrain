@@ -306,7 +306,7 @@ The bridge's tick reads the witness first and answers the host's frame later in 
 Protocol 2's open zeroes the session's counters. So a dose witnessed, a write-off or an anomaly
 latched on the open's own tick changed the counters and was then zeroed before any `State` showed
 it: `owed` fell with no counter raised. The oracle, the C core and 79 vector scenarios all agreed,
-and a differential run against wl-juicer's own reader matched, because each one did the same
+and a differential run against wl-xreward's own reader matched, because each one did the same
 thing. It was found while writing the host's accounting into the interface note as an identity
 ("every `Ack`ed dose ends in exactly one of …") and testing that sentence against the step order
 with a scripted open on the proof tick.
@@ -417,3 +417,6 @@ front of the screen, and the side boards had screw holes that met no other board
 - **A command's time may be when it was taken, not when it was given.** wl-xcon takes staff's between trials.
 - **A warning that ends at the first good moment comes back at the next bad one,** and fills the log. Let some time pass first.
 - **Pytest puts a test's name in the environment.** Bytes as a parameter made it too long for a program to be started at all. Give `ids`.
+- **Before a rule excuses a failure, show that the cause makes it and that without the cause it goes away.** A long reward failed on a busy
+  computer, so the pauses looked guilty. The same reward failed at the same dose wherever the pause fell: the simulated pump subtracted two
+  unsigned times and got a huge number instead of one below 0. An excuse for pauses would have hidden it. Compare unsigned times by adding.
