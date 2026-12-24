@@ -20,7 +20,7 @@ source is right, and this file is the one to fix. The sources are:
   R47, R49, R54, and protocol 4's R115 to R120). They are recorded in
   [`docs/rulings.md`](rulings.md);
 - **the interface note**, [`docs/wl-xcon-interface-note.md`](wl-xcon-interface-note.md), at
-  revision 13 (protocol 4), for what `bench` sends and what the bridge answers;
+  revision 14 (protocol 4), for what `bench` sends and what the bridge answers;
 - the requests for bench checks in `hardware/part-selection.md` and `hardware/carrier/review.md`,
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
@@ -825,7 +825,7 @@ The negative control (the pull-up lifted) is step 20.
 this repository, fourth version. How to do each is **[composed]**.
 
 Record `rwd_cmd` and `rwd_dlvr` on the recorder and `WITNESS` on the scope. Drink goes into a cup on a balance. Use the liquid, tube,
-preset and battery that the kiosk will have.
+preset and battery that the kiosk will have. **The preset has to be `q250`:** the board's rule fits no other (note §4).
 
 **The programs.** `bench series` gives the rewards of 1 below, waits by itself so that they fit in the minute, and writes every result to a file. `pump_check` then takes
 all times from the recorder's file by the board's own rule, checks 1 and 2, and fits 6:
