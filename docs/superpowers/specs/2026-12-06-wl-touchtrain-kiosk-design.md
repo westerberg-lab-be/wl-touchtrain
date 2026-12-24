@@ -63,7 +63,7 @@ That second requirement is what drives the spout design (§9).
 | D11 | Touch panel: **Beetronics 19TS7M**, 19.5″ PCAP, sealed IP65/IK08 metal monitor, chosen over the Elo 2094L open frame after cost research | Elo 2094L + front pane, IR frame, SAW |
 | D12 | Compute: an **x86 mini-PC host plus a separate Raspberry Pi recorder**, the reduced sync module running wl-xsync unforked | single Pi 5; PC + new USB timer |
 | D13 | Host: **a PC the lab builds** (Ryzen 5 9600, NVIDIA RTX 5050 8 GB, micro-ATX; parts in `spike/phase0/README.md`) running **Fedora 44**, to be proven first in a throwaway spike (§13, Phase 0). *Changed 2026-12-23 by the user; it was the Minisforum UM890 Pro (Radeon 780M), and the card an RTX 3050 6 GB until later that day* | Minisforum UM890 Pro; Ubuntu 26.04; DeskMini X600 |
-| D14 | Reservoir measured by **wl-juicer's mass module** (designed, not built); the kiosk adds a weighed drip catch | the kiosk's own load cells; reservoir only |
+| D14 | Reservoir measured by **wl-juicer's mass module** (designed, not built). *The kiosk's weighed drip catch was dropped on 2026-12-24 by the user (R121): the tray only drains* | the kiosk's own load cells; reservoir only |
 | D15 | Face camera: **machine-vision camera with a hardware exposure output** wired to the recorder | Pi Global Shutter camera; USB webcam |
 | D16 | **Local status light** as proposed in §10 | add a buzzer; two states |
 | D17 | **Enrollment runs under staff-asserted identity**: while staff watch, a person asserts from the tablet console who is at the kiosk, and that assertion gates trials and credits doses, recorded as *staff-asserted*, not *camera* | unattributed reward; no reward during enrollment |
@@ -345,8 +345,8 @@ GPIO0–16, which on a Pi 5 header includes its I²C, SPI and UART pins:
              ││  ~28 cm eye→screen      ┌────────────┐           │   │ PSUs        │ (recorder + MCU)   │
              ││ PEEK spout ═╗ IR lick ⟂ │ Beetronics │           │──▶│ wl-juicer   │ BNC/status panel   │
              ││ drip tray ▼ ║           │ 19TS7M     │           │   │ mass module (2 bottles)          │
-             ││ drain → catch cup on    └────────────┘ ◉photodiode│   └──────────────────────────────────┘
-             │└ load cell (outside reach)                         ┘    status light ● on top, room-facing
+             ││ drain → cup             └────────────┘ ◉photodiode│   └──────────────────────────────────┘
+             │└ (outside reach)                                   ┘    status light ● on top, room-facing
 ```
 
 ### 5.2 Units
@@ -614,15 +614,17 @@ Gravimetric calibration happens in the installed tubing, per fluid.
   to its earner (our §3.3). **This kiosk owes wl-xcon one "who drank it" answer per dose**
   (wl-xcon's design §5.5; our §3.3). **It comes from the kiosk camera's view of the spout**
   (the user's choice, 2026-12-07, R73; §8.2). The lick signal stays: it corroborates the
-  camera's answer and remains evidence of receipt alongside the drip catch (§9.3) (*our call*).
+  camera's answer and remains evidence of receipt (*our call*).
 
-### 9.3 Drip catch and scales
+### 9.3 Drip tray, and the reservoir's scale
 
-- **The drip tray** sits under the spout and **drains** (IISc practice) to a catch cup on a
-  load cell outside the animal's reach. Undrunk fluid is weighed instead of being licked
-  later.
+*Changed 2026-12-24 by the user (R121): undrunk water is not measured. The tray had a catch cup on a load cell.*
+
+- **The drip tray** sits under the spout and **drains** (IISc practice) to a cup outside the animal's
+  reach, so that undrunk fluid isn't licked later. **Nothing measures it: water given counts as
+  water received,** and the lick sensor and the camera are the only sign of drinking.
 - **The scale ADC** is on the carrier, read by the bridge MCU. It has two channels:
-  - **the drip-catch load cell**, with resolution good enough to see one 50 µL (50 mg) dose;
+  - one for a load cell, **not used** (R121). The board keeps it, since the other channel starts after it;
   - **the mass module's ±5 V output**, as a high-impedance input that accepts ±5 V with ~0.5 mV
     resolution (one dose ≈ 0.49 mV), decoding its status bands (mass spec §3.3). The module
     is battery-powered and bonds through its coax shield (mass spec §3.1).
@@ -630,9 +632,7 @@ Gravimetric calibration happens in the installed tubing, per fluid.
   to the host with sequence numbers, so sample *n* has the *n*-th edge's recorder time. If a
   count mismatches, the run is marked unalignable, not guessed.
 - **Readings for wl-works:**
-  - session reservoir drop, from mass delivered at start and end;
-  - drip catch, start and end;
-  - their difference set against witnessed doses.
+  - session reservoir drop, from mass delivered at start and end, set against witnessed doses.
   
   This is the measurement wl-works' brainstorm asked for (§3.3).
 
@@ -647,7 +647,7 @@ Gravimetric calibration happens in the installed tubing, per fluid.
   with documented ratings, which it now carries as a requirement. A flush reads as "not armed"
   on the witness, never as doses. Tubes are replaced on wl-juicer's revolution count (`revs=`),
   not on a calendar. wl-juicer's own 5–10 mL PRIME before each session also applies. [call]
-- The drip tray and catch cup are removable without tools.
+- The drip tray and its cup are removable without tools.
 
 ---
 
@@ -711,7 +711,7 @@ firmware/           bridge-MCU firmware (codes, dose enable, scales, status ligh
 wl_touchtrain/
   bench.py          bench-only bridge client for bring-up and tests (wl-xcon owns the port in service, §6.5)
   faceid/           camera capture, inference, enrollment tools; publishes identity samples
-  readings.py       kiosk-specific readings for wl-works (reservoir, drip catch)
+  readings.py       kiosk-specific readings for wl-works (reservoir; not written)
 deploy/             systemd units and setup notes for wl-kiosk0-host (Fedora 44) and wl-kiosk0-sync
 docs/               this spec; interface notes (§14); bench-day; next-session
 tests/              pytest: generator contract tests, firmware core via ctypes, decoders
@@ -748,7 +748,7 @@ its DIO "Hardware" form (which owns the USB port and logs send times), and Appen
 | wl-juicer | **Counterpart note**: this carrier meets §2.3's asks (inbound front end and 10 kΩ pull-up on the witness) and §2.1's drive (5 V, 100 Ω, LOW through boot) | owed by this repo |
 | wl-juicer | Mass module build (D14 depends on it); status connector choice (its Task 10) | dependency |
 | wl-juicer | ~~Hot-water flush?~~ Answered 2026-12-06: ≤ 45 °C until a head and line with ratings are chosen (§9.4) | answered |
-| wl-works | Readings (`state`, reservoir drop, drip catch, light state) and the evidence of §9; the brainstorm is settled (2026-12-07, §3.3); its §9 asks are addressed to wl-xcon and to us, and their fields are wl-xcon's; Appendix C content via wl-xcon | owed / ask |
+| wl-works | Readings (`state`, reservoir drop, light state; no drip catch, R121) and the evidence of §9; the brainstorm is settled (2026-12-07, §3.3); its §9 asks are addressed to wl-xcon and to us, and their fields are wl-xcon's; Appendix C content via wl-xcon | owed / ask |
 | wl-stack | `hosts.yaml` entries `wl-kiosk0-host` (Fedora 44) and `wl-kiosk0-sync` (Pi OS); roles `host`, `sync` confirmed | ask |
 | this repo | `wl.yaml`: `runs_on: [kiosk/host, kiosk/sync]`, `builds_on: [dws]`, `third_party` (KiCad ≥10, ngspice, arm-none-eabi-gcc, CadQuery, onnxruntime…), `requires: [wl-sync/wl-xsync]`, `lifecycle` past `scaffolded`; then `wl-check` | owed |
 
@@ -806,8 +806,8 @@ failing.
 | Clock map | residual reported; touch times recovered within a stated bound against photodiode ground truth | shuffled host send times → fit visibly fails |
 | Boot safety | 100 power cycles of host, Pi and MCU each: **zero** witnessed doses | removing the OE pull-resistor shows the glitch path exists (on the bench, with the juicer disarmed or a scope only) |
 | Witness | dose → one decoded Dose; unplugged → Fault | without the pull-up, an unplugged line floats (not Fault) |
-| Lick | finger in beam → `lick` edges on the clock | dose with no animal → no lick edges, drip catch mass rises ≈ one dose |
-| Scales | DRDY count = sample count; one dose resolvable on both channels | dropping a DRDY edge → run marked unalignable |
+| Lick | finger in beam → `lick` edges on the clock | dose with no animal → the dose is confirmed, no lick edges |
+| Scales | DRDY count = sample count; one dose resolvable on the reservoir's channel | dropping a DRDY edge → run marked unalignable |
 | Status light | each fault → red within N s; power off → dark | host killed while light shows green → red follows |
 | Identity gate | two faces / unknown face → no trial | the gate disabled → trial starts (proves the gate is what blocks) |
 
@@ -822,7 +822,7 @@ failing.
 | Recorder (R65): CM5 4 GB Lite, CM5 IO Board, NVMe, CR2032, CM5 Cooler, PSU | **unpriced** (the ~180 here was R55's Pi 5 figure, kept in the total until it is re-priced) |
 | Carrier board: fab and assembly (5 pcs), parts | ~250 |
 | Machine-vision camera, lens, I/O cable | ~600 |
-| IR lick pair, drip-catch load cell, photodiode | ~70 |
+| IR lick pair, photodiode (a load cell was in this price; R121) | ~70 |
 | Status light, speaker, cabling, connectors | ~250 |
 | Carrier to box panel (R76): 4 × Neutrik NBB75FI insulated BNC feedthrough ($13.35) and 4 × Cinch 415-0028-012 SMA-to-BNC cable ($27.33); ~255 with Pasternack's one-piece cable. Not bought until the box's depth and panel thickness are known | ~150 |
 | Stainless adapter plate (first cage) and front module (shop fab), back-box enclosure | ~1,200–1,800 |

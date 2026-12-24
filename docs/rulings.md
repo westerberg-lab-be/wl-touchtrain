@@ -1,4 +1,4 @@
-# Design rulings, R1–R120
+# Design rulings, R1–R121
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
@@ -24,7 +24,8 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
 (R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R88) ·
 [Protocol 2](#protocol-2) (R89–R111) · [Protocol 3](#protocol-3) (R112–R114) ·
-[Protocol 4](#protocol-4) (R115–R120).
+[Protocol 4](#protocol-4) (R115–R120) ·
+[The drip tray](#the-drip-tray) (R121).
 
 *The project was renamed from wl-touchtrain to wl-xarcade on 2026-12-23. The rulings keep the names
 they were written with: `wl_touchtrain` is now `wl_xarcade`, and `gen_touchtrain_lib.py` is
@@ -1589,3 +1590,14 @@ nothing is measured.
 - **Why:** the up to 2 doses of the reward before the reset may still come. wl-juicer agrees that their last confirmation comes under 300 ms after the last pulse.
 - **Cost if wrong:** a late dose would meet a new reward; its dark began before that reward's pulse, so it is not counted.
 - **Superseded by:** — (it supersedes protocol 2's resync.)
+
+## The drip tray
+
+### R121 — Undrunk water is not measured
+- **Decided** (by the user, 2026-12-24: "i think a drip tray scale may be more elaborate than needed", then "Don't measure it" in the question dialog): the drip tray
+  drains into a cup, and nothing weighs it. Water given counts as water received.
+- **Not chosen:** a cup with marks that staff read when they empty it; the load cell under the cup, as designed.
+- **Why:** it was extra evidence only. No reward limit uses it, and wl-xcon only logs its samples.
+- **On the board:** nothing changes. J13 stays empty and its converter stays fitted, because the reservoir's channel starts after it.
+- **Cost if wrong:** an animal that lets water run into the tray is recorded as having had it. The lick sensor and the camera are the only sign.
+- **Superseded by:** — (it supersedes D14's weighed drip catch.)

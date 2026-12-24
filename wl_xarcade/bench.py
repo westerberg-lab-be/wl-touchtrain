@@ -10,6 +10,9 @@
          [--session]              stream is checked as scale-dump does
     dose K [--stop-after S]       open, arm, one reward of K doses, wait for its result,
          [--hold S]               close; with --stop-after, Stop it S seconds in
+    series KxN [KxN ...]          for docs/bench-day.md step 13a: N rewards of K doses each, in
+           --out FILE             one session, never more than the minute allows; every result
+                                  goes to FILE as a line of JSON, for wl_xarcade.pump_check
     clear N                       ClearAnomaly(N): only after the pump's own totals have been
                                   compared with what the bridge counted
     heartbeat-off [--dose K]      open, arm, stop heartbeats: time the disarm, probe that a
@@ -66,7 +69,9 @@ refused, 130 interrupted.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import fcntl
+import json
 import math
 import os
 import select
@@ -623,6 +628,50 @@ def cmd_dose(link: Link, a) -> None:
     link.log(f"PASS dose: reward {number}, {r.end.name}, {r.confirmed} of {a.k} doses confirmed by the pump's light")
 
 
+MINUTE_HOST_S = 62.0        # the board counts whole seconds, both ends included (note §4)
+
+
+def _wait_for_room(given: list[tuple[float, int]], now: float, k: int, most: int) -> float:
+    """How long until k doses more fit in the minute, after rewards of (when each ended, its doses)."""
+    room = most - k
+    for ended, doses in reversed(given):
+        room -= doses
+        if room < 0:
+            return max(0.0, ended + MINUTE_HOST_S - now)
+    return 0.0
+
+
+def cmd_series(link: Link, a) -> None:
+    try:
+        file = open(a.out, "x")
+    except OSError as e:
+        raise Fault(f"{a.out}: {e.strerror}. A series needs a new file") from None
+    with file as out:
+        _begin(link)
+        ack = link.hello_ack
+        if too_many := [k for k, _ in a.plan if k > ack.most_doses]:
+            raise Fault(f"{too_many[0]} doses are more than the {ack.most_doses} this bridge gives in one reward")
+        _open_session(link)
+        if link.result and link.result.reward:
+            link.log(f"the bridge has given rewards before, perhaps just now: waiting {MINUTE_HOST_S:.0f} s for a free minute")
+            link.pump(MINUTE_HOST_S)
+        given: list[tuple[float, int]] = []
+        for k, times in a.plan:
+            for _ in range(times):
+                if wait := _wait_for_room(given, link.clock(), k, ack.most_a_minute):
+                    link.log(f"waiting {wait:.0f} s for room in the minute")
+                    link.pump(wait)
+                number = _give(link, k)
+                r = _result(link, number, k)
+                given.append((link.clock(), r.sent))
+                out.write(json.dumps({**dataclasses.asdict(r), "end": r.end.name, "fw": ack.fw}) + "\n")
+                out.flush()
+                if r.end != RewardEnd.DONE:
+                    raise Fault(f"reward {number} of {k} doses ended {r.end.name}: sent {r.sent}, confirmed {r.confirmed}. The series stops here")
+        _close_session(link)
+    link.log(f"PASS series: {len(given)} rewards, {sum(n for _, n in given)} doses, all confirmed. The times are pump_check's to judge")
+
+
 def cmd_clear(link: Link, a) -> None:
     _begin(link)
     link.request(ClearAnomaly(a.number))
@@ -758,7 +807,7 @@ def cmd_scale_dump(link: Link, a) -> None:
 
 COMMANDS = {
     "hello": cmd_hello, "open": cmd_open, "close": cmd_close, "code": cmd_code,
-    "dose": cmd_dose, "clear": cmd_clear, "heartbeat-off": cmd_heartbeat_off, "scale-dump": cmd_scale_dump,
+    "dose": cmd_dose, "series": cmd_series, "clear": cmd_clear, "heartbeat-off": cmd_heartbeat_off, "scale-dump": cmd_scale_dump,
 }
 
 
@@ -779,6 +828,13 @@ def _k(text: str) -> int:
     if not 1 <= value <= 255:
         raise argparse.ArgumentTypeError(f"k={text} is outside 1-255 (note §4)")
     return value
+
+
+def _group(text: str) -> tuple[int, int]:
+    k, x, times = text.partition("x")
+    if not x:
+        raise argparse.ArgumentTypeError(f"{text!r} is not DOSESxREWARDS, such as 15x20")
+    return _k(k), _positive(times)
 
 
 def _seconds(text: str) -> float:
@@ -831,6 +887,9 @@ def parser() -> argparse.ArgumentParser:
                    help="seconds to stay open after the result")
     s.add_argument("--stop-after", type=_seconds, default=None, metavar="S",
                    help="send Stop S seconds after the reward was accepted")
+    s = sub.add_parser("series", help="many rewards inside the minute limit, for the check of the pump (bench-day 13a)")
+    s.add_argument("plan", type=_group, nargs="+", metavar="KxN", help="N rewards of K doses")
+    s.add_argument("--out", required=True, help="a new file for the results, one line of JSON each")
     s = sub.add_parser("clear", help="lift the refusal after an anomaly, once the pump's totals have been compared")
     s.add_argument("number", type=_positive, metavar="N", help="the reward's number")
     s = sub.add_parser("heartbeat-off", help="stop heartbeats and check the disarm")

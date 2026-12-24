@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import fcntl
+import json
 import os
 import re
 import signal
@@ -277,6 +278,68 @@ def test_a_stopped_reward_passes_with_what_was_sent_confirmed(capsys):
     r = re.search(r"Reward 1: STOPPED, asked 60, sent (\d+), confirmed (\d+)", out)
     assert r and r[1] == r[2] and 5 <= int(r[1]) <= 20
     assert "PASS dose: reward 1, STOPPED" in out and "PASS dose: reward 2, DONE" in out
+
+
+def test_a_series_gives_its_rewards_and_writes_what_pump_check_reads(tmp_path, capsys):
+    out = tmp_path / "s.jsonl"
+    with FakeBridge() as fake:
+        assert run(fake, "series", "1x3", "4x2", "--out", str(out)) == 0
+    rows = [json.loads(line) for line in out.read_text().splitlines()]
+    assert [(r["reward"], r["asked"], r["confirmed"], r["end"]) for r in rows] == [(1, 1, 1, "DONE"), (2, 1, 1, "DONE"), (3, 1, 1, "DONE"), (4, 4, 4, "DONE"), (5, 4, 4, "DONE")]
+    assert {"boot", "fw", "sent", "odd_darks", "odd_lights"} <= set(rows[0]) and fake.dose_rises == 11
+    assert sessions(fake) == [False, True, False] and "PASS series: 5 rewards, 11 doses" in capsys.readouterr().out
+
+
+def test_a_series_stops_at_the_first_reward_that_fails_and_keeps_it(tmp_path, capsys):
+    out = tmp_path / "s.jsonl"
+    with FakeBridge(pump=False) as fake:
+        assert run(fake, "series", "3x5", "--out", str(out)) == bench.EXIT_FAULT
+    assert [json.loads(line)["end"] for line in out.read_text().splitlines()] == ["NOT_CONFIRMED"] and fake.dose_rises == 2
+    assert sessions(fake)[-1] is False
+    assert "ended NOT_CONFIRMED: sent 2, confirmed 0. The series stops here" in capsys.readouterr().out
+
+
+def test_a_series_with_a_reward_too_big_gives_nothing(tmp_path, capsys):
+    with FakeBridge() as fake:
+        assert run(fake, "series", "1x1", "138x1", "--out", str(tmp_path / "s")) == bench.EXIT_FAULT
+    assert fake.dose_rises == 0
+
+
+def test_a_series_waits_for_room_before_it_asks(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(bench, "_wait_for_room", lambda given, now, k, most: 0.4 if len(given) == 1 else 0.0)
+    with FakeBridge() as fake:
+        assert run(fake, "series", "1x2", "--out", str(tmp_path / "s")) == 0
+    first, second = [t for t, _, m in fake.received if isinstance(m, Dose)]
+    assert second - first >= 0.4
+
+
+def test_a_series_after_other_rewards_waits_for_a_free_minute(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(bench, "MINUTE_HOST_S", 0.5)
+    with FakeBridge() as fake:
+        assert run(fake, "dose", "1") == 0
+        assert run(fake, "series", "1x1", "--out", str(tmp_path / "s.jsonl")) == 0
+    assert "for a free minute" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("given, k, wait", [
+    ([], 137, 0), ([(10, 137)], 137, 0), ([(10, 137), (30, 137)], 1, 0), ([(10, 137), (30, 137)], 2, 32), ([(10, 137), (30, 137)], 138, 32),
+    ([(10, 100), (20, 100), (30, 75)], 75, 32), ([(10, 100), (20, 100), (30, 75)], 101, 42), ([(-30, 275)], 1, 0)])
+def test_how_long_a_series_waits_for_room(given, k, wait):
+    assert bench._wait_for_room(given, 40, k, 275) == wait
+
+
+@pytest.mark.parametrize("plan", ["15", "0x3", "3x0", "300x1", "x"])
+def test_a_plan_that_is_none_is_a_usage_error(plan, tmp_path):
+    with pytest.raises(SystemExit) as e:
+        bench.main(["series", plan, "--out", str(tmp_path / "s")])
+    assert e.value.code == 2 and not (tmp_path / "s").exists()
+
+
+def test_a_series_never_writes_over_a_file(tmp_path, capsys):
+    (tmp_path / "s").write_text("kept")
+    with FakeBridge() as fake:
+        assert run(fake, "series", "1x1", "--out", str(tmp_path / "s")) != 0
+    assert (tmp_path / "s").read_text() == "kept" and fake.dose_rises == 0
 
 
 @pytest.mark.parametrize("args, change, says", [

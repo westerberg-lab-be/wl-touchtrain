@@ -67,14 +67,12 @@ How to fill a row:
 | 7 | Negative control: a starved drain logs the FIFO-full line | | | | |
 | 7a | The send delay: the codes' round trip on the kiosk's PC, smallest and spread | | | | |
 | 8 | `ADC_DRDY` falling edges against `Scale` count, 10 min | | | | |
-| 8 | One 50 µL drop resolved on the drip cell | | | | |
 | 8 | Mass input at +0.1 V reads 0 g | | | | |
 | 8 | SWD counters: `tt_adc_clock_readback`, `crc_errors`, `double_reads`, `drdy_multi`, `drdy_low_at_start`, `uncounted` | | | | |
 | 8 | R32: `ADC_DRDY` and `ADC_SYNC_RST_N` through reset, boot, open, close, close-then-open | | | | |
 | 8 | ch1 starts about 50 ms after the open | | | | |
-| 8 | The load cell's sign | | | | |
 | 8 | The ch1 divider ratio, this board | | | | |
-| 8 | ch0 and ch1 noise, 600 s | | | | |
+| 8 | ch1 noise, 600 s | | | | |
 | 9 | Recorder silent → red within 2.5 s; `recorder_ok` | | | | |
 | 9 | Witness fault → red after 500 ms | | | | |
 | 9 | `bench` killed while green → red within 1 s | | | | |
@@ -108,7 +106,7 @@ How to fill a row:
 | 16 | `LICK` polarity; `CAM_FRAME` LOW while the output is active | | | | |
 | 16 | Camera output off: `CAM_FRAME` stays HIGH | | | | |
 | 16 | `FM_5V` current, beam made and broken (R41) | | | | |
-| 16 | Negative control: a dose with no animal, no lick edges, drip mass up ≈ one dose | | | | |
+| 16 | Negative control: a dose with no animal, confirmed, no lick edges | | | | |
 | 17 | `PD_TIA` dark and white; `PD_VTH` set | | | | |
 | 17 | 100 dark/white toggles: one `PD_COMP` edge each way | | | | |
 | 17 | Lick immunity: 100 + 100 toggles, 0 `pd1_comp` edges; `PD_TIA` peak | | | | |

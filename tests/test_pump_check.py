@@ -163,3 +163,119 @@ def test_the_program_ends_with_1_on_a_problem_and_writes_the_report(tmp_path, re
     text = (tmp_path / "r.md").read_text()
     assert "q250" in text and "firmware 1" in text and "are asked for" in text
     assert pc.main(args) == 2 and "is there already" in capsys.readouterr().err
+
+
+def test_from_the_bench_program_to_the_report(tmp_path):
+    """bench series on the fake bridge, a recording of its two lines, and the check of both."""
+    from fake_bridge import FakeBridge
+    from wl_xarcade import bench
+    series, seg, edges, last = tmp_path / "s.jsonl", tmp_path / "seg-0.log", [], [False, None]
+    with FakeBridge() as fake:
+        step = fake.pump.step
+
+        def watched(now, line):
+            lit = step(now, line)
+            for i, (name, level) in enumerate((("rwd_cmd", line), ("rwd_dlvr", not lit))):
+                if level != last[i]:
+                    edges.append((now, GPIO[name], int(level)))
+                    last[i] = level
+            return lit
+        fake.pump.step = watched
+        assert bench.main(["--port", fake.path, "series", "1x2", "2x2", "40x1", "--out", str(series)]) == 0
+    seg.write_text("\n".join([json.dumps(HEADER), *(f"E,{t},{g},{v}" for t, g, v in edges)]) + "\n")
+    c = pc.check(series, [seg], need={1: 2, 2: 2, 40: 1}, pump_given=46)
+    assert c.problems == [] and sum(w.n for w in c.rows if w.what.startswith("Dark,")) == 46
+
+
+def with_light(edges, *more):
+    """The recording with more edges of the light's line in it."""
+    return sorted([*edges, *((t, GPIO["rwd_dlvr"], v) for t, v in more)])
+
+
+def dark(edges, n):
+    """When the n-th dark of the pump began and ended."""
+    light = [(t, v) for t, g, v in edges if g == GPIO["rwd_dlvr"]]
+    starts = [i for i, (t, v) in enumerate(light) if v]
+    return light[starts[n]][0], light[starts[n] + 1][0]
+
+
+def test_a_flash_in_a_dark_is_told_and_does_not_end_it(tmp_path, recorded):
+    edges, results = recorded
+    start, end = dark(edges, 0)
+    c = check(tmp_path, with_light(edges, (start + 20 * MS, 0), (start + 30 * MS, 1)), results)
+    assert c.problems == [f"the light came on for less than 18 ms 1 times, first at {start + 20 * MS} us"]
+    assert c.rows[0].least == pytest.approx((end - start) / 1000, abs=5)
+
+
+def test_a_dark_that_is_no_dose_is_told(tmp_path, recorded):
+    """The fourth dose (the first of reward 3's two, sent already) goes dark 25 ms for nothing first."""
+    edges, results = recorded
+    start, _ = dark(edges, 2)
+    late = [(t + 60 * MS if t >= start and g == GPIO["rwd_dlvr"] else t, g, v) for t, g, v in edges]
+    c = check(tmp_path, with_light(late, (start, 1), (start + 25 * MS, 0)), results)
+    assert any("darks on the recording are no doses" in p for p in c.problems), c.problems
+
+
+def test_a_dark_near_the_longest_allowed_is_told(tmp_path, recorded):
+    edges, results = recorded
+    start, end = dark(edges, 0)                                     # reward 1 is one dose, with 300 ms of light after it
+    longer = [(start + 298 * MS if (t, v) == (end, 0) else t, g, v) for t, g, v in edges]
+    c = check(tmp_path, longer, results)
+    assert any("a single dose" in p and "less than 3 ms" in p for p in c.problems), c.problems
+
+
+def test_an_edge_that_the_recorder_missed_without_saying_so_is_refused(tmp_path, recorded):
+    edges = list(recorded[0])
+    edges.remove([e for e in edges if e[1:] == (GPIO["rwd_dlvr"], 0)][5])
+    with pytest.raises(pc.Unusable, match="two edges the same way"):
+        check(tmp_path, edges, recorded[1])
+
+
+@pytest.mark.parametrize("change", [{"boot": 5}, {"fw": 2}])
+def test_a_board_that_changed_in_between_is_told(tmp_path, recorded, change):
+    results = [dict(x) for x in recorded[1]]
+    results[-1].update(change)
+    assert "the board restarted, or got another firmware, during the series" in check(tmp_path, recorded[0], results).problems
+
+
+def test_the_fits_doubt_is_the_textbooks(tmp_path):
+    """By hand: sizes 1, 2 and 3 once each, 1 g/mL, giving 1, 2 and 4 mL. b 1.5, a -2/3, variance 1/6; of b 1/12, of a 7/18, together -1/6."""
+    path = tmp_path / "w.csv"
+    path.write_text("doses,rewards,grams\n1,1,1\n2,1,2\n3,1,4\n")
+    w = pc.weigh(path)
+    assert (w.a, w.b) == (pytest.approx(-2 / 3), pytest.approx(1.5))
+    assert w.doubt == (pytest.approx(7 / 18), pytest.approx(1 / 12), pytest.approx(-1 / 6))
+    assert w.most(2) == pytest.approx(7 / 3 + 3 * (1 / 18) ** 0.5) and w.most_b == pytest.approx(1.5 + 3 * (1 / 12) ** 0.5)
+
+
+def test_a_heavier_drink_is_less_volume(tmp_path):
+    w = pc.weigh(weights(tmp_path, 0.0, 0.0651), density=1.05)
+    assert w.b == pytest.approx(0.062)
+
+
+def test_two_weighings_of_a_size_are_too_few(tmp_path):
+    assert "15 doses were weighed 2 times, and three are asked for" in pc.weigh(weights(tmp_path, 0, .065, each=2)).problems
+
+
+@pytest.mark.parametrize("a, told", [(0.012, True), (0.0, False)])
+def test_the_report_shows_the_owner_a_minute_of_single_doses(tmp_path, recorded, a, told):
+    c = check(tmp_path, *recorded)
+    c.weighing = pc.weigh(weights(tmp_path, a, 0.0651))
+    assert ("for the lab owner to look at" in pc.report(c)) is told and c.weighing.problems == []
+
+
+@pytest.mark.parametrize("b, code", [(0.065, 0), (0.08, 1)])
+def test_a_bad_weighing_alone_ends_with_1(tmp_path, recorded, monkeypatch, capsys, b, code):
+    check(tmp_path, *recorded)
+    monkeypatch.setattr(pc.check, "__kwdefaults__", {"need": {1: 2}, "pump_given": None})
+    args = [str(tmp_path / "series.jsonl"), str(tmp_path / "seg-0.log"), "--preset", "q250", "--weighings", str(weights(tmp_path, 0, b)), "--out", str(tmp_path / "r")]
+    assert pc.main(args) == code
+
+
+def test_two_pulses_too_close_are_told(tmp_path, recorded):
+    edges, results = recorded
+    line = [(t, v) for t, g, v in edges if g == GPIO["rwd_cmd"]]
+    i = min((n for n in range(1, len(line) - 1) if line[n][1] == 0), key=lambda n: line[n + 1][0] - line[n][0])
+    fall, rise = line[i][0], line[i + 1][0]
+    moved = [(fall + 40 * MS if (t, g, v) == (rise, GPIO["rwd_cmd"], 1) else t, g, v) for t, g, v in edges]
+    assert f"only 40.0 ms between two pulses at {fall} us, and the board leaves 50 ms" in check(tmp_path, sorted(moved), results).problems

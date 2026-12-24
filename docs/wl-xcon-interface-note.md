@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 11, 2026-12-24.** Protocol 4 is for wl-juicer's
+**Written 2026-12-06. Protocol version 4. Note revision 12, 2026-12-24.** Protocol 4 is for wl-juicer's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -16,6 +16,8 @@ approved by the lab owner on 2026-12-24). What changed for a host:
 
 Revision 11, the same day, changes no byte and no behaviour. It answers wl-xcon's nine points on revision 10: when an unanswered `Dose` counts as never
 accepted, no number used again, the minute that can be 61 s, `ready`, the latch, the port's lock and the firmware's number (all in §4, the lock in §1).
+
+Revision 12, the same day, changes no byte either: `ch0` is not connected on the kiosk, since the drip tray has no scale (§7).
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -728,7 +730,8 @@ at the sample rate in the table below.
   `scale_drdy` (Pi GPIO25), so sample *n* has the recorder time of the run's *n*-th edge (the
   pairing rule below). Each open starts a new run at 0. A run reaching 2³² samples is outside
   this contract.
-- **`ch0`**: the drip-catch load cell. **`ch1`**: the mass module's ±5 V output, through a
+- **`ch0`**: a load cell's channel, **not connected on the kiosk** (R121, 2026-12-24: the drip tray has no scale). Its codes mean nothing, and its clip flag
+  may be set: keep or drop them, and judge nothing by them. What follows about `ch0` holds if a cell is ever fitted. **`ch1`**: the mass module's ±5 V output, through a
   divider. Both are **raw ADC codes**: the ADC's two's-complement conversion result,
   sign-extended to i32.
 - **On board revision 1, the two channels come from two ADCs** (the table below). `ADC_DRDY`,
@@ -744,7 +747,7 @@ at the sample rate in the table below.
 | Bit | Meaning |
 |---|---|
 | 0 | overrun: at least one ch1-ADC conversion before this one was not read, so `index` has skipped |
-| 1 | `ch0` clipped: the code is at the ADC's positive or negative full scale |
+| 1 | `ch0` clipped: the code is at the ADC's positive or negative full scale. On the kiosk nothing is connected there (R121), so it may stay set: no alarm |
 | 2 | `ch1` clipped |
 | 3–7 | 0 in protocol 4 |
 
@@ -931,7 +934,7 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 11 (2026-12-24).
+As of note revision 12 (2026-12-24).
 
 **Built and tested** (this repository, under `pytest`):
 

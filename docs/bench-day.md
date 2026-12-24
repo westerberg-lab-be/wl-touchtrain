@@ -469,7 +469,7 @@ Moved from `firmware/README.md`, unchanged:
 >      ADS131M02's input impedance, which is not guaranteed). Record the measured ratio for the
 >      board; the host divides by it.
 
-Fit the load cell to J13. Put a bench supply on the mass BNC (J12). Then:
+**J13 stays empty** (R121: the kiosk has no drip scale), so nothing is asked of ch0 but that it converts. README row 7's load cell line falls away. Put a bench supply on the mass BNC (J12). Then:
 
     bench scale-dump --seconds 600 --out /tmp/scale-600.csv
 
@@ -483,16 +483,13 @@ Then run the segment summary for the `scale_drdy` count.
 - `bench` ends `PASS scale-dump: N samples, index 0..N-1 with no gap`. Any index gap ends it
   with `FAULT UNALIGNABLE`, which is note §7's rule: "A skipped `index` ... marks the run
   **unalignable**" (`:951-952`).
-- "one 50 µL water drop on the drip cell is resolved" (plan:991). Run `scale-dump --out` with
-  the drop placed mid-run. In the CSV, ch0's mean steps by one drop's worth between the
-  windows before and after it, beyond its noise **[composed]**.
 - "the mass-module input reads the band table's 0 g at +0.1 V from a bench supply"
   (plan:992). ch1 code × 1.2 / 2^23 × r is the module voltage (note §7, `:984-985`). At
   +0.1 V it is in the band "+0.1 V | valid, zero delivered" (`:1006`).
 - Every pass of README row 7, quoted above: the SWD counters (`tt_adc_clock_readback`
   `0x031E`; `tt_adc_crc_errors`, `tt_adc_double_reads`, `tt_drdy_multi` and
   `tt_adc_drdy_low_at_start` 0; `tt_adc_uncounted` ≤ 2 per close), ch1 starting about 50 ms
-  after the open, the load cell's sign, and the ch1 divider ratio, recorded against the
+  after the open, and the ch1 divider ratio, recorded against the
   board's serial (note §7, `:989-991`).
 - **R32's close-then-open on consecutive ticks.** `bench` waits for each Ack, and its opens
   wait 50 ms after their close, so it never does this. To put a close and an open on
@@ -516,7 +513,7 @@ Then run the segment summary for the `scale_drdy` count.
 - **The noise.** part-selection §4 says of its noise figures: "Low-frequency (1/f) noise
   would make it optimistic. The bench (plan Task 14) measures it"
   (`hardware/part-selection.md:58-60`). From the 600 s CSV, record the standard deviation of
-  ch0 and of ch1 with nothing changing **[composed]**.
+  ch1 with nothing changing **[composed]**.
 
 The negative control (a dropped edge) is step 21: it needs the stack opened.
 
@@ -825,7 +822,16 @@ this repository, fourth version. How to do each is **[composed]**.
 Record `rwd_cmd` and `rwd_dlvr` on the recorder and `WITNESS` on the scope. Drink goes into a cup on a balance. Use the liquid, tube,
 preset and battery that the kiosk will have.
 
-**1. Every time of the light.** Run `bench dose` with 1, 2, 3, 15, 17 and 40 doses, twenty times each, and with 137 five times. **At most
+**The programs.** `bench series` gives the rewards of 1 below, waits by itself so that they fit in the minute, and writes every result to a file. `pump_check` then takes
+all times from the recorder's file by the board's own rule, checks 1 and 2, and fits 6:
+
+    bench series 1x20 2x20 3x20 15x20 17x20 40x20 137x5 --out /tmp/series.jsonl
+    .venv/bin/python -m wl_xarcade.pump_check /tmp/series.jsonl SEGMENT... --preset q250 --pump-given N --weighings w.csv --out pump.md
+
+Start the recorder just before the series and stop it just after; give all of its files. N is how much the pump's `given` rose. `w.csv` has the columns `doses,rewards,grams`.
+It lists what it did not see, and never says that the whole step has passed. *(2026-12-24; tried only on the simulated pump.)*
+
+**1. Every time of the light.** Or by hand: run `bench dose` with 1, 2, 3, 15, 17 and 40 doses, twenty times each, and with 137 five times. **At most
 275 doses fit in 60 s,** and `bench` fails when one is refused: wait 62 s after every six rewards of 40, every sixteen of 17, every eighteen of 15 and every two of 137. Take each dark and each light from the recorder's edges and write down the shortest and the longest:
 
 | What | Expected, from paper | The bridge's limit |
@@ -873,7 +879,9 @@ further `bench dose` fails as not ready, also after `bench close`, until `bench 
 
 **6. The weighing.** wl-juicer's list: rewards of 1, 2, 3, 15 and 137 doses through this board, each several times, on the balance. Fit a fixed
 part per reward and a part per dose. The largest dose that the fit allows, times 137, must stay under 10 mL, and times 275 under 20 mL. Store it with the preset's
-name and this firmware's number. **Raising 137 and 275 is the lab owner's decision.**
+name and this firmware's number. **Raising 137 and 275 is the lab owner's decision.** A raise is a new
+firmware number, which voids the record of 1 and the weighing. So weigh once first, let the owner decide the limits, build with them, and only then do the recorded 1 to 7 and the
+weighing that counts, on that build.
 
 **7. The request line through a reset.** Step 10 again with the fast pump armed, since 3 ms of light can count as a dose for it. **Pass:** `given` does not rise.
 
@@ -999,17 +1007,9 @@ camera at 30 fps for 60 s, with the recorder running.
 - README row 13's pass (R41), quoted above: "≤ 60 mA in both states", beam made and broken.
   Record the receiver's share.
 
-**Negative control.** The spec's: "dose with no animal → no lick edges, drip catch mass rises
-≈ one dose" (spec:715). With wl-juicer armed, the spout over the drip cell, and nothing in
-the beam, run these one after another, since one process holds the port **[composed]**:
+**Negative control.** A dose with no animal gives no lick edges. With wl-juicer armed, the spout over a cup, and nothing in the beam: `bench dose 1 --hold 5`.
 
-    bench scale-dump --seconds 20 --out /tmp/drip-before.csv
-    bench dose 1 --hold 5
-    bench scale-dump --seconds 20 --out /tmp/drip-after.csv
-
-**Pass:** `lick` has no edges from the first command's start to the last one's end, and ch0's
-mean in the second CSV is about one dose above its mean in the first. This needs wl-juicer
-(Part C).
+**Pass:** the dose is confirmed, water is in the cup, and `lick` has no edge from the command's start to its end. This needs wl-juicer (Part C).
 
 ### 16a. How fast the face networks are
 

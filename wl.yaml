@@ -51,7 +51,9 @@ status:
     counterpart note for wl-juicer is at revision 4 (short, against
     wl-juicer-build d0b9144: what the carrier sends and receives, by the
     contract's sections). The design rulings are recorded in docs/rulings.md,
-    protocol 4's as R115 to R120.
+    protocol 4's as R115 to R120. The fast pump's
+    bench check is written (bench series, wl_xarcade/pump_check.py), tried on
+    the simulated pump only. The drip tray has no scale (R121).
   next: >-
     Phase 0 has not been run (docs/superpowers/plans/2026-12-06-phase0-spike.md):
     it measures the host's direct display and the touch panel's latency, needs
