@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 14, 2026-12-24.** Protocol 4 is for wl-xreward's
+**Written 2026-12-06. Protocol version 4. Note revision 15, 2026-12-24.** Protocol 4 is for wl-xreward's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -20,6 +20,7 @@ accepted, no number used again, the minute that can be 61 s, `ready`, the latch,
 Revision 12, the same day, changes no byte either: `ch0` is not connected on the kiosk, since the drip tray has no scale (§7).
 Revision 13 adds three scenarios that wl-xcon found missing (the 55 ms, and both ends of the minute) and says why the doubt about the motor's stand has none (§4).
 Revision 14 changes no byte: protocol 4 supports the pump's preset `q250` only (§4, §9).
+Revision 15 changes no byte: the fast pump's status line begins with `XREWARD` (§9).
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -889,7 +890,7 @@ carrier, so it keeps flowing if the bridge firmware stops (ruling R79).
 | Transport | a USB **CDC-ACM** port on the host (`cdc_acm`, a `/dev/ttyACM<n>`) |
 | Line coding | **115200 baud, 8N1**, as wl-xreward's contract §10 item 5 states |
 | Inversion | **none.** Mark (idle) is a dark fibre and space is lit, so the receiver's DATA is a normal UART: "No inversion is set" (contract §11) |
-| Line format | **wl-xreward's**, the ASCII `JUICER seq=<u32> armed=<0\|1> why=... cfg=<text> *HH` line of wl-xreward's own `docs/wl-xcon-interface-note.md` §3, ended `\r\n`. The carrier forwards bytes and adds none |
+| Line format | **The fast pump's line begins with `XREWARD`** (wl-xreward, 2026-12-24); what follows here is the parked slow design's. **wl-xreward's**, the ASCII `JUICER seq=<u32> armed=<0\|1> why=... cfg=<text> *HH` line of wl-xreward's own `docs/wl-xcon-interface-note.md` §3, ended `\r\n`. The carrier forwards bytes and adds none |
 | Config field | `cfg` begins with the fast pump's preset (`q250`, `q250s50` or `q200`, wl-xreward's page for wl-xcon, sixth version of 2026-12-24; a draft). Only `q250` is supported (§4). A host reads it to know which weighing applies. The pump's totals, which wl-xcon compares after each reward (§4), are on the same line |
 | Fail-safe | an unpowered or dark status receiver reads HIGH (mark), so the port is silent, not noisy (contract §2.2, §11) |
 | Power | the receiver's `+5V_FIB` is the carrier's, from `+12V` (R82). The MCP2221A is self-powered at 3.3 V |
@@ -943,7 +944,7 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 14 (2026-12-24).
+As of note revision 15 (2026-12-24).
 
 **Built and tested** (this repository, under `pytest`):
 

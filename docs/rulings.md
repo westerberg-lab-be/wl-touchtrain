@@ -1547,6 +1547,9 @@ nothing is measured.
 - **Why:** after a stop only what is outstanding still comes, about 0.13 mL. Sending all at once would leave up to 15.
 - **Not chosen:** the host paces dose by dose; all doses to the pump at once.
 - **Cost if wrong:** a board that reacts later than 30 ms slows the pump; it never adds or loses a dose.
+- **In doubt since** (2026-12-24, by the controller): in a simulation of wl-xreward's, replies 50 to 80 ms after the light ended 50 of 400 rewards too
+  early, always with too few counted. Ours, with replies of 18 to 120 ms, lost none in 336 rewards of 40, so the two pumps differ somewhere. This board can't
+  reply so late: at most 30 ms, and its watchdog resets it after 50.
 - **Raising the limits to 153 and 306** after the weighing goes to the user first.
 - **Superseded by:** — (it supersedes R97 and R106's queue.)
 

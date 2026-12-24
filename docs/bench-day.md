@@ -20,7 +20,7 @@ source is right, and this file is the one to fix. The sources are:
   R47, R49, R54, and protocol 4's R115 to R120). They are recorded in
   [`docs/rulings.md`](rulings.md);
 - **the interface note**, [`docs/wl-xcon-interface-note.md`](wl-xcon-interface-note.md), at
-  revision 14 (protocol 4), for what `bench` sends and what the bridge answers;
+  revision 15 (protocol 4), for what `bench` sends and what the bridge answers;
 - the requests for bench checks in `hardware/part-selection.md` and `hardware/carrier/review.md`,
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
@@ -743,7 +743,8 @@ device **[composed]**. Then, with the cable and the juicer left in place, power-
 **Pass:**
 - The port enumerates as a CDC port (`cdc_acm`, a `/dev/ttyACM<n>`), and `cat` shows
   wl-xreward's status lines at **115200 8N1, no inversion** (contract §10 item 5): lines that start
-  `JUICER seq=`, end `*HH`, and include **`cfg=<N>rev`** (for example `cfg=2rev,air,float`).
+  `XREWARD`, end `*HH`, and include **`cfg=q250,`**. That is the fast pump; the parked slow one's start `JUICER seq=` and
+  include `cfg=<N>rev`. With any other `cfg` stop: the board's rule fits no other preset (note §4).
 - **After the CM5's USB power cycle the port enumerates again** with no one touching the carrier.
   The MCP2221A's RST is tied to `+3V3` through 10 k, not to VBUS (`hardware/gen/gen_carrier_fibre.py`, its RST note), so a power cycle of the
   host's port must not leave it held in reset. A port that does not return is a fail of that tie.
@@ -851,8 +852,9 @@ It lists what it did not see, and never says that the whole step has passed. It 
 | Dark, the first of a run | 69–72 ms | at least 60 ms |
 | Dark, a middle dose | 36–39 ms; now and then up to 51, when a pulse comes just after the pump has decided to stop | at least 30 ms |
 | Dark, the last of a run | 46–51 ms | at least 30 ms |
-| Dark, the first after the rest | 94–99 ms | at least 70 ms |
-| The longest dark of a healthy dose | 110 ms, 130 ms at the slower preset | at most 300 ms |
+| Dark, the first after the rest, with more to come (`40`) | 94–99 ms | at least 70 ms |
+| Dark, the first after the rest that is also the last (`17`) | about 107 ms, up to 117 if the pump's safety net acts (wl-xreward's simulation, 2026-12-24) | at least 70 ms |
+| The longest dark of a healthy dose | 117 ms | at most 300 ms |
 | Light between two doses of a run | 22.4–22.6 ms | at least 18 ms, and at most 30 ms: after more, a dark under 60 ms is no dose |
 | From the pulse to the dark, motor at rest | 3–5 ms | — |
 

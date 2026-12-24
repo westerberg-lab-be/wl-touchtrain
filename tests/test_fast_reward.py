@@ -250,3 +250,40 @@ def test_a_late_board_does_not_take_a_real_dose_for_a_stall():
         doubt = policy.after_dose(doubt)
     assert doubt == 1 << 16 | 1 << 9 and not policy.rest_due(doubt) and policy.rest_due(1 << 16)
     assert policy.after_dose(doubt) == 1 << 1 | 1 << 10
+
+
+@pytest.mark.parametrize("low, high", [(35, 50), (50, 80), (18, 120)])
+def test_replies_far_too_late_lose_no_dose_in_our_model(monkeypatch, low, high):
+    """This board replies within 30 ms of the light's return. wl-xreward's simulation lost rewards from 50 ms on (2026-12-24); ours does not."""
+    gap, chance = policy.DOSE_LOW_MIN_US, random.Random(low)
+    r = Rig(low).open()
+    r.dose(1, 40)
+    seen, late, lags = None, 0, []
+    for _ in range(120_000):
+        if r.s.turned_us != seen:
+            seen, late = r.s.turned_us, chance.uniform(low, high) * MS
+        monkeypatch.setattr(policy, "DOSE_LOW_MIN_US", gap if not r.s.sends and (seen is None or r.now - seen >= late) else 10**12)
+        sent = len(r.pulses)
+        r.tick()
+        if len(r.pulses) > sent and r.pump.given:
+            lags.append(r.pulses[-1] - r.pump.given[-1])
+        if r.results():
+            break
+    [got] = r.results()
+    assert (got.end, got.confirmed, len(r.pump.given), got.odd_darks) == (E.DONE, 40, 40, 0)
+    assert len(lags) == 39 and low * MS <= min(lags) and max(lags) <= (high + 1) * MS
+
+
+@pytest.mark.parametrize("dark", [94, 107, 117])
+def test_the_longest_dark_after_the_rest_is_a_dose(dark):
+    """The 17th of 17: first after the rest and last of the reward. wl-xreward: about 107 ms, 117 if its safety net acts."""
+    class After(random.Random):
+        def randint(self, a, b):
+            return dark * 10 if (a, b) == (940, 990) else super().randint(a, b)
+    r = Rig(1)
+    r.pump.r = After(1)
+    r.open().dose(1, 17)
+    r.run(1800)
+    [got] = r.results()
+    assert (got.end, got.confirmed, len(r.pump.given), got.odd_darks) == (E.DONE, 17, 17, 0)
+    assert dark * MS <= r.pump.given[16] - r.pump.given[15] - 22_500 <= (dark + 60) * MS
