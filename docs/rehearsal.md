@@ -30,12 +30,15 @@ one starts at once), and a camera that is lost after each 50 s of pictures.
   reward whose host died needs none.
 - Every picture that is listed is whole, and no frame is missing from a log.
 - After each fault a reward works again within 30 s, and is judged again.
-- **Nothing fails without a cause.** A reward that is not sure, a fault of the link, or a camera program that cannot say who drank is excused
+- No 30 s pass without a reward that works and one that is judged, unless a fault is to blame.
+- **Nothing fails without a cause.** A reward that is not sure, a fault of the link to the board, a connection that the camera program ends,
+  an answer of it later than agreed, or one that cannot say who drank is excused
   only from the beginning of a fault that was done to that part until the part has been seen to work again.
 - No program ends by itself. No pulse comes more than 1 s after its reward ended, each one lasts 10 ms, and what became of it is known.
 
-A busy computer is a cause too: if a program was held up for over 0.5 s, it may have missed a heartbeat. If that alone excuses over a
-quarter of the rewards, the run counts as failed, since it shows little.
+A busy computer is a cause too: if a program was held up for over 0.5 s, it may have missed a heartbeat. That excuses a missed heartbeat's
+own failures, never a lost or garbled message, and for at most 5 s. The report always says how much it excused. If it is over a quarter of
+the rewards, the run counts as failed, since it shows little.
 
 A reward cut off by a fault is recorded as uncertain, which is right: the report counts them.
 

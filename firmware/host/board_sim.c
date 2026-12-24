@@ -35,6 +35,7 @@
 
 #define PUMP_QUEUE 15u          /* wl-juicer's */
 #define PUMP_GAP_US 50000u
+#define READ_US 1000u                   /* the port is looked at so often: at each tick it costs more time than the ticks do */
 #define LATE_US 50000u
 #define REBOOT_US 200000u
 
@@ -325,16 +326,19 @@ int main(int argc, char **argv)
         struct pollfd p[2] = {{STDIN_FILENO, POLLIN, 0}, {usb, POLLIN, 0}};
         poll(p, usb >= 0 && host_open ? 2 : 1, 1);
         if (p[0].revents != 0) {
-            char c;
-            if (read(STDIN_FILENO, &c, 1) != 1) {
+            char some[256];                 /* all that is there: a pass can be long on a busy computer */
+            ssize_t got = read(STDIN_FILENO, some, sizeof some);
+            if (got <= 0) {
                 break;
             }
-            if (c == '\n') {
-                line[n] = 0;
-                n = 0;
-                told(line);
-            } else if (n < sizeof line - 1) {
-                line[n++] = c;
+            for (ssize_t i = 0; i < got; i++) {
+                if (some[i] == '\n') {
+                    line[n] = 0;
+                    n = 0;
+                    told(line);
+                } else if (n < sizeof line - 1) {
+                    line[n++] = some[i];
+                }
             }
         }
         if (plug_at_ns != 0 && now_ns() >= plug_at_ns) {
@@ -348,7 +352,7 @@ int main(int argc, char **argv)
         }
         for (; ran_us + BC_TICK_US <= until; ran_us += BC_TICK_US) {
             tick(booted_ns / 1000u);
-            if (plat_rx_ring_peek(&rx) == NULL) {
+            if (ran_us % READ_US == 0 && plat_rx_ring_peek(&rx) == NULL) {
                 read_usb();
             }
         }

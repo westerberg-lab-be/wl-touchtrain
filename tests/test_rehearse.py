@@ -2,9 +2,11 @@
 
 import json
 import signal
+import socket
 import subprocess
 import sys
 import time
+from collections import Counter
 
 import pytest
 
@@ -89,7 +91,8 @@ def test_a_camera_that_does_not_answer_needs_a_cause(run, reason):
     run["done"].append(Done("the camera's fault", T + 9 * S, T + 9 * S + 1, ("camera",)))
     assert problems(**run) == []
     run["ended"] = T + 60 * S
-    assert problems(**run) == ['after "the camera\'s fault" the camera program judged no reward for 51 s']
+    assert problems(**run) == ["no reward worked for 49 s, and nothing had been done to the board",
+                               'after "the camera\'s fault" the camera program judged no reward for 51 s']
 
 
 def test_a_camera_that_was_lost_is_a_cause(run):
@@ -103,7 +106,7 @@ def test_a_computer_too_busy_is_a_cause_unless_it_excuses_much(run):
     third.answers = [drank(third)]
     run["rewards"].append(third)
     run["stalls"] = [(T + 13 * S, T + 14 * S)]
-    assert problems(**run) == ["this computer was too busy: that alone excuses 1 of 3 rewards, so the run shows little"]
+    assert problems(**run) == ["this computer was too busy: that alone excuses 1 of 3 rewards and 0 failures of the links, so the run shows little"]
     for n in range(4, 12):
         r = Reward(n, 0, T + (2 * n + 7) * S, 1, "yes", T + (2 * n + 8) * S)
         r.answers = [drank(r)]
@@ -112,12 +115,57 @@ def test_a_computer_too_busy_is_a_cause_unless_it_excuses_much(run):
     assert problems(**run) == []
 
 
-def test_a_busy_computer_garbles_no_message(run):
+def many(run, n, at):
+    """`n` more good rewards, 2 s apart."""
+    for i in range(n):
+        r = Reward(len(run["rewards"]) + 1, 0, at + 2 * i * S, 1, "yes", at + (2 * i + 1) * S)
+        r.answers = [drank(r)]
+        run["rewards"].append(r)
+    run["ended"] = at + 2 * n * S
+
+
+@pytest.mark.parametrize("why", ["a frame from the bridge did not decode (crc)", "2 messages from the bridge were lost before State", "Nack(CODE_REFUSED) for Code"])
+def test_a_busy_computer_excuses_a_missed_heartbeat_and_nothing_else(run, why):
+    many(run, 10, T + 16 * S)
+    run["stalls"], excused = [(T + 13 * S, T + 14 * S)], Counter()
+    run["links"] = [(T + 15 * S, "Nack(NOT_ARMED) for Dose"), (T + 15 * S, "no answer to Dose")]
+    assert problems(**run, excused=excused) == [] and excused == {"links": 2, "rewards": 0}
+    run["links"] = [(T + 15 * S, why)]
+    assert problems(**run) == [f"the link failed, and nothing had been done to it: {why}"]
+
+
+def test_a_busy_computer_excuses_only_the_seconds_after_it(run):
+    """One stall, and then nothing works for minutes: a failure must not make its own excuse longer."""
     run["stalls"] = [(T + 13 * S, T + 14 * S)]
-    run["links"] = [(T + 14 * S, "no answer")]
+    run["links"] = [(T + (14 + i) * S, "Nack(NOT_ARMED) for Dose") for i in range(100)]
+    run["ended"] = T + 120 * S
+    told = problems(**run)
+    assert "the link failed, and nothing had been done to it: Nack(NOT_ARMED) for Dose (94 times)" in told
+    assert "no reward worked for 109 s, and nothing had been done to the board" in told
+    assert "the camera program judged no reward for 110 s, and nothing had been done to it" in told
+    assert "this computer was too busy: that alone excuses 0 of 2 rewards and 6 failures of the links, so the run shows little" in told
+
+
+def test_the_camera_program_may_not_close_its_connection_without_a_cause(run):
+    run["drops"] = [T + 5 * S, T + 6 * S]
+    assert problems(**run) == ["the camera program's connection ended, and nothing had been done to it (2 times)"]
+    run["done"].append(Done("the camera's fault", T + 4 * S, T + 5 * S, ("camera",)))
     assert problems(**run) == []
-    run["links"] = [(T + 14 * S, "a frame from the bridge did not decode (crc)")]
-    assert problems(**run) == ["the link failed, and nothing had been done to it: a frame from the bridge did not decode (crc)"]
+
+
+def test_an_answer_that_comes_late_is_told(run):
+    """The first reward is judged until T + 5 s, 3 s after its end. An answer may take 2 s, and one more is allowed."""
+    first = run["rewards"][0]
+    first.heard = [(T + 8 * S, T - S)]
+    assert problems(**run) == []
+    first.heard = [(T + 9 * S, T - S)]
+    assert problems(**run) == ["the camera's answer to reward 1 came 2.0 s later than it may"]
+    run["stalls"] = [(T + 6 * S, T + 8 * S)]
+    assert problems(**run) == []
+    run["stalls"] = [(T + 16 * S, T + 18 * S)]
+    assert len(problems(**run)) == 1
+    first.heard = [(T + 9 * S, T + 7 * S)]                  # it had not been connected until then
+    assert problems(**run) == []
 
 
 def test_a_pulse_long_after_its_reward_had_ended_is_told(run):
@@ -127,6 +175,10 @@ def test_a_pulse_long_after_its_reward_had_ended_is_told(run):
     assert problems(**run) == []
     run["events"][5:7] = [Event(T + 8 * S, "rise", "7"), Event(T + 8 * S + 1, "delivered", "7")]
     assert problems(**run) == ["pulse 7 came 6.0 s after reward 1 had ended"]
+    run["stalls"] = [(T + 15 * S, T + 23 * S)]              # a long one, and at another time
+    assert problems(**run) == ["pulse 7 came 6.0 s after reward 1 had ended"]
+    run["stalls"] = [(T + 2 * S, T + 8 * S)]
+    assert problems(**run) == []
 
 
 def test_a_pulse_that_nothing_became_of_is_told(run):
@@ -203,7 +255,8 @@ def test_a_short_rehearsal_with_faults_ends_well(tmp_path, names, monkeypatch):
     (lambda b, c, h: b.tell("garble"), "the link failed, and nothing had been done to it: a frame from the bridge did not decode"),
     (lambda b, c, h: b.run.kill(), "the simulated board ended by itself: -9"),
     (lambda b, c, h: c.run.kill(), "the camera program ended by itself: -9"),
-], ids=["lost messages", "a garbled message", "a dead board", "a dead camera program"])
+    (lambda b, c, h: h.feed.sock.shutdown(socket.SHUT_RD), "the camera program's connection ended, and nothing had been done to it"),
+], ids=["lost messages", "a garbled message", "a dead board", "a dead camera program", "a closed connection"])
 def test_a_rehearsal_in_which_something_breaks_by_itself_says_so(tmp_path, monkeypatch, break_it, says):
     done = []
 

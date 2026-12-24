@@ -41,7 +41,10 @@ ANSWER_LIMIT_S = 15.0               # for the board: far more than its 20 ms, si
 WITNESS_LIMIT_S = 5.0
 BACK_LIMIT_S = 30.0                 # from the end of a fault to a reward that works again
 LATE_PULSE_S = 1.0                  # after its reward ended for the host: the board's limit without a heartbeat
+ANSWER_S = 2.0                      # the feed's `answer_ms`; one second more is allowed (docs/identity-feed-note.md)
 STALL_S = 0.5                       # this computer held a program up for so long: it may miss a heartbeat
+STALL_OVER_S = 5.0                  # such a stall excuses no longer than this after its end
+STALL_MAKES = ("no answer", "Nack(NOT_ARMED)", "Nack(NOT_OPEN)", "did not report armed")   # of the link's failures. It loses no message: 10 s unread lost none
 MAY_EXCUSE = 0.25                   # of the rewards, by such stalls alone
 LOSE_EVERY = 1500                   # pictures, 50 s of them, and the simulated camera is lost
 SETTLE_S = 6.0                      # at the end: 3 s after the last reward are judged, and an answer may take a moment
@@ -76,7 +79,14 @@ class Board:
             self.run.stdin.close()
         except OSError:
             pass
-        if code := self.run.wait(5) if early is None else early or "without an error":
+        try:
+            code = self.run.wait(5) if early is None else early or "without an error"
+        except subprocess.TimeoutExpired:
+            self.run.kill()
+            self.run.wait()
+            self.died.append("the simulated board did not end when it was told to")
+            return
+        if code:
             self.died.append(f"the simulated board ended by itself: {code}")
         self._reader.join(5)
         self.run.stdout.close()
@@ -140,6 +150,7 @@ class Reward:
     given: str = "uncertain"
     end_at: int | None = None
     answers: list = field(default_factory=list)
+    heard: list[tuple[int, int]] = field(default_factory=list)     # when each came, and since when the feed had been connected
 
 
 @dataclass(slots=True)
@@ -156,6 +167,7 @@ class Feed(threading.Thread):
         self.path, self.life, self.rewards = path, life, rewards
         self.lock, self.sock, self.ended = threading.Lock(), None, threading.Event()
         self.strange, self.readings, self.connects = [], 0, 0
+        self.drops: list[int] = []                      # when the camera program ended the connection
         self.start()
 
     def tell(self, reward: Reward, msg) -> None:
@@ -172,7 +184,11 @@ class Feed(threading.Thread):
                 with socket.socket(socket.AF_UNIX) as sock:
                     sock.settimeout(0.5)
                     sock.connect(self.path)
-                    self._talk(sock)
+                    try:
+                        self._talk(sock)
+                    finally:
+                        if not self.ended.is_set():
+                            self.drops.append(time.monotonic_ns())
             except (OSError, feed.FeedError) as e:
                 if isinstance(e, feed.FeedError):
                     self.strange.append(str(e))
@@ -187,6 +203,7 @@ class Feed(threading.Thread):
             sock.sendall(feed.encode(feed.HostHello(f"life{self.life}", "cage", ANIMALS, open_)))
             self.sock = sock
             self.connects += 1
+        since = time.monotonic_ns()
         waiting = b""
         while not self.ended.is_set():
             try:
@@ -205,6 +222,8 @@ class Feed(threading.Thread):
                 elif isinstance(msg, feed.Drank):
                     mine = [r for r in self.rewards if (r.n, r.at) == (msg.n, msg.dose_at)]
                     (mine[0].answers if mine else self.strange).append(msg)
+                    if mine:
+                        mine[0].heard.append((time.monotonic_ns(), since))
 
     def close(self) -> None:
         self.ended.set()
@@ -319,27 +338,32 @@ class Done:
 
 
 class Excused:
-    """The times in which a part may fail: from the beginning of each cause until the part has been seen to work again."""
+    """The times in which a part may fail: from the beginning of each cause until the part has been seen to work again, or `at_most_s` after it."""
 
-    def __init__(self, causes: list[tuple[int, int]], good: list[int]) -> None:
-        self.times = [(began, min((g for g in good if g > over), default=over + round(BACK_LIMIT_S * S))) for began, over in causes]
+    def __init__(self, causes: list[tuple[int, int]], good: list[int], at_most_s: float = BACK_LIMIT_S) -> None:
+        self.times = [(began, min([over + round(at_most_s * S), *(g for g in good if g > over)])) for began, over in causes]
 
     def __call__(self, begin: int, end: int) -> bool:
         return any(a <= end and begin <= b for a, b in self.times)
 
 
 def problems(rewards: list[Reward], words: list[Word], events: list[Event], strange: list, done: list[Done], ended: int, links: list[tuple[int, str]] = (),
-             losses: list[int] = (), stalls: list[tuple[int, int]] = (), died: list[str] = ()) -> list[str]:
+             losses: list[int] = (), stalls: list[tuple[int, int]] = (), died: list[str] = (),
+             drops: list[int] = (), excused: Counter | None = None) -> list[str]:
     """Where the records and what happened disagree, and what failed though nothing had been done to it. Water the host did not ask for, or does
-    not know of, is the worst of them."""
+    not know of, is the worst of them. `excused` counts what only a stall of this computer excuses."""
     out = [*died, *(f"the camera's feed said what it should not have: {s}" for s in strange)]
     done = [*done, *(Done("the camera was lost", t - 3 * S, t, ("camera",)) for t in losses)]
     worked = [r.end_at for r in rewards if r.given == "yes"]
     judged = [r.at for r in rewards if r.answers and r.answers[0].result == "animal"]
     board = Excused([(d.began, d.over) for d in done if "board" in d.parts], worked)
     camera = Excused([(d.began, d.over) for d in done if "camera" in d.parts], judged)
-    busy_board, busy_camera = Excused(stalls, worked), Excused(stalls, judged)
-    by_stalls = set()
+    busy_board, busy_camera = Excused(stalls, worked, STALL_OVER_S), Excused(stalls, judged, STALL_OVER_S)
+    excused, by_stalls = Counter() if excused is None else excused, set()
+
+    def stalled(begin: int, end: int) -> int:
+        """How much of that time this computer stood still."""
+        return sum(max(0, min(b, end) - max(a, begin)) for a, b in stalls)
 
     of: dict[str, Event] = {}                       # what became of each pulse
     for e in events:
@@ -361,7 +385,6 @@ def problems(rewards: list[Reward], words: list[Word], events: list[Event], stra
             high = None
     if early := [e for e in rises if not rewards or e.at < rewards[0].at]:
         out.append(f"{len(early)} pulses came before any reward was asked for")
-    slack = round(LATE_PULSE_S * S) + max((b - a for a, b in stalls), default=0)
     for r, following in zip(rewards, [*rewards[1:], None]):
         sent = [e for e in rises if r.at <= e.at < (following.at if following else math.inf)]
         name = f"reward {r.n} of {r.k} pulses, recorded as given: {r.given},"
@@ -373,14 +396,26 @@ def problems(rewards: list[Reward], words: list[Word], events: list[Event], stra
             out.append(f"{name} was not all delivered")
         # One whose host died has no end of its own: that is when the host did.
         end = r.end_at or min((d.over for d in done if "host" in d.parts and d.over > r.at), default=r.at)
-        out += [f"pulse {e.arg} came {(e.at - end) / S:.1f} s after reward {r.n} had ended" for e in sent if e.at > end + slack]
+        out += [f"pulse {e.arg} came {(e.at - end) / S:.1f} s after reward {r.n} had ended" for e in sent if e.at > end + round(LATE_PULSE_S * S) + stalled(end, e.at)]
         if r.given != "yes" and not board(r.at, end):
             if busy_board(r.at, end):
                 by_stalls.add(r.n)
             else:
                 out.append(f"{name} and nothing had been done to the board")
-    out += [f"the link failed, and nothing had been done to it: {why}{f' ({n} times)' if n > 1 else ''}"
-            for why, n in Counter(why for at, why in links if not board(at, at) and ("did not decode" in why or not busy_board(at, at))).items()]
+    failed = Counter()
+    for at, why in links:
+        if not board(at, at):
+            if busy_board(at, at) and any(m in why for m in STALL_MAKES):
+                excused["links"] += 1
+            else:
+                failed[f"the link failed, and nothing had been done to it: {why}"] += 1
+    for at in drops:
+        if not camera(at, at):
+            if busy_camera(at, at):
+                excused["links"] += 1
+            else:
+                failed["the camera program's connection ended, and nothing had been done to it"] += 1
+    out += [f"{what}{f' ({n} times)' if n > 1 else ''}" for what, n in failed.items()]
 
     strobed = Counter(e.arg for e in events if e.what == "code")
     asked = Counter(f"0x{w.word:04x}" for w in words)
@@ -397,6 +432,11 @@ def problems(rewards: list[Reward], words: list[Word], events: list[Event], stra
             out.append(f"reward {r.n} was answered in {len(set(r.answers))} ways")
         if not r.answers and (r.life == last or any(q.life == r.life and q.at > r.at + 30 * S for q in rewards)):
             out.append(f"reward {r.n} never had an answer from the camera")
+        judged_until = min(r.end_at + 3 * S if r.end_at else r.at + 30 * S, following.at if following else math.inf)
+        for came, since in r.heard:
+            due = max(judged_until, since)
+            if came > due + round((ANSWER_S + 1) * S) + stalled(due, came) and not camera(r.at, came):
+                out.append(f"the camera's answer to reward {r.n} came {(came - due) / S - ANSWER_S:.1f} s later than it may")
         for a in set(r.answers):
             what = f"reward {r.n}: the camera says {a.result} {a.animal or a.reason or ''}".strip()
             if a.result == "animal" and a.animal != "a01" or a.result == "nobody" or a.reason not in (None, "restarted", "camera_stopped", "cut_short"):
@@ -407,13 +447,17 @@ def problems(rewards: list[Reward], words: list[Word], events: list[Event], stra
                     by_stalls.add(r.n)
                 elif not camera(r.at, end):
                     out.append(f"{what}, and nothing had been done to it")
-    for part, good, says in (("board", worked, "no reward worked"), ("camera", judged, "the camera program judged no reward")):
+    for part, good, says, it in (("board", worked, "no reward worked", "the board"), ("camera", judged, "the camera program judged no reward", "it")):
+        marks = [rewards[0].at, *good, ended] if rewards else []
+        out += [f"{says} for {(b - a) / S:.0f} s, and nothing had been done to {it}" for a, b in zip(marks, marks[1:])
+                if b - a > BACK_LIMIT_S * S and not any(part in d.parts and a < d.over < b for d in done)]
         for d in done:
             back = min((g for g in good if g > d.over), default=None)
             if part in d.parts and (back or ended) - d.over > BACK_LIMIT_S * S:
                 out.append(f"after \"{d.name}\" {says} for {((back or ended) - d.over) / S:.0f} s")
-    if len(by_stalls) > MAY_EXCUSE * len(rewards):
-        out.append(f"this computer was too busy: that alone excuses {len(by_stalls)} of {len(rewards)} rewards, so the run shows little")
+    excused["rewards"] += len(by_stalls)
+    if max(len(by_stalls), excused["links"]) > MAY_EXCUSE * len(rewards):
+        out.append(f"this computer was too busy: that alone excuses {len(by_stalls)} of {len(rewards)} rewards and {excused['links']} failures of the links, so the run shows little")
     return out
 
 
@@ -505,9 +549,10 @@ def rehearse(out: Path, *, program: Path, minutes: float, seed: int, every_s: fl
         ended = time.monotonic_ns()
     late = [(int(e.arg), e.at) for e in board.events if e.what == "late"]
     stalls += [(at - ms * 1_000_000, at) for ms, at in late if ms >= STALL_S * 1000]
-    losses = camera_losses(out / "pictures")
+    losses, excused = camera_losses(out / "pictures"), Counter()
+    drops = [at for f in host.feeds for at in f.drops]
     wrong = problems(host.rewards, host.words, board.events, [s for f in host.feeds for s in f.strange], done, ended, host.faults, losses, stalls,
-                     [*board.died, *camera.died, *broke]) + picture_problems(out / "pictures")
+                     [*board.died, *camera.died, *broke], drops, excused) + picture_problems(out / "pictures")
     if minutes >= 10 and not losses:
         wrong.append("the simulated camera was never lost, which this rehearsal is meant to show")
     wrong += [f"the camera program, told to stop, ended with {code}" for how, code in camera.stopped if how == signal.SIGTERM and code != 0]
@@ -516,7 +561,8 @@ def rehearse(out: Path, *, program: Path, minutes: float, seed: int, every_s: fl
 
     (out / "record.json").write_text(json.dumps({
         "rewards": [[r.n, r.k, r.at, r.life, r.given, r.end_at, [f"{a.result} {a.animal or a.reason or ''}".strip() for a in r.answers]] for r in host.rewards],
-        "events": [[e.at, e.what, e.arg] for e in board.events], "faults": [[d.name, d.began, d.over] for d in done], "link": host.faults, "camera lost": losses, "stalls": stalls}, indent=0))
+        "events": [[e.at, e.what, e.arg] for e in board.events], "faults": [[d.name, d.began, d.over] for d in done], "link": host.faults, "camera lost": losses, "stalls": stalls,
+        "feed ended": drops}, indent=0))
     given = Counter(r.given for r in host.rewards)
     fate = Counter(e.what for e in board.events)
     said = Counter(f"{r.answers[0].result} {r.answers[0].reason or ''}".strip() if r.answers else "none: the host had died" for r in host.rewards)
@@ -530,7 +576,8 @@ def rehearse(out: Path, *, program: Path, minutes: float, seed: int, every_s: fl
              f"- Codes: {fate['code']} came out, {len(host.words)} asked for, {sum(w.acked for w in host.words)} acknowledged.",
              f"- The camera's answers: {', '.join(f'{n} {what}' for what, n in said.most_common())}.",
              f"- Sessions with the board: {host.links}; connections to the camera program: {sum(f.connects for f in host.feeds)}.",
-             f"- The link failed {len(host.faults)} times, the simulated camera was lost {len(losses)} times.",
+             f"- The link failed {len(host.faults)} times, the camera program's connection ended {len(drops)} times, the simulated camera was lost {len(losses)} times.",
+             f"- This computer stood still for over {STALL_S:g} s {len(stalls)} times. Only that excuses {excused['rewards']} rewards and {excused['links']} failures of the links.",
              f"- Pictures: {sum(max(len(rows) - 1, 0) for _, rows, _ in _logs(out / 'pictures'))} in the logs, {len(list((out / 'pictures').glob('*/*.jpg')))} kept"
              + ("; the disk was too slow for some, which are left out." if "disk is too slow" in (out / "camera.log").read_text() else "."),
              f"- Memory, first and most: {', '.join(f'{what} {s[0]:.0f} and {max(s):.0f} MB' for what, s in sizes.items() if s)}.",

@@ -198,6 +198,7 @@ def test_a_closing_of_the_port_reaches_the_core():
                      "void tud_suspend_cb(bool remote_wakeup_en) {"):
         body = _strip_comments((TARGET / "usb.c").read_text()).split(callback.split("(")[0] + "(", 1)
         assert len(body) == 2 and "plat_port_fell(&host_port)" in body[1].split("\n}")[0], callback
+    _in_order("usb.c", "void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool rts) {", "if (!dtr) { plat_port_fell(&host_port); }")
     _in_order("usb.c", "tud_task();", "plat_port_step(&host_port, vbus.on && tud_cdc_connected());",
               "if (port & PLAT_PORT_CLOSED) { plat_rx_ring_close(ring); }", "tud_cdc_write_clear();", "tud_cdc_read_flush();",
               "plat_splitter_init(sp);", "return (port & PLAT_PORT_OPENED) != 0;", "tud_cdc_read(&b, 1)")

@@ -2,6 +2,7 @@
 
 import io
 import os
+import signal
 import time
 
 import pytest
@@ -78,7 +79,7 @@ def test_a_reset_board_counts_time_from_zero_and_keeps_no_session(board):
             l.pump(0.2)
         board.tell("reset")
         with pytest.raises(bench.Fault):
-            l.pump(3)
+            l.pump(15)
     wait(board.port.exists)
     with link(board) as l:
         bench._begin(l)
@@ -103,6 +104,7 @@ def test_a_dose_the_pump_was_cut_off_in_is_not_called_delivered(board):
         l.request(Dose(1))
         wait(lambda: "pumping" in names(board))
         board.tell("pump stuck")
+        l.wait_for(lambda: "cut" in names(board), 5)
         l.pump(0.5)
     assert "cut" in names(board) and "delivered" not in names(board)
 
@@ -111,7 +113,7 @@ def test_the_recorder_barcode_can_be_stopped(board):
     with session(board) as l:
         assert l.wait_for(lambda: l.state.recorder_ok, 3)
         board.tell("barcode off")
-        assert l.wait_for(lambda: not l.state.recorder_ok, 5)
+        assert l.wait_for(lambda: not l.state.recorder_ok, 15)
 
 
 def test_what_was_said_before_a_port_was_opened_is_not_heard_after(board):
@@ -161,6 +163,7 @@ def test_what_was_sent_just_before_a_closing_does_not_reach_the_next_program(boa
     l.send(Session(True, 1))
     l.send(Heartbeat())
     l.__exit__()
+    wait(lambda: "close" in names(board))               # the simulator looks at the port now and then; the real board is told
     with link(board) as l:
         l.hello()
         assert l.wait_for(lambda: l.state is not None, 1) and not l.state.session
@@ -181,3 +184,17 @@ def test_a_lost_message_shows_in_the_number_of_the_next(board):
         board.tell("lose 3")
         with pytest.raises(bench.Fault, match="3 messages from the bridge were lost"):
             l.pump(3)
+
+
+def test_a_busy_computer_does_not_keep_a_command_from_it(board):
+    """It gets 5 ms in 50. It read a command letter by letter, a pass for each, and fell so far behind that a pass took a second."""
+    with link(board) as l:
+        bench._begin(l)
+        for i in range(60):
+            if i == 40:
+                board.tell("code refuse")
+            os.kill(board.run.pid, signal.SIGSTOP)
+            time.sleep(0.045)
+            os.kill(board.run.pid, signal.SIGCONT)
+            time.sleep(0.005)
+    assert "refusing" in names(board)
