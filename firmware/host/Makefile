@@ -10,6 +10,8 @@
 #                   Cortex-M33 with arm-none-eabi-gcc, soft float, so a float
 #                   operation or an allocator shows as an undefined symbol;
 #                   its call graph and stack frames go to build/bridge_core.m33.ci
+#   make sim        build/board_sim: the core and plat_rx, plat_tx in real time
+#                   behind a pseudo-terminal, for wl_xarcade/rehearse.py
 #   make clean
 #
 # The core is C11 and must build warning-free under the flags below; the
@@ -38,7 +40,7 @@ endif
 
 LIB := $(BUILD)/libbridge_core.$(SO)
 
-.PHONY: lib sanitize cross plat clean
+.PHONY: lib sanitize cross plat sim clean
 lib: $(LIB) $(BUILD)/bridge_core.o
 
 sanitize: $(BUILD)/bc_fuzz_san $(BUILD)/bc_tick_san
@@ -79,6 +81,11 @@ $(BUILD)/plat_test: $(PLAT_SRC) $(PLAT_HDR) $(SRC) $(HDR) plat_test.c Makefile |
 
 $(BUILD)/plat_test_san: $(PLAT_SRC) $(PLAT_HDR) $(SRC) $(HDR) plat_test.c Makefile | $(BUILD)
 	$(CC) $(SANFLAGS) -I$(TARGET) -o $@ $(PLAT_SRC) $(SRC) plat_test.c
+
+sim: $(BUILD)/board_sim
+
+$(BUILD)/board_sim: $(PLAT_SRC) $(PLAT_HDR) $(SRC) $(HDR) board_sim.c Makefile | $(BUILD)
+	$(CC) $(CFLAGS) -I$(TARGET) -o $@ $(TARGET)/plat_rx.c $(TARGET)/plat_tx.c $(SRC) board_sim.c
 
 clean:
 	rm -rf $(BUILD)
