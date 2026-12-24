@@ -20,9 +20,20 @@ production yet", but hidden, and so do the pages of Basler's old models: they sa
 with the lick sensor. *Computed from two of Basler's figures, not stated by Basler:* the peak is 85% (its EMVA overview, OG05C), and its
 curve for this sensor stands at 0.41 of the peak at 940 nm.
 
-- **Lens:** the pixels are as large, so 6 mm gives the same detail as before, and a view 61° high instead of 35°. **A 12 mm lens gives
-  about the Blackfly's view with 6 mm (33°) and twice the detail,** 950 pixels across a 90 mm face at 330 mm. The bench lens below does
-  not fit: a CS lens does not focus on a C-mount.
+- **Lens: about 8 to 8.5 mm,** such as Edmund #27-553 (C-mount, about €440, an estimate), at about f/5.6. From wl-xcon's session's lens
+  plan of 2026-12-23, its views and blur recomputed here; all from the assumed distances below, nothing measured. The bench lens below
+  does not fit: a CS lens does not focus on a C-mount.
+
+  | Lens | View, high | 90 mm face at 335 / 450 mm | Holds face and spout |
+  |---|---|---|---|
+  | 6 mm | 61° | 476 / 353 pixels, as the Blackfly | always |
+  | **8.5 mm** | 45° | 679 / 502 pixels | always, with about 10° to spare |
+  | 12 mm | 33° | 969 / 715 pixels | only a still head, nearer than about 380 mm |
+
+  At f/5.6 and 300 to 490 mm the 8.5 mm blurs by 2.5 pixels at worst, the 12 mm by 5; stopping the 12 mm down to f/14 costs much light.
+- **Light:** the plan needs about 6 W/m² at the face for 5 ms exposures. The level is the user's decision, with eye safety checked.
+- **Lick sensor:** the plan expects the lamp to blind a plain infrared beam, and suggests a receiver for light flickering at 38 kHz
+  (Vishay TSSP58038), shaded. Test it before buying a lamp.
 - **Data:** the full picture at 30 a second is 150 MB/s, three times as much. The camera program's kept pictures and memory limits
   were set for the smaller one; crop or shrink, and check.
 - **Into J11:** 5 V from the PC's side to CAM_IN_P, the GPIO line to CAM_IN_N, the GPIO's ground to that 5 V's return. J11's own
@@ -36,7 +47,7 @@ curve for this sensor stands at 0.41 of the peak at 940 nm.
 2. Whether an infrared filter is fitted: Basler gives the range as 0.4 to 1.1 µm, which argues against one.
 3. That Exposure Active can go out on a GPIO of this model, which way round, and the pull-up's voltage.
 4. That Aravis runs it.
-5. A 12 mm (or 6 mm) C-mount lens that covers 2/3 inch and is sharp at 940 nm.
+5. That the lens covers 2/3 inch and is sharp at 940 nm, and that the filter does not darken the edges of so wide a view.
 
 ## The fallback, as chosen earlier on 2026-12-23
 
