@@ -398,6 +398,9 @@ front of the screen, and the side boards had screw holes that met no other board
 - **A row's wall time is when it was written, not when the thing happened.** wl-xcon writes a naming at the end of a trial. Two starts of a
   computer pass the same numbers on the running clock, so match each stretch between two starts to one of them, and use nothing from
   before the stretch began.
+- **The thread sanitizer reports races inside a library that was not built with it,** and only now and then: ONNX Runtime's own tasks, in 1
+  run of 4. Read whose frames both sides have; then suppress that library by name (`camera/linux/tsan.supp`), and plant a race of your own
+  to see that it is still caught.
 - **A held-out animal has to be held out of everything.** Leaving its pictures out of the comparison, but not out of the fit, reported 0.6%
   of strangers named where the truth was 18%.
 - **Overlap by the smaller box makes one of two animals.** A small face in front of a large one lies inside its box.
