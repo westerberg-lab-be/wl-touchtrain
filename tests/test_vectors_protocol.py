@@ -5,14 +5,14 @@ import json
 from pathlib import Path
 
 from wl_xarcade.bridge.protocol import (
-    DECODE_ERROR_KINDS, DecodeError, decode, decode_frame, encode,
+    DECODE_ERROR_KINDS, DecodeError, RewardEnd, decode, decode_frame, encode,
 )
 from wl_xarcade.bridge.vectors import (
     msg_from_json, msg_to_json, protocol_vectors, render,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-VECTORS = ROOT / "docs" / "bridge-vectors" / "protocol-v3.json"
+VECTORS = ROOT / "docs" / "bridge-vectors" / "protocol-v4.json"
 
 
 def load():
@@ -42,14 +42,13 @@ def test_valid_vectors_cover_every_type_and_the_boundaries():
     seqs = {v["seq"] for v in load()["valid"]}
     types = {m["type"] for m in msgs}
     assert types == {"Hello", "Session", "Heartbeat", "Code", "Dose",
-                     "HelloAck", "Ack", "Nack", "Scale", "State"}
+                     "Stop", "ClearAnomaly", "HelloAck", "Ack", "Nack", "Scale", "State", "Reward"}
     assert {0, 0xFFFF} <= seqs
     assert {m["word"] for m in msgs if m["type"] == "Code"} >= {0, 0xFFFF}
-    assert {m["k"] for m in msgs if m["type"] == "Dose"} >= {1, 15}
+    assert {m["k"] for m in msgs if m["type"] == "Dose"} >= {1, 137}
     assert {m["open"] for m in msgs if m["type"] == "Session"} == {True, False}
-    assert {m["revs"] for m in msgs if m["type"] == "Session"} >= {0, 1, 4, 5, 255}
     states = [m for m in msgs if m["type"] == "State"]
-    assert 15 in {m["owed"] for m in states}
+    assert 2 in {m["owed"] for m in states}
     assert 0xFFFF in {m["unwitnessed"] for m in states}
     assert (1 << 64) - 1 in {m["last_witness_us"] for m in states}
     assert {m["juicer_ready"] for m in states} == {True, False}
@@ -59,15 +58,16 @@ def test_valid_vectors_cover_every_type_and_the_boundaries():
         assert {-(1 << 31), (1 << 31) - 1} <= {m[ch] for m in scales}
     assert {0, (1 << 32) - 1} <= {m["index"] for m in scales}
     assert {m["reason"] for m in msgs if m["type"] == "Nack"} == {
-        "BAD_VERSION", "NOT_OPEN", "NOT_ARMED", "K_RANGE", "QUEUE_FULL", "BAD_ARG",
-        "JUICER_NOT_READY", "REVS_UNKNOWN", "CODE_REFUSED"}
+        "BAD_VERSION", "NOT_OPEN", "NOT_ARMED", "K_RANGE", "BAD_ARG",
+        "JUICER_NOT_READY", "CODE_REFUSED", "BUSY", "MINUTE_LIMIT", "REPEATED", "WRONG_REWARD"}
+    assert {m["end"] for m in msgs if m["type"] == "Reward"} == {e.name for e in RewardEnd}
     assert {m["light"] for m in msgs if m["type"] == "State"} == {
         "OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"}
 
 
-def test_twenty_two_invalid_frames_cover_every_decode_error_kind():
+def test_invalid_frames_cover_every_decode_error_kind():
     invalid = load()["invalid"]
-    assert len(invalid) == 23
+    assert len(invalid) == 31
     assert {v["kind"] for v in invalid} == set(DECODE_ERROR_KINDS)
     for v in invalid:
         assert v["why"]

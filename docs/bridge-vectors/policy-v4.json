@@ -4787,8 +4787,8 @@
     {"frame_hex":"0404030b039bcb00","i":7500,"rx":{"msg":{"type":"Heartbeat"},"seq":11}},
     {"barcode_edge":true,"frame_hex":"0404030c030c5200","i":10000,"rx":{"msg":{"type":"Heartbeat"},"seq":12}},
     {"frame_hex":"0404030d033d6100","i":12500,"rx":{"msg":{"type":"Heartbeat"},"seq":13}},
-    {"frame_hex":"0404050e020101010401db4400","i":12633,"rx":{"msg":{"k":1,"reward":1,"type":"Dose"},"seq":14}},
-    {"frame_hex":"0404050f020101010401bafc00","i":12634,"rx":{"msg":{"k":1,"reward":1,"type":"Dose"},"seq":15}}
+    {"frame_hex":"0404050e020101010401db4400","i":12632,"rx":{"msg":{"k":1,"reward":1,"type":"Dose"},"seq":14}},
+    {"frame_hex":"0404050f020101010401bafc00","i":12633,"rx":{"msg":{"k":1,"reward":1,"type":"Dose"},"seq":15}}
    ],
    "name": "mcu-reset-during-a-reward",
    "outputs": [
@@ -4818,9 +4818,9 @@
     {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10001,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
     {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":12500,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":13,"t_mcu_us":586700,"type":"Ack"}]},
     {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":12501,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
-    {"adc_run":true,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":12633,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":14,"t_mcu_us":600000,"type":"Ack"},{"armed":true,"hb_ok":true,"juicer_ready":false,"last_witness_us":0,"light":"GREEN_SLOW","owed":1,"recorder_ok":true,"session":true,"type":"State","unsent":0,"unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
-    {"adc_run":true,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":12634,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"reason":"REPEATED","seq":15,"type":"Nack"}]},
-    {"adc_run":true,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":12635,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":12632,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"reason":"JUICER_NOT_READY","seq":14,"type":"Nack"}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":12633,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":15,"t_mcu_us":600000,"type":"Ack"},{"armed":true,"hb_ok":true,"juicer_ready":false,"last_witness_us":0,"light":"GREEN_SLOW","owed":1,"recorder_ok":true,"session":true,"type":"State","unsent":0,"unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":12634,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
     {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":12733,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]}
    ],
    "tick_us": 100,
@@ -4950,11 +4950,53 @@
     {"frame_hex":"04040505020101010401f40f00","i":6002,"rx":{"msg":{"k":1,"reward":1,"type":"Dose"},"seq":5}},
     {"i":6050,"witness_high":true},
     {"frame_hex":"0404030603c7bd00","i":7500,"rx":{"msg":{"type":"Heartbeat"},"seq":6}},
-    {"i":8970,"witness_high":false},
+    {"i":8822,"witness_high":false},
     {"barcode_edge":true,"frame_hex":"0404030703f68e00","i":10000,"rx":{"msg":{"type":"Heartbeat"},"seq":7}},
     {"frame_hex":"0404030803c89e00","i":12500,"rx":{"msg":{"type":"Heartbeat"},"seq":8}}
    ],
-   "name": "dark-of-300-ms-is-a-dose",
+   "name": "a-light-back-just-in-time-is-a-dose",
+   "outputs": [
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":0,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":false,"juicer_ready":false,"last_witness_us":0,"light":"RED_FAST","owed":0,"recorder_ok":true,"session":false,"type":"State","unsent":0,"unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":1,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":2500,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"seq":1,"t_mcu_us":250000,"type":"Ack"},{"armed":false,"hb_ok":true,"juicer_ready":false,"last_witness_us":0,"light":"AMBER_IDLE","owed":0,"recorder_ok":true,"session":false,"type":"State","unsent":0,"unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":2501,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":5000,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"seq":2,"t_mcu_us":500000,"type":"Ack"}]},
+    {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":5001,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":6000,"light":"AMBER_IDLE","scale_index":null,"strobe":false,"tx":[{"seq":3,"t_mcu_us":600000,"type":"Ack"},{"armed":false,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"AMBER_IDLE","owed":0,"recorder_ok":true,"session":true,"type":"State","unsent":0,"unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":6001,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":4,"t_mcu_us":600100,"type":"Ack"},{"armed":true,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"GREEN_SLOW","owed":0,"recorder_ok":true,"session":true,"type":"State","unsent":0,"unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":6002,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":5,"t_mcu_us":600200,"type":"Ack"},{"armed":true,"hb_ok":true,"juicer_ready":false,"last_witness_us":0,"light":"GREEN_SLOW","owed":1,"recorder_ok":true,"session":true,"type":"State","unsent":0,"unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":true,"dose_oe":true,"i":6003,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":6102,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":7500,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":6,"t_mcu_us":750000,"type":"Ack"}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":7501,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":9002,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"asked":1,"boot":0,"confirmed":1,"end":"DONE","first_sent_us":600200,"last_confirmed_us":882200,"odd_darks":0,"odd_lights":0,"ready":true,"reward":1,"sent":1,"type":"Reward"},{"armed":true,"hb_ok":true,"juicer_ready":false,"last_witness_us":882200,"light":"GREEN_SLOW","owed":0,"recorder_ok":true,"session":true,"type":"State","unsent":0,"unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":1}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":9003,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10000,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":7,"t_mcu_us":1000000,"type":"Ack"}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10001,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10823,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"armed":true,"hb_ok":true,"juicer_ready":true,"last_witness_us":882200,"light":"GREEN_SLOW","owed":0,"recorder_ok":true,"session":true,"type":"State","unsent":0,"unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":1}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10824,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":12500,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":8,"t_mcu_us":1250000,"type":"Ack"}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":12501,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]}
+   ],
+   "tick_us": 100,
+   "ticks": 14000,
+   "why": "One pulse, and a dark of 277200 us: 1 confirmed."
+  },
+  {
+   "inputs": [
+    {"barcode_edge":true,"i":0},
+    {"frame_hex":"0404030103502400","i":2500,"rx":{"msg":{"type":"Heartbeat"},"seq":1}},
+    {"frame_hex":"0404030203037100","i":5000,"rx":{"msg":{"type":"Heartbeat"},"seq":2}},
+    {"frame_hex":"040402030401133c00","i":6000,"rx":{"msg":{"open":true,"type":"Session"},"seq":3}},
+    {"frame_hex":"0404030403a5db00","i":6001,"rx":{"msg":{"type":"Heartbeat"},"seq":4}},
+    {"frame_hex":"04040505020101010401f40f00","i":6002,"rx":{"msg":{"k":1,"reward":1,"type":"Dose"},"seq":5}},
+    {"i":6050,"witness_high":true},
+    {"frame_hex":"0404030603c7bd00","i":7500,"rx":{"msg":{"type":"Heartbeat"},"seq":6}},
+    {"i":8823,"witness_high":false},
+    {"barcode_edge":true,"frame_hex":"0404030703f68e00","i":10000,"rx":{"msg":{"type":"Heartbeat"},"seq":7}},
+    {"frame_hex":"0404030803c89e00","i":12500,"rx":{"msg":{"type":"Heartbeat"},"seq":8}}
+   ],
+   "name": "a-light-back-too-late-is-a-stall",
    "outputs": [
     {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":0,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[{"armed":false,"hb_ok":false,"juicer_ready":false,"last_witness_us":0,"light":"RED_FAST","owed":0,"recorder_ok":true,"session":false,"type":"State","unsent":0,"unwitnessed":0,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
     {"adc_run":false,"code_word":null,"dose_mcu":false,"dose_oe":false,"i":1,"light":"RED_FAST","scale_index":null,"strobe":false,"tx":[]},
@@ -4973,14 +5015,14 @@
     {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":9003,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
     {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10000,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":7,"t_mcu_us":1000000,"type":"Ack"}]},
     {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10001,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
-    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10971,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"armed":true,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"GREEN_SLOW","owed":0,"recorder_ok":true,"session":true,"type":"State","unsent":0,"unwitnessed":1,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
-    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10972,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10824,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"armed":true,"hb_ok":true,"juicer_ready":true,"last_witness_us":0,"light":"GREEN_SLOW","owed":0,"recorder_ok":true,"session":true,"type":"State","unsent":0,"unwitnessed":1,"witness_anomaly":false,"witness_fault":false,"witnessed":0}]},
+    {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":10825,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]},
     {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":12500,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[{"seq":8,"t_mcu_us":1250000,"type":"Ack"}]},
     {"adc_run":true,"code_word":null,"dose_mcu":false,"dose_oe":true,"i":12501,"light":"GREEN_SLOW","scale_index":null,"strobe":false,"tx":[]}
    ],
    "tick_us": 100,
    "ticks": 14000,
-   "why": "One pulse, and a dark of 292000 us: 1 confirmed."
+   "why": "One pulse, and a dark of 277300 us: 0 confirmed."
   },
   {
    "inputs": [

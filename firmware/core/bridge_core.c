@@ -801,7 +801,7 @@ static uint8_t refusal(const bc_state_t *s, const bc_dose_t *d, uint64_t now)
         return BC_NACK_JUICER_NOT_READY;
     }
     /* Whole seconds, the one 60 s ago included: never less than any 60 s. */
-    uint32_t second = (uint32_t)(now / 1000000u);
+    uint32_t second = s->second;
     uint32_t recent = d->k;
     for (size_t i = 0; i <= BC_MINUTE_S; i++) {
         if (s->minute_s[i] + BC_MINUTE_S >= second) {
@@ -830,7 +830,7 @@ static void send_pulse(bc_state_t *s, uint64_t now)
     if (s->first_sent_us == 0) {
         s->first_sent_us = now;
     }
-    uint32_t second = (uint32_t)(now / 1000000u);
+    uint32_t second = s->second;
     size_t i = second % (BC_MINUTE_S + 1u);
     if (s->minute_s[i] != second) {
         s->minute_s[i] = second;
@@ -955,6 +955,13 @@ void bc_tick(bc_state_t *s, const bc_inputs_t *in, bc_outputs_t *out)
 {
     const uint64_t now = in->now_us;
     memset(out, 0, sizeof *out);
+
+    /* Whole seconds since the reset, counted up: no 64-bit division on the
+     * chip. One a tick is enough, since a tick is far shorter. */
+    if (elapsed(now, s->second_us, 1000000u)) {
+        s->second_us += 1000000u;
+        s->second++;
+    }
 
     /* 1. Barcode; the light, and the dose it may show. */
     if (in->barcode_edge) {

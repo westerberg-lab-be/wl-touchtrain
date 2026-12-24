@@ -16,8 +16,11 @@
 static const char *const kinds[] = {"", "cobs", "short", "crc", "bad_version",
                                     "unknown_type", "bad_length", "bad_arg"};
 static const char *const reasons[] = {"", "BAD_VERSION", "NOT_OPEN", "NOT_ARMED",
-                                      "K_RANGE", "QUEUE_FULL", "BAD_ARG",
-                                      "JUICER_NOT_READY", "REVS_UNKNOWN", "CODE_REFUSED"};
+                                      "K_RANGE", "", "BAD_ARG",
+                                      "JUICER_NOT_READY", "", "CODE_REFUSED", "BUSY",
+                                      "MINUTE_LIMIT", "REPEATED", "WRONG_REWARD"};
+static const char *const ends[] = {"NONE", "DONE", "NOT_CONFIRMED", "WENT_DARK", "CLOSED",
+                                   "NO_HEARTBEAT", "PORT_CLOSED", "STOPPED"};
 static const char *const lights[] = {"OFF", "GREEN_SLOW", "AMBER_IDLE", "RED_FAST"};
 
 static void print_msg(uint16_t seq, const bc_msg_t *m)
@@ -26,14 +29,19 @@ static void print_msg(uint16_t seq, const bc_msg_t *m)
     switch (m->type) {
     case BC_T_HELLO: printf("M %u Hello\n", seq); break;
     case BC_T_HEARTBEAT: printf("M %u Heartbeat\n", seq); break;
-    case BC_T_SESSION:
-        printf("M %u Session %d %u\n", seq, u->session.open, u->session.revs);
+    case BC_T_STOP: printf("M %u Stop\n", seq); break;
+    case BC_T_SESSION: printf("M %u Session %d\n", seq, u->session.open); break;
+    case BC_T_CLEAR_ANOMALY:
+        printf("M %u ClearAnomaly %lu\n", seq, (unsigned long)u->clear_anomaly.reward);
         break;
     case BC_T_CODE: printf("M %u Code %u\n", seq, u->code.word); break;
-    case BC_T_DOSE: printf("M %u Dose %u\n", seq, u->dose.k); break;
+    case BC_T_DOSE:
+        printf("M %u Dose %lu %u\n", seq, (unsigned long)u->dose.reward, u->dose.k);
+        break;
     case BC_T_HELLO_ACK:
-        printf("M %u HelloAck %u %lu %u\n", seq, u->hello_ack.proto,
-               (unsigned long)u->hello_ack.fw, u->hello_ack.board_rev);
+        printf("M %u HelloAck %u %lu %u %u %u %lu\n", seq, u->hello_ack.proto,
+               (unsigned long)u->hello_ack.fw, u->hello_ack.board_rev, u->hello_ack.most_doses,
+               u->hello_ack.most_a_minute, (unsigned long)u->hello_ack.boot);
         break;
     case BC_T_ACK:
         printf("M %u Ack %u %llu\n", seq, u->ack.seq, (unsigned long long)u->ack.t_mcu_us);
@@ -44,11 +52,18 @@ static void print_msg(uint16_t seq, const bc_msg_t *m)
                (long)u->scale.ch0, (long)u->scale.ch1, u->scale.status);
         break;
     case BC_T_STATE:
-        printf("M %u State %d %d %d %d %d %d %d %s %u %lu %u %llu\n", seq, u->state.armed,
+        printf("M %u State %d %d %d %d %d %d %d %s %u %u %lu %u %llu\n", seq, u->state.armed,
                u->state.session, u->state.hb_ok, u->state.recorder_ok, u->state.witness_fault,
                u->state.juicer_ready, u->state.witness_anomaly, lights[u->state.light],
-               u->state.owed, (unsigned long)u->state.witnessed, u->state.unwitnessed,
+               u->state.owed, u->state.unsent, (unsigned long)u->state.witnessed, u->state.unwitnessed,
                (unsigned long long)u->state.last_witness_us);
+        break;
+    case BC_T_REWARD:
+        printf("M %u Reward %lu %lu %u %u %u %s %u %u %d %llu %llu\n", seq,
+               (unsigned long)u->reward.boot, (unsigned long)u->reward.reward, u->reward.asked,
+               u->reward.sent, u->reward.confirmed, ends[u->reward.end], u->reward.odd_darks,
+               u->reward.odd_lights, u->reward.ready, (unsigned long long)u->reward.first_sent_us,
+               (unsigned long long)u->reward.last_confirmed_us);
         break;
     default: printf("M %u ?\n", seq); break;
     }

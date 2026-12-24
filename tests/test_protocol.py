@@ -47,15 +47,15 @@ def raw_frame(ver: int, typ: int, seq: int, payload: bytes) -> bytes:
     return cobs_encode(body + struct.pack("<H", crc16(body))) + b"\x00"
 
 
-ALL = [Hello(), Session(True, 3), Heartbeat(), Code(0x8001), Dose(3),
-       HelloAck(3, 0x00010000, 1), Ack(7, 123456), Nack(7, NackReason.NOT_ARMED),
+ALL = [Hello(), Session(True), Heartbeat(), Code(0x8001), Dose(9, 3),
+       HelloAck(4, 0x00010000, 1, 137, 275, 77), Ack(7, 123456), Nack(7, NackReason.NOT_ARMED),
        Scale(42, -1_000_000, 2_000_000, 0),
        State(True, True, True, True, False, True, False, LightPattern.GREEN_SLOW,
-             3, 1000, 7, 5_000_000)]
+             2, 1, 1000, 7, 5_000_000)]
 
 
 def test_protocol_version():
-    assert PROTOCOL_VERSION == 3
+    assert PROTOCOL_VERSION == 4
 
 
 def test_roundtrip_every_type():
@@ -68,13 +68,13 @@ def test_crc_check_value():
 
 
 def test_known_frame_layout():
-    assert encode(Dose(3), seq=1) == raw_frame(3, 0x05, 1, b"\x03")
-    assert encode(Code(0x8001), seq=0x0102) == raw_frame(3, 0x04, 0x0102, b"\x01\x80")
+    assert encode(Dose(9, 3), seq=1) == raw_frame(4, 0x05, 1, b"\x09\0\0\0\x03")
+    assert encode(Code(0x8001), seq=0x0102) == raw_frame(4, 0x04, 0x0102, b"\x01\x80")
     st = State(True, False, True, False, True, False, False, LightPattern.RED_FAST,
-               0, 0, 0, 0)
-    assert encode(st, seq=2) == raw_frame(3, 0x83, 2, bytes([0b10101, 3]) + bytes(15))
+               0, 0, 0, 0, 0)
+    assert encode(st, seq=2) == raw_frame(4, 0x83, 2, bytes([0b10101, 3]) + bytes(16))
     assert encode(Scale(1, -1, 2, 9), seq=0) == raw_frame(
-        3, 0x82, 0, struct.pack("<IiiB", 1, -1, 2, 9))
+        4, 0x82, 0, struct.pack("<IiiB", 1, -1, 2, 9))
 
 
 def test_frame_has_no_interior_zero_and_ends_with_zero():
@@ -83,7 +83,7 @@ def test_frame_has_no_interior_zero_and_ends_with_zero():
 
 
 def test_crc_error_is_decode_error():
-    f = bytearray(encode(Dose(1), seq=1)); f[3] ^= 0x01
+    f = bytearray(encode(Dose(1, 1), seq=1)); f[3] ^= 0x01
     assert isinstance(decode(bytes(f)), DecodeError)
 
 
@@ -92,17 +92,18 @@ def test_wrong_version_is_decode_error_bad_version():
 
 
 def test_unknown_type_and_bad_length_and_bad_arg():
-    assert decode(raw_frame(3, 0x7E, 0, b"")).kind == "unknown_type"
-    assert decode(raw_frame(3, 0x05, 0, b"")).kind == "bad_length"
-    assert decode(raw_frame(3, 0x01, 0, b"\x00")).kind == "bad_length"
-    assert decode(raw_frame(3, 0x02, 0, b"\x01")).kind == "bad_length"  # v1 Session
-    assert decode(raw_frame(3, 0x83, 0, bytes([1, 1]))).kind == "bad_length"  # v1 State
-    assert decode(raw_frame(3, 0x05, 0, b"\x00")).kind == "bad_arg"
-    assert decode(raw_frame(3, 0x05, 0, b"\x10")).kind == "bad_arg"
-    assert decode(raw_frame(3, 0x02, 0, b"\x02\x01")).kind == "bad_arg"
-    assert decode(raw_frame(3, 0x8F, 0, b"\x00\x00\x63")).kind == "bad_arg"
-    assert decode(raw_frame(3, 0x83, 0, bytes([0x80, 0]) + bytes(15))).kind == "bad_arg"
-    assert decode(raw_frame(3, 0x83, 0, bytes([0, 9]) + bytes(15))).kind == "bad_arg"
+    assert decode(raw_frame(4, 0x7E, 0, b"")).kind == "unknown_type"
+    assert decode(raw_frame(4, 0x05, 0, b"")).kind == "bad_length"
+    assert decode(raw_frame(4, 0x01, 0, b"\x00")).kind == "bad_length"
+    assert decode(raw_frame(4, 0x02, 0, b"\x01\x01")).kind == "bad_length"  # v3 Session
+    assert decode(raw_frame(4, 0x83, 0, bytes([1, 1]))).kind == "bad_length"  # v1 State
+    assert decode(raw_frame(4, 0x05, 0, bytes(5))).kind == "bad_arg"
+    assert decode(raw_frame(3, 0x05, 0, b"\x10")).kind == "bad_version"
+    assert decode(raw_frame(4, 0x05, 0, b"\x10")).kind == "bad_length"  # v3 Dose
+    assert decode(raw_frame(4, 0x02, 0, b"\x02")).kind == "bad_arg"
+    assert decode(raw_frame(4, 0x8F, 0, b"\x00\x00\x63")).kind == "bad_arg"
+    assert decode(raw_frame(4, 0x83, 0, bytes([0x80, 0]) + bytes(16))).kind == "bad_arg"
+    assert decode(raw_frame(4, 0x83, 0, bytes([0, 9]) + bytes(16))).kind == "bad_arg"
 
 
 def test_cobs_short_and_unterminated():
@@ -112,9 +113,9 @@ def test_cobs_short_and_unterminated():
     assert decode(b"\x05\x01\x00").kind == "cobs"  # length byte overruns the frame
 
 
-def test_dose_k_outside_1_15_rejected_at_encode():
-    with pytest.raises(ValueError): encode(Dose(0), seq=0)
-    with pytest.raises(ValueError): encode(Dose(16), seq=0)
+def test_dose_k_outside_1_255_rejected_at_encode():
+    with pytest.raises(ValueError): encode(Dose(1, 0), seq=0)
+    with pytest.raises(ValueError): encode(Dose(1, 256), seq=0)
 
 
 def test_encode_rejects_out_of_range_fields():
@@ -140,16 +141,16 @@ def test_cobs_roundtrip_across_block_boundaries():
 
 
 def test_decode_frame_returns_seq_and_msg():
-    assert decode_frame(encode(Dose(2), seq=513)) == (513, Dose(2))
+    assert decode_frame(encode(Dose(7, 2), seq=513)) == (513, Dose(7, 2))
     for m in ALL:
         assert decode_frame(encode(m, seq=65535)) == (65535, m)
 
 
 def test_decode_frame_errors_match_decode():
     bad = [b"\x00", b"\x02\x01\x00", b"\x05\x01\x00", encode(Hello(), 0)[:-1],
-           raw_frame(1, 0x05, 1, b"\x01"), raw_frame(3, 0x7E, 0, b""),
-           raw_frame(3, 0x05, 0, b""), raw_frame(3, 0x05, 0, b"\x00"),
-           bytes(bytearray(encode(Dose(1), 1)) [:3] + b"\x77" + encode(Dose(1), 1)[4:])]
+           raw_frame(1, 0x05, 1, b"\x01"), raw_frame(4, 0x7E, 0, b""),
+           raw_frame(4, 0x05, 0, b""), raw_frame(4, 0x05, 0, bytes(5)),
+           bytes(bytearray(encode(Dose(1, 1), 1)) [:3] + b"\x77" + encode(Dose(1, 1), 1)[4:])]
     kinds = set()
     for f in bad:
         d = decode_frame(f)
@@ -163,10 +164,10 @@ def test_decode_frame_errors_match_decode():
 def test_post_crc_errors_carry_the_frame_seq_and_type():
     cases = [
         (raw_frame(1, 0x05, 7, b"\x01"), "bad_version", 7, 0x05),
-        (raw_frame(3, 0x7E, 8, b""), "unknown_type", 8, 0x7E),
-        (raw_frame(3, 0x05, 9, b""), "bad_length", 9, 0x05),
-        (raw_frame(3, 0x05, 10, b"\x00"), "bad_arg", 10, 0x05),
-        (raw_frame(3, 0x02, 0xFFFF, b"\x02\x01"), "bad_arg", 0xFFFF, 0x02),
+        (raw_frame(4, 0x7E, 8, b""), "unknown_type", 8, 0x7E),
+        (raw_frame(4, 0x05, 9, b""), "bad_length", 9, 0x05),
+        (raw_frame(4, 0x05, 10, bytes(5)), "bad_arg", 10, 0x05),
+        (raw_frame(4, 0x02, 0xFFFF, b"\x02"), "bad_arg", 0xFFFF, 0x02),
     ]
     for frame, kind, seq, typ in cases:
         d = decode_frame(frame)
@@ -175,7 +176,7 @@ def test_post_crc_errors_carry_the_frame_seq_and_type():
 
 
 def test_errors_before_the_crc_passes_carry_no_seq_or_type():
-    crc_bad = bytearray(encode(Dose(1), seq=3)); crc_bad[3] ^= 0x01
+    crc_bad = bytearray(encode(Dose(1, 1), seq=3)); crc_bad[3] ^= 0x01
     for frame in (b"\x00", b"\x02\x01\x00", b"\x05\x01\x00", encode(Hello(), 0)[:-1],
                   bytes(crc_bad)):
         d = decode_frame(frame)
@@ -186,23 +187,22 @@ def test_errors_before_the_crc_passes_carry_no_seq_or_type():
 # --- Protocol 2 ----------------------------------------------------------------
 
 
-def test_state_v2_is_17_bytes_in_the_designs_order():
+def test_state_is_18_bytes_in_the_designs_order():
     st = State(True, False, True, False, True, True, False, LightPattern.AMBER_IDLE,
-               9, 0x01020304, 0x0506, 0x0708090A0B0C0D0E)
+               2, 135, 0x01020304, 0x0506, 0x0708090A0B0C0D0E)
     seq, msg = decode_frame(encode(st, seq=5))
     assert msg == st
     payload = _cobs_decode(encode(st, seq=5)[:-1])[4:-2]
-    assert len(payload) == 17
-    flags, light, owed, witnessed, unwitnessed, last = struct.unpack("<BBBIHQ", payload)
-    assert (flags, light, owed, witnessed, unwitnessed, last) == (
-        0b0010101 | 0b0100000, 2, 9, 0x01020304, 0x0506, 0x0708090A0B0C0D0E)
+    assert len(payload) == 18
+    assert struct.unpack("<BBBBIHQ", payload) == (
+        0b0010101 | 0b0100000, 2, 2, 135, 0x01020304, 0x0506, 0x0708090A0B0C0D0E)
 
 
 def test_state_flags_bits_5_and_6_are_juicer_ready_and_witness_anomaly():
     def flags(**kw):
         base = dict(armed=False, session=False, hb_ok=False, recorder_ok=False,
                     witness_fault=False, juicer_ready=False, witness_anomaly=False,
-                    light=LightPattern.OFF, owed=0, witnessed=0, unwitnessed=0,
+                    light=LightPattern.OFF, owed=0, unsent=0, witnessed=0, unwitnessed=0,
                     last_witness_us=0)
         base.update(kw)
         return _cobs_decode(encode(State(**base), seq=0)[:-1])[4]
@@ -211,18 +211,18 @@ def test_state_flags_bits_5_and_6_are_juicer_ready_and_witness_anomaly():
     assert flags(juicer_ready=True, witness_anomaly=True) == 0x60
 
 
-def test_session_carries_revs_and_round_trips():
-    for revs in range(256):
-        assert decode_frame(encode(Session(True, revs), seq=1)) == (1, Session(True, revs))
-        assert decode_frame(encode(Session(False, revs), seq=1)) == (1, Session(False, revs))
-    assert Session(True) == Session(True, 0)
-    assert raw_frame(3, 0x02, 1, bytes([1, 4])) == encode(Session(True, 4), seq=1)
+def test_session_is_one_byte_and_carries_no_revs():
+    for open_ in (True, False):
+        assert encode(Session(open_), seq=1) == raw_frame(4, 0x02, 1, bytes([open_]))
+        assert decode_frame(encode(Session(open_), seq=1)) == (1, Session(open_))
 
 
-def test_nack_reasons_include_juicer_not_ready_and_revs_unknown():
-    assert NackReason.JUICER_NOT_READY == 7 and NackReason.REVS_UNKNOWN == 8
-    for r in (NackReason.JUICER_NOT_READY, NackReason.REVS_UNKNOWN):
+def test_nack_reasons_5_and_8_are_gone_for_good():
+    assert {r.value for r in NackReason} == {1, 2, 3, 4, 6, 7, 9, 10, 11, 12, 13}
+    for r in NackReason:
         assert decode(encode(Nack(1, r), seq=0)) == Nack(1, r)
+    for gone in (5, 8):
+        assert decode(raw_frame(4, 0x8F, 0, struct.pack("<HB", 1, gone))).kind == "bad_arg"
 
 
 def test_a_version_1_frame_is_bad_version():
@@ -240,14 +240,14 @@ def test_the_v1_vector_files_are_frozen():
 
 def test_state_round_trips_u64_time_past_the_u32_wrap_and_u16_saturated_unwitnessed():
     st = State(False, False, False, False, False, False, False, LightPattern.OFF,
-               15, 0xFFFFFFFF, 0xFFFF, (1 << 64) - 1)
+               2, 137, 0xFFFFFFFF, 0xFFFF, (1 << 64) - 1)
     assert decode(encode(st, seq=0)) == st
     past = State(True, True, True, True, False, True, False, LightPattern.GREEN_SLOW,
-                 0, 1, 0, (1 << 32) + 12345)
+                 0, 0, 1, 0, (1 << 32) + 12345)
     assert decode(encode(past, seq=0)) == past
     with pytest.raises(ValueError):
         encode(State(False, False, False, False, False, False, False, LightPattern.OFF,
-                     0, 0, 0x10000, 0), seq=0)
+                     0, 0, 0, 0x10000, 0), seq=0)
 
 
 def test_a_version_2_frame_is_bad_version_and_its_vectors_are_frozen():
@@ -258,3 +258,13 @@ def test_a_version_2_frame_is_bad_version_and_its_vectors_are_frozen():
         "8eadab4ead4aea4f69d85cb84e753905392c85a3eb19ad97aee52faf746524ea")
     assert hashlib.sha256((root / "policy-v2.json").read_bytes()).hexdigest() == (
         "d3102de9bf6fc261ced1f3bec9630aad0e95d7bc27be85a2c24d29ba9a6c0d53")
+
+
+def test_a_version_3_frame_is_bad_version_and_its_vectors_are_frozen():
+    d = decode_frame(raw_frame(3, 0x05, 4, b"\x01"))
+    assert (d.kind, d.seq, d.type) == ("bad_version", 4, 0x05)
+    root = Path(__file__).resolve().parent.parent / "docs" / "bridge-vectors"
+    assert hashlib.sha256((root / "protocol-v3.json").read_bytes()).hexdigest() == (
+        "264a5af125f4494ed42c9e6cfd8313b155b1e9a3b0df8c7ff8376686aded822f")
+    assert hashlib.sha256((root / "policy-v3.json").read_bytes()).hexdigest() == (
+        "2d9692075b357ab95167fa27640c0ca19d41d3031b62f7d3399528ada676c97b")

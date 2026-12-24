@@ -544,7 +544,7 @@ def _fixed_scenarios() -> list[_Scenario]:
                   "is taken for 600 ms, and none is outstanding: a rise then is no dose.",
                   2 * T0 + 300_000,
                   [*ready, Dose(1, 5), ("wait", 63_000), ("reset",), Hello(), Dose(1, 1), OPEN,
-                   Heartbeat(), Dose(1, 1), ("wait", T0 - 600), Dose(1, 1), Dose(1, 1)],
+                   Heartbeat(), Dose(1, 1), ("wait", T0 - 700), Dose(1, 1), Dose(1, 1)],
                   hb_every=HB, witness=_dark(T0 + 5_000, 80_000) + _dark(T0 + 107_000, 40_000)),
         _scenario("counts-reset-at-an-open-and-are-reported-first",
                   "Ruling N: the open comes on the very tick a dose is confirmed. The State with "
@@ -556,7 +556,8 @@ def _fixed_scenarios() -> list[_Scenario]:
         *[_edge_scenario(*e) for e in [
             ("dark-of-59.9-ms-after-a-long-light-is-no-dose", 59_900, 0),
             ("dark-of-60-ms-after-a-long-light-is-a-dose", 60_000, 1),
-            ("dark-of-300-ms-is-a-dose", 292_000, 1)]],
+            ("a-light-back-just-in-time-is-a-dose", 277_200, 1),
+            ("a-light-back-too-late-is-a-stall", 277_300, 0)]],
         _scenario("a-middle-dose-needs-30-ms",
                   "Dose 1 is 80 ms dark. After 22.5 ms of light comes a dark of 29.9 ms, no dose, "
                   "then one of 30 ms, which is dose 2.",

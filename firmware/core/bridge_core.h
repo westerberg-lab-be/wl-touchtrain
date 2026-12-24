@@ -312,6 +312,8 @@ typedef struct {
     uint64_t turned_us;         /*   the last one's rise */
     uint32_t rest;              /* bit n: n doses may have been given since the
                                    motor last stood still for 45 ms */
+    uint32_t second;            /* whole seconds since the reset, */
+    uint64_t second_us;         /*   and when this one began */
     uint32_t minute_s[BC_MINUTE_S + 1u];    /* by second % 61: the second, */
     uint16_t minute_n[BC_MINUTE_S + 1u];    /*   and the pulses sent in it */
     uint32_t witnessed;         /* doses confirmed since the open; saturates */

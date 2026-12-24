@@ -1,10 +1,12 @@
-"""Protocol 3's three changes, on the oracle: the port's closing ends the session, a refused code is a Nack, and a State follows every
+"""Protocol 3's three changes, on the oracle, as they stand in protocol 4: the port's closing ends the session, a refused code is a Nack, and a State follows every
 HelloAck. (docs/superpowers/specs/2026-12-24-protocol-3-link-gaps-design.md)"""
 
 import pytest
 
-from wl_xarcade.bridge.policy import DOSE_HIGH_US, RESYNC_LIT_US, TICK_US, BridgeState, Inputs, tick
-from wl_xarcade.bridge.protocol import PROTOCOL_VERSION, Ack, Code, Dose, Heartbeat, Hello, HelloAck, Nack, NackReason, Session, State
+from wl_xarcade.bridge.policy import AFTER_RESET_US, DOSE_HIGH_US, TICK_US, BridgeState, Inputs, tick
+from wl_xarcade.bridge.protocol import (
+    PROTOCOL_VERSION, Ack, Code, Dose, Heartbeat, Hello, HelloAck, Nack, NackReason, Reward, Session, State,
+)
 
 
 class Run:
@@ -28,8 +30,8 @@ class Run:
         return out
 
     def armed(self):
-        self.wait(RESYNC_LIT_US + 2 * TICK_US)
-        self.tick(Session(True, 1))
+        self.wait(AFTER_RESET_US + 2 * TICK_US)
+        self.tick(Session(True))
         self.tick(Heartbeat())
         assert self.s.armed
         return self
@@ -39,25 +41,25 @@ def states(out):
     return [m for m in out.tx if isinstance(m, State)]
 
 
-def test_the_version_is_3():
-    assert PROTOCOL_VERSION == 3
-    assert Run().tick(Hello()).tx[0].proto == 3
+def test_the_version_is_4():
+    assert PROTOCOL_VERSION == 4
+    assert Run().tick(Hello()).tx[0].proto == 4
 
 
 def test_a_closed_port_ends_the_session_and_drops_what_has_not_started():
     r = Run().armed()
-    r.tick(Dose(5))
+    r.tick(Dose(1, 5))
     r.wait(2 * DOSE_HIGH_US)
-    assert r.rises == 1 and r.s.queued == 4
+    assert r.rises == 1 and r.s.unsent == 4
     out = r.tick(port_closed=True)
-    assert not (r.s.session or r.s.armed or r.s.queued or out.adc_run or out.dose_oe)
+    assert not (r.s.session or r.s.armed or r.s.unsent or out.adc_run or out.dose_oe)
     r.wait(500_000)
     assert r.rises == 1
 
 
 def test_a_pulse_under_way_is_finished_when_the_port_closes():
     r = Run().armed()
-    r.tick(Dose(2))
+    r.tick(Dose(1, 2))
     r.wait(DOSE_HIGH_US // 2)
     out = r.tick(port_closed=True)
     assert out.dose_mcu and out.dose_oe
@@ -69,30 +71,30 @@ def test_a_pulse_under_way_is_finished_when_the_port_closes():
 
 def test_a_closed_port_keeps_the_counts_and_the_hosts_own_close_too():
     r = Run().armed()
-    r.tick(Dose(2))
+    r.tick(Dose(1, 2))
     r.wait(80_000)
-    kept = (r.s.owed, r.s.witnessed, r.s.unwitnessed, r.s.last_witness_us, r.s.owed_floor, r.s.owed_unknown)
+    kept = (r.s.owed, r.s.witnessed, r.s.unwitnessed, r.s.last_witness_us)
     assert r.s.owed == 2
     r.tick(port_closed=True)
     r.tick(Session(False))
-    assert (r.s.owed, r.s.witnessed, r.s.unwitnessed, r.s.last_witness_us, r.s.owed_floor, r.s.owed_unknown) == kept
+    assert (r.s.owed, r.s.witnessed, r.s.unwitnessed, r.s.last_witness_us) == kept
 
 
 def test_a_port_opened_again_within_a_second_does_not_inherit_the_session():
     r = Run().armed()
-    r.tick(Dose(5))
+    r.tick(Dose(1, 5))
     r.wait(DOSE_HIGH_US)
     r.tick(port_closed=True)
     r.tick(Hello())
     r.tick(Heartbeat())
     assert not r.s.armed
-    assert r.tick(Dose(1)).tx[0] == Nack(r.seq, NackReason.NOT_OPEN)
-    assert isinstance(r.tick(Session(True, 1)).tx[-2], Ack)
+    assert r.tick(Dose(2, 1)).tx[0] == Nack(r.seq, NackReason.NOT_OPEN)
+    assert isinstance(r.tick(Session(True)).tx[-2], Ack)
 
 
 def test_the_first_frame_of_the_next_opening_may_come_on_the_closings_own_tick():
     r = Run().armed()
-    out = r.tick(Session(True, 1), port_closed=True)
+    out = r.tick(Session(True), port_closed=True)
     assert Ack(r.seq, r.now - TICK_US) in out.tx and r.s.session and not r.s.armed
 
 
@@ -127,11 +129,11 @@ def test_a_refusal_without_a_code_says_nothing():
 @pytest.mark.parametrize("open_", [False, True])
 def test_a_state_follows_every_hello_ack_though_nothing_changed(open_):
     r = Run()
-    r.wait(RESYNC_LIT_US + 2 * TICK_US)
+    r.wait(AFTER_RESET_US + 2 * TICK_US)
     if open_:
-        r.tick(Session(True, 1))
+        r.tick(Session(True))
     r.tick()
     assert r.tick().tx == []
     out = r.tick(Hello())
-    assert [type(m) for m in out.tx] == [HelloAck, State]
-    assert out.tx[1] == r.s.last_state and out.tx[1].session == open_
+    assert [type(m) for m in out.tx] == [HelloAck, Reward, State]
+    assert out.tx[2] == r.s.last_state and out.tx[2].session == open_
