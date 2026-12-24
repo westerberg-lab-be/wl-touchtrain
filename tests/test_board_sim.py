@@ -1,12 +1,13 @@
 """The simulated reward board (firmware/host/board_sim.c): the board's own C core behind a pseudo-terminal, for a rehearsal."""
 
 import io
+import os
 import time
 
 import pytest
 
 from wl_xarcade import bench
-from wl_xarcade.bridge.protocol import Code, Dose, Heartbeat, Session
+from wl_xarcade.bridge.protocol import Ack, Code, Dose, Heartbeat, Nack, Session, decode_frame
 from wl_xarcade.rehearse import Board
 
 
@@ -73,7 +74,8 @@ def test_a_pulled_cable_ends_the_link_and_the_board_goes_on(board):
 
 def test_a_reset_board_counts_time_from_zero_and_keeps_no_session(board):
     with session(board) as l:
-        assert l.request(Heartbeat()).t_mcu_us > 100_000
+        while l.request(Heartbeat()).t_mcu_us < 3_000_000:
+            l.pump(0.2)
         board.tell("reset")
         with pytest.raises(bench.Fault):
             l.pump(3)
@@ -81,15 +83,19 @@ def test_a_reset_board_counts_time_from_zero_and_keeps_no_session(board):
     with link(board) as l:
         bench._begin(l)
         assert l.wait_for(lambda: l.state is not None, 3) and not l.state.session
+        since = time.monotonic_ns() - next(e.at for e in board.events if e.what == "reset")
+        assert l.request(Heartbeat()).t_mcu_us * 1000 <= since + 1_000_000_000
 
 
 def test_a_stuck_pump_is_told_as_a_fault_and_gives_nothing_until_it_works(board):
     with session(board) as l:
         board.tell("pump stuck")
         assert l.wait_for(lambda: l.state.witness_fault, 15)
+        with pytest.raises(bench.Fault, match="JUICER_NOT_READY"):
+            l.request(Dose(1))
         board.tell("pump ok")
         assert l.wait_for(lambda: not l.state.witness_fault and l.state.juicer_ready, 15)
-    assert "delivered" not in names(board)
+    assert "rise" not in names(board) and "delivered" not in names(board)
 
 
 def test_a_dose_the_pump_was_cut_off_in_is_not_called_delivered(board):
@@ -112,10 +118,18 @@ def test_what_was_said_before_a_port_was_opened_is_not_heard_after(board):
     with session(board) as l:
         l.send(Dose(1))
         time.sleep(0.3)                                 # its answer waits, unread
-    time.sleep(1.5)
-    with link(board) as l:
-        l.pump(0.05)
-        l.hello()                                       # any answer to the old program would be a fault here
+    time.sleep(0.5)
+    fd = os.open(board.port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)       # not bench's opening, which throws away what waits
+    try:
+        time.sleep(0.5)
+        try:
+            got = os.read(fd, 4096)
+        except BlockingIOError:
+            got = b""
+    finally:
+        os.close(fd)
+    said = [decode_frame(f + b"\0") for f in got.split(b"\0")[:-1]]
+    assert not any(isinstance(m, tuple) and isinstance(m[1], (Ack, Nack)) for m in said), said
 
 
 def test_it_ends_with_whoever_started_it(tmp_path):

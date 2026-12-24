@@ -13,7 +13,7 @@
  *   pumping N, delivered N, cut N, dropped N (what became of pulse N at the pump)
  *   late MS (this computer held it up so long; the ticks missed were run at once)
  * On stdin it takes: unplug, plug, reset (the USB goes too, for 200 ms), pump stuck, pump ok, barcode off, barcode on,
- * code refuse (the next code's word is not taken; it says `refusing`), lose N (messages for the host). It ends with stdin.
+ * code refuse (the next code's word is not taken; it says `refusing`), lose N (messages for the host), garble (the next one). It ends with stdin.
  */
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
@@ -48,12 +48,14 @@ static plat_seq_t seq;
 static uint64_t booted_ns, ran_us, plug_at_ns;
 static bool dose_high, barcode = true, refuse_code, code_refused;
 static unsigned lose;
+static bool garble;
 
 static struct {
     unsigned queue[PUMP_QUEUE], n;      /* the pulses waiting */
     unsigned now;                       /* the one being pumped, or 0 */
     uint64_t since_us, lit_us;          /* wl-juicer's own clock: a reset board does not change it */
     bool stuck;
+    uint8_t revs;                       /* its own setting, which a reset of the board does not change */
 } pump;
 static unsigned pulses;
 
@@ -143,12 +145,15 @@ static uint64_t pump_us(void) { return now_ns() / 1000u; }
 /* wl-juicer: whether its witness line is dark at `t`. */
 static bool pump_step(uint64_t t)
 {
+    if (core.revs >= 1 && core.revs <= 4) {
+        pump.revs = core.revs;
+    }
     if (pump.stuck) {
         pump.lit_us = t;
         return true;
     }
     if (pump.now != 0) {
-        uint8_t revs = core.revs >= 1 && core.revs <= 4 ? core.revs : 1;
+        uint8_t revs = pump.revs != 0 ? pump.revs : 1;
         static const uint32_t least[] = {BC_MIN_DOSE_US_1, BC_MIN_DOSE_US_2, BC_MIN_DOSE_US_3, BC_MIN_DOSE_US_4};
         static const uint32_t fault[] = {BC_T_FAULT_US_1, BC_T_FAULT_US_2, BC_T_FAULT_US_3, BC_T_FAULT_US_4};
         if (t - pump.since_us < (least[revs - 1] + fault[revs - 1]) / 2) {
@@ -177,6 +182,10 @@ static void send(const bc_msg_t *m)
     }
     uint8_t frame[BC_FRAME_MAX];
     size_t n = plat_tx_frame(&seq, m, frame, sizeof frame);
+    if (garble && n > 0) {
+        garble = false;
+        frame[n / 2] = frame[n / 2] == 1 ? 3 : (uint8_t)(frame[n / 2] ^ 1u);
+    }
     if (n > 0 && usb >= 0 && host_open && write(usb, frame, n) < 0) {
         /* The host does not read: dropped, as usb.c does. */
     }
@@ -288,6 +297,8 @@ static void told(const char *line)
         refuse_code = true;
         say("refusing");
     } else if (sscanf(line, "lose %u", &lose) == 1) {
+    } else if (strcmp(line, "garble") == 0) {
+        garble = true;
     } else if (strcmp(line, "barcode off") == 0) {
         barcode = false;
     } else if (strcmp(line, "barcode on") == 0) {

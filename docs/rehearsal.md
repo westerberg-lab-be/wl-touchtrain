@@ -19,15 +19,23 @@ wl-xcon can take the stand-in's place when it speaks the board's protocol (its X
 XC-897).
 
 **The faults:** the board's cable pulled for 0.3 s and for 3 s, the board reset, the pump stuck, the barcode stopped, the camera program
-killed, told to stop and hung, the host's program killed, and a camera that is lost every 5 minutes.
+killed, told to stop and hung, the host's program dying in any of its waits (it leaves its session open; no frame is cut in half, and a new
+one starts at once), and a camera that is lost after each 50 s of pictures.
 
 **What must hold:**
 
 - No pulse that was not asked for, and none for a reward recorded as not given. A reward recorded as given was pumped whole.
 - Every acknowledged code came out once, and none came out unasked.
-- Every reward has one answer from the camera program, always the same, and never a wrong animal.
+- Every reward has one answer from the camera program, always the same. Only `a01` drinks, so credit for the wrong reward would not show. A
+  reward whose host died needs none.
 - Every picture that is listed is whole, and no frame is missing from a log.
-- After each fault a reward works again within 30 s.
+- After each fault a reward works again within 30 s, and is judged again.
+- **Nothing fails without a cause.** A reward that is not sure, a fault of the link, or a camera program that cannot say who drank is excused
+  only from the beginning of a fault that was done to that part until the part has been seen to work again.
+- No program ends by itself. No pulse comes more than 1 s after its reward ended, each one lasts 10 ms, and what became of it is known.
+
+A busy computer is a cause too: if a program was held up for over 0.5 s, it may have missed a heartbeat. If that alone excuses over a
+quarter of the rewards, the run counts as failed, since it shows little.
 
 A reward cut off by a fault is recorded as uncertain, which is right: the report counts them.
 
@@ -36,4 +44,4 @@ A reward cut off by a fault is recorded as uncertain, which is right: the report
 ## Using the board alone
 
 `make -C firmware/host sim`, then `firmware/host/build/board_sim PORT`: any program that speaks the board's protocol can open `PORT`. It
-prints every pulse and code, and takes `unplug`, `plug`, `reset`, `pump stuck` and more on its input; the top of its source lists them.
+prints every pulse and code, and takes `unplug`, `plug`, `reset`, `pump stuck`, `lose 3` and more on its input; the top of its source lists them.

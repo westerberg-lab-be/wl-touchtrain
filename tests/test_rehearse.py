@@ -1,6 +1,10 @@
 """The rehearsal (wl_xarcade/rehearse.py): that it sees what is wrong, and a short one with every kind of fault."""
 
 import json
+import signal
+import subprocess
+import sys
+import time
 
 import pytest
 
@@ -59,6 +63,118 @@ def test_each_thing_that_can_be_wrong_is_told(run, change, says):
     assert any(says in p for p in problems(**run)), problems(**run)
 
 
+def test_what_nobody_caused_is_a_problem_and_near_a_fault_it_is_not(run):
+    """The board's fault lasts from T + 3 s until the next good reward ends, at T + 11 s."""
+    run["links"] = [(T + 5 * S, "no answer")]
+    assert problems(**run) == []
+    run["links"] = [(T + 12 * S, "no answer")]
+    assert problems(**run) == ["the link failed, and nothing had been done to it: no answer"]
+    run["links"] = []
+    for given in ("uncertain", "no"):
+        late = Reward(3, 1, T + 13 * S, 1, given, T + 14 * S)
+        late.answers = [drank(late)]
+        assert problems(**{**run, "rewards": [*run["rewards"], late]}) == [f"reward 3 of 1 pulses, recorded as given: {given}, and nothing had been done to the board"]
+        during = Reward(2, 1, T + 5 * S, 1, given, T + 6 * S)
+        during.answers = [drank(during)]
+        assert problems(**{**run, "rewards": [run["rewards"][0], during, run["rewards"][1]]}) == []
+    run["done"] = [Done("a fault", T + 3 * S, T + 4 * S, ("camera",))]
+    run["links"] = [(T + 5 * S, "no answer")]
+    assert len(problems(**run)) == 1
+
+
+@pytest.mark.parametrize("reason", ["restarted", "camera_stopped", "cut_short"])
+def test_a_camera_that_does_not_answer_needs_a_cause(run, reason):
+    run["rewards"][1].answers = [drank(run["rewards"][1], "not_judged", None, reason)]
+    assert problems(**run) == [f"reward 2: the camera says not_judged {reason}, and nothing had been done to it"]
+    run["done"].append(Done("the camera's fault", T + 9 * S, T + 9 * S + 1, ("camera",)))
+    assert problems(**run) == []
+    run["ended"] = T + 60 * S
+    assert problems(**run) == ['after "the camera\'s fault" the camera program judged no reward for 51 s']
+
+
+def test_a_camera_that_was_lost_is_a_cause(run):
+    run["rewards"][1].answers = [drank(run["rewards"][1], "not_judged", None, "camera_stopped")]
+    run["losses"] = [T + 10 * S]
+    assert problems(**run) == []
+
+
+def test_a_computer_too_busy_is_a_cause_unless_it_excuses_much(run):
+    third = Reward(3, 1, T + 13 * S, 1, "uncertain", T + 14 * S)
+    third.answers = [drank(third)]
+    run["rewards"].append(third)
+    run["stalls"] = [(T + 13 * S, T + 14 * S)]
+    assert problems(**run) == ["this computer was too busy: that alone excuses 1 of 3 rewards, so the run shows little"]
+    for n in range(4, 12):
+        r = Reward(n, 0, T + (2 * n + 7) * S, 1, "yes", T + (2 * n + 8) * S)
+        r.answers = [drank(r)]
+        run["rewards"].append(r)
+    run["ended"] = T + 40 * S
+    assert problems(**run) == []
+
+
+def test_a_busy_computer_garbles_no_message(run):
+    run["stalls"] = [(T + 13 * S, T + 14 * S)]
+    run["links"] = [(T + 14 * S, "no answer")]
+    assert problems(**run) == []
+    run["links"] = [(T + 14 * S, "a frame from the bridge did not decode (crc)")]
+    assert problems(**run) == ["the link failed, and nothing had been done to it: a frame from the bridge did not decode (crc)"]
+
+
+def test_a_pulse_long_after_its_reward_had_ended_is_told(run):
+    run["rewards"][0].given, run["done"] = "uncertain", [Done("a fault", T, T + 1)]
+    run["rewards"][0].k = 3
+    run["events"][5:5] = [Event(T + 2 * S + S // 2, "rise", "7"), Event(T + 2 * S + S // 2, "delivered", "7")]
+    assert problems(**run) == []
+    run["events"][5:7] = [Event(T + 8 * S, "rise", "7"), Event(T + 8 * S + 1, "delivered", "7")]
+    assert problems(**run) == ["pulse 7 came 6.0 s after reward 1 had ended"]
+
+
+def test_a_pulse_that_nothing_became_of_is_told(run):
+    run["rewards"][0].given, run["done"] = "uncertain", [Done("a fault", T, T + 1)]
+    del run["events"][4]
+    assert problems(**run) == ["what became of pulse 2 is not known"]
+
+
+def test_a_dose_line_that_is_high_too_long_or_short_is_told(run):
+    run["events"] += [Event(T + 12 * S, "rise", "8", 5_000), Event(T + 12 * S, "fall", "", 15_000), Event(T + 12 * S, "delivered", "8")]
+    run["rewards"][1].k, run["rewards"][1].end_at = 2, T + 12 * S
+    assert problems(**run) == []
+    run["events"][-2] = Event(T + 12 * S, "fall", "", 14_000)
+    assert problems(**run) == ["pulse 8 lasted 9.0 ms, not 10"]
+    run["events"][-2:-2] = [Event(T + 12 * S, "reset", "")]
+    assert problems(**run) == []
+
+
+def test_codes_out_of_order_are_told(run):
+    run["events"][0], run["events"][5] = Event(T - S, "code", "0x0002"), Event(T + 9 * S, "code", "0x0001")
+    assert problems(**run) == ["the codes did not come out in the order they were asked for"]
+
+
+def test_a_part_that_ended_by_itself_is_told(run):
+    run["died"] = ["the camera program ended by itself: -11"]
+    assert problems(**run) == run["died"]
+
+
+def day_of(tmp_path, frames, kept=True):
+    day = tmp_path / "2027-01-15"
+    day.mkdir()
+    if kept:
+        (day / "kept.csv").write_text("run,frame,mono_ns,utc_ns,why,reward\nr1,1,1,1,reward,1\n")
+        (day / "r1-00000001.jpg").write_bytes(b"\xff\xd8 whole \xff\xd9")
+    (day / "20270115T000000Z-r1.csv").write_text("frame,mono_ns\n" + "".join(f"{f},1\n" for f in frames))
+    return rehearse.picture_problems(tmp_path)
+
+
+def test_no_pictures_and_frames_told_twice_are_problems(tmp_path):
+    assert rehearse.picture_problems(tmp_path / "none") == ["no frame is in any log", "no picture was kept"]
+    for name in "abcd":
+        (tmp_path / name).mkdir()
+    assert day_of(tmp_path / "a", [0, 1, 2]) == []
+    assert day_of(tmp_path / "b", [0, 1, 1, 3]) == ["20270115T000000Z-r1.csv misses 1 frames", "20270115T000000Z-r1.csv has frame 1 after 1"]
+    assert day_of(tmp_path / "c", []) == ["no frame is in any log"]
+    assert day_of(tmp_path / "d", [0, 1], kept=False) == ["no picture was kept"]
+
+
 def test_a_picture_that_is_not_whole_and_a_missing_frame_are_told(tmp_path):
     day = tmp_path / "2027-01-15"
     day.mkdir()
@@ -80,3 +196,37 @@ def test_a_short_rehearsal_with_faults_ends_well(tmp_path, names, monkeypatch):
     assert wrong == [], report
     record = json.loads((tmp_path / "out" / "record.json").read_text())
     assert {f[0] for f in record["faults"]} == set(names) and len(record["rewards"]) >= 5
+
+
+@pytest.mark.parametrize("break_it, says", [
+    (lambda b, c, h: b.tell("lose 2"), "the link failed, and nothing had been done to it: 2 messages"),
+    (lambda b, c, h: b.tell("garble"), "the link failed, and nothing had been done to it: a frame from the bridge did not decode"),
+    (lambda b, c, h: b.run.kill(), "the simulated board ended by itself: -9"),
+    (lambda b, c, h: c.run.kill(), "the camera program ended by itself: -9"),
+], ids=["lost messages", "a garbled message", "a dead board", "a dead camera program"])
+def test_a_rehearsal_in_which_something_breaks_by_itself_says_so(tmp_path, monkeypatch, break_it, says):
+    done = []
+
+    def once(board, camera, host):
+        if not done:
+            done.append(1)
+            break_it(board, camera, host)
+    monkeypatch.setattr(rehearse, "BACK_LIMIT_S", 12.0)
+    monkeypatch.setitem(rehearse.FAULTS, "nothing that is known", (once, ()))
+    report, wrong = rehearse.rehearse(tmp_path / "out", program=binary("kiosk-camera"), minutes=0.35, seed=5, every_s=5.0, names=["nothing that is known"])
+    assert any(says in w for w in wrong), report
+    assert "**0 problems" not in report
+
+
+def test_told_to_stop_it_leaves_nothing_running(tmp_path):
+    run = subprocess.Popen([sys.executable, "-m", "wl_xarcade.rehearse", tmp_path / "out", "--minutes", "5", "--seed", "1", "--kiosk-camera", binary("kiosk-camera")],
+                           cwd=rehearse.ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def mine():
+        return [line for line in subprocess.run(["ps", "-Ao", "command"], capture_output=True, text=True).stdout.splitlines() if str(tmp_path) in line and "kiosk-camera --settings" in line]
+    end = time.monotonic() + 60
+    while not mine():
+        assert run.poll() is None and time.monotonic() < end
+        time.sleep(0.2)
+    run.send_signal(signal.SIGTERM)
+    assert run.wait(60) != 0 and not mine()
