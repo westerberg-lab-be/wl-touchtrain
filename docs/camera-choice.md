@@ -1,6 +1,46 @@
 # The kiosk's camera, 2026-12-23
 
-**Chosen by the user on 2026-12-23; not bought.** The spec asks for a USB3 global-shutter camera with an exposure output (D15, §8.2)
+> **On hold since the evening of 2026-12-23.** The user tentatively chose another camera, the Basler a2A2464-77umBAS (next section).
+> Nothing below is to be bought meanwhile; the Blackfly stays as the fallback.
+
+## The tentative choice: Basler a2A2464-77umBAS
+
+From Basler's page (docs.baslerweb.com/a2a2464-77umbas), read on 2026-12-23. Its source holds the words "not in series
+production yet", but hidden, and so do the pages of Basler's old models: they say nothing about this one.
+
+| | Basler a2A2464-77umBAS | Blackfly BFS-U3-16S2M-CS |
+|---|---|---|
+| Sensor | OG05C, global shutter, 2448 × 2048, 3.45 µm | 1440 × 1080, 3.45 µm |
+| Pictures a second | about 72 to 78 | 30 needed |
+| Mount | C | CS |
+| Exposure signal | GPIO, open collector, not isolated | opto-isolated output |
+| Signal connector | M8, 6 pins | the maker's cable |
+
+**Why:** it catches about 35% of the light at 940 nm against 6 to 7%, so it needs about a fifth to a quarter of it. That may also help
+with the lick sensor. *Computed from two of Basler's figures, not stated by Basler:* the peak is 85% (its EMVA overview, OG05C), and its
+curve for this sensor stands at 0.41 of the peak at 940 nm.
+
+- **Lens:** the pixels are as large, so 6 mm gives the same detail as before, and a view 61° high instead of 35°. **A 12 mm lens gives
+  about the Blackfly's view with 6 mm (33°) and twice the detail,** 950 pixels across a 90 mm face at 330 mm. The bench lens below does
+  not fit: a CS lens does not focus on a C-mount.
+- **Data:** the full picture at 30 a second is 150 MB/s, three times as much. The camera program's kept pictures and memory limits
+  were set for the smaller one; crop or shrink, and check.
+- **Into J11:** 5 V from the PC's side to CAM_IN_P, the GPIO line to CAM_IN_N, the GPIO's ground to that 5 V's return. J11's own
+  optocoupler still isolates. With the line on, about 2.6 mA at worst flows in J11's LED, and it needs 1 mA (3.3 V would give 1.1 mA).
+  With the line off, the camera's internal pull-up (about 650 Ω) leads to a voltage that Basler does not state. **Measure it first:**
+  at 3.3 V up to about 0.6 mA would still flow, some of it in the LED, which may not count as off. Computed, not measured.
+
+**Before it is decided:**
+
+1. Stock, a delivery date and a price from a seller. wl-xcon's session saw about €509 in a search result, and 18 in stock at a US dealer.
+2. Whether an infrared filter is fitted: Basler gives the range as 0.4 to 1.1 µm, which argues against one.
+3. That Exposure Active can go out on a GPIO of this model, which way round, and the pull-up's voltage.
+4. That Aravis runs it.
+5. A 12 mm (or 6 mm) C-mount lens that covers 2/3 inch and is sharp at 940 nm.
+
+## The fallback, as chosen earlier on 2026-12-23
+
+The spec asks for a USB3 global-shutter camera with an exposure output (D15, §8.2)
 that holds the face and the spout tip in one view (R73). No mock-up is built (its drawings are `mechanical/mockup/`), so the distances here are assumptions.
 
 **The camera: Teledyne FLIR Blackfly S BFS-U3-16S2M-CS,** monochrome, 1440 × 1080, global shutter, lit at 940 nm.
