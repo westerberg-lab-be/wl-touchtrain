@@ -397,7 +397,7 @@ def test_told_to_stop_it_leaves_nothing_running(tmp_path):
                            cwd=rehearse.ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def mine():
-        return [line for line in subprocess.run(["ps", "-Ao", "command"], capture_output=True, text=True).stdout.splitlines() if str(tmp_path) in line and "kiosk-camera --settings" in line]
+        return [line for line in subprocess.run(["ps", "-wwAo", "command"], capture_output=True, text=True).stdout.splitlines() if str(tmp_path) in line and "kiosk-camera --settings" in line]
     end = time.monotonic() + 60
     while not mine():
         assert run.poll() is None and time.monotonic() < end
