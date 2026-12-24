@@ -21,7 +21,7 @@ import struct
 from dataclasses import dataclass
 from enum import IntEnum
 
-PROTOCOL_VERSION = 3
+PROTOCOL_VERSION = 4
 
 
 class NackReason(IntEnum):
@@ -29,11 +29,25 @@ class NackReason(IntEnum):
     NOT_OPEN = 2
     NOT_ARMED = 3
     K_RANGE = 4
-    QUEUE_FULL = 5
     BAD_ARG = 6
     JUICER_NOT_READY = 7
-    REVS_UNKNOWN = 8
     CODE_REFUSED = 9
+    BUSY = 10                       # a reward is running
+    MINUTE_LIMIT = 11
+    REPEATED = 12                   # this reward's number was used before
+    WRONG_REWARD = 13               # not the reward that latched the anomaly
+    # 5 (QUEUE_FULL) and 8 (REVS_UNKNOWN) were earlier versions'. Never use them again.
+
+
+class RewardEnd(IntEnum):
+    NONE = 0                        # no reward yet since the board started
+    DONE = 1
+    NOT_CONFIRMED = 2               # a dose is missing, and the light is on
+    WENT_DARK = 3                   # a dose is missing, and it is dark
+    CLOSED = 4                      # the host closed the session
+    NO_HEARTBEAT = 5
+    PORT_CLOSED = 6
+    STOPPED = 7                     # by Stop
 
 
 class LightPattern(IntEnum):
@@ -52,7 +66,6 @@ class Hello:
 @dataclass(frozen=True)
 class Session:
     open: bool
-    revs: int = 0
 
 
 @dataclass(frozen=True)
@@ -67,7 +80,18 @@ class Code:
 
 @dataclass(frozen=True)
 class Dose:
+    reward: int
     k: int
+
+
+@dataclass(frozen=True)
+class Stop:
+    pass
+
+
+@dataclass(frozen=True)
+class ClearAnomaly:
+    reward: int
 
 
 # MCU -> host
@@ -76,6 +100,9 @@ class HelloAck:
     proto: int
     fw: int
     board_rev: int
+    most_doses: int
+    most_a_minute: int
+    boot: int
 
 
 @dataclass(frozen=True)
@@ -109,13 +136,30 @@ class State:
     witness_anomaly: bool
     light: LightPattern
     owed: int
+    unsent: int
     witnessed: int
     unwitnessed: int
     last_witness_us: int
 
 
-Msg = (Hello | Session | Heartbeat | Code | Dose | HelloAck | Ack | Nack
-       | Scale | State)
+@dataclass(frozen=True)
+class Reward:
+    """How a reward ended. Final: no more doses of it can come."""
+    boot: int
+    reward: int
+    asked: int
+    sent: int
+    confirmed: int
+    end: RewardEnd
+    odd_darks: int
+    odd_lights: int
+    ready: bool
+    first_sent_us: int
+    last_confirmed_us: int
+
+
+Msg = (Hello | Session | Heartbeat | Code | Dose | Stop | ClearAnomaly | HelloAck
+       | Ack | Nack | Scale | State | Reward)
 
 DECODE_ERROR_KINDS = ("cobs", "crc", "short", "bad_version", "unknown_type",
                       "bad_length", "bad_arg")
@@ -133,7 +177,9 @@ class DecodeError:
 
 
 T_HELLO, T_SESSION, T_HEARTBEAT, T_CODE, T_DOSE = 0x01, 0x02, 0x03, 0x04, 0x05
-T_ACK, T_HELLO_ACK, T_SCALE, T_STATE, T_NACK = 0x80, 0x81, 0x82, 0x83, 0x8F
+T_STOP, T_CLEAR_ANOMALY = 0x06, 0x07
+T_ACK, T_HELLO_ACK, T_SCALE, T_STATE, T_REWARD, T_NACK = (
+    0x80, 0x81, 0x82, 0x83, 0x84, 0x8F)
 
 _HEADER = struct.Struct("<BBH")
 _MIN_INNER = _HEADER.size + 2  # header + crc, empty payload
@@ -200,19 +246,24 @@ def _pack(msg: Msg) -> tuple[int, bytes]:
     if isinstance(msg, Hello):
         return T_HELLO, b""
     if isinstance(msg, Session):
-        return T_SESSION, bytes([1 if msg.open else 0, _u(msg.revs, 8, "revs")])
+        return T_SESSION, bytes([1 if msg.open else 0])
     if isinstance(msg, Heartbeat):
         return T_HEARTBEAT, b""
     if isinstance(msg, Code):
         return T_CODE, struct.pack("<H", _u(msg.word, 16, "word"))
     if isinstance(msg, Dose):
-        if not (isinstance(msg.k, int) and 1 <= msg.k <= 15):
-            raise ValueError(f"Dose k={msg.k!r} outside 1..15")
-        return T_DOSE, bytes([msg.k])
+        if _u(msg.k, 8, "k") == 0:
+            raise ValueError("Dose k=0")
+        return T_DOSE, struct.pack("<IB", _u(msg.reward, 32, "reward"), msg.k)
+    if isinstance(msg, Stop):
+        return T_STOP, b""
+    if isinstance(msg, ClearAnomaly):
+        return T_CLEAR_ANOMALY, struct.pack("<I", _u(msg.reward, 32, "reward"))
     if isinstance(msg, HelloAck):
         return T_HELLO_ACK, struct.pack(
-            "<BIB", _u(msg.proto, 8, "proto"), _u(msg.fw, 32, "fw"),
-            _u(msg.board_rev, 8, "board_rev"))
+            "<BIBBHI", _u(msg.proto, 8, "proto"), _u(msg.fw, 32, "fw"),
+            _u(msg.board_rev, 8, "board_rev"), _u(msg.most_doses, 8, "most_doses"),
+            _u(msg.most_a_minute, 16, "most_a_minute"), _u(msg.boot, 32, "boot"))
     if isinstance(msg, Ack):
         return T_ACK, struct.pack("<HQ", _u(msg.seq, 16, "seq"),
                                   _u(msg.t_mcu_us, 64, "t_mcu_us"))
@@ -229,15 +280,23 @@ def _pack(msg: Msg) -> tuple[int, bytes]:
             if getattr(msg, name):
                 flags |= 1 << bit
         return T_STATE, struct.pack(
-            "<BBBIHQ", flags, LightPattern(msg.light), _u(msg.owed, 8, "owed"),
-            _u(msg.witnessed, 32, "witnessed"), _u(msg.unwitnessed, 16, "unwitnessed"),
+            "<BBBBIHQ", flags, LightPattern(msg.light), _u(msg.owed, 8, "owed"),
+            _u(msg.unsent, 8, "unsent"), _u(msg.witnessed, 32, "witnessed"), _u(msg.unwitnessed, 16, "unwitnessed"),
             _u(msg.last_witness_us, 64, "last_witness_us"))
+    if isinstance(msg, Reward):
+        return T_REWARD, struct.pack(
+            "<IIBBBBBBBQQ", _u(msg.boot, 32, "boot"), _u(msg.reward, 32, "reward"),
+            _u(msg.asked, 8, "asked"), _u(msg.sent, 8, "sent"),
+            _u(msg.confirmed, 8, "confirmed"), RewardEnd(msg.end),
+            _u(msg.odd_darks, 8, "odd_darks"), _u(msg.odd_lights, 8, "odd_lights"),
+            1 if msg.ready else 0, _u(msg.first_sent_us, 64, "first_sent_us"),
+            _u(msg.last_confirmed_us, 64, "last_confirmed_us"))
     raise ValueError(f"not a message: {msg!r}")
 
 
 def encode(msg: Msg, seq: int) -> bytes:
     """Frame `msg` with sequence number `seq`. Raises ValueError on a field
-    that does not fit its wire type (including Dose k outside 1..15)."""
+    that does not fit its wire type (including Dose k=0)."""
     _u(seq, 16, "seq")
     typ, payload = _pack(msg)
     body = _HEADER.pack(PROTOCOL_VERSION, typ, seq) + payload
@@ -250,11 +309,11 @@ def _bad_arg(what: str) -> DecodeError:
 
 
 def _build_session(f):
-    return Session(bool(f[0]), f[1]) if f[0] in (0, 1) else _bad_arg(f"session byte {f[0]}")
+    return Session(bool(f[0])) if f[0] in (0, 1) else _bad_arg(f"session byte {f[0]}")
 
 
 def _build_dose(f):
-    return Dose(f[0]) if 1 <= f[0] <= 15 else _bad_arg(f"dose k {f[0]}")
+    return Dose(*f) if f[1] else _bad_arg("dose k 0")
 
 
 def _build_nack(f):
@@ -264,29 +323,42 @@ def _build_nack(f):
         return _bad_arg(f"nack reason {f[1]}")
 
 
+def _build_reward(f):
+    *counts, end, odd_darks, odd_lights, ready, first, last = f
+    if ready > 1:
+        return _bad_arg(f"reward ready {ready}")
+    try:
+        return Reward(*counts, RewardEnd(end), odd_darks, odd_lights, bool(ready), first, last)
+    except ValueError:
+        return _bad_arg(f"reward end {end}")
+
+
 def _build_state(f):
-    flags, light, owed, witnessed, unwitnessed, last_witness_us = f
+    flags, light, owed, unsent, witnessed, unwitnessed, last_witness_us = f
     if flags & ~0x7F:
         return _bad_arg(f"state flags {flags:#04x}")
     try:
         pattern = LightPattern(light)
     except ValueError:
         return _bad_arg(f"light pattern {light}")
-    return State(*(bool(flags >> i & 1) for i in range(7)), pattern, owed, witnessed,
-                 unwitnessed, last_witness_us)
+    return State(*(bool(flags >> i & 1) for i in range(7)), pattern, owed, unsent,
+                 witnessed, unwitnessed, last_witness_us)
 
 
 _TABLE = {
     T_HELLO: (struct.Struct("<"), lambda f: Hello()),
-    T_SESSION: (struct.Struct("<BB"), _build_session),
+    T_SESSION: (struct.Struct("<B"), _build_session),
     T_HEARTBEAT: (struct.Struct("<"), lambda f: Heartbeat()),
     T_CODE: (struct.Struct("<H"), lambda f: Code(f[0])),
-    T_DOSE: (struct.Struct("<B"), _build_dose),
-    T_HELLO_ACK: (struct.Struct("<BIB"), lambda f: HelloAck(*f)),
+    T_DOSE: (struct.Struct("<IB"), _build_dose),
+    T_STOP: (struct.Struct("<"), lambda f: Stop()),
+    T_CLEAR_ANOMALY: (struct.Struct("<I"), lambda f: ClearAnomaly(f[0])),
+    T_HELLO_ACK: (struct.Struct("<BIBBHI"), lambda f: HelloAck(*f)),
     T_ACK: (struct.Struct("<HQ"), lambda f: Ack(*f)),
     T_NACK: (struct.Struct("<HB"), _build_nack),
     T_SCALE: (struct.Struct("<IiiB"), lambda f: Scale(*f)),
-    T_STATE: (struct.Struct("<BBBIHQ"), _build_state),
+    T_STATE: (struct.Struct("<BBBBIHQ"), _build_state),
+    T_REWARD: (struct.Struct("<IIBBBBBBBQQ"), _build_reward),
 }
 
 

@@ -5,60 +5,33 @@
 is called every TICK_US (100 µs). It reads no clock and does no I/O: all
 time is `Inputs.now_us`, the MCU's microsecond counter since its last reset.
 This is the reference oracle. The C core (bridge_core.c) is held to it by
-docs/bridge-vectors/policy-v3.json, and the behaviour is the interface
-note's (docs/wl-xcon-interface-note.md §3-§5, §7) with protocol 2's witness
-pacing (docs/superpowers/specs/2026-12-16-protocol-2-witness-pacing-design.md
-§4.1-§4.6; wl-juicer's fibre draft §9 rules 1-4) and protocol 3's three
-changes (docs/superpowers/specs/2026-12-24-protocol-3-link-gaps-design.md).
+docs/bridge-vectors/policy-v4.json, and the behaviour is the interface
+note's (docs/wl-xcon-interface-note.md) with protocol 4's rewards
+(docs/superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md).
 
 Within one tick, in this order:
 
-1. the barcode input is recorded. The witness decoder steps (witness.py);
-   its event, if any, is counted:
-   - `dose` with something of ours owed: owed falls by 1, witnessed rises, last_witness_us
-     is the dose's lit edge, and owed_floor follows owed down;
-   - `dose` with nothing of ours owed, or `dark_explains`: owed_floor =
-     what was owed when the dark ended;
-   - in each, a pulse that rose at or after the event's end (inside the
-     35.1 ms proof window) is not counted as owed when the dark ended;
-   - `dark_other`: nothing.
-   Then rule 4's resync, once each time its condition becomes true: lit for
-   more than RESYNC_LIT_US since the later of the last dark's end and the
-   last pulse's leading edge. It zeroes an unknown count; leaves 0 alone;
-   moves an explained count to unwitnessed; otherwise latches the anomaly.
-   owed_floor is then None;
+1. the barcode input is recorded, and the light is read (witness.py). A
+   rise that is certain counts as a dose if the dark before it fits and
+   began after our oldest outstanding pulse;
 2. an ADC_DRDY edge is counted, if the ADC was running before this tick;
 3. if the host's port closed since the last tick, the session is closed as
    by a Session(open=False), with no Ack, and a Code's answer still due is
    forgotten (ruling R112). It comes before the tick's frame, which is of the
-   port's next opening: the platform hands over none from before.
-   Then the heartbeat deadline is checked, from the last heartbeat (or from the
-   open, if no heartbeat has arrived since reset). It is checked before the
-   tick's frame, so a Heartbeat exactly 1 s after the last one is late.
-   Then rule 3 (ruling K): while the witness is in fault, the pulses not
-   started are discarded (a HIGH pulse completes), so none starts. The fault
-   is computed with the revs before this tick's frame, so an open's own tick
-   reports the previous revs' T_fault (or 1.45 s if there is none);
+   port's next opening. Then the heartbeat deadline is checked, from the last
+   heartbeat (or from the open, if none has arrived since reset), before the
+   tick's frame: a Heartbeat exactly 1 s after the last one is late.
+   Each of these stops a running reward: its unsent doses are dropped;
 4. the Ack for a Code handed on the previous tick goes out (its strobe has
    fallen by now), or Nack(CODE_REFUSED) if the output stage refused the
    word (ruling R113);
-5. the tick's host frame, if any, is answered. A Dose is accepted only if
-   juicer_ready, which since R106 includes owed == 0 and queued == 0 (one
-   reward at a time), and only if queued + owed + k <= DOSE_QUEUE, where
-   queued is the pulses not yet started: a HIGH pulse is counted once, in
-   owed (ruling I). With the gate as it is, the cap cannot fire (see
-   _answer). An answer that resets the session's counters (a valid open:
-   witnessed, unwitnessed, last_witness_us, the anomaly) first sends the
-   State as it stands, if those four differ from the last State sent
-   (ruling N), so the closing session's last counts, which step 1 may have
-   changed on this very tick, always reach the host. The tick's tx is then:
-   the Code Ack (step 4), that State, the frame's answer, and step 7's
-   State;
-6. the dose pulse generator steps. A rising edge adds 1 to owed and is
-   the resync timer's last send (last_send_us);
-7. State goes out if it changed, or 1 s has passed since the last one, or
-   this tick's frame was a Hello (ruling R112): the host that opens the port
-   reads what the last one left.
+5. the tick's host frame, if any, is answered. An open first sends the State
+   as it stands, if a count that it resets has changed since the last one
+   (ruling N);
+6. a reward that is over ends, and its result goes out;
+7. the dose pulse generator steps. A rising edge is an outstanding dose;
+8. State goes out if it changed, or 1 s has passed since the last one, or
+   this tick's frame was a Hello (ruling R112).
 """
 
 from __future__ import annotations
@@ -67,25 +40,33 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 
 from .light import light_for
-from .witness import (
-    READY_LIT_US, RESYNC_LIT_US, WitnessState, fault, lit_for, step,
-)
-from .witness import WITNESS_FAULT_US  # noqa: F401  (re-exported: tests import it here)
 from .protocol import (
-    PROTOCOL_VERSION, T_DOSE, Ack, Code, DecodeError, Dose, Heartbeat, Hello,
-    HelloAck, LightPattern, Msg, Nack, NackReason, Session, State,
+    PROTOCOL_VERSION, T_DOSE, Ack, ClearAnomaly, Code, DecodeError, Dose, Heartbeat,
+    Hello, HelloAck, LightPattern, Msg, Nack, NackReason, Reward, RewardEnd, Session,
+    State, Stop,
+)
+from .witness import (
+    DARK_MAX_US, FAULT_DARK_US, REST_AFTER, STILL_MAYBE_US, STILL_SURE_US, Edge, Light,
+    dark_for, lit_for, minimum_dark, step,
 )
 
 TICK_US = 100
 HEARTBEAT_TIMEOUT_US = 1_000_000
 DOSE_HIGH_US = 10_000
 DOSE_LOW_MIN_US = 50_000
-DOSE_QUEUE = 15
+MOST_DOSES = 137                    # in one reward: under 10 mL at 0.0725 mL a dose
+MOST_A_MINUTE = 275                 # pulses in any 60 s: under 20 mL
+MINUTE_S = 60
+OUTSTANDING_MAX = 2                 # sent and not confirmed: one runs, one waits
+READY_LIT_US = 200_000              # light before a reward is accepted
+AFTER_RESET_US = 600_000            # a former run's doses have come by then
+STALL_US = 300_000                  # without a confirmation
+WENT_DARK_US = 200_000              # dark for so long at a stall: the pump gave up
 RECORDER_TIMEOUT_US = 2_500_000
 STATE_PERIOD_US = 1_000_000
-REVS_MIN, REVS_MAX = 1, 4           # Session(open=True).revs, revolutions per dose
 UNWITNESSED_MAX = 0xFFFF            # State.unwitnessed is u16: it saturates
 WITNESSED_MAX = 0xFFFF_FFFF         # State.witnessed is u32: it saturates too
+ODD_MAX = 0xFF
 
 FW_VERSION = 0
 BOARD_REV = 1
@@ -95,6 +76,7 @@ BOARD_REV = 1
 class BridgeState:
     fw: int                         # HelloAck.fw
     board_rev: int                  # HelloAck.board_rev
+    boot: int                       # drawn at random at each start
     session: bool                   # a session is open
     armed: bool                     # accepting Doses (ruling R27); not DOSE_OE,
                                     # which stays up to finish a started pulse
@@ -102,23 +84,29 @@ class BridgeState:
     opened_us: int                  # when the open session was opened
     last_hb_us: int | None          # last Heartbeat received
     last_barcode_us: int | None     # last barcode_out edge
-    wit: WitnessState               # the witness decoder (witness.py)
-    revs: int | None                # the open's revs; kept after a close,
-                                    # None from reset until the first open
-    owed: int                       # pulses sent (leading edge) less doses
-                                    # witnessed; 0..DOSE_QUEUE
-    owed_unknown: bool              # owed is not known: from reset to a resync
-    owed_floor: int | None          # lowest owed since the last explaining
-                                    # dark; None if none since the last resync
-    last_send_us: int | None        # leading edge of the last pulse, or None
-                                    # if none since reset
-    resync_done: bool               # rule 4 has run since its condition last
-                                    # became true (cleared while it is false)
-    witnessed: int                  # doses witnessed (owed > 0) since the open
-    unwitnessed: int                # owed written off by resyncs since the open
-    last_witness_us: int            # lit edge of the last dose witnessed, or 0
-    anomaly: bool                   # witness_anomaly: latched until a new open
-    queued: int                     # pulses queued, not yet started
+    wit: Light                      # the light (witness.py)
+    sends: tuple[int, ...]          # when the outstanding pulses were sent
+    unsent: int                     # doses of the running reward not sent yet
+    reward: int                     # the running reward's number, or 0
+    asked: int
+    sent: int
+    confirmed: int
+    odd_darks: int                  # during it, of a length that fits no dose
+    odd_lights: int
+    first_sent_us: int
+    last_confirmed_us: int          # its last, or 0
+    stop: RewardEnd                 # why it was stopped, or NONE
+    last_number: int                # the highest number accepted since reset
+    last_result: Reward
+    anomaly_reward: int             # it stalled with the light on; 0: none did
+    turned_us: int | None           # the last confirmed rise since reset: the
+                                    # motor stands still from then, if nothing waits
+    rest: int                       # bit n: n doses may have been given since
+                                    # the motor last stood still for 45 ms
+    minute: tuple[tuple[int, int], ...]     # (second, pulses sent in it)
+    witnessed: int                  # doses confirmed since the open
+    unwitnessed: int                # doses sent and never confirmed, since it
+    last_witness_us: int            # the last confirmed rise since it, or 0
     pulse_high: bool                # the dose line is HIGH
     rise_us: int                    # when the HIGH pulse rose
     fall_us: int                    # when the line last fell (reset counts)
@@ -127,20 +115,24 @@ class BridgeState:
     last_state: State | None        # the State last sent
     last_state_us: int              # when it was sent
 
+    @property
+    def owed(self) -> int:
+        return len(self.sends)
+
     @classmethod
-    def reset(cls, fw: int = FW_VERSION, board_rev: int = BOARD_REV) -> BridgeState:
-        """Power-up and MCU reset: closed, disarmed, queue empty, ADC stopped,
-        dose line LOW. The reset counts as the line's last fall, so the first
-        pulse after it still waits DOSE_LOW_MIN_US. The count is unknown
-        (design §4.5): requests a previous run left in wl-juicer may still be
-        there, so Dose is refused until a resync. The decoder starts dark at
-        the reset (witness.py)."""
-        return cls(fw=fw, board_rev=board_rev, session=False, armed=False,
+    def reset(cls, fw: int = FW_VERSION, board_rev: int = BOARD_REV,
+              boot: int = 0) -> BridgeState:
+        """Power-up and MCU reset: closed, disarmed, nothing to send, ADC
+        stopped, dose line LOW. The reset counts as the line's last fall. The
+        light counts as dark until it is certain (witness.py)."""
+        return cls(fw=fw, board_rev=board_rev, boot=boot, session=False, armed=False,
                    hb_lost=False, opened_us=0, last_hb_us=None, last_barcode_us=None,
-                   wit=WitnessState.reset(0), revs=None, owed=0, owed_unknown=True,
-                   owed_floor=None, last_send_us=None, resync_done=False, witnessed=0,
-                   unwitnessed=0, last_witness_us=0, anomaly=False,
-                   queued=0, pulse_high=False, rise_us=0,
+                   wit=Light.reset(0), sends=(), unsent=0, reward=0, asked=0, sent=0,
+                   confirmed=0, odd_darks=0, odd_lights=0, first_sent_us=0,
+                   last_confirmed_us=0, stop=RewardEnd.NONE, last_number=0,
+                   last_result=Reward(boot, 0, 0, 0, 0, RewardEnd.NONE, 0, 0, False, 0, 0),
+                   anomaly_reward=0, turned_us=None, rest=1, minute=(), witnessed=0,
+                   unwitnessed=0, last_witness_us=0, pulse_high=False, rise_us=0,
                    fall_us=0, sample_index=0, code_ack_seq=None, last_state=None,
                    last_state_us=0)
 
@@ -151,7 +143,7 @@ class Inputs:
     # The host frame decoded this tick, with its header seq; a DecodeError;
     # or nothing. At most one frame per tick.
     rx: tuple[int, Msg] | DecodeError | None = None
-    witness_high: bool = False      # wl-juicer's witness line, level
+    witness_high: bool = False      # the pump's light: HIGH is dark
     barcode_edge: bool = False      # a barcode_out edge since the last tick
     adc_drdy: bool = False          # an ADC_DRDY edge since the last tick
     port_closed: bool = False       # the host's port closed since the last tick
@@ -174,79 +166,99 @@ class Outputs:
 
 
 def juicer_ready(s: BridgeState | SimpleNamespace, now: int) -> bool:
-    """Strict acceptance (rulings R78, R106): armed and idle, with nothing of
-    ours owed or queued. Lit for more than READY_LIT_US, the count known and
-    0, no pulse queued, and no anomaly. State.juicer_ready, and the gate on
-    Dose. "Lit for 60 ms" alone also reads ready during a stalled start and
-    in the configuration frame's lit terminator, with doses still owed
-    (fibre draft §9 rule 2); owed == 0 and queued == 0 make one reward at a
-    time true, so a fault can leave at most the last reward's k in the box."""
-    return (lit_for(s.wit, now) > READY_LIT_US and not s.owed_unknown
-            and s.owed == 0 and s.queued == 0 and not s.anomaly)
+    """State.juicer_ready, and the gate on Dose after BUSY."""
+    return (lit_for(s.wit, now) > READY_LIT_US and now >= AFTER_RESET_US
+            and not s.reward and not s.anomaly_reward)
 
 
-def _witness(w: SimpleNamespace, now: int, line_dark: bool) -> None:
-    """Tick step 1's witness half: decode, count (fibre draft §9 rule 1), and
-    resync (rule 4; design §4.3)."""
-    w.wit, ev = step(w.wit, now, line_dark, w.revs)
-    if ev is not None:
-        # The decoder proves a lit edge 35.1 ms after it (ev.end_us), so a pulse
-        # can rise in between: sent after the dark ended, it is already in owed
-        # but neither that dark nor that dose can involve it (fibre draft §9
-        # rule 4: only requests sent before the dark ended are explained).
-        # Pulses are >= 60 ms apart, so at most one is late.
-        late = 1 if w.last_send_us is not None and w.last_send_us >= ev.end_us else 0
-        ours = w.owed - late                # owed when the dark ended
-        if ev.kind == "dose" and ours > 0:
-            w.owed -= 1
-            w.witnessed = min(WITNESSED_MAX, w.witnessed + 1)
-            w.last_witness_us = ev.end_us
-            if w.owed_floor is not None:
-                w.owed_floor = min(w.owed_floor, ours - 1)
-        elif ev.kind != "dark_other":
-            # dark_explains, or a dose-shaped dark with nothing of ours owed:
-            # a disarm, a fault or a power-up, and it explains what was owed.
-            w.owed_floor = ours
+# The pump rests after 16 doses since its motor last stood still for 45 ms. How
+# many it has given is a set of possible counts, as bits: a pulse that comes when
+# the motor may or may not have stood still so long leaves more than one.
 
-    # "Lit for more than 350 ms since the later of the end of the last dark
-    # and the last pulse's leading edge." The end of the last dark is the
-    # current lit run's start: the decoder ends a dark interval at the lit
-    # edge of the run that outlasts GLITCH_LIT_MAX_US, and a lit run that
-    # long always follows its event. So it is the lit run, and the time
-    # since the last send.
-    due = (lit_for(w.wit, now) > RESYNC_LIT_US
-           and (w.last_send_us is None or now - w.last_send_us > RESYNC_LIT_US))
-    if not due:
-        w.resync_done = False
+def rest_counts(rest: int, still_us: int) -> int:
+    """The counts after a pulse that starts a motor which stood for still_us."""
+    if still_us >= STILL_SURE_US:
+        return 1
+    return rest | 1 if still_us >= STILL_MAYBE_US else rest
+
+
+def after_dose(rest: int) -> int:
+    """One dose more. The one after the 16th follows the rest: the first again."""
+    more = rest << 1
+    return more & ((2 << REST_AFTER) - 1) | (more >> REST_AFTER + 1) << 1
+
+
+def rest_due(rest: int) -> bool:
+    """Whether the pump surely rests before its next dose."""
+    return rest == 1 << REST_AFTER
+
+
+def _is_dose(w: SimpleNamespace, ev: Edge) -> bool:
+    if not w.sends or ev.dark_from_us < w.sends[0]:
+        return False                        # not ours, or dark before our pulse
+    last_rise = ev.dark_from_us - ev.lit_before_us
+    least = minimum_dark(ev.lit_before_us, sent_after_rise=w.sends[0] > last_rise,
+                         after_rest=rest_due(w.rest))
+    return least <= ev.dark_us <= DARK_MAX_US
+
+
+def _count(w: SimpleNamespace, now: int, dark: bool) -> None:
+    """Step 1's light."""
+    w.wit, ev = step(w.wit, now, dark)
+    if ev is None:
         return
-    if w.resync_done:
-        return
-    w.resync_done = True
-    if w.owed_unknown:                      # after a reset (design §4.5)
-        w.owed, w.owed_unknown = 0, False
-    elif w.owed == 0:
-        pass
-    elif w.owed_floor is not None and w.owed <= w.owed_floor:
-        w.unwitnessed = min(UNWITNESSED_MAX, w.unwitnessed + w.owed)
-        w.owed = 0
-    else:                                   # lost silently: stop until a new open
-        w.anomaly = True
-    w.owed_floor = None
+    if ev.kind == "rise" and _is_dose(w, ev):
+        w.sends = w.sends[1:]
+        w.rest = after_dose(w.rest)
+        w.confirmed += 1
+        w.witnessed = min(WITNESSED_MAX, w.witnessed + 1)
+        w.turned_us = w.last_confirmed_us = w.last_witness_us = ev.rise_us
+    elif w.reward and ev.kind == "rise":
+        w.odd_darks = min(ODD_MAX, w.odd_darks + 1)
+    elif w.reward:
+        w.odd_lights = min(ODD_MAX, w.odd_lights + 1)
 
 
-def _disarm(w: SimpleNamespace) -> None:
-    """Disarm: discard pulses not started. A pulse already HIGH is never cut
-    (ruling R24): it runs its full DOSE_HIGH_US, and DOSE_OE stays up until
-    it falls. Only an MCU reset cuts it, through the hardware pull-down."""
-    w.armed = False
-    w.queued = 0
+def _stop(w: SimpleNamespace, why: RewardEnd) -> None:
+    """Drop what is not sent. A pulse already HIGH is never cut (ruling R24)."""
+    if w.reward and w.stop == RewardEnd.NONE:
+        w.unsent, w.stop = 0, why
 
 
-def _close(w: SimpleNamespace) -> None:
+def _close(w: SimpleNamespace, why: RewardEnd) -> None:
     """End the session, by the host's close or its port's. The counts stay."""
     if w.session:
-        w.session, w.hb_lost = False, False
-        _disarm(w)
+        w.session, w.hb_lost, w.armed = False, False, False
+        _stop(w, why)
+
+
+def _finish(w: SimpleNamespace, now: int, tx: list[Msg]) -> None:
+    """Step 6: the running reward's end, if this is it."""
+    if not w.reward:
+        return
+    if w.confirmed == w.asked:
+        end = RewardEnd.DONE
+    elif not w.sends:
+        if w.stop == RewardEnd.NONE:
+            return
+        end = w.stop
+    else:
+        since = w.sends[0] if w.turned_us is None else max(w.sends[0], w.turned_us)
+        if now - since < STALL_US:
+            return
+        end = RewardEnd.WENT_DARK
+        if dark_for(w.wit, now) < WENT_DARK_US:     # unexplained: no more until told
+            end, w.anomaly_reward = RewardEnd.NOT_CONFIRMED, w.reward
+        if w.stop != RewardEnd.NONE:
+            end = w.stop
+        w.unwitnessed = min(UNWITNESSED_MAX, w.unwitnessed + len(w.sends))
+        w.sends, w.unsent = (), 0
+    w.last_result = Reward(w.boot, w.reward, w.asked, w.sent, w.confirmed, end,
+                           w.odd_darks, w.odd_lights,
+                           not w.wit.dark and not w.anomaly_reward,
+                           w.first_sent_us, w.last_confirmed_us)
+    w.reward, w.stop = 0, RewardEnd.NONE
+    tx.append(w.last_result)
 
 
 def _nack_for(err: DecodeError) -> NackReason | None:
@@ -267,10 +279,10 @@ def _status(w: SimpleNamespace, now: int, witness_fault: bool) -> State:
     recorder_ok = (w.last_barcode_us is not None
                    and now - w.last_barcode_us < RECORDER_TIMEOUT_US)
     light = light_for(w.session, hb_ok, recorder_ok, witness_fault,
-                      armed=w.armed, hb_lost=w.hb_lost, witness_anomaly=w.anomaly)
+                      armed=w.armed, hb_lost=w.hb_lost, witness_anomaly=bool(w.anomaly_reward))
     return State(w.armed, w.session, hb_ok, recorder_ok, witness_fault,
-                 juicer_ready(w, now), w.anomaly, light, w.owed, w.witnessed,
-                 w.unwitnessed, w.last_witness_us)
+                 juicer_ready(w, now), bool(w.anomaly_reward), light, len(w.sends),
+                 w.unsent, w.witnessed, w.unwitnessed, w.last_witness_us)
 
 
 def _send_state(w: SimpleNamespace, status: State, now: int, tx: list[Msg]) -> None:
@@ -280,23 +292,51 @@ def _send_state(w: SimpleNamespace, status: State, now: int, tx: list[Msg]) -> N
 
 # What an open resets, as State shows it (ruling E). The rest of State
 # survives the open and goes out in step 7's State.
-_RESET_AT_OPEN = ("witnessed", "unwitnessed", "last_witness_us", "witness_anomaly")
+_RESET_AT_OPEN = ("witnessed", "unwitnessed", "last_witness_us")
 
 
 def _report_before_reset(w: SimpleNamespace, now: int, witness_fault: bool,
                          tx: list[Msg]) -> None:
-    """Ruling N: before an answer resets the session's counters, the State
-    as it stands goes out if any field the reset destroys differs from the
-    last State sent (before any, from its reset value: 0, or no anomaly).
-    Without it, a dose witnessed, a write-off or an anomaly latched by step
-    1 on the open's own tick would be zeroed unseen. A flag that changed on
-    this tick (juicer_ready at a resync, say) survives the open and is in
-    step 7's State, so it alone sends nothing extra."""
+    """Ruling N: before an open resets the session's counts, the State as it
+    stands goes out if one of them differs from the last State sent."""
     status = _status(w, now, witness_fault)
-    shown = ((0, 0, 0, False) if w.last_state is None
+    shown = ((0, 0, 0) if w.last_state is None
              else tuple(getattr(w.last_state, f) for f in _RESET_AT_OPEN))
     if tuple(getattr(status, f) for f in _RESET_AT_OPEN) != shown:
         _send_state(w, status, now, tx)
+
+
+def _refusal(w: SimpleNamespace, msg: Dose, now: int) -> NackReason | None:
+    if not 1 <= msg.k <= MOST_DOSES:
+        return NackReason.K_RANGE
+    if not w.session:
+        return NackReason.NOT_OPEN
+    if not w.armed:
+        return NackReason.NOT_ARMED
+    if msg.reward <= w.last_number:
+        return NackReason.REPEATED
+    if w.reward:
+        return NackReason.BUSY
+    if not juicer_ready(w, now):
+        return NackReason.JUICER_NOT_READY
+    # Whole seconds, the one 60 s ago included: never less than any 60 s.
+    recent = sum(n for second, n in w.minute if second >= now // 1_000_000 - MINUTE_S)
+    return NackReason.MINUTE_LIMIT if recent + msg.k > MOST_A_MINUTE else None
+
+
+def _send_pulse(w: SimpleNamespace, now: int) -> None:
+    if not w.sends:                         # it starts a motor that stands
+        still = STILL_SURE_US if w.turned_us is None else now - w.turned_us
+        w.rest = rest_counts(w.rest, still)
+    w.pulse_high, w.rise_us = True, now
+    w.sends += (now,)
+    w.unsent -= 1
+    w.sent += 1
+    w.first_sent_us = w.first_sent_us or now
+    second = now // 1_000_000
+    kept = {a: n for a, n in w.minute if a >= second - MINUTE_S}
+    kept[second] = kept.get(second, 0) + 1
+    w.minute = tuple(kept.items())
 
 
 def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg],
@@ -310,28 +350,21 @@ def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg],
         return None
     seq, msg = rx
     if isinstance(msg, Hello):
-        tx.append(HelloAck(PROTOCOL_VERSION, w.fw, w.board_rev))
+        tx.append(HelloAck(PROTOCOL_VERSION, w.fw, w.board_rev, MOST_DOSES,
+                           MOST_A_MINUTE, w.boot))
+        tx.append(w.last_result)
     elif isinstance(msg, Session) and msg.open:
-        if not REVS_MIN <= msg.revs <= REVS_MAX:
-            # An argument check, so it comes first, as K_RANGE does for Dose.
-            tx.append(Nack(seq, NackReason.REVS_UNKNOWN))
-        elif w.session:                     # never restart the ADC silently
+        if w.session:                       # never restart the ADC silently
             tx.append(Nack(seq, NackReason.BAD_ARG))
         else:
-            # Ruling N: the closing session's counts as they stand go out
-            # before the reset below. The open itself changes nothing yet.
             _report_before_reset(w, now, witness_fault, tx)
             w.session, w.armed, w.hb_lost = True, False, False
             w.opened_us = now
             w.sample_index = 0
-            w.revs = msg.revs               # the decoder's windows from the next tick
-            # Ruling E: this session's counters start over. owed, its floor and
-            # whether it is known persist: those requests are in wl-juicer.
             w.witnessed, w.unwitnessed, w.last_witness_us = 0, 0, 0
-            w.anomaly = False
             tx.append(Ack(seq, now))
-    elif isinstance(msg, Session):          # a close; its revs is ignored
-        _close(w)
+    elif isinstance(msg, Session):          # a close
+        _close(w, RewardEnd.CLOSED)
         tx.append(Ack(seq, now))
     elif isinstance(msg, Heartbeat):
         w.last_hb_us = now
@@ -342,26 +375,24 @@ def _answer(w: SimpleNamespace, rx, now: int, tx: list[Msg],
         w.code_ack_seq = seq                # Acked next tick, after the strobe
         return msg.word
     elif isinstance(msg, Dose):
-        if not 1 <= msg.k <= DOSE_QUEUE:
-            tx.append(Nack(seq, NackReason.K_RANGE))
-        elif not w.session:
-            tx.append(Nack(seq, NackReason.NOT_OPEN))
-        elif not w.armed:
-            tx.append(Nack(seq, NackReason.NOT_ARMED))
-        elif not juicer_ready(w, now):
-            tx.append(Nack(seq, NackReason.JUICER_NOT_READY))
-        elif w.queued + w.owed + msg.k > DOSE_QUEUE:
-            # Ruling I (design §4.1): queued is the pulses not yet started; a
-            # HIGH pulse is already in owed, from its leading edge. Since R106
-            # juicer_ready needs queued == owed == 0, and K_RANGE caps k at 15,
-            # so this cannot fire. It stays: it is the cap against wl-juicer's
-            # depth of 15 in its own terms, it keeps QUEUE_FULL's place in the
-            # precedence the note and the C core state, and it holds the cap
-            # by itself should the readiness gate ever be loosened again.
-            tx.append(Nack(seq, NackReason.QUEUE_FULL))
+        reason = _refusal(w, msg, now)
+        if reason is not None:
+            tx.append(Nack(seq, reason))
         else:
-            w.queued += msg.k
+            w.reward = w.last_number = msg.reward
+            w.asked = w.unsent = msg.k
+            w.sent = w.confirmed = w.odd_darks = w.odd_lights = 0
+            w.first_sent_us = w.last_confirmed_us = 0
             tx.append(Ack(seq, now))
+    elif isinstance(msg, Stop):
+        _stop(w, RewardEnd.STOPPED)
+        tx.append(Ack(seq, now))
+    elif isinstance(msg, ClearAnomaly):
+        if w.anomaly_reward and msg.reward == w.anomaly_reward:
+            w.anomaly_reward = 0
+            tx.append(Ack(seq, now))
+        else:
+            tx.append(Nack(seq, NackReason.WRONG_REWARD))
     else:                                   # an MCU -> host type
         tx.append(Nack(seq, NackReason.BAD_ARG))
     return None
@@ -374,7 +405,7 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
 
     if inp.barcode_edge:
         w.last_barcode_us = now
-    _witness(w, now, inp.witness_high)
+    _count(w, now, inp.witness_high)
 
     scale_index = None
     if w.session and inp.adc_drdy:          # the ADC ran before this tick
@@ -382,7 +413,7 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
         w.sample_index += 1
 
     if inp.port_closed:
-        _close(w)
+        _close(w, RewardEnd.PORT_CLOSED)
         w.code_ack_seq = None               # nobody is left to be told
 
     if w.session and not w.hb_lost:
@@ -391,18 +422,10 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
         # open get 1 s from itself for the first one (review fix A).
         since = w.opened_us if w.last_hb_us is None else w.last_hb_us
         if now - since >= HEARTBEAT_TIMEOUT_US:
-            w.hb_lost = True
-            _disarm(w)
+            w.hb_lost, w.armed = True, False
+            _stop(w, RewardEnd.NO_HEARTBEAT)
 
-    # Ruling K (fibre draft §9 rule 3 binds the sender): while the witness is
-    # in fault, send nothing more. The pulses not started are discarded, as a
-    # close or a heartbeat loss discards them; a HIGH pulse completes (R24).
-    # Not a disarm: the session stays armed, and Dose is refused meanwhile
-    # because the line is dark (juicer_ready). The session's T_fault, or
-    # WITNESS_FAULT_US before any revs is known.
-    witness_fault = fault(w.wit, now, w.revs)
-    if witness_fault:
-        w.queued = 0
+    witness_fault = dark_for(w.wit, now) >= FAULT_DARK_US
 
     if w.code_ack_seq is not None:
         tx.append(Nack(w.code_ack_seq, NackReason.CODE_REFUSED) if inp.code_refused
@@ -412,16 +435,14 @@ def tick(state: BridgeState, inp: Inputs) -> tuple[BridgeState, Outputs]:
     code_word = (_answer(w, inp.rx, now, tx, witness_fault)
                  if inp.rx is not None else None)
 
+    _finish(w, now, tx)
+
     if w.pulse_high and now - w.rise_us >= DOSE_HIGH_US:
         w.pulse_high = False
         w.fall_us = now
-    if (not w.pulse_high and w.armed and w.queued > 0
+    if (not w.pulse_high and w.unsent and len(w.sends) < OUTSTANDING_MAX
             and now - w.fall_us >= DOSE_LOW_MIN_US):
-        w.pulse_high = True
-        w.rise_us = now
-        w.queued -= 1
-        w.owed += 1                         # sent: wl-juicer times from this edge
-        w.last_send_us = now
+        _send_pulse(w, now)
 
     status = _status(w, now, witness_fault)
     if (w.last_state is None or status != w.last_state

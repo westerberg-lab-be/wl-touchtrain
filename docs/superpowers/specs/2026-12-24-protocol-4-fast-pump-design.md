@@ -29,7 +29,8 @@ Source for every figure of the pump: wl-juicer's page for us, `step10b/peer-xarc
 1. **Accepted** only if: `k` is 1 to 137, a session is open and armed, no reward is running, nothing is outstanding, the light has been on
    for more than 200 ms, no anomaly is latched, and `k` fits into the minute limit.
 2. Pulse 1 at once, pulse 2 after 60 ms (10 ms high, at least 50 ms low). Then one pulse for each confirmation. **Never more than 2
-   outstanding.** The confirmation is certain after 18 ms of light, within the 30 ms that the pump allows.
+   outstanding.** The confirmation is certain after 18 ms of light. The pause between pulses can hold a pulse back to about 45 ms after the light's
+   return, past the 30 ms at which the pump runs fastest. That only slows the pump: it never loses or adds a dose.
 3. **It ends** in one of three ways, and only once nothing is outstanding or 300 ms have passed without a confirmation:
    - **Done:** all were confirmed.
    - **Stalled:** 300 ms without a confirmation, counted from the later of the last confirmed rise and the sending of the oldest outstanding
@@ -38,7 +39,7 @@ Source for every figure of the pump: wl-juicer's page for us, `step10b/peer-xarc
      heartbeat stopped for 1 s. The unsent doses are dropped at once, and the board
      goes on counting. A stop works at any moment of a reward: 137 doses take about 9 s, and heartbeats go on all that time.
 4. What was sent and not confirmed is **unknown**: it is added to `unwitnessed`, never called given or not given.
-5. **A stall with the light on is unexplained, and latches:** every reward is refused until `ClearAnomaly` names the stalled reward. The pump
+5. **A stall that is not at least 200 ms dark is unexplained, and latches:** every reward is refused until `ClearAnomaly` names the stalled reward. The pump
    goes dark for at least 3.4 s after a missing dose, so light at that moment has another cause: our pulse never arrived, a flicker hid a dose
    that was given, or the light is stuck on. With a stuck light every further reward would give 2 doses unseen. **Opening or closing a
    session or the port does not clear it,** since the host's program reconnects by itself. It sends `ClearAnomaly` only after comparing the
@@ -49,7 +50,7 @@ Source for every figure of the pump: wl-juicer's page for us, `step10b/peer-xarc
 ## Counting
 
 The line is read every 0.1 ms. A dark ends at a rise once the light has lasted **18 ms**; a shorter light belongs to the dark. The rise
-counts as a dose if a pulse of ours is outstanding and the dark lasted at most **300 ms** and at least:
+counts as a dose if a pulse of ours is outstanding, the dark began after the oldest of them was sent, and the dark lasted at most **300 ms** and at least:
 
 | Dark at least | When |
 |---|---|
@@ -106,7 +107,7 @@ result isn't lost with the port; with `reward` 0 if there was none since the boa
 | `asked`, `sent`, `confirmed` u8 | `sent` less `confirmed` is unknown |
 | `end` u8 | `DONE` 1, `NOT_CONFIRMED` 2 (stalled with the light on), `WENT_DARK` 3 (stalled in the dark), `CLOSED` 4 (by the host), `NO_HEARTBEAT` 5, `PORT_CLOSED` 6, `STOPPED` 7 (by `Stop`) |
 | `odd_darks`, `odd_lights` u8 | of a wrong length during the reward; they stop at 255 |
-| `ready` u8 | whether the pump was ready when the result was made |
+| `ready` u8 | whether the light was on and no anomaly latched when the result was made (the 200 ms before a next reward are not over then) |
 | `first_sent_us`, `last_confirmed_us` u64 | on the board's clock; 0 if there was none |
 
 Unchanged: the framing, codes, scales, heartbeat, lights, the opening of the port and the lost-message numbers (R112 to R114). The vectors of
