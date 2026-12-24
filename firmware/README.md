@@ -7,7 +7,7 @@ implements is [`docs/wl-xcon-interface-note.md`](../docs/wl-xcon-interface-note.
 | Directory | What |
 |---|---|
 | `core/` | `bridge_core.{h,c}`: the frame codec and the policy tick, held to the Python oracle (`wl_xarcade/bridge/`) by the vector files (`tests/test_c_core.py`) |
-| `host/` | `Makefile`: the core, and the target's pure platform C, built for the host and tested |
+| `host/` | `Makefile`: the core, and the target's pure platform C, built for the host and tested; `board_sim`, the core in real time for [the rehearsal](../docs/rehearsal.md) |
 | `target/` | the pico-sdk project: the platform layer around the core |
 
 ## The boundary

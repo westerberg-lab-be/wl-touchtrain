@@ -48,6 +48,7 @@ carrier is a HAT+ on the IO Board's 40-pin header.
 | [`docs/rulings.md`](docs/rulings.md) | The design rulings R1–R111 that the other documents cite by number |
 | [`firmware/README.md`](firmware/README.md) | The bridge firmware: build, flash, host tests, bench counters |
 | [`wl_xarcade/bench.py`](wl_xarcade/bench.py) | The bench client (`python -m wl_xarcade.bench`) |
+| [`docs/rehearsal.md`](docs/rehearsal.md) | The rehearsal: the parts together for hours on simulated hardware, with faults |
 | [`docs/bench-day.md`](docs/bench-day.md) | The bench day: what to measure on the first board |
 | [`hardware/carrier/bringup.md`](hardware/carrier/bringup.md) | The first power-up of a carrier |
 | [`hardware/carrier/floorplan.md`](hardware/carrier/floorplan.md) | The carrier's placement, routing rules and after-routing steps |
