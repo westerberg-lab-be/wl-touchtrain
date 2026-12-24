@@ -8,7 +8,7 @@ import time
 import pytest
 
 from wl_xarcade import bench
-from wl_xarcade.bridge.protocol import Ack, Code, Dose, Heartbeat, Nack, Session, decode_frame
+from wl_xarcade.bridge.protocol import Ack, ClearAnomaly, Code, Dose, Heartbeat, Nack, RewardEnd, Session, Stop, decode_frame
 from wl_xarcade.rehearse import Board
 
 
@@ -22,10 +22,10 @@ def link(board):
     return bench.Link.open(str(board.port), io.StringIO(), 2.0)
 
 
-def session(board, revs=1):
+def session(board):
     l = link(board)
     bench._begin(l)
-    bench._open_session(l, revs)
+    bench._open_session(l)
     bench._wait_juicer_ready(l)
     return l
 
@@ -44,7 +44,7 @@ def names(board):
 def test_a_reward_is_asked_for_pumped_and_witnessed(board):
     with session(board) as l:
         l.request(Code(0x1234))
-        l.request(Dose(3))
+        l.request(Dose(1, 3))
         assert l.wait_for(lambda: l.state.witnessed == 3, 5)
     rises = [e for e in board.events if e.what == "rise"]
     assert [e.arg for e in rises] == ["1", "2", "3"]
@@ -69,7 +69,7 @@ def test_a_pulled_cable_ends_the_link_and_the_board_goes_on(board):
     board.tell("plug")
     wait(board.port.exists)
     with session(board) as l:
-        l.request(Dose(1))
+        l.request(Dose(1, 1))
         assert l.wait_for(lambda: l.state.witnessed == 1, 5)
 
 
@@ -93,7 +93,7 @@ def test_a_stuck_pump_is_told_as_a_fault_and_gives_nothing_until_it_works(board)
         board.tell("pump stuck")
         assert l.wait_for(lambda: l.state.witness_fault, 15)
         with pytest.raises(bench.Fault, match="JUICER_NOT_READY"):
-            l.request(Dose(1))
+            l.request(Dose(1, 1))
         board.tell("pump ok")
         assert l.wait_for(lambda: not l.state.witness_fault and l.state.juicer_ready, 15)
     assert "rise" not in names(board) and "delivered" not in names(board)
@@ -101,7 +101,7 @@ def test_a_stuck_pump_is_told_as_a_fault_and_gives_nothing_until_it_works(board)
 
 def test_a_dose_the_pump_was_cut_off_in_is_not_called_delivered(board):
     with session(board) as l:
-        l.request(Dose(1))
+        l.request(Dose(1, 1))
         wait(lambda: "pumping" in names(board))
         board.tell("pump stuck")
         l.wait_for(lambda: "cut" in names(board), 5)
@@ -118,7 +118,7 @@ def test_the_recorder_barcode_can_be_stopped(board):
 
 def test_what_was_said_before_a_port_was_opened_is_not_heard_after(board):
     with session(board) as l:
-        l.send(Dose(1))
+        l.send(Dose(1, 1))
         time.sleep(0.3)                                 # its answer waits, unread
     time.sleep(0.5)
     fd = os.open(board.port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)       # not bench's opening, which throws away what waits
@@ -145,7 +145,7 @@ def test_it_ends_with_whoever_started_it(tmp_path):
 
 def test_closing_the_port_stops_the_pulses_not_started_and_ends_the_session(board):
     l = session(board)
-    l.request(Dose(15))
+    l.request(Dose(1, 15))
     wait(lambda: names(board).count("rise") == 2)
     l.__exit__()                                           # as a program that dies: no Session(open=False)
     wait(lambda: names(board).count("fall") == names(board).count("rise"))
@@ -160,7 +160,7 @@ def test_closing_the_port_stops_the_pulses_not_started_and_ends_the_session(boar
 def test_what_was_sent_just_before_a_closing_does_not_reach_the_next_program(board):
     l = session(board)
     l.send(Session(False))
-    l.send(Session(True, 1))
+    l.send(Session(True))
     l.send(Heartbeat())
     l.__exit__()
     wait(lambda: "close" in names(board))               # the simulator looks at the port now and then; the real board is told
@@ -198,3 +198,85 @@ def test_a_busy_computer_does_not_keep_a_command_from_it(board):
             os.kill(board.run.pid, signal.SIGCONT)
             time.sleep(0.005)
     assert "refusing" in names(board)
+
+
+# Protocol 4 ------------------------------------------------------------------------------------------------------------------------
+
+def test_doses_run_on_with_no_more_than_two_at_the_pump_and_a_rest_after_16(board):
+    with session(board) as l:
+        l.request(Dose(1, 40))
+        r = bench._result(l, 1, 40)
+    assert (r.end, r.sent, r.confirmed, r.odd_darks, r.odd_lights) == (RewardEnd.DONE, 40, 40, 0, 0)
+    waiting = most = 0
+    for e in board.events:
+        waiting += (e.what == "rise") - (e.what == "delivered")
+        most = max(most, waiting)
+    assert most == 2
+    given = [e.us for e in board.events if e.what == "delivered"]
+    apart = [(b - a) / 1000 for a, b in zip(given, given[1:])]
+    assert all(55 <= a <= 125 for a in apart) and sum(a > 90 for a in apart) >= 2          # the rests; the first gap is of a late command
+    assert (given[-1] - given[0]) / 39_000 < 75
+
+
+def test_a_jam_ends_the_reward_in_the_dark_and_the_missing_doses_never_come(board):
+    with session(board) as l:
+        l.request(Dose(1, 20))
+        wait(lambda: names(board).count("delivered") == 4)
+        board.tell("pump stuck")
+        r = bench._result(l, 1, 20)
+        # A dose is confirmed after 18 ms of light: one that the jam cut shorter is not.
+        assert r.end == RewardEnd.WENT_DARK and 3 <= r.confirmed <= 5 and not l.state.witness_anomaly
+        rises = names(board).count("rise")
+        board.tell("pump ok")
+        assert l.wait_for(lambda: l.state.juicer_ready, 15)
+        l.pump(1.0)
+        assert names(board).count("rise") == rises == r.sent
+        l.request(Dose(2, 2))
+        assert bench._result(l, 2, 2).end == RewardEnd.DONE
+
+
+def test_pulses_that_never_arrive_refuse_every_reward_until_cleared_also_after_reconnecting(board):
+    with session(board) as l:
+        board.tell("line cut")
+        l.pump(0.2)
+        l.request(Dose(1, 5))
+        r = bench._result(l, 1, 5)
+        assert (r.end, r.sent, r.confirmed) == (RewardEnd.NOT_CONFIRMED, 2, 0)
+        board.tell("line ok")
+    with link(board) as l:
+        bench._begin(l)
+        bench._open_session(l)
+        assert l.result == r and l.state.witness_anomaly
+        with pytest.raises(bench.Fault, match="JUICER_NOT_READY"):
+            l.request(Dose(2, 1))
+        l.request(ClearAnomaly(1))
+        bench._wait_juicer_ready(l)
+        l.request(Dose(2, 1))
+        assert bench._result(l, 2, 1).end == RewardEnd.DONE
+
+
+def test_a_stop_ends_the_reward_and_not_the_session(board):
+    with session(board) as l:
+        l.request(Dose(1, 60))
+        wait(lambda: names(board).count("delivered") == 5)
+        l.request(Stop())
+        rises = names(board).count("rise")
+        r = bench._result(l, 1, 60)
+        assert r.end == RewardEnd.STOPPED and r.sent == r.confirmed == rises
+        l.request(Code(0x1234))
+        bench._wait_juicer_ready(l)
+        with pytest.raises(bench.Fault, match="REPEATED"):
+            l.request(Dose(1, 1))
+
+
+def test_each_start_of_the_board_has_its_own_number(board):
+    with session(board) as l:
+        first = l.hello_ack.boot
+        l.request(Dose(1, 1))
+        bench._result(l, 1, 1)
+        board.tell("reset")
+        with pytest.raises(bench.Fault):
+            l.pump(15)
+    wait(board.port.exists)
+    with session(board) as l:
+        assert l.hello_ack.boot != first and l.result.reward == 0

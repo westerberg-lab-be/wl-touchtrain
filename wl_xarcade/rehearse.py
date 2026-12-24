@@ -6,7 +6,7 @@ pulled and programs stopped, and in the end what each part recorded is compared 
 
 Real here: the board's C core and frame splitting (`firmware/host/board_sim.c`), the camera program with its feed, log and pictures, and
 both links. Simulated: USB, the pump, the recorder's barcode, the camera's pictures and what is seen in them. **Not wl-xcon:** `Host` stands
-in for it, with this repository's own ends of the two links, until wl-xcon speaks protocol 3 and has its end of the camera's feed.
+in for it, with this repository's own ends of the two links, until wl-xcon speaks protocol 4 and has its end of the camera's feed.
 
 It says nothing of speed on the kiosk, and nothing of the board's own USB, watchdog, code output or scale.
 """
@@ -31,14 +31,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import bench
-from .bridge.protocol import Ack, Code, Dose
+from .bridge import protocol
+from .bridge.protocol import Ack, ClearAnomaly, Code, Dose, RewardEnd, Stop
 from .faceid import feed
 
 ROOT = Path(__file__).resolve().parents[1]
 S = 1_000_000_000
 ANIMALS = ("a01", "a02")
 ANSWER_LIMIT_S = 15.0               # for the board: far more than its 20 ms, since this computer may be busy
-WITNESS_LIMIT_S = 5.0
+READY_LIMIT_S = 5.0                 # for the pump to take a next reward
+MINUTE_S = 65.0                     # in which the host asks for no more than the board gives in 60
+STOP_ONE_IN = 12                    # rewards that the host stops on the way
 BACK_LIMIT_S = 30.0                 # from the end of a fault to a reward that works again
 LATE_PULSE_S = 1.0                  # after its reward ended for the host: the board's limit without a heartbeat
 ANSWER_S = 2.0                      # the feed's `answer_ms`; one second more is allowed (docs/identity-feed-note.md)
@@ -144,13 +147,16 @@ class Reward:
     """As the host recorded it."""
 
     n: int
-    k: int                          # pulses
+    k: int                          # doses, each a pulse to the pump
     at: int
     life: int                       # of the host: one that restarts asks nothing more of its old rewards
     given: str = "uncertain"
     end_at: int | None = None
     answers: list = field(default_factory=list)
     heard: list[tuple[int, int]] = field(default_factory=list)     # when each came, and since when the feed had been connected
+    boot: int | None = None         # the start of the board it was asked of
+    result: protocol.Reward | None = None       # the board's, also if it came after the reward had been recorded as uncertain
+    stopped_at: int | None = None   # when the board had acknowledged the host's Stop
 
 
 @dataclass(slots=True)
@@ -279,32 +285,55 @@ class Host:
         with bench.Link.open(str(self.port), self.log, ANSWER_LIMIT_S) as link:
             link.clock = self._clock
             bench._begin(link)
-            bench._open_session(link, self.random.randint(1, 2))
+            bench._open_session(link)
             self.links += 1
             while time.monotonic() < until:
                 link.wait_for(self._alive, self.random.uniform(0.1, 0.8))
                 for _ in range(self.random.randint(1, 3)):
                     self._code(link)
-                if link.state.witness_anomaly:
-                    raise bench.Fault("the pump gave less than it was asked for")       # a new session clears it
-                if not link.wait_for(lambda: self._alive() or link.state.juicer_ready, WITNESS_LIMIT_S):
-                    raise bench.Fault("the pump is not ready")
-                self._reward(link)
+                self._ready(link)
+                if (k := min(self._size(link), self._room(link.hello_ack.most_a_minute))) > 0:
+                    self._reward(link, k)
+
+    def _ready(self, link: bench.Link) -> None:
+        """Until the pump can take a reward. The last one is over then, so its result is known, if the board still knows of it."""
+        if not link.wait_for(lambda: link.state.juicer_ready or link.state.witness_anomaly, READY_LIMIT_S):
+            raise bench.Fault("the pump is not ready")
+        last, told = self.rewards[-1] if self.rewards else None, link.result
+        if last and not last.result and told and (told.boot, told.reward) == (last.boot, last.n):
+            last.result = told
+        if link.state.witness_anomaly:
+            # wl-xcon compares the pump's own totals first. Here `problems` does, in the end, with what became of every pulse.
+            link.request(ClearAnomaly(told.reward))
+            if not link.wait_for(lambda: link.state.juicer_ready, READY_LIMIT_S):
+                raise bench.Fault("the pump is not ready")
+
+    def _size(self, link: bench.Link) -> int:
+        """Mostly a small reward; some that run past the pump's rest, after 16 doses."""
+        return self.random.randint(1, 6) if self.random.random() < 0.92 else self.random.choice((16, 17, 40))
+
+    def _room(self, most: int) -> int:
+        """The doses it may still ask for in this minute. The board refuses more, and this way it never has to."""
+        since = time.monotonic_ns() - round(MINUTE_S * S)
+        return most - sum(r.result.sent if r.result else r.k for r in self.rewards if (r.end_at or r.at + 10 * S) > since)
 
     def _code(self, link: bench.Link) -> None:
         self.words.append(word := Word(len(self.words) % 0xFFFF + 1))
         word.acked = isinstance(link.request(Code(word.word)), Ack)
 
-    def _reward(self, link: bench.Link) -> None:
-        before = link.state.witnessed
-        self.rewards.append(r := Reward(len(self.rewards) + 1, self.random.randint(1, 3), time.monotonic_ns(), self.life))
+    def _reward(self, link: bench.Link, k: int) -> None:
+        self.rewards.append(r := Reward(len(self.rewards) + 1, k, time.monotonic_ns(), self.life, boot=link.hello_ack.boot))
         self.feed.tell(r, feed.Dose(r.n, r.at))
         try:
-            link.request(Dose(r.k))
-            if link.wait_for(lambda: self._alive() or link.state.witnessed - before >= r.k, WITNESS_LIMIT_S):
-                r.given = "yes"
+            link.request(Dose(r.n, r.k))
+            if self.random.randrange(STOP_ONE_IN) == 0:
+                link.wait_for(self._alive, self.random.uniform(0, 0.06 * k))
+                link.request(Stop())
+                r.stopped_at = time.monotonic_ns()
+            r.result = bench._result(link, r.n, r.k)
+            r.given = "yes" if r.result.end == RewardEnd.DONE else "uncertain" if r.result.sent else "no"
         except bench.Fault as e:
-            if "Nack" in str(e):
+            if "Nack" in str(e) and "for Dose" in str(e):
                 r.given = "no"
             raise
         finally:
@@ -319,6 +348,7 @@ FAULTS = {
     "the board's cable is pulled for 0.3 s": (lambda b, c, h: (b.tell("unplug"), time.sleep(0.3), b.tell("plug")), ("board",)),
     "the board resets": (lambda b, c, h: b.tell("reset"), ("board",)),
     "the pump is stuck for 8 s": (lambda b, c, h: (b.tell("pump stuck"), time.sleep(8), b.tell("pump ok")), ("board",)),
+    "the pump gets no pulses for 5 s": (lambda b, c, h: (b.tell("line cut"), time.sleep(5), b.tell("line ok")), ("board",)),
     "the recorder's barcode stops for 5 s": (lambda b, c, h: (b.tell("barcode off"), time.sleep(5), b.tell("barcode on")), ()),
     "the camera program is killed": (lambda b, c, h: (c.end(signal.SIGKILL), time.sleep(1), c.start()), ("camera",)),
     "the camera program is told to stop, and started 5 s later": (lambda b, c, h: (c.end(signal.SIGTERM), time.sleep(5), c.start()), ("camera",)),
@@ -377,6 +407,12 @@ def problems(rewards: list[Reward], words: list[Word], events: list[Event], stra
             of[e.arg] = e
     rises = [e for e in events if e.what == "rise"]
     out += [f"what became of pulse {e.arg} is not known" for e in rises if e.arg not in of]
+    waiting, most = 0, 0
+    for e in events:
+        waiting += (e.what == "rise") - (e.what in ("delivered", "cut", "dropped"))
+        most = max(most, waiting)
+    if most > 2:
+        out.append(f"{most} pulses waited at the pump at once")
     high = None
     for e in events:
         if e.what == "rise":
@@ -396,12 +432,23 @@ def problems(rewards: list[Reward], words: list[Word], events: list[Event], stra
             out.append(f"{name} had {len(sent)}")
         if r.given == "no" and sent:
             out.append(f"{name} had {len(sent)}")
+        gave = sum(e.arg in of and of[e.arg].what == "delivered" for e in sent)
+        if r.result:
+            if r.result.confirmed > gave:
+                out.append(f"the board confirmed {r.result.confirmed} doses of reward {r.n}, and the pump gave {gave}")
+            if r.result.sent != len(sent):
+                out.append(f"the board says it sent {r.result.sent} pulses for reward {r.n}, and {len(sent)} came")
+        elif r.given == "uncertain" and sent and following and not any(e.what == "reset" and r.at <= e.at < following.at for e in events):
+            out.append(f"the result of reward {r.n} never came, and the board had not been reset")
+        if r.stopped_at and any(e.at > r.stopped_at for e in sent):
+            out.append(f"a pulse came after reward {r.n} had been stopped")
         if r.given == "yes" and sum(e.arg in of and of[e.arg].what == "delivered" and of[e.arg].at <= r.end_at for e in sent) != r.k:
             out.append(f"{name} was not all delivered")
         # One whose host died has no end of its own: that is when the host did.
         end = r.end_at or min((d.over for d in done if "host" in d.parts and d.over > r.at), default=r.at)
         out += [f"pulse {e.arg} came {(e.at - end) / S:.1f} s after reward {r.n} had ended" for e in sent if e.at > end + round(LATE_PULSE_S * S) + stalled(end, e.at)]
-        if r.given != "yes" and not board(r.at, end):
+        stopped = r.stopped_at and r.result and r.result.end == RewardEnd.STOPPED and r.result.confirmed == r.result.sent
+        if r.given != "yes" and not stopped and not board(r.at, end):
             if busy_board(r.at, end):
                 by_stalls.add(r.n)
             else:
@@ -564,11 +611,13 @@ def rehearse(out: Path, *, program: Path, minutes: float, seed: int, every_s: fl
         wrong.append("nothing happened: no rewards, no codes or no readings")
 
     (out / "record.json").write_text(json.dumps({
-        "rewards": [[r.n, r.k, r.at, r.life, r.given, r.end_at, [f"{a.result} {a.animal or a.reason or ''}".strip() for a in r.answers]] for r in host.rewards],
+        "rewards": [[r.n, r.k, r.at, r.life, r.given, r.end_at, r.result and [r.result.end.name, r.result.sent, r.result.confirmed], r.stopped_at, [f"{a.result} {a.animal or a.reason or ''}".strip() for a in r.answers]] for r in host.rewards],
         "events": [[e.at, e.what, e.arg] for e in board.events], "faults": [[d.name, d.began, d.over] for d in done], "link": host.faults, "camera lost": losses, "stalls": stalls,
         "feed ended": drops}, indent=0))
     given = Counter(r.given for r in host.rewards)
     fate = Counter(e.what for e in board.events)
+    results = [r.result for r in host.rewards if r.result]
+    ends = Counter(r.end.name for r in results)
     said = Counter(f"{r.answers[0].result} {r.answers[0].reason or ''}".strip() if r.answers else "none: the host had died" for r in host.rewards)
     good = [r.end_at for r in host.rewards if r.given == "yes"]
     took = defaultdict(list)
@@ -577,6 +626,8 @@ def rehearse(out: Path, *, program: Path, minutes: float, seed: int, every_s: fl
     lines = [f"# Rehearsal, {minutes:g} minutes, seed {seed}", "", f"**{len(wrong)} problems.**", "", *(f"- {w}" for w in wrong[:100]), "",
              f"- Rewards: {len(host.rewards)}. Given: {given['yes']} yes, {given['no']} no, {given['uncertain']} uncertain.",
              f"- Pulses: {fate['rise']} of {sum(r.k for r in host.rewards)} asked for; {fate['delivered']} delivered, {fate['cut']} cut off in the pump, {fate['dropped']} dropped.",
+             f"- The board's results: {', '.join(f'{n} {what}' for what, n in ends.most_common())}; {len(host.rewards) - len(results)} rewards have none. "
+             f"It confirmed {sum(r.confirmed for r in results)} doses of the {sum(r.sent for r in results)} it sent for them.",
              f"- Codes: {fate['code']} came out, {len(host.words)} asked for, {sum(w.acked for w in host.words)} acknowledged.",
              f"- The camera's answers: {', '.join(f'{n} {what}' for what, n in said.most_common())}.",
              f"- Sessions with the board: {host.links}; connections to the camera program: {sum(f.connects for f in host.feeds)}.",

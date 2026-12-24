@@ -1,10 +1,12 @@
 """The rehearsal (wl_xarcade/rehearse.py): that it sees what is wrong, and a short one with every kind of fault."""
 
+import io
 import json
 import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 from collections import Counter
 
@@ -12,8 +14,10 @@ import pytest
 
 from camera_build import binary
 from wl_xarcade import rehearse
+from wl_xarcade.bridge import protocol
+from wl_xarcade.bridge.protocol import RewardEnd
 from wl_xarcade.faceid.feed import Drank
-from wl_xarcade.rehearse import S, Done, Event, Reward, Word, problems
+from wl_xarcade.rehearse import S, Board, Done, Event, Host, Reward, Word, problems
 
 T = 1000 * S
 
@@ -35,6 +39,93 @@ def run():
 
 def test_a_good_run_has_no_problem(run):
     assert problems(**run) == []
+
+
+def result(n, asked, sent, confirmed, end):
+    return protocol.Reward(7, n, asked, sent, confirmed, end, 0, 0, 1, 1, 1)
+
+
+@pytest.mark.parametrize("change, says", [
+    (lambda r: setattr(r["rewards"][0], "result", result(1, 2, 2, 2, RewardEnd.DONE)), None),
+    (lambda r: (setattr(r["rewards"][0], "result", result(1, 2, 2, 2, RewardEnd.DONE)), r["events"].__setitem__(4, Event(T + 4, "dropped", "2"))),
+     "the board confirmed 2 doses of reward 1, and the pump gave 1"),
+    (lambda r: setattr(r["rewards"][0], "result", result(1, 2, 1, 1, RewardEnd.DONE)), "the board says it sent 1 pulses for reward 1, and 2 came"),
+    (lambda r: r["events"].insert(3, Event(T + 3, "rise", "9")), "3 pulses waited at the pump at once"),
+    (lambda r: setattr(r["rewards"][0], "stopped_at", T + 1), "a pulse came after reward 1 had been stopped"),
+    (lambda r: (setattr(r["rewards"][0], "given", "uncertain"), r["done"].insert(0, Done("x", T, T + 1))),
+     "the result of reward 1 never came, and the board had not been reset"),
+])
+def test_what_the_board_says_is_held_against_the_pump(run, change, says):
+    change(run)
+    told = problems(**run)
+    assert any(says in p for p in told) if says else told == [], told
+
+
+def test_a_stopped_reward_whose_pulses_were_all_confirmed_is_no_failure(run):
+    late = Reward(3, 9, T + 13 * S, 1, "uncertain", T + 14 * S, [], [], 7, result(3, 9, 1, 1, RewardEnd.STOPPED), T + 13 * S + 9)
+    late.answers = [drank(late)]
+    run["rewards"].append(late)
+    run["events"] += [Event(T + 13 * S + 1, "rise", "4"), Event(T + 13 * S + 2, "delivered", "4")]
+    assert problems(**run) == []
+    late.result = result(3, 9, 1, 0, RewardEnd.STOPPED)
+    assert problems(**run) == ["reward 3 of 9 pulses, recorded as given: uncertain, and nothing had been done to the board"]
+
+
+def test_a_result_that_a_reset_took_is_missed_by_nobody(run):
+    run["rewards"][0].given = "uncertain"
+    run["done"].insert(0, Done("the board resets", T, T + 1))
+    run["events"].insert(5, Event(T + 5, "reset", ""))
+    assert problems(**run) == []
+
+
+def a_host(board, tmp_path, monkeypatch, k, seconds):
+    monkeypatch.setattr(Host, "_size", lambda self, link: k)
+    monkeypatch.setattr(rehearse, "STOP_ONE_IN", 10 ** 9)
+    host = Host(board.port, str(tmp_path / "none"), io.StringIO(), 1)
+    monkeypatch.setattr(rehearse, "SETTLE_S", 0.0)
+    thread = threading.Thread(target=host.run, args=(time.monotonic() + seconds,))
+    thread.start()
+    return host, thread
+
+
+def until(pred, seconds=20):
+    end = time.monotonic() + seconds
+    while not pred():
+        assert time.monotonic() < end, "waited in vain"
+        time.sleep(0.01)
+
+
+def test_the_host_learns_after_a_cut_what_became_of_its_reward(tmp_path, monkeypatch):
+    with Board(tmp_path / "port") as board:
+        host, thread = a_host(board, tmp_path, monkeypatch, 30, 6)
+        until(lambda: sum(e.what == "delivered" for e in board.events) == 4)
+        board.tell("unplug")
+        time.sleep(0.2)
+        board.tell("plug")
+        thread.join()
+    first, second = host.rewards[:2]
+    assert first.given == "uncertain" and first.result.end == RewardEnd.PORT_CLOSED and 4 <= first.result.confirmed == first.result.sent <= 7
+    assert second.n == 2 and second.given == "yes"
+
+
+def test_the_host_clears_an_anomaly_and_goes_on(tmp_path, monkeypatch):
+    with Board(tmp_path / "port") as board:
+        board.tell("line cut")
+        host, thread = a_host(board, tmp_path, monkeypatch, 3, 6)
+        until(lambda: host.rewards and host.rewards[0].result)
+        board.tell("line ok")
+        thread.join()
+    assert host.rewards[0].result.end == RewardEnd.NOT_CONFIRMED and host.rewards[0].given == "uncertain"
+    assert host.rewards[-1].given == "yes" and not host.faults
+
+
+def test_the_host_keeps_to_the_minute_limit_by_itself(tmp_path):
+    host = Host(tmp_path / "port", str(tmp_path / "none"), io.StringIO(), 1)
+    now = time.monotonic_ns()
+    host.rewards = [Reward(1, 137, now - 80 * S, 1, "yes", now - 70 * S), Reward(2, 100, now - 30 * S, 1, "yes", now - 20 * S), Reward(3, 60, now - 5 * S, 2)]
+    assert host._room(275) == 275 - 160
+    host.rewards[1].result = result(2, 100, 2, 0, RewardEnd.NOT_CONFIRMED)      # the board counts what it sent
+    assert host._room(275) == 275 - 62
 
 
 def test_a_restarted_host_asks_nothing_more_of_its_last_rewards(run):
@@ -179,6 +270,7 @@ def test_what_happens_after_an_answer_was_due_does_not_excuse_it(run):
 
 def test_a_stall_that_two_saw_counts_once(run):
     run["rewards"][0].given, run["rewards"][0].k, run["done"] = "uncertain", 3, [Done("a fault", T, T + 1)]
+    run["rewards"][0].result = result(1, 3, 3, 3, RewardEnd.NO_HEARTBEAT)
     run["events"][5:5] = [Event(T + 8 * S, "rise", "7"), Event(T + 8 * S + 1, "delivered", "7")]
     run["stalls"] = [(T + 3 * S, T + 6 * S), (T + 4 * S, T + 7 * S)]
     assert problems(**run) == ["pulse 7 came 6.0 s after reward 1 had ended"]
@@ -186,7 +278,7 @@ def test_a_stall_that_two_saw_counts_once(run):
 
 def test_a_pulse_long_after_its_reward_had_ended_is_told(run):
     run["rewards"][0].given, run["done"] = "uncertain", [Done("a fault", T, T + 1)]
-    run["rewards"][0].k = 3
+    run["rewards"][0].k, run["rewards"][0].result = 3, result(1, 3, 3, 3, RewardEnd.NO_HEARTBEAT)
     run["events"][5:5] = [Event(T + 2 * S + S // 2, "rise", "7"), Event(T + 2 * S + S // 2, "delivered", "7")]
     assert problems(**run) == []
     run["events"][5:7] = [Event(T + 8 * S, "rise", "7"), Event(T + 8 * S + 1, "delivered", "7")]
@@ -199,6 +291,7 @@ def test_a_pulse_long_after_its_reward_had_ended_is_told(run):
 
 def test_a_pulse_that_nothing_became_of_is_told(run):
     run["rewards"][0].given, run["done"] = "uncertain", [Done("a fault", T, T + 1)]
+    run["rewards"][0].result = result(1, 2, 2, 1, RewardEnd.WENT_DARK)
     del run["events"][4]
     assert problems(**run) == ["what became of pulse 2 is not known"]
 
@@ -257,7 +350,8 @@ def test_a_picture_that_is_not_whole_and_a_missing_frame_are_told(tmp_path):
 @pytest.mark.parametrize("names", [
     ["the board's cable is pulled for 0.3 s", "the camera program is killed", "the host's program dies"],
     ["the board resets", "the camera program is told to stop, and started 5 s later", "the recorder's barcode stops for 5 s"],
-    ["the pump is stuck for 8 s", "the camera program hangs for 4 s", "the board's cable is pulled for 3 s"]], ids=["one", "two", "three"])
+    ["the pump is stuck for 8 s", "the camera program hangs for 4 s", "the board's cable is pulled for 3 s"],
+    ["the pump gets no pulses for 5 s"]], ids=["one", "two", "three", "four"])
 def test_a_short_rehearsal_with_faults_ends_well(tmp_path, names, monkeypatch):
     monkeypatch.setattr(rehearse, "BACK_LIMIT_S", 15.0)
     report, wrong = rehearse.rehearse(tmp_path / "out", program=binary("kiosk-camera"), minutes=0.75, seed=5, every_s=4.0, names=names)
