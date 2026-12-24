@@ -31,16 +31,19 @@ Source for every figure of the pump: wl-juicer's page for us, `step10b/peer-xarc
 2. Pulse 1 at once, pulse 2 after 60 ms (10 ms high, at least 50 ms low). Then one pulse for each confirmation. **Never more than 2
    outstanding.** The confirmation is certain after 18 ms of light, within the 30 ms that the pump allows.
 3. **It ends** in one of three ways, and only once nothing is outstanding or 300 ms have passed without a confirmation:
-   - `DONE`: all were confirmed.
-   - `STALLED`: 300 ms without a confirmation, counted from the later of the last confirmed rise and the sending of the oldest outstanding
+   - **Done:** all were confirmed.
+   - **Stalled:** 300 ms without a confirmation, counted from the later of the last confirmed rise and the sending of the oldest outstanding
      pulse. The unsent doses are dropped and never sent later, also when the light returns.
-   - `STOPPED`: the session or the port was closed, or the heartbeat stopped for 1 s. The unsent doses are dropped at once, and the board
-     goes on counting.
+   - **Stopped:** the session or the port was closed, or the heartbeat stopped for 1 s. The unsent doses are dropped at once, and the board
+     goes on counting. A stop works at any moment of a reward: 137 doses take about 9 s, and heartbeats go on all that time.
 4. What was sent and not confirmed is **unknown**: it is added to `unwitnessed`, never called given or not given.
 5. **A stall with the light on latches the anomaly,** and every reward is refused until a new session is opened. The pump goes dark for at
    least 3.4 s after a missing dose, so light at that moment means that the light or its fibre can't be trusted, or that a flicker hid a
    dose. Without this, a light that is stuck on would let every further reward give 2 doses unseen. wl-xcon compares the pump's own totals
    before it opens a session again.
+
+6. **No reward is given twice.** The board remembers the last 16 numbers, also across sessions and openings of the port. A number seen before
+   gets a `Nack`, and for the last reward also its result again. The host must not use a number twice.
 
 ## Counting
 
@@ -56,6 +59,9 @@ counts as a dose if a pulse of ours is outstanding and the dark lasted at most *
 
 The highest that applies holds. If the board can't be sure whether the motor stood still for 45 ms, because our pulse came 40 to 50 ms after
 the rise, the 70 ms are not asked for: a real dose must not be taken for a stall.
+
+**What doesn't fit is told, not hidden.** During a reward the board counts the darks and the lights of a wrong length. The host then knows to
+distrust the count.
 
 A dark of 500 ms or more is `witness_fault`, whatever is outstanding.
 
@@ -76,15 +82,34 @@ build, and that change goes to the owner first.
 |---|---|
 | `Session` | `open` u8 only. Turns per dose are gone: the pump's preset is wl-xcon's to check on the status line |
 | `Dose` | `reward` u32, the host's own number, and `k` u8 |
-| `HelloAck` | adds `most_doses` u8 and `most_a_minute` u16, so that the host knows them |
+| `HelloAck` | adds `most_doses` u8 and `most_a_minute` u16, so that the host knows them, and `boot` u32: a random number drawn at each start of the board |
 | `State` | adds `unsent` u8. `owed` is 0 to 2 |
-| `Reward` (new, `0x84`, board to host) | `reward` u32, `asked` u8, `sent` u8, `confirmed` u8, `end` u8, `end_us` u64. Sent once when a reward ends, and the last one again after each `HelloAck`: a host that was away learns what became of it |
-| `Nack` | new: `BUSY` 10 (a reward is running), `MINUTE_LIMIT` 11. Gone, and never used again: `QUEUE_FULL` 5, `REVS_UNKNOWN` 8 |
+| `Reward` (new, `0x84`, board to host) | the result of an accepted reward, below |
+| `Nack` | new: `BUSY` 10 (a reward is running), `MINUTE_LIMIT` 11, `REPEATED` 12. Gone, and never used again: `QUEUE_FULL` 5, `REVS_UNKNOWN` 8 |
 
-`Dose` is checked in this order: `K_RANGE`, `NOT_OPEN`, `NOT_ARMED`, `BUSY`, `JUICER_NOT_READY`, `MINUTE_LIMIT`.
+`Dose` is checked in this order: `K_RANGE`, `NOT_OPEN`, `NOT_ARMED`, `REPEATED`, `BUSY`, `JUICER_NOT_READY`, `MINUTE_LIMIT`.
+
+**`Reward`** is final: it is sent once, when no more doses of that reward can come. The last one is sent again after each `HelloAck`, so a
+result isn't lost with the port. A refused reward has no result: its `Nack` is the whole answer.
+
+| Field | |
+|---|---|
+| `boot` u32, `reward` u32 | which reward, of which start of the board |
+| `asked`, `sent`, `confirmed` u8 | `sent` less `confirmed` is unknown |
+| `end` u8 | `DONE` 1, `NOT_CONFIRMED` 2 (stalled with the light on), `WENT_DARK` 3 (stalled in the dark), `CLOSED` 4 (by the host), `NO_HEARTBEAT` 5, `PORT_CLOSED` 6 |
+| `odd_darks`, `odd_lights` u8 | of a wrong length during the reward; they stop at 255 |
+| `ready` u8 | whether the pump was ready when the result was made |
+| `first_sent_us`, `last_confirmed_us` u64 | on the board's clock; 0 if there was none |
 
 Unchanged: the framing, codes, scales, heartbeat, lights, the opening of the port and the lost-message numbers (R112 to R114). The vectors of
 versions 1 to 3 stay frozen. Version 4 replaces 3 on the board; no board will speak both.
+
+**Calibration.** wl-xcon weighs a fixed part per reward and a part per dose, through this board. A new weighing is needed if one of these
+changes: the pulse and its gap (10 and 50 ms), how many doses wait ahead (one), the 18 ms of light before the next pulse, or the pump's
+preset. The note will list them, and the firmware's version number changes with each.
+
+**All times and limits are named constants in one place.** The pump's real starting force may still lengthen some darks by 10 to 20 ms, or
+call for its slower preset.
 
 ## What goes
 
@@ -109,4 +134,4 @@ wl-xcon's totals, welfare charges and largest reward; what a screen shows staff;
 
 - **wl-juicer:** is "not sure, so not 70 ms" right for a pulse 40 to 50 ms after a rise? Can a dark still be under way 600 ms after our last
   pulse without being a fault?
-- **wl-xcon:** is `Reward` enough to close a charge, and does the reward's number fit in u32?
+- **wl-xcon** commented on 2026-12-24: the result's fields, one final result, and never a second time are from it.
