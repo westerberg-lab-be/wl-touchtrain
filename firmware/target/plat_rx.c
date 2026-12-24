@@ -207,7 +207,9 @@ bool plat_rx_ring_put(plat_rx_ring_t *r, const plat_frame_t *f)
         r->drops++;
         return false;
     }
-    r->slot[r->put % PLAT_RX_RING_LEN] = *f;
+    plat_frame_t *slot = &r->slot[r->put % PLAT_RX_RING_LEN];
+    *slot = *f;
+    slot->opening = r->closings;
     PLAT_FENCE();
     r->put++;
     return true;
@@ -229,4 +231,25 @@ void plat_rx_ring_pop(plat_rx_ring_t *r)
     }
     PLAT_FENCE();
     r->take++;
+}
+
+void plat_rx_ring_close(plat_rx_ring_t *r)
+{
+    PLAT_FENCE();
+    r->closings++;
+    PLAT_FENCE();
+}
+
+const plat_frame_t *plat_rx_ring_next(plat_rx_ring_t *r, bool *closed)
+{
+    uint32_t now = r->closings;
+    *closed = now != r->told;
+    r->told = now;
+    PLAT_FENCE();
+    const plat_frame_t *f = plat_rx_ring_peek(r);
+    while (f != NULL && f->opening != now) {
+        plat_rx_ring_pop(r);
+        f = plat_rx_ring_peek(r);
+    }
+    return f;
 }

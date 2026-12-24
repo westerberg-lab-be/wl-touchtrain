@@ -16,6 +16,9 @@
  *
  * Frames wait for the tick in a bounded single-producer, single-consumer
  * ring: the main loop puts, the tick takes at most one frame per tick.
+ *
+ * A closing of the port goes through the same ring (protocol 3, ruling R112):
+ * the tick is told of it once, and never gets a frame that came before it.
  */
 #ifndef PLAT_RX_H
 #define PLAT_RX_H
@@ -34,6 +37,7 @@
 typedef struct {
     uint8_t len;                        /* 1..PLAT_RX_FRAME_CAP, terminator included */
     uint8_t bytes[PLAT_RX_FRAME_CAP];
+    uint32_t opening;                   /* the ring's: the closings before it came */
 } plat_frame_t;
 
 /* The streaming verdict of an over-long frame: the core's decode, one COBS
@@ -81,6 +85,8 @@ typedef struct {
     volatile uint32_t put;      /* written by the producer only */
     volatile uint32_t take;     /* written by the consumer only */
     volatile uint32_t drops;    /* frames refused because the ring was full */
+    volatile uint32_t closings; /* of the port; written by the producer only */
+    uint32_t told;              /* the closings the consumer knows of */
 } plat_rx_ring_t;
 
 void plat_rx_ring_init(plat_rx_ring_t *r);
@@ -90,5 +96,10 @@ bool plat_rx_ring_put(plat_rx_ring_t *r, const plat_frame_t *f);
 /* The oldest frame, or NULL. It stays valid until plat_rx_ring_pop. */
 const plat_frame_t *plat_rx_ring_peek(const plat_rx_ring_t *r);
 void plat_rx_ring_pop(plat_rx_ring_t *r);
+/* The producer: the port closed. Frames put from now on are of its next opening. */
+void plat_rx_ring_close(plat_rx_ring_t *r);
+/* The tick's peek: *closed says whether the port closed since the last call.
+ * Frames from before the last closing are thrown away, not returned. */
+const plat_frame_t *plat_rx_ring_next(plat_rx_ring_t *r, bool *closed);
 
 #endif /* PLAT_RX_H */

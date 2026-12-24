@@ -67,6 +67,7 @@ static volatile uint32_t barcode_edges; /* from the GPIO bank interrupt */
 
 static uint32_t barcode_seen;           /* the tick's */
 static uint16_t drdy_seen;              /* the tick's */
+static bool code_refused;               /* the tick's: the PIO refused the last tick's word */
 
 /* Counters for the bench (firmware/README.md): read over SWD. */
 volatile bool tt_code_fault;            /* latched: a code word was refused by the PIO */
@@ -89,7 +90,10 @@ static bool tick(repeating_timer_t *rt)
     memset(&in, 0, sizeof in);
     in.now_us = time_us_64();
 
-    const plat_frame_t *f = plat_rx_ring_peek(&rx_ring);
+    bool closed;
+    const plat_frame_t *f = plat_rx_ring_next(&rx_ring, &closed);
+    in.port_closed = closed;
+    in.code_refused = code_refused;
     in.rx_frame = f != NULL ? f->bytes : NULL;
     in.rx_len = f != NULL ? f->len : 0u;
 
@@ -113,8 +117,10 @@ static bool tick(repeating_timer_t *rt)
     /* Apply the core's outputs, as it gave them. */
     dose_apply(out.dose_mcu, out.dose_oe);
     adc_tick_apply(out.adc_run);        /* before adc_run_word says so */
+    code_refused = false;
     if (out.has_code_word) {
         bool put = code_out_try_put(out.code_word);
+        code_refused = !put;            /* the core answers it on the next tick */
         tt_code_refusals += !put;
         tt_code_fault = tt_code_fault || !put;
     }
@@ -228,7 +234,14 @@ int main(void)
     uint32_t fed_at = tick_count;
 
     for (;;) {
-        usb_poll(&splitter, &rx_ring);
+        bc_msg_t m;
+        if (usb_poll(&splitter, &rx_ring)) {
+            /* A new host: what waits was for the one before it, and keeps its
+             * numbers. No frame of the new one has been read yet. */
+            while (plat_txq_get(&txq, &m)) {
+                plat_seq_skip(&seq, txq.lost + 1u);
+            }
+        }
 
         uint32_t actions = plat_adc_step(&adc_seq, adc_run_word, adc_ch0_count());
         adc_act(actions, &adc_seq, &adc_run_word);
@@ -236,7 +249,6 @@ int main(void)
         /* Scales before the tick's messages: a closed run's Scales paired in
          * this pass go out ahead of what the tick put out since, such as
          * the Ack of a following open. */
-        bc_msg_t m;
         uint16_t tag = tick_tag;
         __dmb();
         memset(&m, 0, sizeof m);
@@ -247,6 +259,7 @@ int main(void)
         }
 
         while (plat_txq_get(&txq, &m)) {
+            plat_seq_skip(&seq, txq.lost);
             send(&seq, &m);
         }
         usb_flush();

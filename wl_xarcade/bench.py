@@ -25,7 +25,7 @@ It is a host of docs/wl-xcon-interface-note.md, and keeps the contract that note
 sets for one:
 
 - Hello is the first frame after the port opens (§1). A HelloAck whose proto is
-  not 2, a `bad_version` answer, or no HelloAck at all refuses the device, and
+  not 3, a `bad_version` answer, or no HelloAck at all refuses the device, and
   nothing more is sent (§1).
 - Heartbeats go every 250 ms from the Hello on, session or not (§5), and stop
   only in `heartbeat-off`, on purpose.
@@ -197,6 +197,7 @@ class Link:
         self.state_t: float | None = None
         self.on_scale: Callable[[float, Scale], None] | None = None
         self.rtts: list[float] = []
+        self._mcu_seq: int | None = None        # the header seq due next; None until the first frame
         self.session_open = False
         # Set by the clean-up. From then on a log that fails (a broken pipe
         # under `| head`) is dropped, and a second SIGINT or SIGTERM is
@@ -353,7 +354,17 @@ class Link:
                 raise Refused(f"a frame from the bridge has another version: {result.detail}")
             raise Fault(f"a frame from the bridge did not decode ({result.kind} "
                         f"{result.detail})".rstrip(" )") + ")")
-        _, msg = result                     # the MCU's header seq: ignored (note §2)
+        seq, msg = result
+        lost = 0 if self._mcu_seq is None else (seq - self._mcu_seq) & 0xFFFF
+        self._mcu_seq = (seq + 1) & 0xFFFF
+        self._take(msg, t)
+        if lost:                            # the MCU numbers all it makes (note §2)
+            note = f"{lost} message{'s' if lost > 1 else ''} from the bridge {'were' if lost > 1 else 'was'} lost before {msg!r}"
+            if not self.cleaning:
+                raise Fault(note)
+            self.log(f"WARN {note}")
+
+    def _take(self, msg, t: float) -> None:
         if isinstance(msg, HelloAck):
             if self._hello is None:
                 raise Fault("a HelloAck with no Hello outstanding")

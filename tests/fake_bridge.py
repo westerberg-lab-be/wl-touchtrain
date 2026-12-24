@@ -77,6 +77,7 @@ class FakeBridge:
         self.force_nack = dict(force_nack or {})
         self.drop_types = set(drop_types)
         self.hello_proto = hello_proto
+        self.lose = 0
         self.spurious_ack_seq = spurious_ack_seq
         self.scale_hz = scale_hz
         self.skip_scale_index = skip_scale_index
@@ -132,6 +133,8 @@ class FakeBridge:
 
     def _send(self, msg) -> None:
         self.answers.append(msg)
+        self._out_seq = (self._out_seq + self.lose) & 0xFFFF        # as if that many had been made and lost
+        self.lose = 0
         os.write(self.master, encode(msg, self._out_seq))
         self._out_seq = (self._out_seq + 1) & 0xFFFF
 

@@ -1,6 +1,15 @@
-# wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 2
+# wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 3
 
-**Written 2026-12-06. Protocol version 2. Note revision 8** (2026-12-21: **strict acceptance is
+**Written 2026-12-06. Protocol version 3. Note revision 9** (2026-12-24: **protocol 3 closes the
+three known gaps of protocol 2** (design
+[`2026-12-24-protocol-3-link-gaps-design.md`](superpowers/specs/2026-12-24-protocol-3-link-gaps-design.md)).
+A closed port ends the session and discards the pulses not started, at once, and one `State`
+follows every `HelloAck` (R112; §1, §4). A code whose word the output stage refuses is
+`Nack(CODE_REFUSED)`, not `Ack`ed (R113; §3). The MCU's header `seq` counts every message made, so
+a jump in it is a lost message (R114; §2). No frame layout changed; the version byte did, and
+`Nack.reason` 9 is new, so a version 2 host refuses this bridge. The vectors are
+`protocol-v3.json` and `policy-v3.json`; version 2's files are frozen. Not implemented by any host
+yet, and wl-xcon goes straight to version 3. Revision 8, 2026-12-21: **strict acceptance is
 one reward at a time** (ruling R106). `juicer_ready`, and so the gate on `Dose`, now also needs
 nothing owed and nothing queued: a `Dose` while an earlier one's pulses are queued or owed is
 `Nack(JUICER_NOT_READY)`. Revision 7 said strict acceptance bounded what a fault can leave in
@@ -61,15 +70,16 @@ what this repository owes wl-xcon for the bridge.** It is written so the protoco
 from it alone.
 
 The conformance test is
-[`docs/bridge-vectors/protocol-v2.json`](bridge-vectors/protocol-v2.json). Every frame layout
+[`docs/bridge-vectors/protocol-v3.json`](bridge-vectors/protocol-v3.json). Every frame layout
 below was read from this repository's codec (`wl_xarcade/bridge/protocol.py`), and the vector
 file is generated from that codec (`python -m wl_xarcade.bridge.vectors --protocol`). A test
 holds the file to the codec byte for byte. The bridge's behaviour is
-[`docs/bridge-vectors/policy-v2.json`](bridge-vectors/policy-v2.json): 85 scenarios, tick by
+[`docs/bridge-vectors/policy-v3.json`](bridge-vectors/policy-v3.json): 94 scenarios, tick by
 tick, generated from the policy oracle (`wl_xarcade/bridge/policy.py`,
 `python -m wl_xarcade.bridge.vectors --policy`). Where this note and the vectors disagree, the
 vectors are right and this note has a bug. `protocol-v1.json` and `policy-v1.json` are protocol
-1's, frozen byte for byte; nothing generates them now (R105).
+1's, and `protocol-v2.json` and `policy-v2.json` protocol 2's, all frozen byte for byte; nothing
+generates them now (R105).
 
 The note does not cover the touch input device or the identity-sample format. Those are other items
 on spec §14's list. The juicer status reader is §9: a second port that is not the bridge. The derivation and the alternatives live in
@@ -98,7 +108,7 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 | Product string | `wl-xarcade bridge` |
 | Serial number string | the board's serial |
 | Device node | `/dev/wl-xarcade-bridge`, by the udev rule in §1 |
-| Protocol version | **2**, reported in `HelloAck.proto`. A host that does not know it refuses the device |
+| Protocol version | **3**, reported in `HelloAck.proto`. A host that does not know it refuses the device |
 | Framing | COBS, each frame ended by one `0x00`; inner frame `[ver u8][type u8][seq u16][payload][crc16 u16]`, little-endian |
 | Integrity | CRC-16/CCITT-FALSE over `ver` through the end of the payload |
 | Largest frame on the wire | 25 bytes (`State`) |
@@ -109,7 +119,9 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 | Dose acceptance | **strict, one reward at a time** (rulings R78, R106): only while the witness has been lit for more than **60 ms**, the count is known, **nothing is owed or queued**, and no anomaly is latched; otherwise `Nack(JUICER_NOT_READY)` (§4) |
 | Revolutions per dose | `Session(open=True)` carries `revs`, 1–4, from wl-juicer's calibration; any other value is `Nack(REVS_UNKNOWN)` (§3, §4) |
 | Re-arm after heartbeat loss | heartbeats resumed, then `Session(open=False)`, then `Session(open=True)`. wl-xcon may do it automatically (§4) |
-| Newly opened port | `Hello`, then `Session(open=False)` before the first `Session(open=True)`: the port can find a session left open, even armed (§1, §4) |
+| Lost messages | the MCU's header `seq` counts every message it makes: a jump is a loss (§2) |
+| Closed port | the session ends and the pulses not started are discarded at once; one already HIGH completes (§1, §4) |
+| Newly opened port | `Hello`, answered by `HelloAck` and one `State`; then `Session(open=False)` before the first `Session(open=True)` (§1) |
 | Host clock | `CLOCK_MONOTONIC` for code send instants and touch stamps. `t_mcu_us` is diagnostic only |
 | Scale samples | raw ADC codes, numbered by `index`: §7 says what it counts, where each run's 0 is, and how it pairs with `scale_drdy` edges. The scale factors are in §7's table, keyed by `HelloAck.board_rev`. On board revision 1, ch0 and ch1 come from two ADCs (§7) |
 
@@ -143,7 +155,7 @@ Which user or group may open the node is a host deployment decision (wl-stack), 
 **The version handshake.** The host sends `Hello` as its first frame after opening the port.
 The MCU answers with `HelloAck(proto, fw, board_rev)` within 20 ms:
 
-- `proto` is the protocol version, **2**;
+- `proto` is the protocol version, **3**;
 - `fw` is the firmware build's version number. It is logged and carries no protocol meaning;
 - `board_rev` is the carrier's revision. It selects the scale-factor row in §7.
 
@@ -151,13 +163,13 @@ The MCU answers with `HelloAck(proto, fw, board_rev)` within 20 ms:
 and it reports the device as down. It must also refuse in each of these cases:
 
 - the answer decodes with error kind `bad_version`. The MCU speaks a different frame header. A
-  protocol 1 bridge is refused this way: its `HelloAck` is a version 1 frame;
+  protocol 1 or 2 bridge is refused this way: its `HelloAck` is a frame of its own version;
 - no `HelloAck` arrives within the host's answer threshold (§3).
 
 **One version at a time.** There is one prototype kiosk, and its bridge is flashed with the
-firmware that matches the wl-xcon it runs with (design §4.6). This bridge speaks only version 2:
-it decodes a version 1 frame as `bad_version` and answers `Nack(BAD_VERSION)` (§3). wl-xcon
-speaks only version 2 and refuses a version 1 bridge.
+firmware that matches the wl-xcon it runs with (design §4.6). This bridge speaks only version 3:
+it decodes an older frame as `bad_version` and answers `Nack(BAD_VERSION)` (§3). wl-xcon
+speaks only version 3 and refuses an older bridge.
 
 **An unknown `board_rev` is not a refusal.** If `board_rev` has no row in §7's table, the host
 runs, logs the raw scale codes, and does not convert them.
@@ -166,28 +178,32 @@ runs, logs the raw scale codes, and does not convert them.
 most one `Hello` outstanding. The MCU does not require `Hello` before other commands: the
 handshake is the host's obligation, and it is the only way the host learns `board_rev`.
 
-**Close before the first open (ruling R62).** After `HelloAck`, and before its first
-`Session(open=True, revs)` on a newly opened port, the host sends `Session(open=False)`. A close is
-always `Ack`ed, open or not (§3), so this costs one round trip and cannot fault. It is needed
-because **a newly opened port can find the bridge's session open**. Opening or closing the port
-does not reach the bridge's policy: when the host raises DTR, the firmware only empties its USB
-buffers and its frame splitter (`firmware/target/usb.c`, `usb_poll`). Nothing but a
-`Session(open=False)` or an MCU reset closes the session (§3). So a wl-xcon that restarts
-without a reset finds whatever the last process left:
+**One `State` follows every `HelloAck` directly** (R112), changed or not. A host that has just
+opened the port reads there what the last one left: `owed`, `witnessed` and `unwitnessed`. `Scale`
+frames of a session that has just ended may still come before the `HelloAck`; drop them.
 
-- **a session left open and disarmed**, if heartbeats stopped for 1 s or more (§4). An open
-  sent straight after `HelloAck` is `Nack(BAD_ARG)`, which §3 makes a fault, and wl-xcon would
-  stay faulted;
-- **a session left open and armed**, with up to 15 of the previous process's pulses in its
-  queue, counting one that may be HIGH, if heartbeats resumed within 1 s (a fast restart, or
-  a second process). A host that then heartbeats and doses without an open inherits that
-  session and its queue: its own `Dose` is refused while those pulses are queued or owed
-  (R106), and `Ack`ed after them, in a session it never opened.
+**A closed port ends the session (ruling R112).** When the host closes the port, dies, or the cable
+is pulled, the bridge does at once what `Session(open=False)` does, without an `Ack`: it disarms and
+discards the pulses not yet started, and a pulse already HIGH completes. `owed`, `witnessed`,
+`unwitnessed`, `last_witness_us` and the anomaly are kept. The bridge sees a closing as DTR falling,
+the bus going idle or VBUS going (`firmware/target/usb.c`, `usb_poll`), also when the port is opened
+again right after it. Frames that the closed program had sent and the bridge had not yet taken are
+thrown away, and the answer to a `Code` still in hand is not sent. A host's computer that sleeps
+closes the port in this sense, though the host's program still holds it open: its session is gone
+when it wakes.
+
+This needs the host's serial driver to drop DTR when the port is closed, which is Linux's default
+(the `HUPCL` flag). **A host must not clear `HUPCL`.** If it did, the 1 s heartbeat limit (§4) would
+still end the pulses.
+
+**Close before the first open (ruling R62).** After `HelloAck`, and before its first
+`Session(open=True, revs)` on a newly opened port, the host still sends `Session(open=False)`. It is
+always `Ack`ed, open or not (§3), so it costs one round trip and cannot fault, and it keeps the
+host's sequence the same whatever the driver did with DTR.
 
 The close discards the pulses not yet started; a pulse already HIGH completes and is in
 `owed` until witnessed or written off (§4). The close does not clear `owed`: the pulses
-already sent are in wl-juicer, and the bridge keeps counting them (§4). `HelloAck` cannot say
-which case the host is in, and the rule does not ask it to: the host closes unconditionally.
+already sent are in wl-juicer, and the bridge keeps counting them (§4).
 `State`, which arrives on change and at 1 Hz, reports `session`, `armed` and `owed` for the
 log. The reference host is this repository's bench client: `_open_session` in
 `wl_xarcade/bench.py` sends the close before every open, and every open carries the
@@ -195,14 +211,11 @@ log. The reference host is this repository's bench client: `_open_session` in
 bench client, `test_open_on_a_port_a_previous_process_left_open_closes_first` in
 `tests/test_bench.py`.
 
-**What a version is.** Protocol version 2 is the frame layout, the type and enum values, and the
-behaviour in §3–§5 and §7. Any change to those is version 3. Version 2 changed bytes (the
-`Session` and `State` payloads, two `Nack` reasons, the version byte) and behaviour (§4's pacing),
-so it is a new version and not a note revision. Clarifying this note without changing the bytes
+**What a version is.** Protocol version 3 is the frame layout, the type and enum values, and the
+behaviour in §1–§5 and §7. Any change to those is version 4. Clarifying this note without changing the bytes
 or the behaviour is a note revision. One exception is recorded: version 2 had been reviewed but
 not merged, and no bridge or host had run it, when revision 8 changed its §4 acceptance (R106).
-That change stays in version 2, and wl-xcon reviews revision 8 in place of revision 7. Once a
-bridge or host runs version 2, the rule holds without exception.
+Once a bridge or host runs version 3, the rule holds without exception.
 
 ---
 
@@ -220,12 +233,24 @@ offset  0      1       2..3      4..4+n-1   4+n..5+n
         ver u8 type u8 seq u16   payload    crc16 u16
 ```
 
-- `ver` is `2`.
+- `ver` is `3`.
 - `seq` is the sender's sequence number. The host numbers its own frames. The MCU answers with the
   host's `seq` inside the `Ack` or `Nack` payload, and that is what the host matches on. The
   header `seq` of a frame the MCU originates (`Scale`, `State`, and the header of `Ack`,
-  `Nack` and `HelloAck`) is the MCU's own counter, and the host may ignore it. `Scale.index`,
-  not the header `seq`, is what detects lost samples.
+  `Nack` and `HelloAck`) is the MCU's own counter. **It counts every message the MCU makes, of
+  all types together, in the order of sending, modulo 65536** (R114). A message that could not be
+  sent, because a buffer was full, uses up its number. So within one opening of the port a jump of
+  `n` means that `n` messages were lost just before that frame.
+  - The host takes the first frame after each opening as the new start, whatever its number: the
+    counter runs on while no one listens. An MCU reset starts it at 0, but the USB device
+    disappears too, so it always comes with a new opening.
+  - A lost `State` is made good by the next one, since its counters are cumulative, except across
+    an open: if a jump comes before an open's `Ack`, or that `Ack` itself is lost, the closing
+    session's last counts may be lost (§4, R102). The host then holds the doses of that session
+    that no `State` showed as witnessed to be uncertain (§4, "Accounting").
+  - What else a jump means is the host's rule. The bench client calls it a fault.
+  - `Scale.index` still detects lost samples, also those lost before a frame was made of them,
+    which the header `seq` does not count.
 - `crc16` is CRC-16/CCITT-FALSE: poly `0x1021`, init `0xFFFF`, no reflection, no final XOR,
   over bytes `0 .. 3+n`. Check value: `"123456789"` → `0x29B1`.
 
@@ -284,16 +309,17 @@ carried and ignored; the bench client sends 0.
 | | | `6` | `BAD_ARG` |
 | | | `7` | `JUICER_NOT_READY` |
 | | | `8` | `REVS_UNKNOWN` |
+| | | `9` | `CODE_REFUSED` |
 
 **Worked examples.** `Dose(k=3)` with `seq = 1`, and `Session(open=False, revs=0)` with
 `seq = 2`:
 
 ```
-inner  02 05 01 00 03 99 ee        ver=2 type=0x05 seq=0x0001 k=3 crc=0xEE99
-wire   04 02 05 01 04 03 99 ee 00
+inner  03 05 01 00 03 c8 44        ver=3 type=0x05 seq=0x0001 k=3 crc=0x44C8
+wire   04 03 05 01 04 03 c8 44 00
 
-inner  02 02 02 00 00 00 bb 2c     ver=2 type=0x02 seq=0x0002 open=0 revs=0 crc=0x2CBB
-wire   04 02 02 02 01 01 03 bb 2c 00
+inner  03 02 02 00 00 00 1b 69     ver=3 type=0x02 seq=0x0002 open=0 revs=0 crc=0x691B
+wire   04 03 02 02 01 01 03 1b 69 00
 ```
 
 The seq's high byte, and in the close both payload bytes, are zero, so COBS removes them. A
@@ -307,22 +333,22 @@ trusted until the CRC has passed:
 | `cobs` | has no terminator, has a `0x00` before the terminator, or has a COBS code byte that runs past the end |
 | `short` | is the terminator alone, or its inner frame is under 6 bytes |
 | `crc` | fails the CRC |
-| `bad_version` | has `ver ≠ 2` |
+| `bad_version` | has `ver ≠ 3` |
 | `unknown_type` | has an unassigned type |
 | `bad_length` | has a payload whose length is wrong for its type |
 | `bad_arg` | has a field value outside the tables above |
 
-**Conformance.** `protocol-v2.json` holds two lists:
+**Conformance.** `protocol-v3.json` holds two lists:
 
-- `valid`: 61 entries of `{"msg", "seq", "frame_hex", "inner_hex"}`. They cover every type,
+- `valid`: 62 entries of `{"msg", "seq", "frame_hex", "inner_hex"}`. They cover every type,
   `seq` 0 and `0xFFFF`, `Code` 0 and `0xFFFF`, `Dose` 1 and 15, opens at `revs` 1 and 4 and at
   `revs` 5 and 255 (which decode; the bridge refuses them, §3), closes carrying `revs` 0 and 3,
   `Scale` at the i32 and u32 extremes, every `NackReason`, every `LightPattern`, and `State` at
   every flag and at its counters' extremes, plus 20 seeded random messages. An encoder passes
   when it produces `frame_hex` from `msg` and `seq`. A decoder passes when it returns `msg` and
   `seq` from `frame_hex`. `inner_hex` is the frame before COBS, there to locate a failure.
-- `invalid`: 22 entries of `{"frame_hex", "kind", "why"}`, at least two of every kind. Among
-  them are a version 1 frame (`bad_version`) and protocol 1's 1-byte `Session` and 2-byte
+- `invalid`: 23 entries of `{"frame_hex", "kind", "why"}`, at least two of every kind. Among
+  them are a version 1 and a version 2 frame (`bad_version`) and protocol 1's 1-byte `Session` and 2-byte
   `State` payloads (`bad_length`). A decoder passes when it rejects each frame with that `kind`.
 
 `msg` is `{"type": <name>, <field>: <value>, ...}`. It uses the field names of the type table
@@ -371,7 +397,7 @@ duplicate on the record.
 | | | `BAD_ARG`: **a session is already open; close first.** The ADC is **not** restarted, so sample indices never silently restart. A session can be open when the port is newly opened (§1), so a host that follows §1's close-before-open rule never sees this | fault: host bug (the open was sent without the close §1 requires) |
 | `Session(open=False)` | the session is closed and disarmed. Pulses not yet started are discarded, a pulse in progress runs to its full 10 ms and `DOSE_OE` drops when it falls (§4), and the ADCs are stopped. `owed` is kept (§4). The `revs` byte is ignored. Also `Ack`ed when already closed | — | — |
 | `Heartbeat` | the 1 s heartbeat deadline is renewed, and an open session not yet armed is armed, unless its heartbeat loss has latched (§4) | — | — |
-| `Code(word)` | the word was put on GPIO0–15 and strobed, and **the strobe has fallen** | — | — |
+| `Code(word)` | the word was put on GPIO0–15 and strobed, and **the strobe has fallen** | `CODE_REFUSED`: the output stage did not take the word (R113). It was not strobed and is **not on the record**. Never expected | fault. The code is missing from the record; not retried |
 | `Dose(k)` | **k pulses are queued.** This is not delivery: see §4 | `NOT_OPEN`, `NOT_ARMED` | fault. No dose is issued. wl-xcon should never send a `Dose` the bridge cannot take |
 | | | `JUICER_NOT_READY` | fault. No dose is issued. The witness was not lit for more than 60 ms, the count was unknown, an earlier `Dose`'s pulses were still owed or queued (R106), or the anomaly was latched (§4). `State.juicer_ready` is 0 in each case, and `State.witness_anomaly` is 1 in the last |
 | | | `QUEUE_FULL` | cannot occur since R106: a `Dose` is accepted only with nothing queued or owed (§4). If it ever came, fault: the bridge's count has broken |
@@ -384,7 +410,10 @@ The `Dose` reasons are checked in the order `K_RANGE`, `NOT_OPEN`, `NOT_ARMED`,
 **Codes.** A `Code` is not gated on the session. The bridge strobes any code it receives. Whether
 the recorder keeps it depends on the recorder's own session (§5). Several `Code` frames may be
 outstanding. They are strobed in arrival order, at least 10 µs apart, and never merged. Each one
-is `Ack`ed after its own strobe falls.
+is answered after its own strobe falls, on the tick after the one that handed it over: `Ack`, or
+`Nack(CODE_REFUSED)` if the output stage refused it. Codes behind a refused one still go out, each
+with its own answer. After a refusal the light stays `RED_FAST` until the bridge resets, while
+`State.light` keeps reporting the core's pattern (`firmware/README.md`, "Platform faults").
 
 **Malformed frames.** wl-xcon's encoder never produces these, so each one means a bug or a
 corrupted link:
@@ -406,7 +435,7 @@ An open whose `revs` is outside 1–4 is not malformed: it decodes, and the brid
 It is **diagnostic only** (§6).
 
 **Unsolicited frames.** The MCU sends a `State` whenever any of its fields changes, and at 1 Hz
-otherwise. A change goes out on the tick it happens: each pulse sent, each dose witnessed and
+otherwise, and after each `HelloAck` (§1). A change goes out on the tick it happens: each pulse sent, each dose witnessed and
 each write-off is a `State`. One tick can carry two: an open's (§4, R102). During a session it sends `Scale` frames (§7). Both arrive
 interleaved with answers, so the host reads the port continuously.
 
@@ -419,9 +448,8 @@ re-enumerates, so the port closes under wl-xcon. That is a fault. Recovery is a 
 close §1 requires, and a new `Session(open=True)`, after which the scale index restarts at 0
 (§7).
 
-**A port closed and reopened without an MCU reset** changes nothing on the bridge: its session,
-its arming, its queue and its count are as the last process left them (§1). The host's recovery is the
-same sequence: `Hello`, `Session(open=False)`, `Session(open=True)`.
+**A port closed and reopened without an MCU reset** finds no session: the closing ended it (§1,
+R112). The counts are as the last process left them. The host's recovery is the same sequence: `Hello`, `Session(open=False)`, `Session(open=True)`.
 
 ---
 
@@ -657,8 +685,8 @@ boot all leave the line LOW (spec §6.5).
 - **a pulse already HIGH is not cut.** It runs its full 10 ms, and `DOSE_OE` drops on the tick
   that pulse falls. With no pulse HIGH, `DOSE_OE` drops at once.
 
-**A started pulse always completes** (ruling R24). The same rule holds at `Session(open=False)`
-and at a witness fault. Every edge the bridge sends is a full 10 ms pulse, so wl-juicer's input
+**A started pulse always completes** (ruling R24). The same rule holds at `Session(open=False)`,
+at a closing of the port and at a witness fault. Every edge the bridge sends is a full 10 ms pulse, so wl-juicer's input
 sees each one unambiguously, and **wl-juicer counts that dose**. The pulse is in `owed` from its
 leading edge. wl-xcon's reconciliation should expect it: a dose `Ack`ed before the loss or the
 close whose pulse had started is sent, and is in `owed` until it is witnessed when wl-juicer
@@ -690,17 +718,12 @@ while heartbeats are still silent is lost again on the MCU's next tick, and stay
 order is: heartbeats running again, then `Session(open=False)`, then `Session(open=True)`, then
 the next `Heartbeat`, which arms.
 
-**A newly opened port can find the bridge armed** (ruling R62). Neither closing the port nor
-a host process ending disarms the bridge: only a heartbeat loss, a close or an MCU reset does.
-A wl-xcon that restarts and resumes heartbeats within 1 s of the last process's last one finds
-that process's session still armed, **with its pulses still running**: up to 15, counting one
-that may be HIGH. So **the host follows §1: after `HelloAck`, and before its first
-`Session(open=True)` on a newly opened port, it sends `Session(open=False)`**, which is always
-`Ack`ed. That close discards the queued pulses, and the one HIGH completes (above). After a
-loss it is the same close as the re-arm order above. For reconciliation, the doses the previous
-process had `Ack`ed are its own: the new process never saw those `Ack`s, and the witness on
-`rwd_dlvr` is the record of which were delivered. The previous process's pulses that were sent
-are still in `owed`, which the new process reads from its first `State`.
+**A closed port disarms at once** (R112), without waiting for the 1 s: the same as a
+`Session(open=False)`, and no `Ack` (§1). For reconciliation, the doses the previous process had
+`Ack`ed are its own: the new process never saw those `Ack`s, and the witness on `rwd_dlvr` is the
+record of which were delivered. The previous process's pulses that were sent are still in `owed`,
+which the new process reads from the `State` after its `HelloAck`. Which of the `Ack`ed doses were
+discarded unsent is not reported apart: `State` counts what was sent, not what was asked.
 
 ### Restarts
 
@@ -716,7 +739,7 @@ are still in `owed`, which the new process reads from its first `State`.
 - **A wl-juicer power cycle** clears its queue. The line is dark for longer than `T_fault` and
   then shows the boot-time frame. That dark explains what was owed, and the resync writes it off
   to `unwitnessed`.
-- **A close** clears `queued`. It keeps `owed`, whether the count is known, the lowest `owed`
+- **A close**, by `Session(open=False)` or by the port closing, clears `queued`. It keeps `owed`, whether the count is known, the lowest `owed`
   since the last explaining dark, and the anomaly: those requests are in wl-juicer. It keeps
   `revs` for the decoder.
 - **A new open** zeroes `witnessed`, `unwitnessed` and `last_witness_us` and clears the anomaly
@@ -1128,12 +1151,12 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 8 (2026-12-21).
+As of note revision 9 (2026-12-24).
 
 **Built and tested** (this repository, under `pytest`):
 
 - the frame codec, `wl_xarcade/bridge/protocol.py`, and its vector file
-  `docs/bridge-vectors/protocol-v2.json`. They agree byte for byte, and §2 was read from that
+  `docs/bridge-vectors/protocol-v3.json`. They agree byte for byte, and §2 was read from that
   code;
 - the post-CRC `seq` on errors: a frame that passed its CRC and then failed is reported with its
   header's `seq` and type, so it is `Nack`ed with that `seq` (§3);
@@ -1142,17 +1165,16 @@ As of note revision 8 (2026-12-21).
   (`tests/test_witness.py`);
 - the policy oracle, `wl_xarcade/bridge/policy.py` with `light.py`: every rule of §3–§5 and
   §7's index counting, as one pure function of state and inputs;
-- its scenario vectors, `docs/bridge-vectors/policy-v2.json`, generated from the oracle and held
-  to it by a test: 65 named scenarios and 20 seeded ones, each seeded one against a simulated
+- its scenario vectors, `docs/bridge-vectors/policy-v3.json`, generated from the oracle and held
+  to it by a test: 74 named scenarios and 20 seeded ones, each seeded one against a simulated
   wl-juicer driven by the dose line (`tests/test_vectors_policy.py`). The invariants checked on
   every tick include `queued + owed` ≤ 15, the dose line HIGH only inside a pulse of an
   `Ack`ed `Dose` (R94), and, since R106, nothing owed or queued at each `Dose`'s `Ack` and
   never more than the last accepted `k` between them;
-- the protocol 1 vector files, `protocol-v1.json` and `policy-v1.json`, frozen: a test pins
-  their hashes;
-- the C core, `firmware/core/bridge_core.c`: built for the host and held to both version 2 vector
-  files, to two random differential runs against the oracle (one with heartbeat losses and a
-  witness that follows the dose line, R111) and one of its witness decoder against
+- the vector files of protocols 1 and 2, frozen: a test pins their hashes;
+- the C core, `firmware/core/bridge_core.c`: built for the host and held to both version 3 vector
+  files, to random differential runs against the oracle (one with heartbeat losses and a
+  witness that follows the dose line, R111; one with closings of the port and refused codes) and one of its witness decoder against
   `witness.py`, and to a decode fuzz, also under AddressSanitizer and UBSan
   (`tests/test_c_core.py`). Cross-compiled for the RP2350's Cortex-M33, it calls no float or
   allocator routine and has no recursion;
@@ -1165,7 +1187,7 @@ As of note revision 8 (2026-12-21).
   (`tests/test_target_boundary.py`);
 - the bench client, `wl_xarcade/bench.py` (`python -m wl_xarcade.bench`): a host of this
   note, tested against a fake bridge on a pty that answers as the oracle does
-  (`tests/test_bench.py`). It closes before every open, so it meets §1's restart rule, and
+  (`tests/test_bench.py`). It closes before every open, takes a jump in the header `seq` for a fault, and
   the restart cases are pinned against the oracle (`tests/test_policy.py`, ruling R62). Every
   open carries `--revs N` (1–4, no default). Before a `Dose` it waits up to 1.5 s for
   `State.juicer_ready` (R101), and never retries a `Nack`. It prints a latched `witness_anomaly` as a
@@ -1176,30 +1198,13 @@ As of note revision 8 (2026-12-21).
   wl-juicer whose witness follows the dose line, and ends with `owed` 0, `witnessed` 3 and no
   anomaly.
 
-**Known gaps, not in protocol 2.** Each would change the behaviour of §3–§5, so each is a
-version 3 change, not a note revision (§1):
-
-- **Disarm on DTR drop.** Today the bridge ignores the port closing (§1): only a heartbeat
-  loss, a close or a reset disarms it, and a restart that resumes heartbeats within 1 s
-  inherits an armed session. Disarming when DTR falls would end a dead process's session at
-  once. The §1 close-before-open rule is needed either way.
-- **A refused code word is invisible to the host** (ruling R64). If the code PIO ever refuses a
-  word, the firmware latches `tt_code_fault` and shows `RED_FAST` on the light
-  (`firmware/target/main.c:135`), but `State.light` reports the core's pattern, not the pattern
-  shown, and the core still `Ack`s that `Code` (`firmware/README.md`, "Platform faults"). The
-  record lacks a code that the host was told was strobed, and only the recorder shows it. The
-  refusal is never expected (the PIO is done with a word 5 µs after the put, and the core hands
-  at most one per 100 µs tick), so it stays a known gap.
-- **A `State` dropped at the bridge's transmit ring is invisible** (R110). The firmware drops a
-  frame when its 32-frame ring is full and spends no header `seq` on it
-  (`firmware/target/plat_tx.c`), so the host cannot see the loss. The counters are cumulative
-  and the next `State` repairs them, except across an open: the closing session's last counts
-  (§4, R102) are in one `State` only. The core puts at most four frames in the ring a tick and
-  the host reads continuously, so it fills only if the host stops reading.
+**Known gaps of protocol 2, closed in protocol 3:** disarm on DTR drop (R112), a refused code word
+(R113), a `State` dropped at the bridge's transmit ring (R64 and R110, now R113 and R114). None is known in
+protocol 3's design. What only real USB can show is listed under "Measured" below.
 
 **The valid frame vectors are codec-valid, not behaviour-valid.** A frame in
-`protocol-v2.json` decodes, but it is not necessarily a frame the bridge would accept in every
-state: an open at `revs` 5 decodes and is refused. Behaviour is in `policy-v2.json`.
+`protocol-v3.json` decodes, but it is not necessarily a frame the bridge would accept in every
+state: an open at `revs` 5 decodes and is refused. Behaviour is in `policy-v3.json`.
 
 **Designed and routed, not built:** the carrier board, in its fibre revision (R77: the reward,
 witness and status links to wl-juicer are fibre, §9). Its parts are chosen (`hardware/part-selection.md`,
@@ -1210,7 +1215,8 @@ which filled §7's row, and §17 for the fibre parts), its schematic is drawn, a
 note disagree, one of them has a bug, and it is fixed before wl-xcon builds on it.
 
 **Measured: nothing.** No carrier has been fabricated or brought up, and the firmware has not run
-on an RP2350. The 20 ms answer guarantee, the pulse widths, the heartbeat timeout, the strobe
+on an RP2350. That includes how a closing shows on real USB: DTR when a program ends or is killed,
+and VBUS when the cable is pulled. The 20 ms answer guarantee, the pulse widths, the heartbeat timeout, the strobe
 timing, the scale noise and the ch1 divider ratio are design values, and the built strobe values
 above are simulated. The bench day measures them ([`docs/bench-day.md`](bench-day.md)). Read this
 note as the designed contract, not as a measured one.

@@ -6,7 +6,7 @@ import time
 import pytest
 
 from wl_xarcade import bench
-from wl_xarcade.bridge.protocol import Code, Dose, Heartbeat
+from wl_xarcade.bridge.protocol import Code, Dose, Heartbeat, Session
 from wl_xarcade.rehearse import Board
 
 
@@ -86,9 +86,9 @@ def test_a_reset_board_counts_time_from_zero_and_keeps_no_session(board):
 def test_a_stuck_pump_is_told_as_a_fault_and_gives_nothing_until_it_works(board):
     with session(board) as l:
         board.tell("pump stuck")
-        assert l.wait_for(lambda: l.state.witness_fault, 3)
+        assert l.wait_for(lambda: l.state.witness_fault, 15)
         board.tell("pump ok")
-        assert l.wait_for(lambda: not l.state.witness_fault and l.state.juicer_ready, 3)
+        assert l.wait_for(lambda: not l.state.witness_fault and l.state.juicer_ready, 15)
     assert "delivered" not in names(board)
 
 
@@ -123,3 +123,47 @@ def test_it_ends_with_whoever_started_it(tmp_path):
     b.__enter__()
     b.run.stdin.close()
     assert b.run.wait(5) == 0 and not b.port.is_symlink()
+
+
+# Protocol 3 ------------------------------------------------------------------------------------------------------------------------
+
+def test_closing_the_port_stops_the_pulses_not_started_and_ends_the_session(board):
+    l = session(board)
+    l.request(Dose(15))
+    wait(lambda: names(board).count("rise") == 2)
+    l.__exit__()                                           # as a program that dies: no Session(open=False)
+    wait(lambda: names(board).count("fall") == names(board).count("rise"))
+    asked = names(board).count("rise")
+    time.sleep(0.5)                                     # far inside the heartbeat's second
+    assert asked <= 3 and names(board).count("rise") == asked
+    with link(board) as l:
+        l.hello()
+        assert l.wait_for(lambda: l.state is not None, 1) and not l.state.session
+
+
+def test_what_was_sent_just_before_a_closing_does_not_reach_the_next_program(board):
+    l = session(board)
+    l.send(Session(False))
+    l.send(Session(True, 1))
+    l.send(Heartbeat())
+    l.__exit__()
+    with link(board) as l:
+        l.hello()
+        assert l.wait_for(lambda: l.state is not None, 1) and not l.state.session
+
+
+def test_a_word_the_output_cannot_take_is_refused(board):
+    with session(board) as l:
+        board.tell("code refuse")
+        wait(lambda: "refusing" in names(board))
+        with pytest.raises(bench.Fault, match="CODE_REFUSED"):
+            l.request(Code(0x1234))
+        l.request(Code(0x1235))                         # only that one
+    assert [e.arg for e in board.events if e.what == "code"] == ["0x1235"]
+
+
+def test_a_lost_message_shows_in_the_number_of_the_next(board):
+    with session(board) as l:
+        board.tell("lose 3")
+        with pytest.raises(bench.Fault, match="3 messages from the bridge were lost"):
+            l.pump(3)

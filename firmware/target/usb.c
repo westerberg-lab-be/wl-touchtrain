@@ -137,8 +137,23 @@ void usb_init(void)
 }
 
 static bool was_connected;
+static bool dtr_fell;                   /* since the last poll */
 
-void usb_poll(plat_splitter_t *sp, plat_rx_ring_t *ring)
+/* TinyUSB's, from tud_task. A host that closes the port drops DTR, and may
+ * raise it again before the next poll looks. */
+void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool rts)
+{
+    (void)itf;
+    (void)rts;
+    dtr_fell = dtr_fell || !dtr;
+}
+
+void tud_umount_cb(void)
+{
+    dtr_fell = true;
+}
+
+bool usb_poll(plat_splitter_t *sp, plat_rx_ring_t *ring)
 {
     tud_task();
 
@@ -151,16 +166,30 @@ void usb_poll(plat_splitter_t *sp, plat_rx_ring_t *ring)
         tt_usb_vbus_changes++;
     }
 
-    /* A host opening the port (DTR up) starts clean: nothing it did not ask
-     * for is waiting in TX, nothing sent before the open is waiting in RX,
-     * and no half frame from before is in the splitter. */
-    bool connected = tud_cdc_connected();
-    if (connected && !was_connected) {
-        tud_cdc_write_clear();
-        tud_cdc_read_flush();           /* bytes from before the open */
-        plat_splitter_init(sp);
-    }
+    /* The port is open while DTR is up, the bus is awake and VBUS is there
+     * (with VBUS gone the stack never hears the unplug: usb_send). Every
+     * closing goes to the tick, which ends the session (ruling R112), also one
+     * that was followed by an opening within this poll. */
+    bool connected = vbus.on && tud_cdc_connected();
+    bool closed = was_connected && (dtr_fell || !connected);
+    bool opened = connected && (dtr_fell || !was_connected);
+    dtr_fell = false;
     was_connected = connected;
+    if (closed) {
+        plat_rx_ring_close(ring);
+    }
+    /* A host opening the port starts clean: nothing it did not ask for is
+     * waiting in TX, nothing sent before the open is waiting in RX, and no
+     * half frame from before is in the splitter. */
+    if (closed || opened) {
+        tud_cdc_write_clear();
+        tud_cdc_read_flush();
+        plat_splitter_init(sp);
+        return opened;
+    }
+    if (!connected) {
+        return false;
+    }
 
     plat_frame_t f;
     while (!plat_rx_ring_full(ring) && tud_cdc_available() > 0) {
@@ -172,6 +201,7 @@ void usb_poll(plat_splitter_t *sp, plat_rx_ring_t *ring)
             plat_rx_ring_put(ring, &f);
         }
     }
+    return false;
 }
 
 bool usb_send(const uint8_t *frame, size_t n)

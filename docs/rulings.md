@@ -1,4 +1,4 @@
-# Design rulings, R1–R111
+# Design rulings, R1–R114
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
@@ -23,7 +23,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
 (R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R88) ·
-[Protocol 2](#protocol-2) (R89–R111).
+[Protocol 2](#protocol-2) (R89–R111) · [Protocol 3](#protocol-3) (R112–R114).
 
 *The project was renamed from wl-touchtrain to wl-xarcade on 2026-12-23. The rulings keep the names
 they were written with: `wl_touchtrain` is now `wl_xarcade`, and `gen_touchtrain_lib.py` is
@@ -614,7 +614,7 @@ they were written with: `wl_touchtrain` is now `wl_xarcade`, and `gen_touchtrain
   invisible to the host) to protocol v2, recorded in the note's v2 list and known gaps.
 - **Why:** (no reason recorded)
 - **Cost if wrong:** the host learns of a refusal only from the recorder.
-- **Superseded by:** —
+- **Superseded by:** R113, for minor 2.
 
 ---
 
@@ -1474,7 +1474,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   shows those doses resolved without a `State` that resolved them, the host counts every dose
   in the write-off candidate set (R95) as uncertain, in the same safe direction as R95. The
   header-`seq` fix stays on the backlog, so that a host can tell a real loss from a quiet tick.
-- **Superseded by:** —
+- **Superseded by:** R114.
 
 ### R111 — A C/oracle differential with random heartbeat loss and a live witness
 - **Decided:** the final review's M-8. `tests/test_c_core.py` gains
@@ -1488,3 +1488,40 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   lost a heartbeat).
 - **Cost if wrong:** test time (about 30 s).
 - **Superseded by:** —
+
+## Protocol 3
+
+Made on 2026-12-24 (`docs/superpowers/specs/2026-12-24-protocol-3-link-gaps-design.md`). wl-xcon
+asked for the three changes and agreed to their form; the user approved R112's effect on rewards.
+
+### R112 — A closed port ends the session at once
+- **Decided:** when the host's port closes, by DTR falling, the bus going idle, an unmount or VBUS
+  going, the bridge does what `Session(open=False)` does, without an `Ack`: it disarms and discards
+  the pulses not started; a pulse already HIGH completes (R24); `owed`, `witnessed`, `unwitnessed`,
+  `last_witness_us` and the anomaly stay. Frames not yet taken, and a `Code`'s answer in hand, are
+  dropped. A `State` follows every `HelloAck`. The 1 s heartbeat limit and close-before-open (R62)
+  stay.
+- **Why:** a program that died left its pulses running for up to 1 s, and one that restarted within
+  that second found them still running. **The user's decision** ("Yes, stop at once"), since it
+  changes when rewards stop.
+- **Cost if wrong:** if some host drops DTR without closing the port, its session ends and it must
+  open again; no reward is given that was not asked for. If a host's driver does not drop DTR, the
+  1 s limit works as before.
+- **Superseded by:** —
+
+### R113 — A code the output stage refuses is `Nack(CODE_REFUSED)`
+- **Decided:** `NackReason` 9. The platform tells the core on the next tick that the last word was
+  refused, and the core answers that `Code` with the `Nack` in place of the `Ack`. Codes behind it
+  still go out. The latched `RED_FAST` light stays.
+- **Why:** the host was told that a code was on the record when it was not (R64).
+- **Cost if wrong:** none; the refusal is never expected (R29).
+- **Superseded by:** — (it supersedes the deferral in R64.)
+
+### R114 — The MCU's header `seq` counts every message made
+- **Decided:** a message dropped at the transmit ring or at the USB buffer uses up its number, so a
+  jump in the header `seq` within one opening of the port is a loss, and its size says how many. The
+  ring keeps the number dropped before each message it holds, so the jump is in the right place.
+  Scale samples lost before a frame was made show in `Scale.index` only.
+- **Why:** a host could not tell a lost `State` from a quiet moment (R110).
+- **Cost if wrong:** none; no byte layout changed, and answers are matched by the host's own `seq`.
+- **Superseded by:** — (it supersedes R110.)

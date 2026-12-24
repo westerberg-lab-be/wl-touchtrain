@@ -6,7 +6,7 @@ pulled and programs stopped, and in the end what each part recorded is compared 
 
 Real here: the board's C core and frame splitting (`firmware/host/board_sim.c`), the camera program with its feed, log and pictures, and
 both links. Simulated: USB, the pump, the recorder's barcode, the camera's pictures and what is seen in them. **Not wl-xcon:** `Host` stands
-in for it, with this repository's own ends of the two links, until wl-xcon speaks protocol 2 and has its end of the camera's feed.
+in for it, with this repository's own ends of the two links, until wl-xcon speaks protocol 3 and has its end of the camera's feed.
 
 It says nothing of speed on the kiosk, and nothing of the board's own USB, watchdog, code output or scale.
 """

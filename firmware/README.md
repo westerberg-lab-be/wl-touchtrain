@@ -71,7 +71,7 @@ cmake --build firmware/target/build
 ```
 
 It is cached: a later `cmake --build` keeps it, and a new value needs a new `-D`. The bench
-client prints it (`python -m wl_xarcade.bench hello`: `HelloAck proto=2 fw=2 board_rev=1`).
+client prints it (`python -m wl_xarcade.bench hello`: `HelloAck proto=3 fw=2 board_rev=1`).
 
 Flash: hold BOOTSEL on the PGA2350 while it powers up and copy the UF2 to the drive that
 appears, or `picotool load -x firmware/target/build/xarcade_bridge.uf2`.
@@ -83,8 +83,8 @@ host by `tests/test_plat.py` (`make -C firmware/host plat`, plain and under ASan
 
 | File | What | Tested |
 |---|---|---|
-| `plat_rx.c` | the CDC byte stream split on `0x00` into frames of ≤ 64 bytes for the tick; the frame ring | splitter, 64-byte bound, over-long verdicts, ring |
-| `plat_tx.c` | the MCU's header seq (u16 from 0, wrapping); the message ring | seq over 70 000 frames, ring |
+| `plat_rx.c` | the CDC byte stream split on `0x00` into frames of ≤ 64 bytes for the tick; the frame ring | splitter, 64-byte bound, over-long verdicts, ring, a closing of the port |
+| `plat_tx.c` | the MCU's header seq (u16 from 0, wrapping; a lost message uses up its number, R114); the message ring | seq over 70 000 frames, ring, drops |
 | `plat_adc.c` | the scale ADCs' start sequence (R18); pairing each sample with its core index | sequence, pairing, codes |
 | `plat_light.c` | the core's light pattern as tier levels | every pattern's timing |
 
@@ -115,7 +115,9 @@ main loop and a hung or stopped tick both reset the MCU. It pauses while a debug
 **USB** (`usb.c`). CDC-ACM, full speed, VID:PID `1209:0001`, product `wl-xarcade bridge`, and
 the RP2350's unique chip ID as the serial number. A host opening the port (DTR up) starts clean:
 TX and RX are cleared, and so is any half frame. While no host has the port open, frames are
-dropped and counted, not buffered.
+dropped and counted, not buffered. A closing of the port (DTR down, also for a moment between two
+polls; the bus suspended or unmounted; VBUS gone) goes to the core through the frame ring, which
+throws away the frames from before it, and the core ends the session (R112).
 
 *The D+ pull-up follows VBUS (ruling R34).* The bridge is self-powered, so USB 2.0 §7.1.5.1
 forbids pulling D+ up while the host does not power VBUS. `VBUS_SENSE` (GPIO25: `VBUS_HOST`
@@ -128,8 +130,8 @@ D+ up itself, and `usb_init` releases it microseconds later.
 
 The RP2350's own VBUS DET input (GPIO25 F10, datasheet Table 677) is not used. TinyUSB forces
 the controller's VBUS detect on (`dcd_rp2040.c`, `FORCE_VBUS_DETECT 1`) and sets the pull-up in
-`dcd_connect` whatever VBUS is. This is USB plumbing only. When VBUS goes, the heartbeat stops,
-and the core latches the loss through its own 1 s timeout.
+`dcd_connect` whatever VBUS is. This is USB plumbing only. When VBUS goes, the core
+hears it as a closing of the port, 10 ms later.
 
 **Host frames** (`plat_rx.c`). The stream is split on `0x00`, one frame to each tick at most, up
 to 8 waiting in a ring. The main loop reads from USB only while the ring has room, so the host is
@@ -190,7 +192,7 @@ for a slow green blink, steady amber with a heartbeat blink, and fast red. `GREE
 
 | Fault | Expected | What happens |
 |---|---|---|
-| `code_out_try_put` refuses a word (PIO TX FIFO not empty) | **Never expected.** The core hands at most one word per 100 µs tick and the PIO is done with a word 5 µs after the put (R29) | latched in `tt_code_fault`, counted in `tt_code_refusals`; the light shows `RED_FAST` until reset. The core still `Ack`s that `Code` on the next tick, so the record lacks a code the host thinks was strobed |
+| `code_out_try_put` refuses a word (PIO TX FIFO not empty) | **Never expected.** The core hands at most one word per 100 µs tick and the PIO is done with a word 5 µs after the put (R29) | latched in `tt_code_fault`, counted in `tt_code_refusals`; the light shows `RED_FAST` until reset. The core answers that `Code` with `Nack(CODE_REFUSED)` on the next tick (R113) |
 | `add_repeating_timer_us` fails at boot (no alarm free) | **Never expected.** One timer is added, to an empty pool | latched in `tt_tick_fault` and in watchdog `scratch[0]` (`0x7474F001`); the light is steady red; nothing feeds the watchdog, so it reboots the MCU within 50 ms. The dose line stays LOW (`dose.c`'s hooks), since nothing else drives it |
 
 ## Counters for the bench

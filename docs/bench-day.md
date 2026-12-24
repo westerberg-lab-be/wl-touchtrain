@@ -22,7 +22,7 @@ source is right, and this file is the one to fix. The sources are:
   R47, R49, R54, and protocol 2's R78, R95, R97, R99 and R101). They are recorded in
   [`docs/rulings.md`](rulings.md);
 - **the interface note**, [`docs/wl-xcon-interface-note.md`](wl-xcon-interface-note.md), at
-  revision 8 (protocol 2), for what `bench` sends and what the bridge answers;
+  revision 9 (protocol 3), for what `bench` sends and what the bridge answers;
 - the requests for bench checks in `hardware/part-selection.md` and `hardware/carrier/review.md`,
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
@@ -913,6 +913,25 @@ with the witness-fault FAULT, R109, as expected here), and about
 anomaly. The pulled fibre's dark explains the dose the bridge did not see; the box delivered it,
 and the bridge writes it off as "unwitnessed: delivered or not" (note §4). The recorder's
 `rwd_dlvr` is the same line, so it does not see that dose either.
+
+### 13b. A closed port stops the rewards at once (protocol 3)
+
+**Cite.** Interface note §1 and §4 at revision 9; ruling R112. Simulated until now: this is the
+first look at how a closing shows on real USB. **[composed]**
+
+Each row runs with wl-juicer disarmed or its line on a scope, and the scope or the recorder on
+the dose line. Start a long reward, `bench dose 15 --revs 1 --hold 30`, and within half a second:
+
+1. end `bench` with `kill -9 <its process id>`;
+2. pull the USB cable;
+3. put the host to sleep, if it can (the kiosk's never does).
+
+**Pass:** at most one more pulse rises after the event, no pulse is shorter than 10 ms, and none
+follows. Then `bench hello` (after plugging the cable in) shows a `State` with `session=0 armed=0`
+right after the `HelloAck`. For row 1, repeat at once, within 1 s of the kill: the same.
+
+**If the pulses go on for up to 1 s**, the board did not see the closing: the heartbeat limit
+stopped it. Check `stty -F /dev/wl-xarcade-bridge -a` for `-hupcl`.
 
 ### 14. Heartbeat loss
 

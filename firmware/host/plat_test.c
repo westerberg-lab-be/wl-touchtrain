@@ -447,6 +447,69 @@ static void test_txq(void)
     CHECK(!plat_txq_get(&q, &out), "txq empty");
 }
 
+/* Protocol 3 (R114): a message the ring had no room for takes its number with
+ * it, so the frames around it show how many are missing, and where. */
+static void test_a_drop_shows_in_the_seq(void)
+{
+    static plat_txq_t q;
+    plat_txq_init(&q);
+    plat_seq_t s;
+    plat_seq_init(&s);
+    s.next = 0xFFF0u;                   /* and across the wrap */
+    bc_msg_t m, out;
+    memset(&m, 0, sizeof m);
+    m.type = BC_T_ACK;
+    uint16_t made = s.next;             /* the number each message is due */
+    uint32_t sent = 0, dropped = 0;
+    for (unsigned round = 0; round < 40; round++) {
+        for (unsigned i = 0; i < PLAT_TXQ_LEN / 2 + round % 7; i++) {
+            m.u.ack.seq = made++;
+            dropped += !plat_txq_put(&q, &m);
+        }
+        for (unsigned i = 0; i < PLAT_TXQ_LEN / 2 && plat_txq_get(&q, &out); i++) {
+            plat_seq_skip(&s, q.lost);
+            uint8_t buf[BC_FRAME_MAX];
+            size_t n = plat_tx_frame(&s, &out, buf, sizeof buf);
+            bc_frame_t f;
+            CHECK(bc_decode_frame(buf, n, &f) == BC_OK && f.seq == out.u.ack.seq,
+                  "the message due %u went out as %u", out.u.ack.seq, f.seq);
+            sent++;
+        }
+    }
+    CHECK(dropped > 20 && sent > 500, "%u dropped, %u sent", dropped, sent);
+    CHECK(q.drops == dropped, "drops are counted as before");
+}
+
+/* Protocol 3 (R112): nothing that came before the port closed reaches the
+ * tick after it, and the tick hears of each closing. */
+static void test_the_ring_across_a_closing(void)
+{
+    static plat_rx_ring_t r;
+    plat_rx_ring_init(&r);
+    plat_frame_t f = {.len = 1};
+    bool closed = true;
+    CHECK(plat_rx_ring_next(&r, &closed) == NULL && !closed, "nothing yet");
+    for (uint8_t i = 0; i < 3; i++) {
+        f.bytes[0] = i;
+        plat_rx_ring_put(&r, &f);
+    }
+    const plat_frame_t *p = plat_rx_ring_next(&r, &closed);
+    CHECK(p != NULL && p->bytes[0] == 0 && !closed, "open: the oldest");
+    plat_rx_ring_pop(&r);
+    plat_rx_ring_close(&r);
+    CHECK(plat_rx_ring_next(&r, &closed) == NULL && closed, "closed: the two that waited are gone");
+    CHECK(plat_rx_ring_next(&r, &closed) == NULL && !closed, "it is told once");
+    f.bytes[0] = 7;
+    plat_rx_ring_put(&r, &f);
+    plat_rx_ring_close(&r);
+    plat_rx_ring_close(&r);
+    f.bytes[0] = 8;
+    plat_rx_ring_put(&r, &f);
+    p = plat_rx_ring_next(&r, &closed);
+    CHECK(p != NULL && p->bytes[0] == 8 && closed, "closed and open again between two ticks");
+    plat_rx_ring_pop(&r);
+}
+
 /* ---- ADC sequence ---------------------------------------------------------- */
 
 static void test_run_word(void)
@@ -1375,6 +1438,8 @@ int main(void)
     test_rx_ring();
     test_seq();
     test_txq();
+    test_a_drop_shows_in_the_seq();
+    test_the_ring_across_a_closing();
     test_run_word();
     test_sequence();
     test_start_valid_and_reads();

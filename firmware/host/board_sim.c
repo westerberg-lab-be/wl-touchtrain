@@ -9,10 +9,11 @@
  *
  * It says on stdout, a line each, `<monotonic ns> <board's us> <what> [<argument>]`:
  *   plug, unplug, reset; open, close (the port, by the host)
- *   rise N, fall (the dose line; N counts from 1 and never starts again), code 0xWWWW
+ *   rise N, fall (the dose line; N counts from 1 and never starts again), code 0xWWWW, refused 0xWWWW
  *   pumping N, delivered N, cut N, dropped N (what became of pulse N at the pump)
  *   late MS (this computer held it up so long; the ticks missed were run at once)
- * On stdin it takes: unplug, plug, reset (the USB goes too, for 200 ms), pump stuck, pump ok, barcode off, barcode on. It ends with stdin.
+ * On stdin it takes: unplug, plug, reset (the USB goes too, for 200 ms), pump stuck, pump ok, barcode off, barcode on,
+ * code refuse (the next code's word is not taken; it says `refusing`), lose N (messages for the host). It ends with stdin.
  */
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
@@ -45,7 +46,8 @@ static plat_splitter_t splitter;
 static plat_rx_ring_t rx;
 static plat_seq_t seq;
 static uint64_t booted_ns, ran_us, plug_at_ns;
-static bool dose_high, barcode = true;
+static bool dose_high, barcode = true, refuse_code, code_refused;
+static unsigned lose;
 
 static struct {
     unsigned queue[PUMP_QUEUE], n;      /* the pulses waiting */
@@ -118,6 +120,9 @@ static void unplug(void)
     unlink(port);
     close(usb);
     usb = -1;
+    if (host_open) {
+        plat_rx_ring_close(&rx);        /* as usb.c when VBUS goes */
+    }
     host_open = false;
     say("unplug");
 }
@@ -130,7 +135,7 @@ static void boot(void)
     plat_seq_init(&seq);
     booted_ns = now_ns();
     ran_us = 0;
-    dose_high = false;
+    dose_high = code_refused = false;
 }
 
 static uint64_t pump_us(void) { return now_ns() / 1000u; }
@@ -165,6 +170,11 @@ static bool pump_step(uint64_t t)
 
 static void send(const bc_msg_t *m)
 {
+    if (lose > 0) {                     /* as a full plat_txq_t: it takes its number with it */
+        plat_seq_skip(&seq, 1);
+        lose--;
+        return;
+    }
     uint8_t frame[BC_FRAME_MAX];
     size_t n = plat_tx_frame(&seq, m, frame, sizeof frame);
     if (n > 0 && usb >= 0 && host_open && write(usb, frame, n) < 0) {
@@ -177,7 +187,11 @@ static void tick(uint64_t boot_us)
     bc_inputs_t in;
     memset(&in, 0, sizeof in);
     in.now_us = ran_us;
-    const plat_frame_t *f = plat_rx_ring_peek(&rx);
+    bool closed;
+    const plat_frame_t *f = plat_rx_ring_next(&rx, &closed);
+    in.port_closed = closed;
+    in.code_refused = code_refused;
+    code_refused = false;
     in.rx_frame = f != NULL ? f->bytes : NULL;
     in.rx_len = f != NULL ? f->len : 0u;
     in.witness_high = pump_step(boot_us + ran_us);
@@ -200,7 +214,9 @@ static void tick(uint64_t boot_us)
     }
     dose_high = high;
     if (out.has_code_word) {
-        printf("%" PRIu64 " %" PRIu64 " code 0x%04x\n", now_ns(), ran_us, out.code_word);
+        code_refused = refuse_code;
+        refuse_code = false;
+        printf("%" PRIu64 " %" PRIu64 " %s 0x%04x\n", now_ns(), ran_us, code_refused ? "refused" : "code", out.code_word);
     }
     for (unsigned i = 0; i < out.n_tx; i++) {
         send(&out.tx[i]);
@@ -218,6 +234,13 @@ static void read_usb(void)
     if (open_now != host_open) {
         host_open = open_now;
         say(open_now ? "open" : "close");
+        if (!open_now) {                /* as usb.c: the session ends, and what was sent just before is not read */
+            plat_rx_ring_close(&rx);
+            uint8_t old[256];
+            while (read(usb, old, sizeof old) > 0) {
+            }
+            plat_splitter_init(&splitter);
+        }
         if (open_now) {                 /* as usb.c: it starts clean */
             const char *name = ptsname(usb);
             int other = name != NULL ? open(name, O_RDWR | O_NOCTTY | O_NONBLOCK) : -1;
@@ -228,6 +251,9 @@ static void read_usb(void)
             }
             plat_splitter_init(&splitter);
         }
+    }
+    if (!host_open) {
+        return;
     }
     uint8_t b;
     plat_frame_t f;
@@ -258,6 +284,10 @@ static void told(const char *line)
         pump.stuck = true;
     } else if (strcmp(line, "pump ok") == 0) {
         pump.stuck = false;
+    } else if (strcmp(line, "code refuse") == 0) {
+        refuse_code = true;
+        say("refusing");
+    } else if (sscanf(line, "lose %u", &lose) == 1) {
     } else if (strcmp(line, "barcode off") == 0) {
         barcode = false;
     } else if (strcmp(line, "barcode on") == 0) {

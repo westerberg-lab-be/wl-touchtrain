@@ -45,7 +45,7 @@ def test_hello_is_the_first_frame_and_prints_the_hello_ack(capsys):
         assert run(fake, "hello") == 0
     assert isinstance(fake.received[0][2], Hello)
     out = capsys.readouterr().out
-    assert "HelloAck proto=2 fw=0 board_rev=1" in out
+    assert "HelloAck proto=3 fw=0 board_rev=1" in out
     assert "PASS" in out
 
 
@@ -707,3 +707,34 @@ def test_a_port_that_is_not_a_tty_is_refused_and_closed(capsys, tmp_path):
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     finally:
         os.close(fd)
+
+
+# -- protocol 3: the numbers of the bridge's messages (R114) ----------------
+
+def _linked(fake):
+    import io
+    link = bench.Link.open(fake.path, io.StringIO(), 2.0)
+    return link
+
+
+@pytest.mark.parametrize("start, lost", [(0, 1), (65534, 5), (65535, 1)])
+def test_a_jump_in_the_bridges_numbers_is_a_fault(start, lost):
+    with FakeBridge() as fake:
+        fake._out_seq = start               # wherever it begins, that is no loss
+        with _linked(fake) as link:
+            bench._begin(link)
+            link.pump(0.3)
+            fake.lose = lost
+            with pytest.raises(bench.Fault, match=f"{lost} messages? from the bridge w"):
+                link.pump(1.5)
+
+
+def test_a_loss_during_the_clean_up_does_not_stop_the_close(capsys):
+    with FakeBridge() as fake:
+        with _linked(fake) as link:
+            bench._begin(link)
+            bench._open_session(link, 1)
+            link.cleaning = True
+            fake.lose = 2
+            link.request(Session(False))
+            assert "WARN 2 messages from the bridge were lost" in link.out.getvalue()
