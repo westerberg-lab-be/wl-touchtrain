@@ -1,6 +1,7 @@
 """The whole camera program (camera/src/kiosk_camera.cpp): settings, camera, scripted recognition, feed and storage together."""
 
 import csv
+import hashlib
 import json
 import os
 import subprocess
@@ -398,6 +399,7 @@ def test_an_animal_and_what_it_drinks_go_from_the_networks_to_the_feed(tmp_path,
     # The face is 32 x 38.4 about (32, 24): its crop is 48 a side, so the mouth is at its left edge and middle height.
     drank = answer(9.0, 25.0, dark_below=1.0, picture=patterned(tmp_path))
     assert (drank["result"], drank["animal"], drank["animals"]) == ("animal", "a01", "a01") and float(drank["confidence"]) == 0.99
+    assert drank["model"] == "two@" + hashlib.sha256((tmp_path / "known" / "model.json").read_bytes()).hexdigest()[:8]
     away = answer(56.0, 8.0)                                            # nothing there but plain gray, so the spout is not seen
     assert (away["result"], away["reason"], away["animal"]) == ("not_judged", "view_blocked", "")
 

@@ -281,7 +281,7 @@ button[aria-pressed=true] { background: #16202E; color: #FAF8F3 }
 <button id="back" disabled>Back</button><button id="next" disabled>Next</button><button id="save" disabled>Save answers</button></header>
 <main><img id="picture" alt=""></main>
 <div id="strip"></div>
-<footer id="choices">ANIMALS<button data-seen="?">Another animal</button><button data-seen="somebody">Somebody drank, cannot tell who</button><button data-seen="nobody">Nobody drank</button><button data-seen="unclear">Cannot tell whether anybody drank</button>
+<footer id="choices">ANIMALS<button data-seen="?">Another animal, or one I cannot name</button><button data-seen="somebody">Somebody drank, cannot tell who or how many</button><button data-seen="nobody">Nobody drank</button><button data-seen="unclear">Cannot tell whether anybody drank</button>
 <span class="quiet">Mark every animal that drank. Leave no hard one out: say that you cannot tell. Arrow keys: pictures. Enter: next reward.</span></footer>
 <script type="application/json" id="rewards">REWARDS</script>
 <script>

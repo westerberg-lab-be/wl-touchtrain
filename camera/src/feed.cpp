@@ -254,7 +254,7 @@ Reading read_reading(const json& obj) {
 Drank read_drank(const json& obj) {
   const Fields f(obj, {"n", "dose_at", "result", "animal", "animals", "unknown_drinker", "confidence", "reason", "run", "frames"});
   Drank m{f.integer("n"),  f.integer("dose_at"),    f.text("result"),       f.maybe_text("animal"), f.names("animals"), f.yes("unknown_drinker"),
-          f.number("confidence"), f.maybe_text("reason"), f.maybe_text("run"), std::nullopt};
+          f.number("confidence"), f.maybe_text("reason"), f.maybe_text("run"), std::nullopt, std::nullopt};
   if (!f.null("frames")) {
     const json& pair = f.raw("frames");
     need(pair.is_array() && pair.size() == 2, "frames is first and last");
