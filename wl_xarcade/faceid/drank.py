@@ -21,17 +21,17 @@ import sys
 from collections import Counter, defaultdict
 from math import sqrt
 from pathlib import Path
+from typing import NamedTuple
 
 from .enroll import SLACK, Refused, S, kept_pictures
 from .feed import FeedError, check_ids
 
 JUDGED = ("utc_ns", "session", "n", "dose_at", "result", "animal", "animals", "unknown_drinker", "confidence", "reason", "run", "first_frame", "last_frame", "heard",
-          "end_at", "model")
-AFTER, NO_END = 3 * S, 30 * S       # the time judged: from the dose to 3 s after its end, or after 30 s without one (docs/identity-feed-note.md)
-GAP = 1 * S                         # with no picture for longer in that time, nobody can say who drank
+          "judged_until", "model")
+GAP = 1 * S                 # with no picture for longer in the time that was judged, nobody can say who drank
 THRESHOLDS = (0, 0.5, 0.8, 0.9, 0.95, 0.99)
-NOBODY, UNCLEAR, SOMEONE = "nobody", "unclear", "?"
-CANNOT, DIFFER, SKIPPED = "cannot tell", "seen differently", "skipped"
+NOBODY, SOMEBODY, UNCLEAR, SOMEONE = "nobody", "somebody", "unclear", "?"       # SOMEBODY: who, nobody can say. SOMEONE: none of --animals
+RIGHT, WRONG, CANNOT, DIFFER, SKIPPED = "right", "wrong", "cannot tell", "seen differently", "skipped"
 
 
 def _judged(path: Path) -> list[dict]:
@@ -44,7 +44,7 @@ def _judged(path: Path) -> list[dict]:
         if None in r or None in r.values():
             continue
         try:
-            out.append({**r, "path": path, "n": int(r["n"]), "dose": int(r["dose_at"]), "utc": int(r["utc_ns"]), "end": int(r["end_at"]) if r["end_at"] else None,
+            out.append({**r, "path": path, "n": int(r["n"]), "dose": int(r["dose_at"]), "utc": int(r["utc_ns"]), "until": int(r["judged_until"]) if r["judged_until"] else None,
                         "confidence": float(r["confidence"]) if r["confidence"] else None})
         except ValueError as e:
             raise Refused(f"{path} is damaged: {e}") from None
@@ -61,38 +61,37 @@ def sample(pictures: Path, work: Path, *, animals: list[str], rewards: int, seed
         check_ids(tuple(animals), "animals")
     except FeedError as e:
         raise Refused(f"--animals {' '.join(animals)}: {e}") from None
-    if taken := {NOBODY, UNCLEAR} & set(animals):
+    if taken := {NOBODY, SOMEBODY, UNCLEAR} & set(animals):
         raise Refused(f"{min(taken)} is an answer on the page, and cannot be an animal's name")
-    listed = sorted(pictures.glob("*/judged.csv"))
+    listed = [path for path in sorted(pictures.glob("*/judged.csv")) if first <= path.parent.name <= last]
     if not listed:
-        raise Refused(f"no day in {pictures} has a judged.csv")
+        raise Refused(f"no such day in {pictures} has a judged.csv")
     kept, zero, told = kept_pictures(pictures)
     boot_of_run = {k.path.name.rpartition("-")[0]: k.boot for k in kept}
-    judged = [r for path in listed for r in _judged(path)]
-    for r in judged:
+    ours: dict[tuple, dict] = {}
+    for r in (r for path in listed for r in _judged(path)):
+        if r["heard"] != "no" or model not in (None, r["model"]):
+            continue
         # A judgment comes after its reward, so its computer had started by then. The last that had is the one.
         r["boot"] = boot_of_run.get(r["run"]) or max((b for b in zero if zero[b] <= r["utc"] - r["dose"] + SLACK), key=zero.get, default=None)
-    ours = [r for r in judged if r["heard"] == "no" and first <= r["path"].parent.name <= last and model in (None, r["model"])]
+        ours.setdefault((r["boot"], r["session"], r["n"], r["dose"]), r)        # a camera program started again may judge it again, knowing less
     if not ours:
         raise Refused(f"no judgment of those days{f' by {model}' if model else ''}")
-    if len(models := sorted({r["model"] for r in ours})) > 1:
+    if len(models := sorted({r["model"] for r in ours.values()})) > 1:
         raise Refused(f"judged by {', '.join(models)}: what one gets right says nothing of another. Choose one with --model")
 
-    pictures_of, doses = defaultdict(list), defaultdict(set)
+    pictures_of = defaultdict(list)
     for k in kept:
         pictures_of[k.boot].append(k)
-    for r in judged:
-        doses[r["boot"]].add(r["dose"])
-    found, few = [], 0
-    for r in ours:
+    found, few = [], Counter()
+    for r in ours.values():
         if new := {*r["animals"].split(), r["animal"]} - {"", *animals}:
             raise Refused(f"{r['path']} names {min(new)}, which is not one of --animals")
-        dose, until = r["dose"], min(r["end"] if r["end"] is not None else r["dose"] + NO_END, r["dose"] + NO_END) + AFTER
-        until = min([until, *(d - 1 for d in doses[r["boot"]] if d > dose)])        # the next reward's drinker is not this one's
-        mine = sorted((k.mono, k.path) for k in pictures_of[r["boot"]] if dose <= k.mono <= until)
+        dose, until = r["dose"], r["until"]
+        mine = sorted((k.mono, k.path) for k in pictures_of[r["boot"]] if until is not None and dose <= k.mono <= until)
         seen = [dose, *(mono for mono, _ in mine), until]
         if not mine or max(b - a for a, b in zip(seen, seen[1:])) > GAP:
-            few += 1
+            few[claim(r) or r["reason"]] += 1
             continue
         found.append({"n": r["n"], "session": r["session"], "day": r["path"].parent.name, "dose_at": dose, "result": r["result"], "animal": r["animal"],
                       "animals": r["animals"].split() or r["animal"].split(), "unknown_drinker": r["unknown_drinker"] == "yes", "confidence": r["confidence"],
@@ -103,13 +102,15 @@ def sample(pictures: Path, work: Path, *, animals: list[str], rewards: int, seed
     for number, r in enumerate(taken, 1):
         r["number"] = number
     name = secrets.token_hex(4)
+    left = f"{sum(few.values())} with too few pictures" + (f" ({', '.join(f'{n} {what}' for what, n in sorted(few.items()))})" if few else "")
+    days = " ".join([*(["from", first] if first else []), *(["to", last] if last != "9999" else [])]) or "all"
     show = json.dumps([{"number": r["number"], "pictures": r["pictures"]} for r in taken]).replace("<", "\\u003c")
     page = _PAGE.replace("ANIMALS", "".join(f"<button data-seen='{html.escape(a)}'>{html.escape(a)}</button>" for a in animals)).replace("WORK", name).replace("REWARDS", show)
     work.mkdir(parents=True)
-    (work / "rewards.json").write_text(json.dumps({"work": name, "model": models[0], "animals": list(animals), "seed": seed, "of": len(found), "few": few, "rewards": taken}, indent=1))
+    (work / "rewards.json").write_text(json.dumps({"work": name, "model": models[0], "animals": list(animals), "seed": seed, "of": len(found), "few": left, "days": days, "notes": told, "rewards": taken}, indent=1))
     (work / "page.html").write_text(page)
     return "\n".join([f"{len(taken)} of {len(found)} rewards that have pictures throughout, taken by chance; judged by {models[0]}.",
-                      f"Left out: {few} with too few pictures.", *told])
+                      f"Left out: {left}.", *told])
 
 
 def claim(r: dict) -> str:
@@ -122,6 +123,27 @@ def right(said: str, animals: tuple[str, ...] | list[str], unknown: bool, seen: 
     if said in (NOBODY, "not_enrolled"):
         return seen == {NOBODY if said == NOBODY else SOMEONE}
     return len(seen) > (said == "several") and (set(animals) < seen if unknown else set(animals) == seen)
+
+
+class Seen(NamedTuple):
+    verdict: str
+    said: str                   # what people said, where they differ with a stroke between
+    who: frozenset[str]         # all that anyone saw drink
+
+
+def verdict(r: dict, seen: list[frozenset[str]]) -> str:
+    """What people make of a claim: RIGHT or WRONG if all who can tell say so, or why that is not settled. One who cannot tell takes nothing
+    from what another saw, and "somebody drank" is enough to tell that "nobody" is wrong. Without a claim, RIGHT is only that they agree."""
+    said = claim(r)
+    if said:
+        found = {right(said, r["animals"], r["unknown_drinker"], s) for s in seen if s != {UNCLEAR} and (s != {SOMEBODY} or said == NOBODY)}
+    else:
+        found = {s for s in seen if s != {UNCLEAR}}
+    if not seen or not found:
+        return CANNOT if seen else SKIPPED
+    if len(found) > 1:
+        return DIFFER
+    return RIGHT if not said or found == {True} else WRONG
 
 
 def _answers(work: str, animals: list[str], numbers: set[int], paths: list[Path]) -> dict[int, list[frozenset[str]]]:
@@ -146,9 +168,9 @@ def _answers(work: str, animals: list[str], numbers: set[int], paths: list[Path]
                 raise Refused(f"{path}: there is no reward {number}")
             if not seen:
                 raise Refused(f"{path}: a row says nothing: {r}")
-            if wrong := seen - {*animals, NOBODY, UNCLEAR, SOMEONE}:
+            if wrong := seen - {*animals, NOBODY, SOMEBODY, UNCLEAR, SOMEONE}:
                 raise Refused(f"{path}: {min(wrong)} is not one of the animals")
-            if len(seen) > 1 and seen & {NOBODY, UNCLEAR}:
+            if len(seen) > 1 and seen & {NOBODY, SOMEBODY, UNCLEAR}:
                 raise Refused(f"{path}: reward {number} is said to be {' and '.join(sorted(seen))}")
             if key in had:
                 raise Refused(f"{path}: {key[0]} answered reward {number} twice")
@@ -182,35 +204,32 @@ def report(work: Path, paths: list[Path]) -> str:
     rewards = {r["number"]: r for r in told["rewards"]}
     answers = _answers(told["work"], told["animals"], set(rewards), paths)
 
-    # What people say of each: who drank, or why that is not settled. One who cannot tell takes nothing from what another saw.
-    both, agreed, truth = 0, 0, []
+    both, agreed, doubted, truth = 0, 0, 0, []
     for number, r in rewards.items():
-        seen = [s for s in answers.get(number, []) if s != {UNCLEAR}]
-        both += len(seen) > 1
-        agreed += len(seen) > 1 and len(set(seen)) == 1
-        if number > max(answers, default=0):
-            continue                        # not reached: by chance, so nothing is lost
-        truth.append((r, DIFFER if len(set(seen)) > 1 else seen[0] if seen else CANNOT if number in answers else SKIPPED))
-    if not any(isinstance(t, frozenset) for _, t in truth):
+        seen = answers.get(number, [])
+        sure = [s for s in seen if not s & {UNCLEAR, SOMEBODY}]
+        both += len(sure) > 1
+        agreed += len(sure) > 1 and len(set(sure)) == 1
+        doubted += 0 < len(sure) < len(seen)
+        if number <= max(answers, default=0):       # those after it were not reached: by chance, so nothing is lost
+            truth.append((r, Seen(verdict(r, seen), " / ".join(sorted({" ".join(sorted(s)) for s in seen if s != {UNCLEAR}})), frozenset().union(*sure))))
+    if not any(t.verdict in (RIGHT, WRONG) for _, t in truth):
         raise Refused("nobody could tell of any reward who drank")
 
-    def is_wrong(r: dict, t) -> bool:
-        return isinstance(t, frozenset) and bool(claim(r)) and not right(claim(r), r["animals"], r["unknown_drinker"], t)
-
     def count(some: list) -> dict:
-        bad, settled = sum(is_wrong(r, t) for r, t in some), sum(isinstance(t, frozenset) for _, t in some)
-        why = Counter(t for _, t in some if not isinstance(t, frozenset))
-        return {"Right": settled - bad, "Wrong": bad, "Cannot tell": why[CANNOT], "Seen differently": why[DIFFER], "Skipped": why[SKIPPED],
+        of = Counter(t.verdict for _, t in some)
+        bad, settled = of[WRONG], of[WRONG] + of[RIGHT]
+        return {"Right": of[RIGHT], "Wrong": bad, "Cannot tell": of[CANNOT], "Seen differently": of[DIFFER], "Skipped": of[SKIPPED],
                 "Wrong, share": _share(bad, settled), "Wrong, at most": _at_most(bad, settled), "Wrong, if all unsettled are": _share(bad + len(some) - settled, len(some))}
 
     of = {what: [(r, t) for r, t in truth if claim(r) == what] for what in ("animal", NOBODY, "several", "not_enrolled", "")}
     days = Counter(r["day"] for r, _ in truth)
-    settled = sum(isinstance(t, frozenset) for _, t in truth)
+    settled = sum(t.verdict in (RIGHT, WRONG) for _, t in truth)
     out = [f"# Who drank: {told['model']} against people", "",
-           f"{len(rewards)} rewards were taken by chance from {told['of']} that had pictures of all the time judged; {told['few']} with too few pictures were left out. "
+           f"{len(rewards)} rewards were taken by chance from {told['of']} that had pictures of all the time judged; left out were {told['few']}. "
            f"{len(rewards) - len(truth)} were not reached. Of the other {len(truth)}, on {len(days)} day{'s' if len(days) > 1 else ''}, people settled {settled}. "
-           "The page did not tell them what the program judged.", "",
-           (f"Of {both} rewards that two people could tell, they agreed on {agreed}." if both else "**Nobody checked a second time,** so how sure people are is not known."), "",
+           f"The page did not tell them what the program judged. The days asked for: {told['days']}.", "", *(f"- {note}" for note in told["notes"]), "",
+           (f"Of {both} rewards that two people could tell, they agreed on {agreed}." + (f" Of {doubted} more, one could tell and another could not." if doubted else "") if both else "**Nobody checked a second time,** so how sure people are is not known." + (f" Of {doubted} rewards, one could tell and another could not." if doubted else "")), "",
            "**How to read it.** \"Wrong, share\" counts only what people settled. \"At most\" is the upper end of its 95% interval, which takes each reward for a separate "
            "try: mistakes come in runs, so the truth may be worse, the more so with few days. The last column takes every unsettled reward for a mistake: those are the hard "
            "ones, where the program errs most. A threshold chosen from this table looks better here than it is; a second sample tells.", "",
@@ -225,20 +244,20 @@ def report(work: Path, paths: list[Path]) -> str:
     out += ["## When it said that several, or a stranger, drank", "", *(_table(others) if others else ["Never.", ""])]
     out += ["## When it could not judge", ""]
     if of[""]:
-        out += _table([{"Reason": why, "Rewards": n, "A person could name an animal": sum(r["reason"] == why and isinstance(t, frozenset) and bool(t - {NOBODY, SOMEONE})
+        out += _table([{"Reason": why, "Rewards": n, "A person could name an animal": sum(r["reason"] == why and t.verdict == RIGHT and bool(t.who - {NOBODY, SOMEONE})
                                                                                         for r, t in of[""])}
                        for why, n in Counter(r["reason"] for r, _ in of[""]).most_common()])
     else:
         out += ["Never.", ""]
-    out += ["## Each day", "", *_table([{"Day": day, "Rewards": n, "Wrong": sum(is_wrong(r, t) for r, t in truth if r["day"] == day)} for day, n in sorted(days.items())])]
+    out += ["## Each day", "", *_table([{"Day": day, "Rewards": n, "Wrong": sum(t.verdict == WRONG for r, t in truth if r["day"] == day)} for day, n in sorted(days.items())])]
 
-    def listed(some: list, last: str) -> list[str]:
+    def listed(some: list, why: bool) -> list[str]:
         return _table([{"Reward": r["number"], "Day": r["day"], "Said": " ".join([*r["animals"], *([SOMEONE] if r["unknown_drinker"] else [])]) or NOBODY,
-                        last: " ".join(sorted(t)) if isinstance(t, frozenset) else t, "Confidence": "" if r["confidence"] is None else r["confidence"],
+                        "Seen": t.said, **({"Why": t.verdict} if why else {}), "Confidence": "" if r["confidence"] is None else r["confidence"],
                         "First picture": f"<{r['pictures'][0]['src']}>"} for r, t in sorted(some, key=lambda x: -(x[0]["confidence"] or 0))]) if some else ["None.", ""]
 
-    out += ["## Each wrong answer", "", *listed([(r, t) for r, t in truth if is_wrong(r, t)], "Seen")]
-    out += ["## Each unsettled answer", "", *listed([(r, t) for r, t in truth if claim(r) and not isinstance(t, frozenset)], "Why")]
+    out += ["## Each wrong answer", "", *listed([(r, t) for r, t in truth if t.verdict == WRONG], False)]
+    out += ["## Each unsettled answer", "", *listed([(r, t) for r, t in truth if claim(r) and t.verdict not in (RIGHT, WRONG)], True)]
     return "\n".join(out)
 
 
@@ -262,12 +281,12 @@ button[aria-pressed=true] { background: #16202E; color: #FAF8F3 }
 <button id="back" disabled>Back</button><button id="next" disabled>Next</button><button id="save" disabled>Save answers</button></header>
 <main><img id="picture" alt=""></main>
 <div id="strip"></div>
-<footer id="choices">ANIMALS<button data-seen="?">Another animal</button><button data-seen="nobody">Nobody drank</button><button data-seen="unclear">Cannot tell</button>
-<span class="quiet">Mark every animal that drank. Arrow keys: pictures. Enter: next reward.</span></footer>
+<footer id="choices">ANIMALS<button data-seen="?">Another animal</button><button data-seen="somebody">Somebody drank, cannot tell who</button><button data-seen="nobody">Nobody drank</button><button data-seen="unclear">Cannot tell whether anybody drank</button>
+<span class="quiet">Mark every animal that drank. Leave no hard one out: say that you cannot tell. Arrow keys: pictures. Enter: next reward.</span></footer>
 <script type="application/json" id="rewards">REWARDS</script>
 <script>
 const $ = id => document.getElementById(id), rewards = JSON.parse($("rewards").textContent);
-const alone = ["nobody", "unclear"], choices = [...document.querySelectorAll("#choices button")];
+const alone = ["nobody", "somebody", "unclear"], choices = [...document.querySelectorAll("#choices button")];
 let by = "", answers = {}, at = 0, k = 0, missing = false;        // each person has their own answers, and sees no other's
 const store = () => { try { localStorage.setItem("drank-WORK-" + by, JSON.stringify(answers)); } catch (e) {} };
 function picture(to) {

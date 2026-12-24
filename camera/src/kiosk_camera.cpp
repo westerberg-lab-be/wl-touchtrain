@@ -63,7 +63,10 @@ void run(const kiosk::Settings& s) {
   kiosk::Keeper keeper(storage, s.pictures, s.keep, [&](std::int64_t from, std::int64_t to) { return pictures->between(from, to); });
   pictures = std::make_unique<kiosk::Pictures>(*camera, storage, s.pictures, s.camera, [&](const kiosk::PicturePtr& p) { keeper.picture(p); });
   std::optional<kiosk::Unheard> unheard;
-  if (!recognizer->judges_drinking()) unheard.emplace(storage, s.pictures, recognizer->model(), kiosk::monotonic_ns());
+  if (!recognizer->judges_drinking()) {
+    const std::string sum = recognizer->checksum().substr(0, 8);
+    unheard.emplace(storage, s.pictures, recognizer->model() + (sum.empty() ? "" : "@" + sum), kiosk::monotonic_ns());
+  }
   kiosk::Recognized source(*pictures, *recognizer, keeper, s.quiet, unheard ? &*unheard : nullptr);
   kiosk::Service service(source, s.socket, kiosk::monotonic_ns, "kiosk-camera", [&](const kiosk::feed::Msg& msg) {
     if (const auto* dose = std::get_if<kiosk::feed::Dose>(&msg)) keeper.dose(*dose);

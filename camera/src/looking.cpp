@@ -75,6 +75,7 @@ class Looking final : public Recognizer {
         networks_(named("recognition.folder", [&] { return std::make_unique<Networks>(model_, s.threads); })),
         judge_(model_, {static_cast<float>(s.spout.x), static_cast<float>(s.spout.y), static_cast<float>(s.spout.reach)}) {}
   std::string model() const override { return model_.name; }
+  std::string checksum() const override { return model_.checksum; }
   std::set<std::string> animals() const override { return {model_.animals.begin(), model_.animals.end()}; }
   bool judges_drinking() const override { return false; }
   Seen see(const Picture& p) override { return judge_.see(p.at, p.run, networks_->see(p), spout_.visible(p)); }

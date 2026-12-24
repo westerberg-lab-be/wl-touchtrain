@@ -107,6 +107,7 @@ Answers::Due Answers::tick(std::int64_t now) {
 }
 
 std::optional<feed::Drank> Answers::judge(const Reward& r, std::int64_t now) const {
+  std::optional<std::int64_t> until;
   const auto cannot = [&](const char* reason, const Looks& looks = {}, std::vector<std::string> animals = {}, bool unknown = false) {
     feed::Drank d;
     d.n = r.n;
@@ -115,6 +116,7 @@ std::optional<feed::Drank> Answers::judge(const Reward& r, std::int64_t now) con
     d.animals = std::move(animals);
     d.unknown_drinker = unknown;
     d.reason = reason;
+    d.judged_until = until;
     put_frames(d, looks);
     return d;
   };
@@ -127,6 +129,7 @@ std::optional<feed::Drank> Answers::judge(const Reward& r, std::int64_t now) con
   std::int64_t end = plus(r.end_at ? std::min(*r.end_at, latest) : latest, kWindowNs);
   const bool cut_short = r.next_at && *r.next_at < end;
   if (cut_short) end = *r.next_at;
+  until = cut_short ? end - 1 : end;  // the next dose's own instant is the next reward's
   const bool looked_past = !looks_.empty() && looks_.back().at > end;
   if (now < plus(end, looked_past ? kSettleNs : kDecideNs)) return std::nullopt;
 
@@ -172,6 +175,7 @@ std::optional<feed::Drank> Answers::judge(const Reward& r, std::int64_t now) con
     d.animal = named.front();
     d.confidence = confidence;
   }
+  d.judged_until = until;
   put_frames(d, looks);
   return d;
 }

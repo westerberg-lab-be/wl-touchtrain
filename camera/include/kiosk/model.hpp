@@ -25,6 +25,7 @@ struct Network {
 
 struct Model {
   std::string name;
+  std::string checksum;  ///< of model.json, which holds those of its files: two models may have one name
   Network faces, landmarks, vectors;
   std::vector<std::string> animals;
   std::vector<std::pair<std::size_t, Vector>> known;  ///< which animal, and one picture of it

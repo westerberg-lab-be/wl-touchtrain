@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -38,8 +37,6 @@ class Unheard {
   std::mutex lock_;
   Answers answers_;
   std::string session_;
-  std::map<std::pair<std::int64_t, std::int64_t>, std::int64_t> ends_;  ///< this session's dose_ends, by their rewards
-  std::map<std::int64_t, std::int64_t> told_;  ///< when the reward of each number began, the last one's
   std::set<std::pair<std::int64_t, std::int64_t>> written_;  ///< this session's: a host that comes back is answered again
 };
 

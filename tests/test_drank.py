@@ -10,7 +10,7 @@ from wl_xarcade.faceid import drank
 
 S = 1_000_000_000
 ZERO = 1_800_000_000 * S            # UTC when the kiosk's running clock was 0
-JUDGED = "utc_ns,session,n,dose_at,result,animal,animals,unknown_drinker,confidence,reason,run,first_frame,last_frame,heard,end_at,model"
+JUDGED = "utc_ns,session,n,dose_at,result,animal,animals,unknown_drinker,confidence,reason,run,first_frame,last_frame,heard,judged_until,model"
 IDS = ["a01", "a02", "a03"]
 
 
@@ -19,11 +19,12 @@ class Pictures:
 
     def __init__(self, folder):
         self.folder, self.at, self.rows, self.count = folder, 100 * S, 0, 0
+        self.last = None                # the last row's file, its judged_until and where that is judged to
         self.boot("r1")
 
     def boot(self, run, zero=ZERO, day="2027-01-15"):
         """The computer started, or only the camera did if `zero` is the same."""
-        self.run, self.zero, self.day = run, zero, day
+        self.run, self.zero, self.day, self.last = run, zero, day, None
         there = self.folder / day
         there.mkdir(parents=True, exist_ok=True)
         start = {"format": 1, "run": run, "boot_id": f"boot{zero}", "mono_ns": 0, "utc_ns": zero, "width": 64, "height": 48}
@@ -43,10 +44,15 @@ class Pictures:
         self.at += round(after * S)
         self.rows += 1
         self.n = n or self.rows
-        at, until = self.at, self.at + round(lasts * S)
+        at, until = self.at, self.at + (round(lasts * S) if end else 30 * S) + 3 * S
+        if self.last and self.last[1] >= at:                                    # the next reward cuts the last one's time short
+            file, was = self.last
+            file.write_text(file.read_text().replace(f",no,{was},", f",no,{at - 1},"))
+        self.last = None
         if row:
             self.line("judged.csv", JUDGED, [self.zero + at + round(late * S), session, self.n, at, result, animals[0] if result == "animal" else "", " ".join(animals),
-                                             "yes" if unknown else "no", confidence if result == "animal" else "", reason, self.run, 1, 9, heard, until if end else "", model])
+                                             "yes" if unknown else "no", confidence if result == "animal" else "", reason, self.run, 1, 9, heard, "" if reason == "restarted" else until, model])
+            self.last = (self.folder / self.day / "judged.csv", until)
         for k in range(round(pictures[0] * 5), round(pictures[1] * 5) + 1):
             if k / 5 not in but:
                 self.picture(at + k * S // 5, self.n)
@@ -121,6 +127,36 @@ def test_only_the_time_that_was_judged_is_shown_not_the_next_rewards(p, tmp_path
     sample(p, tmp_path)
     ends = {truth(tmp_path)[n]["n"]: r["pictures"][-1]["ms"] for n, r in shown(tmp_path).items()}
     assert ends == {1: 1800, 2: 3400}
+
+
+def test_the_next_reward_ends_the_pictures_though_it_never_got_a_row(p, tmp_path):
+    p.reward().reward(after=2.0, row=False)
+    sample(p, tmp_path)
+    [r] = shown(tmp_path).values()
+    assert r["pictures"][-1]["ms"] == 1800
+
+
+def test_a_reward_written_twice_is_taken_once_as_it_was_first_judged(p, tmp_path):
+    p.reward()
+    p.line("judged.csv", JUDGED, [p.zero + p.at + 9 * S, "s1", 1, p.at, "not_judged", "", "", "no", "", "restarted", "r1", "", "", "no", "", "m1"])
+    told = sample(p, tmp_path)
+    assert "1 of 1" in told and truth(tmp_path)[1]["result"] == "animal"
+
+
+def test_what_was_left_out_is_told_with_what_the_program_said_of_it(p, tmp_path):
+    p.reward().reward(pictures=(-1.0, 2.0)).reward("not_judged", (), reason="camera_stopped", pictures=(-1.0, 1.0)).reward("not_judged", (), reason="restarted")
+    told = sample(p, tmp_path)
+    got = report(tmp_path, answer(tmp_path, lambda r: "a01"))
+    for text in (told, got):
+        assert "3 with too few pictures (1 animal, 1 camera_stopped, 1 restarted)" in text
+
+
+def test_a_file_of_another_time_does_not_stop_the_days_asked_for(p, tmp_path):
+    p.boot("r0", day="2027-01-14").line("judged.csv", "old,columns", [1, 2])
+    p.boot("r1").reward()
+    sample(p, tmp_path, first="2027-01-15")
+    got = report(tmp_path, answer(tmp_path, lambda r: "a01"))
+    assert "days asked for: from 2027-01-15" in got
 
 
 def test_a_reward_that_has_no_row_lends_its_pictures_to_no_other(p, tmp_path):
@@ -326,6 +362,39 @@ def test_rewards_not_reached_yet_count_for_nothing_since_the_order_is_by_chance(
     assert (row["Named"], row["Skipped"]) == ("6", "0") and "4 were not reached" in got
 
 
+def test_somebody_drank_is_a_mistake_of_nobody_and_settles_no_name(p, tmp_path):
+    for _ in range(5):
+        p.reward("nobody", ())
+    p.reward().reward("not_judged", ("a01", "a02"), reason="several")
+    sample(p, tmp_path)
+    got = report(tmp_path, answer(tmp_path, lambda r: "nobody" if r["n"] in (1, 2) else "somebody"))
+    assert [table(got, "When it said that nobody drank")[0][k] for k in ("Said", "Right", "Wrong", "Cannot tell")] == ["5", "2", "3", "0"]
+    assert [table(got, "When it named an animal")[0][k] for k in ("Right", "Wrong", "Cannot tell")] == ["0", "0", "1"]
+    assert table(got, "When it said that several, or a stranger, drank")[0]["Cannot tell"] == "1"
+    assert [r["Seen"] for r in table(got, "Each wrong answer")] == ["somebody"] * 3
+
+
+def test_two_people_who_both_contradict_the_program_make_it_wrong_though_they_differ(p, tmp_path):
+    for _ in range(6):
+        p.reward()
+    p.reward("nobody", ())
+    sample(p, tmp_path)
+    got = report(tmp_path, answer(tmp_path, lambda r: "a02" if r["n"] in (1, 2, 7) else "a01", by="kk"),
+                 answer(tmp_path, lambda r: {1: "a03", 2: "a02 a03", 3: "a03", 7: "somebody"}.get(r["n"], "a01"), by="ab"))
+    row = table(got, "When it named an animal")[0]
+    assert [row[k] for k in ("Named", "Right", "Wrong", "Seen differently")] == ["6", "3", "2", "1"]
+    assert table(got, "When it said that nobody drank")[0]["Wrong"] == "1"
+    assert sorted(r["Seen"] for r in table(got, "Each wrong answer")) == ["a02 / a02 a03", "a02 / a03", "a02 / somebody"]
+
+
+def test_the_doubt_of_a_second_person_shows(p, tmp_path):
+    for _ in range(6):
+        p.reward()
+    sample(p, tmp_path)
+    got = report(tmp_path, answer(tmp_path, lambda r: "a01", by="kk"), answer(tmp_path, lambda r: "unclear" if r["n"] <= 2 else "a01", by="ab"))
+    assert "they agreed on 4" in got and "Of 2 more, one could tell and another could not" in got
+
+
 def test_people_are_compared_with_each_other(p, tmp_path):
     for _ in range(6):
         p.reward()
@@ -350,7 +419,7 @@ def test_each_wrong_answer_is_listed_with_its_number_and_a_link(p, tmp_path):
 
 
 @pytest.mark.parametrize("change, why", [
-    (lambda s: s.replace(",a01", ",a09"), "a09"), (lambda s: s.replace(",a01", ",nobody a01"), "nobody"), (lambda s: s.replace(",a01", ","), "row"),
+    (lambda s: s.replace(",a01", ",a09"), "a09"), (lambda s: s.replace(",a01", ",nobody a01"), "nobody"), (lambda s: s.replace(",a01", ",somebody a01"), "somebody"), (lambda s: s.replace(",a01", ","), "row"),
     (lambda s: re.sub(r"\n[0-9a-f]+,", "\nother,", s), "another sample"), (lambda s: s.replace("kk,", "kk,9"), "9"), (lambda s: s + s.splitlines()[1] + "\n", "twice")])
 def test_answers_that_make_no_sense_are_refused(p, tmp_path, change, why):
     p.reward()

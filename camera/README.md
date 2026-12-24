@@ -58,14 +58,14 @@ On a workstation, with the kiosk's pictures and wl-xcon's sessions copied to it.
 ### Checking who drank
 
 Before the judging is switched on, people look at rewards and a report says how often the program was right. It needs a kiosk that runs with
-`recognition.kind = "networks"` and keeps pictures around rewards. On a workstation, with the kiosk's pictures copied to it:
+`recognition.kind = "networks"` and keeps pictures around rewards. On a workstation, with the kiosk's pictures copied to it and `pip install -e ".[enroll]"` done:
 
 1. `python -m wl_xarcade.faceid.drank sample --pictures PICTURES --animals a01 a02 --rewards 300 --seed 1 WORK` takes rewards by chance.
    Name every animal that can reach the spout. Take many days, with `--from` and `--to` if the spout or its settings changed; one sample is
-   of one model (`--model`).
+   of one model (`--model`, which `judged.csv` names with a part of its checksum).
 2. Open `WORK/page.html`, give your initials, and mark for each reward every animal that drank. The page does not say what the program
    judged, so do not look in `WORK/rewards.json` first. Save the answers. A second person does the same, at least for some, to show how sure
-   people are.
+   people are. Do not leave hard rewards at the end unmarked: they would count as not reached.
 3. `python -m wl_xarcade.faceid.drank report WORK answers-kk.csv answers-ab.csv > report.md` counts right, wrong and unsettled at each
    threshold, and lists every wrong and unsettled answer with its picture.
 

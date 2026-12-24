@@ -27,6 +27,7 @@ class Recognizer {
  public:
   virtual ~Recognizer() = default;
   virtual std::string model() const = 0;
+  virtual std::string checksum() const { return ""; }  ///< of the model's files, if it has any
   virtual std::set<std::string> animals() const = 0;
   virtual bool judges_drinking() const = 0;
   virtual Seen see(const Picture& picture) = 0;

@@ -467,7 +467,26 @@ def test_who_drank_is_judged_unheard_until_it_is_trusted(program, path, tmp_path
     [row] = judged(tmp_path)
     assert (row["heard"], row["session"], row["n"], row["dose_at"], row["result"], row["animal"], row["run"]) == ("no", "s1", "1", str(at), "animal", "m07", first.run)
     assert int(row["first_frame"]) <= int(row["last_frame"])
-    assert (row["end_at"], row["model"]) == (str(at + S // 5), "scripted")
+    assert (row["judged_until"], row["model"]) == (str(at + S // 5 + 3 * S), "scripted")
+
+
+def test_judged_until_is_what_was_judged_whatever_the_order_of_the_messages(program, path, tmp_path):  # noqa: F811
+    """Two rewards with one number, the older told again after the newer, and an end from before the dose, which counts for nothing."""
+    run = program(recognition__script=str(tmp_path / "unheard.json")) if (tmp_path / "unheard.json").write_text(json.dumps(
+        {**SCRIPT, "judges_drinking": False})) else None
+    host = Host(path, HostHello("s1", "cage4", ("m07",)))
+    host.next(Reading)
+    time.sleep(1)
+    at = time.monotonic_ns()
+    old = at - 6 * S // 10
+    host.send(Dose(1, old), Dose(1, at), Dose(1, old), DoseEnd(1, at - S // 20, "yes"), DoseEnd(1, at + S // 5, "yes"))
+    for _ in range(80):
+        if len(judged(tmp_path)) == 2:
+            break
+        time.sleep(0.1)
+    host.close()
+    end(run)
+    assert {int(r["dose_at"]): int(r["judged_until"]) for r in judged(tmp_path)} == {old: at - 1, at: at + S // 5 + 3 * S}
 
 
 def test_with_judging_trusted_there_is_no_unheard_judging(program, path, tmp_path):  # noqa: F811

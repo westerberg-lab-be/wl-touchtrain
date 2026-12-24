@@ -79,6 +79,7 @@ struct Drank {
   std::optional<double> confidence;
   std::optional<std::string> reason, run;
   std::optional<std::array<std::int64_t, 2>> frames;  ///< first and last frame judged
+  std::optional<std::int64_t> judged_until;           ///< the last instant judged. Not sent
 };
 
 struct Error {

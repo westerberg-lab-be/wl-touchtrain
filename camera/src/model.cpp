@@ -98,13 +98,15 @@ std::string sha256(const std::string& data) {
 
 Model load_model(const std::string& folder) {
   json told;
+  Model m;
   try {
-    told = json::parse(read(folder + "/model.json", "model.json"));
+    const std::string text = read(folder + "/model.json", "model.json");
+    m.checksum = sha256(text);
+    told = json::parse(text);
   } catch (const json::exception& e) {
     throw ModelError("model.json", e.what());
   }
   object(told, {"format", "name", "networks", "animals", "known", "face_least", "point_least", "unknown_beyond", "nearest", "sure", "agree"}, "");
-  Model m;
   need(told["format"].is_number_integer() && told["format"] == 1, "format", "is 1");
   need(told["name"].is_string() && told["name"] != "" && told["name"].get_ref<const std::string&>().size() <= 100, "name", "is 1 to 100 bytes of text");
   m.name = told["name"];
