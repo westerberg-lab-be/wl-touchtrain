@@ -1,4 +1,4 @@
-# Design rulings, R1–R114
+# Design rulings, R1–R120
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
@@ -23,7 +23,8 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Counterpart note r2](#counterpart-note-r2-review) (R71–R72) ·
 [Other decisions](#other-recorded-decisions) (with R73) · [Carrier routing](#carrier-routing)
 (R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R88) ·
-[Protocol 2](#protocol-2) (R89–R111) · [Protocol 3](#protocol-3) (R112–R114).
+[Protocol 2](#protocol-2) (R89–R111) · [Protocol 3](#protocol-3) (R112–R114) ·
+[Protocol 4](#protocol-4) (R115–R120).
 
 *The project was renamed from wl-touchtrain to wl-xarcade on 2026-12-23. The rulings keep the names
 they were written with: `wl_touchtrain` is now `wl_xarcade`, and `gen_touchtrain_lib.py` is
@@ -865,7 +866,8 @@ they were written with: `wl_touchtrain` is now `wl_xarcade`, and `gen_touchtrain
   reads lit for more than 60 ms with doses owed, during a stalled start and in the configuration
   frame's lit terminator, and the bridge accepted a `Dose` then (the final review's C-1).
 - **Superseded by:** R106 (the premise made true: a `Dose` is accepted only with nothing owed or
-  queued). The choices themselves, strict and (a), stand.
+  queued). Since protocol 4
+  by R115 to R118: one reward at a time stands, and a missing dose is never given later.
 
 ### R79 — wl-juicer's status reaches the kiosk PC through its own USB-serial chip on the carrier
 - **Decided** (by the user, 2026-12-19, in the question dialog: "Own USB chip"): the status fibre
@@ -1211,7 +1213,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   false anomaly.
 - **Cost if wrong:** a real dose with a lit gap of 35 ms or less is written off as unwitnessed
   (the safe direction) instead of witnessed.
-- **Superseded by:** —
+- **Superseded by:** R116 (protocol 4 has no such darks).
 
 ### R92 — Before any `revs`, no dark is a dose (ledger: D)
 - **Decided:** with no `revs` known, no dark is a `dose`, and `dark_explains` uses the smallest
@@ -1219,7 +1221,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
 - **Why:** `revs` is unknown only before the first open, when the unknown count already refuses
   every `Dose`.
 - **Cost if wrong:** none.
-- **Superseded by:** —
+- **Superseded by:** R116.
 
 ### R93 — What an open resets, and what persists (ledger: E)
 - **Decided:** "counters reset at open" means `witnessed`, `unwitnessed`, `last_witness_us` and the
@@ -1228,7 +1230,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   open.
 - **Why:** the design's §4.5: those requests are in wl-juicer.
 - **Cost if wrong:** none.
-- **Superseded by:** — (R102 adds the `State` an open's tick sends before the reset.)
+- **Superseded by:** R118, for the anomaly: an open no longer clears it. An open still sets the session's counts to 0.
 
 ### R94 — The guard promised to wl-juicer is on the dose line, not `DOSE_OE` (ledger: F)
 - **Decided:** the controller's earlier words to wl-juicer, "OE high only in a commanded dose",
@@ -1257,7 +1259,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   makes wrong.
 - **Why:** the witness has no identity to report.
 - **Cost if wrong:** one note paragraph.
-- **Superseded by:** —
+- **Superseded by:** R117: each reward has its own result.
 
 ### R96 — A witness fault is timed to the lit edge (ledger: H)
 - **Decided:** `fault()` measures the dark to the pending lit edge (to `lit_start_us` while a lit
@@ -1276,7 +1278,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   (probe: `Dose(15)` at revs 1, a stalled start, a 30 ms glitch across `T_fault`). Strict
   acceptance gates new `Dose`s, not the bridge's own queue. At most one extra pulse, within the
   cap and, since R106, within the last accepted `Dose`'s `k`. Not fixed in protocol 2.
-- **Superseded by:** —
+- **Superseded by:** R116: a fault is 500 ms of dark.
 
 ### R97 — The cap counts a HIGH pulse once, in `owed` (ledger: I)
 - **Decided:** the cap is exactly the design's §4.1: `Dose(k)` is `QUEUE_FULL` when `queued` (pulses
@@ -1287,7 +1289,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
 - **Cost if wrong:** one extra dose of headroom for 10 ms; never more than 15 in the box.
 - **Since:** R106 accepts a `Dose` only with `queued` and `owed` both 0, so the cap is never
   reached; the check stays as it is ruled here.
-- **Superseded by:** —
+- **Superseded by:** R115: at most 2 doses are outstanding.
 
 ### R98 — Task 3's smaller calls (ledger: J)
 - **Decided:** accepted as built in Task 3:
@@ -1302,7 +1304,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   - `witnessed` saturates at 2³²−1.
 - **Why:** (no reason recorded beyond each line's own.)
 - **Cost if wrong:** none.
-- **Superseded by:** —
+- **Superseded by:** R116 and R117, but for the counters, which still stop at their highest value.
 
 ### R99 — A witness fault discards the bridge's queue and sends nothing more (ledger: K)
 - **Decided:** the draft's §9 rule 3 and the design's §4.4 bind the sender. While
@@ -1312,7 +1314,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   faulted or disarmed box. The host accounts for them as `Ack`ed but cleared, through R95's
   identity.
 - **Cost if wrong:** `Ack`ed doses not delivered after a fault (the welfare-safe direction).
-- **Superseded by:** —
+- **Superseded by:** R117: a stall ends the reward.
 
 ### R100 — The seeded scenarios' lost breadth is parked (ledger: L)
 - **Decided:** after Task 4's fix round, the seeded scenarios are driven by a simulated wl-juicer
@@ -1394,7 +1396,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   doses (design §4.2), but it is a disarm, a fault or a power-up, which explains; the precedence
   puts the argument check first and the count last, as the design's §4.2 lists them.
 - **Cost if wrong:** (no cost recorded.)
-- **Superseded by:** —
+- **Superseded by:** R116, but for the frozen vector files.
 
 ### R106 — A `Dose` is accepted only with nothing owed or queued: one reward at a time
 - **Decided** (by the user, 2026-12-20, in the question dialog: "Make it true"): `juicer_ready`,
@@ -1421,7 +1423,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   that), and after a fault with doses owed, every reward is refused until the box shows a dark
   that explains them and a resync, or the bridge is reset. `QUEUE_FULL` is unreachable; wl-xcon
   re-reviews the note and `policy-v2.json`.
-- **Superseded by:** —
+- **Superseded by:** R115 and R117. One reward at a time stands.
 
 ### R107 — `Session`'s `revs=0` default is kept; the bench-day snippet is fixed
 - **Decided:** the final review's I-1 is fixed where it broke: `docs/bench-day.md` step 8's R32
@@ -1429,7 +1431,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
 - **Why:** removing it churns every close call site, and an open with `revs` 0 is answered
   `Nack(REVS_UNKNOWN)`, visibly.
 - **Cost if wrong:** a careless caller gets a `Nack`, not a silent fault.
-- **Superseded by:** —
+- **Superseded by:** R115: `Session` has no `revs`.
 
 ### R108 — `--strict-witness` faults only on an anomaly after the run's own open is `Ack`ed
 - **Decided:** the final review's M-5. `bench --strict-witness` raises a fault on
@@ -1442,7 +1444,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
   closed session's anomaly by design, so every strict run after one that latched it failed
   before its own open could clear it.
 - **Cost if wrong:** none.
-- **Superseded by:** —
+- **Superseded by:** R118: `--strict-witness` is gone, and a missing dose always fails the run.
 
 ### R109 — A witness fault during a bench `dose` run fails it
 - **Decided:** the final review's M-6. A `State` with `witness_fault=1` between a `dose` run's
@@ -1451,7 +1453,7 @@ draft" is wl-juicer's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer
 - **Why:** a witness fault discards the bridge's queue and keeps the session armed (R99), so the
   armed check alone printed `PASS` for pulses never sent.
 - **Cost if wrong:** none.
-- **Superseded by:** —
+- **Superseded by:** R117.
 
 ### R110 — A `State` dropped at the transmit ring stays invisible (parked)
 - **Decided:** the final review's M-7 is parked, not fixed. `plat_txq_put` drops a frame when its
@@ -1528,3 +1530,60 @@ asked for the three changes and agreed to their form; the user approved R112's e
   thrown away, whole or cut short.
 - **Cost if wrong:** none; no byte layout changed, and answers are matched by the host's own `seq`.
 - **Superseded by:** — (it supersedes R110.)
+
+## Protocol 4
+
+Made on 2026-12-24 for wl-juicer's fast pump
+(`docs/superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md`). The user decided R115's and R116's rules
+and approved the design in the question dialog ("Approve and build"). It rests on wl-juicer's calculated times;
+nothing is measured.
+
+### R115 — The board paces a whole reward, with one dose waiting ahead
+- **Decided** (by the user: "One waiting ahead"; "153 doses, about 10 mL"): `Dose(reward, k)` asks for up to 153
+  doses. Never more than 2 are outstanding, and the next pulse goes when a dose is confirmed. **137 and not 153** until a
+  dose has been weighed, since it may be 0.0725 mL and 10 mL must not be passed. At most 275 pulses in 60 s, wl-juicer's 20 mL,
+  counted in whole seconds and rounded against the reward. Both are constants of the firmware.
+- **Why:** after a stop only what is outstanding still comes, about 0.13 mL. Sending all at once would leave up to 15.
+- **Not chosen:** the host paces dose by dose; all doses to the pump at once.
+- **Cost if wrong:** a board that reacts later than 30 ms slows the pump; it never adds or loses a dose.
+- **Raising the limits to 153 and 306** after the weighing goes to the user first.
+- **Superseded by:** — (it supersedes R97 and R106's queue.)
+
+### R116 — A dose is counted when the light returns
+- **Decided** (by the user: "Approve this rule", with the condition that the times are measured on the first real board
+  before any animal uses it): a return is certain after 18 ms of light, and counts only while one of our pulses is outstanding and
+  only if the dark lasted 30, 55, 60 or 70 to 300 ms, by what came before it. `witness_fault` is 500 ms of dark, without a latch.
+- **Added while building** (by the controller): the dark must have begun after the oldest outstanding pulse was sent; and while it is in doubt whether the
+  pump's 16 doses before its rest have begun again, both counts are kept, as a set of bits.
+- **Why:** doses run on with 22.5 ms of light between them, which protocol 3 took for a glitch.
+- **Cost if wrong:** in simulation too few doses are confirmed, and the reward ends early. Too many only with a false flash of
+  18 ms or more during a dose that fails, or a false dark as long as a dose. wl-xcon's comparison with the pump's totals is for that.
+- **Superseded by:** — (it supersedes R91, R92, R96 and R105.)
+
+### R117 — One final result for each reward, repeated after `HelloAck`
+- **Decided:** `Reward` is sent once, when no more doses of the reward can come, and again after each `HelloAck`. A missing dose ends
+  the reward after 300 ms; its unsent doses are never given. What was sent and not confirmed is unknown. `boot` tells a host that the
+  board has started again. Numbers only rise, and one that was accepted is never accepted again.
+- **Why:** wl-xcon asked for it: a result that can still change is booked too early, and one sent once is lost with the port.
+- **Cost if wrong:** a host that loses its last number can ask for nothing until it goes above it; it sees `REPEATED`.
+- **Superseded by:** — (it supersedes R95, R99 and R109.)
+
+### R118 — A stall with the light on refuses every reward until the host names it
+- **Decided:** if a dose is missing and the light has not been off for at least 200 ms by then, the anomaly latches. Only `ClearAnomaly` with that
+  reward's number lifts it; an open, a close and `Hello` do not. The host sends it after comparing the pump's totals, or when staff confirm.
+- **Why:** the host's program opens a session by itself after a fault, so an open proves nothing. With a stuck light each
+  further reward would give 2 doses unseen.
+- **Cost if wrong:** the kiosk gives no reward until a person comes, as long as wl-xcon can't read the pump's totals (its XC-750).
+- **Superseded by:** — (it supersedes R93 for the anomaly, and R108.)
+
+### R119 — `Stop` ends a reward and not the session
+- **Decided:** a message of its own. The doses not sent are dropped at once, codes and scales go on.
+- **Why:** staff must be able to end a long reward, and a close would restart the scale's numbering.
+- **Cost if wrong:** none; a close still works.
+- **Superseded by:** —
+
+### R120 — After a reset the board waits 600 ms
+- **Decided:** no reward until 600 ms after the start, with the light on for the last 200.
+- **Why:** the up to 2 doses of the reward before the reset may still come. wl-juicer agrees that their last confirmation comes under 300 ms after the last pulse.
+- **Cost if wrong:** a late dose would meet a new reward; its dark began before that reward's pulse, so it is not counted.
+- **Superseded by:** — (it supersedes protocol 2's resync.)

@@ -76,7 +76,7 @@ How to fill a row:
 | 8 | The ch1 divider ratio, this board | | | | |
 | 8 | ch0 and ch1 noise, 600 s | | | | |
 | 9 | Recorder silent → red within 2.5 s; `recorder_ok` | | | | |
-| 9 | Witness fault → red within 1.45 s | | | | |
+| 9 | Witness fault → red after 500 ms | | | | |
 | 9 | `bench` killed while green → red within 1 s | | | | |
 | 9 | Power off → dark; MCU held in reset → dark | | | | |
 | 9 | Pattern timings | | | | |
@@ -87,13 +87,20 @@ How to fill a row:
 | 12 | `WITNESS_IN` released HIGH, during a dose | | | | |
 | 12 | `WITNESS` polarity through the buffer | | | | |
 | 12a | `WITNESS` HIGH with the receiver unpowered, the port capped, the fibre pulled; the cap-and-unplug rule | | | | |
-| 12b | The status port enumerates as CDC; wl-juicer's lines at 115200 8N1 with `cfg=<N>rev`; re-enumerates after a CM5 USB power cycle | | | | |
+| 12b | The status port enumerates as CDC; wl-juicer's lines at 115200 8N1 with `cfg=`; re-enumerates after a CM5 USB power cycle | | | | |
 | 12c | The status receiver lit: URx ≤ 0.2 VDD − 0.15 V | | | | |
 | 13 | `bench dose 3`: three decoded Doses and three `rwd_cmd` edges | | | | |
 | 13 | Scope: three 10 ms pulses ≥ 50 ms apart, `DOSE_OE` around them | | | | |
 | 13 | `+5V` at U4 VCC ≥ 4.5 V under load (R37) | | | | |
 | 13 | A close mid-pulse: the pulse completes, `DOSE_OE` falls with it (R24) | | | | |
 | 13 | The witness fibre pulled (juicer end first, then capped) → Fault | | | | |
+| 13a | The fast pump: shortest and longest of every dark and light time, each at least 3 ms inside its limit | | | | |
+| 13a | `confirmed`, `rwd_cmd` rises and the pump's `given` agree after every reward | | | | |
+| 13a | A missing dose: `WENT_DARK`, nothing sent after it | | | | |
+| 13a | Lost pulses: `NOT_CONFIRMED`; refused until `bench clear` | | | | |
+| 13a | Ten stops: nothing sent after a stop | | | | |
+| 13a | The weighing: fixed part, part per dose; 137 under 10 mL, 275 under 20 mL | | | | |
+| 13a | Resets with the fast pump armed: `given` does not rise | | | | |
 | 14 | Heartbeat loss: disarm time; `rwd_cmd` rises (at most 9, first to last ≤ about 0.5 s); `Dose` Nacked until open; re-arm | | | | |
 | 15 | Boot safety, wl-juicer armed: Pi ×100, MCU ×100, USB ×100, zero witnessed doses | | | | |
 | 16 | Finger in the beam → `lick` edges (recorder or scope) | | | | |

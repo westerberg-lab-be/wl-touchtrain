@@ -21,7 +21,8 @@ checked was `9e935a2`). Every § below is that draft's, and every figure is cite
   `RWD_CMD` tap's 5 µA and the buffer's Hi-Z leakage, 7.6 µA in all, which 100 kΩ would raise to
   0.76 V, over the FET's 0.65 V threshold). The LED therefore stays **dark through our power-up,
   power-down, reset and an unflashed MCU** (§4; our bench rows 4b).
-- **Pulses: 10 ms lit, then at least 50 ms dark**, one per dose, at most 15 queued. They meet your
+- **Pulses: 10 ms lit, then at least 50 ms dark**, one per dose, at most 2 not yet
+  confirmed by your light (protocol 4, for the fast pump). They meet your
   1 ms minimum command and 5 ms gap (§5, §10 item 2).
 - **Regulator:** `+5V_FIB` is a TPS7B8150QDRVRQ1 from `+12V` (R82), inside the receivers' 4.75 to
   5.25 V. At 66 °C ambient it reaches TJ 124 °C (R82).
@@ -42,8 +43,8 @@ checked was `9e935a2`). Every § below is that draft's, and every figure is cite
   port whenever a fibre is out. The carrier's ports take **L-com DSTCP-ST** caps, checked black and
   opaque on arrival; **FOC-STMSC (metal) is the fallback**. Our bring-up rule: **cap the port, and
   unplug at your end first.**
-- **Reading it:** `WITNESS` is read while a session is open; a witness HIGH for 1.45 s is a
-  fault (our interface note §5, as your §6 records). The pacing rules of your §9 are wl-xcon's.
+- **Reading it:** `WITNESS` is read while a session is open; a witness HIGH for 500 ms is a
+  fault (our interface note §5). The board paces and counts the doses itself (its §4).
 
 ## 3. What we receive: the status line (your §10 item 5, §11; our ruling R79)
 

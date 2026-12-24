@@ -319,6 +319,16 @@ tick and an anomaly's tick.
 have changed, check the boundary tick on purpose. Conformance between two implementations does
 not catch a shared ordering, and writing down what the receiver must be able to conclude does.
 
+### A stand-in's own bookkeeping can look like the device's fault
+
+The rehearsal's host kept to the board's limit of 275 doses a minute by adding up what it had asked for. With the pulse line cut the board sent 2 of each
+reward and gave up, but the host still counted all of them, had nothing left to ask for, and stood still for 21 s. The report said "no reward worked, and
+nothing had been done to the board".
+
+**Now:** it counts what the board says it sent, and all that was asked for only while there is no result.
+
+**Lesson:** a limit that two sides count must be counted from the same event, or the stricter side starves after faults. wl-xcon counts the same minute.
+
 ### A final answer needs everything that bears on it, so a resend must arrive whole
 
 The identity feed answers "who drank this reward?" once, and never changes the answer. Its first design

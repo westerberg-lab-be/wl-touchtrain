@@ -11,20 +11,23 @@ ends with an error if there is a problem. The same seed gives the same faults in
 | Part | In the rehearsal |
 |---|---|
 | The reward board | its real C core and frame splitting, in real time (`firmware/host/board_sim.c`) |
-| USB, the pump, the recorder's barcode | simulated |
+| USB, the recorder's barcode | simulated |
+| The pump | simulated: wl-juicer's fast pump, by its calculated times |
 | The camera program | the real one, with a simulated camera of 320 × 240 and scripted recognition |
 | wl-xcon | **not there:** `rehearse.Host` stands in, with this repository's ends of both links |
 
-wl-xcon can take the stand-in's place when it speaks the board's protocol (its XC-749) and has its end of the camera's feed (XC-895 to
+wl-xcon can take the stand-in's place when it speaks the board's protocol 4 (its XC-749) and has its end of the camera's feed (XC-895 to
 XC-897).
 
-**The faults:** the board's cable pulled for 0.3 s and for 3 s, the board reset, the pump stuck, the barcode stopped, the camera program
+**The faults:** the board's cable pulled for 0.3 s and for 3 s, the board reset, the pump jammed, the pump getting no pulses, the barcode stopped, the camera program
 killed, told to stop and hung, the host's program dying in any of its waits (it leaves its session open; no frame is cut in half, and a new
 one starts at once), and a camera that is lost after each 50 s of pictures.
 
 **What must hold:**
 
 - No pulse that was not asked for, and none for a reward recorded as not given. A reward recorded as given was pumped whole.
+- **The board never confirms a dose that the pump did not give,** and says rightly how many pulses it sent. At most 2 wait at the pump. None comes
+  after a stop. A reward cut off by a pulled cable or by the host's death still gets its result afterwards, unless the board was reset.
 - Every acknowledged code came out once, and none came out unasked.
 - Every reward has one answer from the camera program, always the same. Only `a01` drinks, so credit for the wrong reward would not show. A
   reward whose host died needs none.
@@ -40,11 +43,12 @@ A busy computer is a cause too: if a program was held up for over 0.5 s, it may 
 own failures, never a lost or garbled message, and for at most 5 s. The report always says how much it excused. If it is over a quarter of
 the rewards, the run counts as failed, since it shows little.
 
-A reward cut off by a fault is recorded as uncertain, which is right: the report counts them.
+A reward cut off by a fault, or stopped, is recorded as uncertain, which is right: the report counts them. The host stops one in twelve.
+After a stall with the light on it clears the anomaly at once, without looking at the pump's totals as wl-xcon must; the report does that in the end.
 
 **What it does not show:** speed on the kiosk, the board's own USB, watchdog, code output and scale, recognition, the screen, or wl-xcon.
 
 ## Using the board alone
 
 `make -C firmware/host sim`, then `firmware/host/build/board_sim PORT`: any program that speaks the board's protocol can open `PORT`. It
-prints every pulse and code, and takes `unplug`, `plug`, `reset`, `pump stuck`, `lose 3` and more on its input; the top of its source lists them.
+prints every pulse and code, and takes `unplug`, `plug`, `reset`, `pump stuck`, `line cut`, `lose 3` and more on its input; the top of its source lists them.

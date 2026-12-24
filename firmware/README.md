@@ -137,7 +137,7 @@ hears it as a closing of the port, 10 ms later.
 **Host frames** (`plat_rx.c`). The stream is split on `0x00`, one frame to each tick at most, up
 to 8 waiting in a ring. The main loop reads from USB only while the ring has room, so the host is
 held off by USB flow control rather than dropped; the ring still counts any frame it refuses. A
-frame longer than 64 bytes (the longest valid one is 25 bytes, 23 inside the COBS) is never stored: its bytes run through a
+frame longer than 64 bytes (the longest valid one is 39 bytes, 37 inside the COBS) is never stored: its bytes run through a
 streaming copy of the core's COBS and CRC checks, and the tick is handed a short stand-in frame
 that `bc_decode_frame` gives the same verdict, with the same header seq and type. So it is
 answered as the oracle answers the whole frame, silence or the same `Nack`, and the core's decode
