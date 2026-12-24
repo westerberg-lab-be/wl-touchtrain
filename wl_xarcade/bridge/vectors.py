@@ -486,6 +486,12 @@ def _fixed_scenarios() -> list[_Scenario]:
                        at=[(T0 + 10_500_000, Dose(2, 137)), (T0 + 21_000_000, Dose(3, 2)),
                            (T0 + 21_000_100, Dose(3, 1)), (60_500_000, Dose(4, 100)),
                            (72_000_000, Dose(4, 1))]),
+        _pump_scenario("the-minute-counts-61-whole-seconds",
+                       "275 doses, the first of them in second 0 of the board's clock. That second still counts all "
+                       "through second 60: one more is Nack(MINUTE_LIMIT) at 60.9999 s and taken at 61 s.",
+                       61_400_000, [*ready, Dose(1, 137)], barcode_every=None,
+                       at=[(T0 + 10_500_000, Dose(2, 137)), (T0 + 21_000_000, Dose(3, 1)),
+                           (60_999_900, Dose(4, 1)), (61_000_000, Dose(4, 1))]),
         _pump_scenario("nack-precedence",
                        "K_RANGE, NOT_OPEN, NOT_ARMED, REPEATED, BUSY, JUICER_NOT_READY: each Dose "
                        "also fails later tests. A number that was refused may be used again.",
@@ -568,6 +574,14 @@ def _fixed_scenarios() -> list[_Scenario]:
                   "In a dark of 80 ms the light flashes for 17.9 ms: one dose, and odd_lights 1.",
                   T0 + 400_000, [*ready, Dose(1, 1)], hb_every=HB,
                   witness=_dark(T0 + 5_000, 20_000) + _dark(T0 + 42_900, 42_100)),
+        *[_scenario(name, why, T0 + 900_000, [*ready, Dose(1, 3)], hb_every=HB,
+                    witness=_dark(T0 + 5_000, 60_000) + _dark(T0 + 83_100, 30_000) + _dark(T0 + 135_000, dark))
+          for name, dark, why in [
+              ("a-late-pulses-dose-needs-55-ms", 54_900,
+               "Two doses at their shortest, so that pulse 3 goes out 7 ms after the second return. After 22 ms of "
+               "light comes a dark of 54.9 ms. A dose whose pulse came after the last return needs 55: "
+               "the third is unconfirmed. This pump never does it; the rule is a guard."),
+              ("a-late-pulses-dose-at-55-ms", 55_000, "The same with 55 ms: a dose, and DONE.")]],
         _scenario("a-dose-with-nothing-outstanding-counts-nothing",
                   "The light goes dark as for a dose, with no pulse of ours: nothing is counted.",
                   T0 + 400_000, ready, hb_every=HB, witness=_dark(T0 + 5_000, 80_000)),

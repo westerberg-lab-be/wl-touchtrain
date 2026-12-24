@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 12, 2026-12-24.** Protocol 4 is for wl-juicer's
+**Written 2026-12-06. Protocol version 4. Note revision 13, 2026-12-24.** Protocol 4 is for wl-juicer's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -18,6 +18,7 @@ Revision 11, the same day, changes no byte and no behaviour. It answers wl-xcon'
 accepted, no number used again, the minute that can be 61 s, `ready`, the latch, the port's lock and the firmware's number (all in §4, the lock in §1).
 
 Revision 12, the same day, changes no byte either: `ch0` is not connected on the kiosk, since the drip tray has no scale (§7).
+Revision 13 adds three scenarios that wl-xcon found missing (the 55 ms, and both ends of the minute) and says why the doubt about the motor's stand has none (§4).
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -40,7 +41,7 @@ The conformance test is
 below was read from this repository's codec (`wl_xarcade/bridge/protocol.py`), and the vector
 file is generated from that codec (`python -m wl_xarcade.bridge.vectors --protocol`). A test
 holds the file to the codec byte for byte. The bridge's behaviour is
-[`docs/bridge-vectors/policy-v4.json`](bridge-vectors/policy-v4.json): 64 scenarios, tick by
+[`docs/bridge-vectors/policy-v4.json`](bridge-vectors/policy-v4.json): 67 scenarios, tick by
 tick, generated from the policy oracle (`wl_xarcade/bridge/policy.py`,
 `python -m wl_xarcade.bridge.vectors --policy`). Where this note and the vectors disagree, the
 vectors are right and this note has a bug. The files of versions 1 to 3 are frozen byte for byte.
@@ -499,6 +500,8 @@ of light; shorter light belongs to the dark it is in. It counts as a dose only i
 
 If a pulse came 35 to 50 ms after a return, the bridge can't know whether the motor stood still long enough
 for the 16 to begin again. It then asks for the 70 ms only once it is sure (`rest_counts` in `policy.py`).
+**With this board that never happens, so no scenario has it, and a stand-in may leave it out.** When nothing is outstanding, the last pulse came at least 30 ms before
+the return, and the next goes out 60 ms after that pulse or 18 ms after the return: at most 30 ms after the return.
 
 Light and dark of any other length during a reward are counted in `odd_lights` and `odd_darks`: a healthy
 reward has neither.
@@ -738,8 +741,7 @@ at the sample rate in the table below.
   and so `index` and `scale_drdy`, belong to the **ch1** ADC. **`ch0` in sample *n* is the ch0
   ADC's most recent completed conversion when the *n*-th edge arrives.** The ch0 ADC converts at
   20 SPS, so about twelve consecutive samples carry the same `ch0`. Its conversion ended up to
-  about 50 ms before that sample's edge, and it has no recorder time of its own. The drip catch
-  is read at a session's start and end (spec §9.3), so a held value is enough. At each open the
+  about 50 ms before that sample's edge, and it has no recorder time of its own. At each open the
   bridge starts the ch0 ADC first and starts the ch1 ADC only after the ch0 ADC's first
   conversion, so sample 0 already carries a `ch0`.
 - **`status`** bits:
@@ -934,13 +936,13 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 12 (2026-12-24).
+As of note revision 13 (2026-12-24).
 
 **Built and tested** (this repository, under `pytest`):
 
 - the frame codec, `wl_xarcade/bridge/protocol.py`, and `protocol-v4.json`, which agree byte for byte;
 - the model of the bridge, `wl_xarcade/bridge/policy.py` with `witness.py` and `light.py`: every rule of §3–§5 and
-  §7's index counting, as one pure function of state and inputs, and `policy-v4.json`, generated from it: 44 named scenarios and 20
+  §7's index counting, as one pure function of state and inputs, and `policy-v4.json`, generated from it: 47 named scenarios and 20
   seeded ones;
 - the C core, `firmware/core/bridge_core.c`: held to both vector files, to the model tick by tick in random runs
   with a simulated fast pump, planted flashes and flickers, pulses that the pump takes for two, a stuck light and closings of

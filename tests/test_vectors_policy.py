@@ -146,6 +146,9 @@ REWARDS = {
     "a-light-back-too-late-is-a-stall": [(1, 1, 1, 0, "WENT_DARK")],
     "a-middle-dose-needs-30-ms": [(1, 2, 2, 2, "DONE")],
     "a-light-under-18-ms-belongs-to-the-dark": [(1, 1, 1, 1, "DONE")],
+    "a-late-pulses-dose-needs-55-ms": [(1, 3, 3, 2, "NOT_CONFIRMED")],
+    "a-late-pulses-dose-at-55-ms": [(1, 3, 3, 3, "DONE")],
+    "the-minute-counts-61-whole-seconds": [(1, 137, 137, 137, "DONE"), (2, 137, 137, 137, "DONE"), (3, 1, 1, 1, "DONE"), (4, 1, 1, 1, "DONE")],
     "a-dose-with-nothing-outstanding-counts-nothing": [],
     "the-first-dose-after-the-rest-needs-70-ms": [(1, 17, 17, 16, "NOT_CONFIRMED")],
     "the-first-dose-after-the-rest-at-70-ms": [(1, 17, 17, 17, "DONE")],
@@ -384,3 +387,21 @@ def test_the_seeded_scenarios_meet_every_kind_of_event():
             total.update(audit(name).facts)
     for kind in ("rise", "dose", "odd_dark", "odd_light", "write_off", "anomaly", "cleared", "discard"):
         assert total[kind] > 0, (kind, dict(total))
+
+
+# wl-xcon, 2026-12-24: a stand-in for the board passed every scenario without these two rules.
+
+def test_a_board_without_the_55_ms_fails_its_scenario(monkeypatch):
+    from wl_xarcade.bridge import witness
+    monkeypatch.setattr(witness, "DARK_MIN_LATE_US", witness.DARK_MIN_US)
+    audit.cache_clear()
+    try:
+        assert audit("a-late-pulses-dose-needs-55-ms").mismatch
+    finally:
+        audit.cache_clear()
+
+
+def test_the_minutes_scenario_refuses_on_the_last_tick_and_takes_on_the_next():
+    """A board that counts 59 s takes the first, and one that counts 61 refuses the second."""
+    answers = [(r["i"] * 100, m["reason"]) for r in scenario("the-minute-counts-61-whole-seconds")["outputs"] for m in r["tx"] if m["type"] == "Nack"]
+    assert answers == [(60_999_900, "MINUTE_LIMIT")]
