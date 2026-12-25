@@ -423,9 +423,9 @@ and the summary's count of code words is less than what `bench` reports. If the 
 matches, the drain was not starved, and the flood proves nothing. Raise the stop time or the
 code rate.
 
-### 7a. The send delay (for wl-xpreproc's clock fit)
+### 7a. The send delay (for wl-xsavefile's clock fit)
 
-*(Added 2026-12-23.)* Offline, wl-xpreproc fits the PC's clock to the recorder's from each code's send time and its strobe.
+*(Added 2026-12-23.)* Offline, wl-xsavefile fits the PC's clock to the recorder's from each code's send time and its strobe.
 Jitter averages out of that fit; a constant delay does not, and moves every touch alike. Every strobe lies between the
 send and its `Ack`'s arrival, so the round trip bounds the delay. On the kiosk's own PC, display running:
 

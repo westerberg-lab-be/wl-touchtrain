@@ -1,9 +1,9 @@
 # The kiosk camera's log of its pictures
 
-**Format 1**, read by wl-xpreproc before it was fixed (2026-12-23). A later change gets a new number. Nothing has been
+**Format 1**, read by wl-xsavefile before it was fixed (2026-12-23). A later change gets a new number. Nothing has been
 recorded with a real camera.
 
-`kiosk-camera` writes one file a run, `<pictures folder>/<day>/<run>.csv`, for wl-xpreproc to join each picture to the edge its
+`kiosk-camera` writes one file a run, `<pictures folder>/<day>/<run>.csv`, for wl-xsavefile to join each picture to the edge its
 exposure made on the recorder. A run is one unbroken count: each time the camera is started, a new run begins. Times are in ns.
 `tests/camera_log.py` reads it, and `tests/test_camera_log.py` holds the program to it.
 

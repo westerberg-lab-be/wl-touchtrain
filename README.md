@@ -3,7 +3,7 @@
 *Formerly wl-touchtrain (renamed 2026-12-23). Dated documents, the rulings and the version 1
 vectors keep the old name.*
 
-*Two neighbors have new names too: wl-xreward was wl-juicer, and wl-xgaze was wl-xeyes, both until 2026-12-24. Dated documents, the rulings
+*Three neighbors have new names too: wl-xreward was wl-juicer, wl-xgaze was wl-xeyes, and wl-xsavefile was wl-xpreproc, all until 2026-12-24. Dated documents, the rulings
 and paths at older commits keep the old names.*
 
 The cage-side touchscreen kiosk monkeys train on, as a physical device: panel, touch sensor, reward mechanism and host — the hardware half of wl-xcon's S13 kiosk design. It runs wl-xcon, deployed as a single-screen kiosk with tasks from wl-xtasks; it rewards through wl-xreward; and the fluid it delivers counts toward the same daily figure as rig work, which wl-works holds.
@@ -45,7 +45,7 @@ carrier is a HAT+ on the IO Board's 40-pin header.
 | [`docs/superpowers/plans/`](docs/superpowers/plans/) | The plans: the phase-0 spike, then the carrier and bridge |
 | [`docs/wl-xcon-interface-note.md`](docs/wl-xcon-interface-note.md) | The USB bridge protocol, for wl-xcon |
 | [`docs/identity-feed-note.md`](docs/identity-feed-note.md) | The identity feed (who is at the screen, who drank), for wl-xcon |
-| [`docs/picture-log-note.md`](docs/picture-log-note.md) | The camera's log of its pictures, for wl-xpreproc and wl-xcon |
+| [`docs/picture-log-note.md`](docs/picture-log-note.md) | The camera's log of its pictures, for wl-xsavefile and wl-xcon |
 | [`camera/`](camera/README.md) | The camera program, in C++. The camera is simulated and what it sees is scripted, so far |
 | [`docs/wl-juicer-counterpart-note.md`](docs/wl-juicer-counterpart-note.md) | The fibre links (reward, witness, status), for wl-xreward |
 | [`docs/rulings.md`](docs/rulings.md) | The design rulings R1–R114 that the other documents cite by number |

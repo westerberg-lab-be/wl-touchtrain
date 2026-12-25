@@ -1,7 +1,7 @@
 # The kiosk's camera program
 
 `kiosk-camera` takes the camera's pictures, tells wl-xcon who is at the screen and who drank
-([the feed's note](../docs/identity-feed-note.md)), logs every picture for wl-xpreproc
+([the feed's note](../docs/identity-feed-note.md)), logs every picture for wl-xsavefile
 ([the log's note](../docs/picture-log-note.md)) and keeps some of them. The design is
 [here](../docs/superpowers/specs/2026-12-23-camera-program-design.md).
 
