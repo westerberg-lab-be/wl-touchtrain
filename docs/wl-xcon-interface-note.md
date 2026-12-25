@@ -592,7 +592,7 @@ result. Opening or closing the session or the port, and `Hello`, leave it.
 
 **The host may send it by itself, after a wait** (the lab owner, 2026-12-24, in the evening; ruling R122). It doesn't need a person or a comparison of the pump's
 totals for that, as it did under revision 16. Three things go with it: **it alerts staff each time, it stops after several short rewards in a row,**
-and the unconfirmed doses count as given toward every limit. How long it waits and how many in a row are wl-xcon's numbers, with the owner's approval there. After
+and the unconfirmed doses count as given toward every limit. How long it waits and how many in a row are wl-xcon's numbers, **not decided yet**: the owner approves them there. After
 it, wait for `State.juicer_ready` before the next `Dose`. A reset of the board forgets the
 latch, so the host keeps it too, and treats it as it would the latch itself.
 
