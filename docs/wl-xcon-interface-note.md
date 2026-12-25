@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 18, 2026-12-25.** Protocol 4 is for wl-xreward's
+**Written 2026-12-06. Protocol version 4. Note revision 19, 2026-12-25.** Protocol 4 is for wl-xreward's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -25,7 +25,7 @@ Revision 16 changes no byte: what a host does after the pump has restarted (§4)
 Revision 17 changes no byte: after a review, it corrects how a session is opened again (a heartbeat comes first: §1, §3), where missing doses show
 (`confirmed` under `sent`, whatever `end` says: §3), what `REPEATED` doesn't say (§3, §4), and "never accepted" (§4), and says how long a `Reward` can take (§4).
 It also has the lab owner's new decision: the host may send `ClearAnomaly` by itself (§4, R122).
-Revision 18 changes no byte: the numbers for that, 60 s and three (§4).
+Revision 18 changes no byte: the numbers for that, 60 s and three (§4). Nor does revision 19: the pump no longer locks after missing doses (§4).
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -551,7 +551,7 @@ port. Only a board that starts again forgets it: `Reward.reward` is then 0 and `
 |---|---|---|
 | `DONE` 1 | every dose was confirmed. Also if a stop came after the last pulse was sent | none |
 | `NOT_CONFIRMED` 2 | **stalled with the light on:** 300 ms without a confirmation. Latches the anomaly (below) | dropped |
-| `WENT_DARK` 3 | stalled, and dark for at least 200 ms: the pump gave up. After a missing dose it is dark for at least 3.4 s, then tries once more by itself or locks; its status line tells which | dropped |
+| `WENT_DARK` 3 | stalled, and dark for at least 200 ms: the pump gave up. After a missing dose it gets ready again by itself, after about 5 s, then 10, 20, 40 and from the fifth on 60 s (`why=retry`; wl-xreward `docs/fast-interface.md` §5, at 8f733bb). For a few other reasons it locks until a person clears it (`lock` is not 0); its status line tells which | dropped |
 | `CLOSED` 4 | the host closed the session | dropped |
 | `NO_HEARTBEAT` 5 | 1 s without a heartbeat | dropped |
 | `PORT_CLOSED` 6 | the port closed | dropped |
@@ -970,7 +970,7 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 18 (2026-12-25).
+As of note revision 19 (2026-12-25).
 
 **Built and tested** (this repository, under `pytest`):
 

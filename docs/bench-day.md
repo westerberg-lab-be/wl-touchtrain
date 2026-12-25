@@ -20,7 +20,7 @@ source is right, and this file is the one to fix. The sources are:
   R47, R49, R54, and protocol 4's R115 to R120). They are recorded in
   [`docs/rulings.md`](rulings.md);
 - **the interface note**, [`docs/wl-xcon-interface-note.md`](wl-xcon-interface-note.md), at
-  revision 18 (protocol 4), for what `bench` sends and what the bridge answers;
+  revision 19 (protocol 4), for what `bench` sends and what the bridge answers;
 - the requests for bench checks in `hardware/part-selection.md` and `hardware/carrier/review.md`,
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
@@ -614,8 +614,9 @@ cannot.
 ## C. With wl-xreward: witness, dose, heartbeat loss, boot safety
 
 **One reward at a time.** `bench` waits for each reward's result, so the next command can follow at once. After a
-missing dose the pump is dark for about 5 s and then tries once more by itself; a second one within 100 doses locks it until
-CLEAR is held for 2 s (wl-xreward's page for this repository, fourth version of 2026-12-24). Its missing doses never come later.
+missing dose the pump is dark for about 5 s and then gets ready again by itself. After the second, third and fourth it takes 10, 20 and 40 s,
+and from the fifth on 60 s, until 100 doses in a row were confirmed or somebody holds CLEAR (wl-xreward `docs/fast-interface.md` §5, at
+8f733bb). Its missing doses never come later.
 
 **Arming and the decoder below are the present box's.** wl-xreward replaces both with the fast pump. Read its own documents
 again before this part. Its decoder for the fast pump does not exist yet; wl-xreward plans to deliver it with the fast firmware, before the bench day.
@@ -866,7 +867,7 @@ juicer's request fibre. Watch the pump's light on the scope.
 Precautions, from wl-xreward's session (2026-12-24; nothing is built yet, so they come from its design):
 - Water in the tube and the spout in a cup. **Never with an animal connected.**
 - Pulses of 10 ms with at least 50 ms low between them, in short bursts. The generator's output is low when it is off or being set: a line held high gives one
-  dose, and then the pump stays dark until the line has been low for 1 s.
+  dose, and then the pump stays dark until the line has been low for 1 s. The third time within 10 minutes it locks (`why=stuck`): find the cause, then hold CLEAR for 2 s.
 - **At most 275 doses in 60 s, those from `bench` included.** Beyond that the pump locks until CLEAR is held for 2 s. The first row needs 510 doses and the
   second 620: give at most 270, then wait 62 s.
 - Drive the fibre transmitter within its rated current, as the carrier does (R60).
@@ -875,7 +876,7 @@ Precautions, from wl-xreward's session (2026-12-24; nothing is built yet, so the
 |---|---|---|---|
 | Dark, a second dose whose command came late | two pulses, the second 60 to 160 ms after the first in steps of 2 ms, five times each | 46–84 ms; about 60–63 if the pulse came just after the light's return (50–57 if a third pulse followed 60 ms later, which this step doesn't send) | at least 55 ms if the pulse came 18 ms or more after the light's return, 30 ms if it came before it. From 0 to 18 ms after it no limit applies: the board never sends then (R115). Write those down all the same |
 | How long the motor must stand for its 16 doses before a rest to begin again | 10 doses, a pause after the last return of 30 to 60 ms in steps of 1 ms, 10 doses: is there a rest after the 16th? | 45 ms | in doubt from 35 to 50 ms |
-| Dark after a missing dose | five jams, at least 100 good doses between them | at least 3.4 s | `WENT_DARK` from 200 ms, looked at 300 ms after the last return |
+| Dark after a missing dose | five jams, at least 100 good doses between them, or CLEAR held: otherwise each wait is longer | at least 3.4 s, about 5 s in all | `WENT_DARK` from 200 ms, looked at 300 ms after the last return |
 
 **Pass, 1 and 1b:** every reward `DONE`, `odd_darks` and `odd_lights` 0, **every measured time at least 3 ms inside its limit**, and **no dark of a dose over 120 ms**: the board
 would take up to 300, but a healthy pump never makes one, so look at the fibre and the receiver. Times unlike the ones on paper are listed as open, and wl-xreward explains them

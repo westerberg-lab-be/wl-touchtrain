@@ -13,7 +13,7 @@
  *   pumping N, delivered N, cut N, dropped N (what became of pulse N at the pump)
  *   late MS (this computer held it up so long; the ticks missed were run at once)
  * On stdin it takes: unplug, plug, reset (the USB goes too, for 200 ms), pump stuck (dark at once, and after `pump ok` until 5 s have
- * passed; the real one locks after a second time, which is not simulated), pump ok, barcode off, barcode on,
+ * passed; the real one waits longer each time, up to 60 s, which is not simulated), pump ok, barcode off, barcode on,
  * line cut, line ok (the pump no longer gets the pulses; its light stays on), code refuse (the next code's word is not taken; it says `refusing`), lose N (messages for the host), garble (the next one). It ends with stdin.
  */
 #define _DARWIN_C_SOURCE
