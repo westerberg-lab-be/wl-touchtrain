@@ -20,7 +20,7 @@ source is right, and this file is the one to fix. The sources are:
   R47, R49, R54, and protocol 4's R115 to R120). They are recorded in
   [`docs/rulings.md`](rulings.md);
 - **the interface note**, [`docs/wl-xcon-interface-note.md`](wl-xcon-interface-note.md), at
-  revision 17 (protocol 4), for what `bench` sends and what the bridge answers;
+  revision 18 (protocol 4), for what `bench` sends and what the bridge answers;
 - the requests for bench checks in `hardware/part-selection.md` and `hardware/carrier/review.md`,
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,

@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 17, 2026-12-24.** Protocol 4 is for wl-xreward's
+**Written 2026-12-06. Protocol version 4. Note revision 18, 2026-12-25.** Protocol 4 is for wl-xreward's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -25,6 +25,7 @@ Revision 16 changes no byte: what a host does after the pump has restarted (§4)
 Revision 17 changes no byte: after a review, it corrects how a session is opened again (a heartbeat comes first: §1, §3), where missing doses show
 (`confirmed` under `sent`, whatever `end` says: §3), what `REPEATED` doesn't say (§3, §4), and "never accepted" (§4), and says how long a `Reward` can take (§4).
 It also has the lab owner's new decision: the host may send `ClearAnomaly` by itself (§4, R122).
+Revision 18 changes no byte: the numbers for that, 60 s and three (§4).
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -592,8 +593,10 @@ result. Opening or closing the session or the port, and `Hello`, leave it.
 
 **The host may send it by itself, after a wait** (the lab owner, 2026-12-24, in the evening; ruling R122). It doesn't need a person or a comparison of the pump's
 totals for that, as it did under revision 16. Three things go with it: **it alerts staff each time, it stops after several short rewards in a row,**
-and the unconfirmed doses count as given toward every limit. How long it waits and how many in a row are wl-xcon's numbers, **not decided yet**: the owner approves them there. After
-it, wait for `State.juicer_ready` before the next `Dose`. A reset of the board forgets the
+and the unconfirmed doses count as given toward every limit. **The numbers are wl-xcon's,
+approved by the owner on 2026-12-25 as wl-xcon reports:** it waits 60 s, and until the pump is ready, after every short reward, `WENT_DARK` included. After three
+short rewards in a row, all animals and hand rewards together, it gives nothing until a named person confirms that the pump was checked; one fully confirmed
+reward sets that count back to 0. It sends `ClearAnomaly` at most three times per lock, and never at three in a row. After it, wait for `State.juicer_ready` before the next `Dose`. A reset of the board forgets the
 latch, so the host keeps it too, and treats it as it would the latch itself.
 
 **`WENT_DARK` does not latch,** although doses are missing there too: the pump itself was dark and says why on its status line. A host that wants a comparison before the next
@@ -967,7 +970,7 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 17 (2026-12-24).
+As of note revision 18 (2026-12-25).
 
 **Built and tested** (this repository, under `pytest`):
 

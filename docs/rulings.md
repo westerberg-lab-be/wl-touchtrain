@@ -1599,11 +1599,13 @@ nothing is measured.
 ### R122 — The host may lift the anomaly by itself
 - **Decided** (by the user, 2026-12-24, in the question dialog: "Unlock by itself too"): after its wait wl-xcon may send `ClearAnomaly` without a person and
   without comparing the pump's totals. It alerts staff each time, and stops after several short rewards in a row. Unconfirmed doses count as given.
+- **The numbers** (the user, 2026-12-25, as wl-xcon reports): 60 s of wait, and a stop after three short rewards in a row until a named person has checked the pump.
 - **Not chosen:** the lock stays until the totals were compared or staff confirm (our advice, and what the user had approved that morning).
 - **Why:** the kiosk keeps running when nobody is there.
 - **On the board:** nothing changes. The latch stays, and an open still doesn't lift it, so going on is always the host's own step.
 - **Cost if wrong:** with a stuck light each further reward gives up to 2 doses (about 0.13 mL) that nobody sees confirmed; with a broken fibre it gives none, and
-  they are recorded as given, so the daily minimum can look met when it isn't. The alert and the stop after several bound both.
+  they are recorded as given, so the daily minimum can look met when it isn't. The alert and the stop after three bound both: with a stuck light
+  about 6 unseen doses, 0.4 mL, before the stop.
 - **Superseded by:** —
 
 ## The drip tray
