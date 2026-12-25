@@ -116,8 +116,10 @@ static int read_rec(rec_t *r)
     return strlen(r->hex) < HEX_MAX - 1 ? 1 : -1;
 }
 
-int main(void)
+/* An argument is the board's time at the first tick, in us: a board that has been on for that long. */
+int main(int argc, char **argv)
 {
+    uint64_t start = argc > 1 ? strtoull(argv[1], NULL, 10) : 0;
     long ticks;
     unsigned long tick_us;
     if (scanf(" N %ld %lu", &ticks, &tick_us) != 2) {
@@ -172,7 +174,7 @@ int main(void)
                 return 2;
             }
         }
-        in.now_us = (uint64_t)(i - base) * tick_us;
+        in.now_us = (base == 0 ? start : 0) + (uint64_t)(i - base) * tick_us;
         in.rx_frame = frame;
         in.rx_len = flen;
         in.witness_high = level;

@@ -43,7 +43,7 @@ Source for every figure of the pump: wl-juicer's page for us, `step10b/peer-xarc
    goes dark for at least 3.4 s after a missing dose, so light at that moment has another cause: our pulse never arrived, a flicker hid a dose
    that was given, or the light is stuck on. With a stuck light every further reward would give 2 doses unseen. **Opening or closing a
    session or the port does not clear it,** since the host's program reconnects by itself. It sends `ClearAnomaly` only after comparing the
-   pump's own totals, or when staff confirm. A reset of the board forgets the latch, so the host keeps it too.
+   pump's own totals, or when staff confirm. *(Changed the same evening by the owner: it may do so by itself, R122.)* A reset of the board forgets the latch, so the host keeps it too.
 6. **No reward is given twice.** Numbers only rise, also across the host's restarts. A number that is not above the last one seen since the
    board started gets `Nack(REPEATED)`. 0 is never used.
 
@@ -129,9 +129,9 @@ and parts of R95 to R102). The rulings stay on the record, marked as replaced.
 
 1. **The model** (`witness.py`, `policy.py`) and new vectors: each rule above has a named case, and random runs.
 2. **The C core,** held to the model tick by tick, as now.
-3. **The pump in `board_sim.c`** follows wl-juicer's table: run-on, late commands, the rest, the 3.4 s and one retry, the lock.
+3. **The pump in `board_sim.c`** follows wl-juicer's table: run-on, late commands, the rest, the 3.4 s and one retry. *(The lock is not simulated.)*
 4. **Planted faults:** false flashes and dark flickers of every length at every moment of a dose, lost and doubled pulses, a stuck light, and late pulses that leave the rest in doubt. The
-   board may confirm fewer doses than were given, **never more**, and never have more than 2 outstanding.
+   board may confirm fewer doses than were given, **never more**, and never have more than 2 outstanding. *(Corrected the same day: with a false flash of 18 ms or more, late in a dark, 3 can be at the pump for some ms. Never more than was asked for.)*
 5. **The bench client, the rehearsal, the interface note (revision 10) and the bench-day steps.** The bench day measures every time in the
    table with the real pump and weighs the dose.
 

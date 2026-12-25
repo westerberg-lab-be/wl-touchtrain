@@ -23,7 +23,8 @@ Revision 14 changes no byte: protocol 4 supports the pump's preset `q250` only (
 Revision 15 changes no byte: the fast pump's status line begins with `XREWARD` (§9).
 Revision 16 changes no byte: what a host does after the pump has restarted (§4).
 Revision 17 changes no byte: after a review, it corrects how a session is opened again (a heartbeat comes first: §1, §3), where missing doses show
-(`confirmed` under `sent`, whatever `end` says: §3), and "never accepted" (§4), and says how long a `Reward` can take (§4).
+(`confirmed` under `sent`, whatever `end` says: §3), what `REPEATED` doesn't say (§3, §4), and "never accepted" (§4), and says how long a `Reward` can take (§4).
+It also has the lab owner's new decision: the host may send `ClearAnomaly` by itself (§4, R122).
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -395,7 +396,7 @@ is no way to ask what became of the first: that is the next `HelloAck`'s `Reward
 | `Heartbeat` | the 1 s heartbeat deadline is renewed, and an open session not yet armed is armed, unless its heartbeat loss has latched (§4) | — | — |
 | `Code(word)` | the word was put on GPIO0–15 and strobed, and **the strobe has fallen** | `CODE_REFUSED`: the output stage did not take the word (R113). It was not strobed and is **not on the record**. Never expected | fault. The code is missing from the record; not retried |
 | `Dose(reward, k)` | **the reward is accepted.** Its `Reward` tells how it ended (§4) | `NOT_OPEN`, `NOT_ARMED`, `BUSY`, `MINUTE_LIMIT` | fault. No dose is given. The host knows all four beforehand |
-| | | `REPEATED` | fault. No dose is given. The host lost count of its numbers |
+| | | `REPEATED` | fault. This `Dose` gives nothing, but the number may have been taken before: settle it by its `Reward` (§4). The host lost count of its numbers |
 | | | `JUICER_NOT_READY` | fault. No dose is given. `State.juicer_ready` is 0, and `State.witness_anomaly` is 1 if that is why |
 | | | `K_RANGE` | fault: host bug |
 | `Stop` | the doses not sent are dropped, and the session stays open. With no reward running it does nothing. The `Reward` follows (§4) | — | — |
@@ -488,7 +489,9 @@ host's restarts,** so the host keeps the last one on disk, and 0 is never used (
 | `Nack(MINUTE_LIMIT)` | `k` and the pulses sent in the last 60 s come to more than `HelloAck.most_a_minute`, 275. Counted in whole seconds, both ends included, so a pulse can count for up to 61 s. A host that counts for itself takes 62 s |
 | `Ack` | the reward is accepted, and its first pulse rises at once |
 
-**A `Nack` means that no pulse of it was sent, and there will be no `Reward` for it.** An `Ack` means
+**A `Nack` means that no pulse was sent for this `Dose`, and that no `Reward` will come for it, with one exception: `REPEATED`.** That one says nothing about
+what became of the number. If the `Ack` of `Dose(5, 3)` was lost and the host asks again, the answer is `Nack(REPEATED)`, and the 3 doses are given all
+the same. So never book such a number as nothing given: its `Reward`, or the next `Hello`, settles it. An `Ack` means
 accepted, not given. **With no answer the host doesn't know,** and never asks again under a new number: the
 last `Reward`, after the next `HelloAck`, says what became of it (below). A `REPEATED` for a number says
 only that this number or a higher one was accepted before.
@@ -557,7 +560,7 @@ port. Only a board that starts again forgets it: `Reward.reward` is then 0 and `
 - `sent` less `confirmed` is **unknown**: between none and all of them were given. It is never "not given" by
   the light alone.
 - After `Stop`, a close, a lost heartbeat or a closed port the doses not sent are dropped at once, and the
-  bridge goes on counting the at most 2 that are outstanding, so **about 0.13 mL may still come**. Its result follows
+  bridge goes on counting the at most 2 that are outstanding, so **about 0.13 mL may still come** (a false flash of the light just then can make it 3 doses, 0.2 mL; never more than was asked for). Its result follows
   when they are confirmed, or after 300 ms without a confirmation. If a dose is missing then, `end` still names
   the stop, and the anomaly latches as after any stall with the light on.
 - The 300 ms run from the later of the last confirmed return and the oldest outstanding pulse.
@@ -585,10 +588,13 @@ further reward would give 2 doses unseen. So **the bridge refuses every reward f
 `State.witness_anomaly` 1), and the room light is red while a session is open.
 
 **Only `ClearAnomaly(reward)`, naming the reward that stalled, lifts it.** That is `Reward.reward` of the last
-result. Opening or closing the session or the port, and `Hello`, leave it. **The host sends it only after it has
-compared the pump's own totals, or when staff confirm** ([decided by the lab owner](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md)).
-Until wl-xcon reads the pump's status line at the kiosk (its XC-750), a person has to. A reset of the board forgets the
-latch, so the host keeps it too and doesn't ask for a reward before the comparison.
+result. Opening or closing the session or the port, and `Hello`, leave it.
+
+**The host may send it by itself, after a wait** (the lab owner, 2026-12-24, in the evening; ruling R122). It doesn't need a person or a comparison of the pump's
+totals for that, as it did under revision 16. Three things go with it: **it alerts staff each time, it stops after several short rewards in a row,**
+and the unconfirmed doses count as given toward every limit. How long it waits and how many in a row are wl-xcon's numbers, with the owner's approval there. After
+it, wait for `State.juicer_ready` before the next `Dose`. A reset of the board forgets the
+latch, so the host keeps it too, and treats it as it would the latch itself.
 
 **`WENT_DARK` does not latch,** although doses are missing there too: the pump itself was dark and says why on its status line. A host that wants a comparison before the next
 reward after every missing dose keeps its own latch for both.

@@ -349,3 +349,14 @@ def test_a_stopped_reward_can_have_missing_doses_and_latch():
     r.run(900)
     [got] = r.results()
     assert (got.end, got.sent, got.confirmed) == (E.STOPPED, 2, 0) and r.state().witness_anomaly
+
+
+def test_a_dose_asked_for_again_is_refused_and_still_given_once():
+    """Note, section 4: the first `Ack` was lost. `REPEATED` does not mean that nothing was given."""
+    r = Rig(1).open()
+    assert isinstance(r.dose(5, 3), Ack)
+    r.run(20)
+    assert r.dose(5, 3).reason == N.REPEATED
+    r.run(900)
+    [got] = r.results()
+    assert (got.reward, got.confirmed, len(r.pump.given)) == (5, 3, 3)

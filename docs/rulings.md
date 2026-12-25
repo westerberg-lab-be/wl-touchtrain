@@ -1582,7 +1582,7 @@ nothing is measured.
 - **Why:** the host's program opens a session by itself after a fault, so an open proves nothing. With a stuck light each
   further reward would give 2 doses unseen.
 - **Cost if wrong:** the kiosk gives no reward until a person comes, as long as wl-xcon can't read the pump's totals (its XC-750).
-- **Superseded by:** — (it supersedes R93 for the anomaly, and R108.)
+- **Superseded by:** R122, for when the host sends `ClearAnomaly`. The latch itself stays. (It supersedes R93 for the anomaly, and R108.)
 
 ### R119 — `Stop` ends a reward and not the session
 - **Decided:** a message of its own. The doses not sent are dropped at once, codes and scales go on.
@@ -1595,6 +1595,16 @@ nothing is measured.
 - **Why:** the up to 2 doses of the reward before the reset may still come. wl-juicer agrees that their last confirmation comes under 300 ms after the last pulse.
 - **Cost if wrong:** a late dose would meet a new reward; its dark began before that reward's pulse, so it is not counted.
 - **Superseded by:** — (it supersedes protocol 2's resync.)
+
+### R122 — The host may lift the anomaly by itself
+- **Decided** (by the user, 2026-12-24, in the question dialog: "Unlock by itself too"): after its wait wl-xcon may send `ClearAnomaly` without a person and
+  without comparing the pump's totals. It alerts staff each time, and stops after several short rewards in a row. Unconfirmed doses count as given.
+- **Not chosen:** the lock stays until the totals were compared or staff confirm (our advice, and what the user had approved that morning).
+- **Why:** the kiosk keeps running when nobody is there.
+- **On the board:** nothing changes. The latch stays, and an open still doesn't lift it, so going on is always the host's own step.
+- **Cost if wrong:** with a stuck light each further reward gives up to 2 doses (about 0.13 mL) that nobody sees confirmed; with a broken fibre it gives none, and
+  they are recorded as given, so the daily minimum can look met when it isn't. The alert and the stop after several bound both.
+- **Superseded by:** —
 
 ## The drip tray
 

@@ -273,7 +273,7 @@ def _nack_for(err: DecodeError) -> NackReason | None:
 
 
 def _status(w: SimpleNamespace, now: int, witness_fault: bool) -> State:
-    """The State as it stands: step 7's, and ruling N's before a reset.
+    """The State as it stands: step 8's, and ruling N's before a reset.
     `witness_fault` is step 3's."""
     hb_ok = w.last_hb_us is not None and now - w.last_hb_us < HEARTBEAT_TIMEOUT_US
     recorder_ok = (w.last_barcode_us is not None
@@ -291,7 +291,7 @@ def _send_state(w: SimpleNamespace, status: State, now: int, tx: list[Msg]) -> N
 
 
 # What an open resets, as State shows it (ruling E). The rest of State
-# survives the open and goes out in step 7's State.
+# survives the open and goes out in step 8's State.
 _RESET_AT_OPEN = ("witnessed", "unwitnessed", "last_witness_us")
 
 

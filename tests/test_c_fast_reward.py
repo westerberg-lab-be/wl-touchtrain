@@ -8,10 +8,10 @@ from enum import Enum
 from pathlib import Path
 
 import pytest
-from wl_xarcade.bridge.fast_pump import MS
+from wl_xarcade.bridge.fast_pump import MS, FastPump
 from fast_rig import Rig
 
-from wl_xarcade.bridge.protocol import Ack, ClearAnomaly, Code, Dose, Heartbeat, Hello, Nack, NackReason, Session, Stop, encode
+from wl_xarcade.bridge.protocol import Ack, ClearAnomaly, Code, Dose, Heartbeat, Hello, Nack, NackReason, RewardEnd, Session, Stop, encode
 
 FIRMWARE = Path(__file__).resolve().parents[1] / "firmware"
 
@@ -45,7 +45,7 @@ def same(runner, rig):
         if now != before:
             want.append({"i": i, **now})
             before = now
-    got = subprocess.run([runner], input="\n".join(lines) + "\n", capture_output=True, text=True, check=True).stdout
+    got = subprocess.run([runner, str(rig.log[0][0].now_us)], input="\n".join(lines) + "\n", capture_output=True, text=True, check=True).stdout
     got = [json.loads(line) for line in got.splitlines()]
     for a, b in zip(got, want):
         assert a == b
@@ -153,4 +153,33 @@ def test_anything_at_any_time(runner, seed):
         if not r.s.session:
             r.tick(Session(True)), r.tick(Heartbeat())
         r.run(rnd.uniform(1, 700))
+    same(runner, r)
+
+
+def test_a_board_that_has_been_on_for_72_minutes(runner):
+    """Its time in us passes 2^32 in the middle of a reward."""
+    r = Rig(1, boot=0)
+    r.now = 2 ** 32 - 1_500 * MS - 2 ** 32 % 100
+    r.pump = FastPump(1, stall_at={45}, now=r.now)
+    r.open().dose(1, 40)
+    r.run(3_500)
+    r.dose(2, 1)
+    r.run(500)
+    r.dose(3, 10)                                   # its fourth never ends: the board counts 300 ms from the third's light
+    r.run(1_500)
+    first, second, third = r.results()
+    assert (third.end, third.confirmed) == (RewardEnd.WENT_DARK, 3)
+    assert (first.end, first.confirmed, second.confirmed) == (RewardEnd.DONE, 40, 1)
+    assert first.first_sent_us < 2 ** 32 < first.last_confirmed_us and second.first_sent_us > 2 ** 32
+    same(runner, r)
+
+
+def test_numbers_over_two_thousand_million_still_only_rise(runner):
+    """Read with a sign, 2^31 would be below 5, and 5 could be given twice."""
+    r = Rig(1, boot=0).open()
+    for number, taken in ((5, True), (2 ** 31 - 1, True), (2 ** 31, True), (5, False), (2 ** 31 - 1, False), (2 ** 32 - 1, True), (2 ** 31, False), (2 ** 32 - 1, False)):
+        answer = r.dose(number, 1)
+        assert isinstance(answer, Ack) if taken else answer.reason == NackReason.REPEATED, number
+        r.run(500)
+    assert len(r.pump.given) == 4
     same(runner, r)

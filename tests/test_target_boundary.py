@@ -213,3 +213,30 @@ def test_a_refused_code_reaches_the_core_on_the_next_tick():
 def test_lost_messages_use_up_their_numbers():
     _in_order("main.c", "if (usb_poll(&splitter, &rx_ring)) {", "while (plat_txq_get(&txq, &m)) {", "plat_seq_skip(&seq, txq.lost + 1u);",
               "while (plat_txq_get(&txq, &m)) {", "plat_seq_skip(&seq, txq.lost);", "send(&seq, &m);")
+
+
+# --- What a review could break without a test saying what was wrong (2026-12-24) ---
+
+def test_each_frame_reaches_the_core_once():
+    """A frame left in the ring would come again at every tick: a heartbeat would then hold a dead host's session open."""
+    _in_order("main.c", "bc_tick(&core, &in, &out);", "if (f != NULL) { plat_rx_ring_pop(&rx_ring); }", "dose_apply(")
+
+
+def test_the_dose_line_gets_what_the_core_said():
+    _in_order("main.c", "bc_tick(&core, &in, &out);", "dose_apply(out.dose_mcu, out.dose_oe);")
+    assert _strip_comments((TARGET / "main.c").read_text()).count("dose_apply(") == 1
+
+
+def test_the_light_reaches_the_core_as_the_pin_has_it():
+    """High is dark, for the core as on the pin."""
+    _in_order("main.c", "in.witness_high = gpio_get(PIN_WITNESS);", "bc_tick(&core, &in, &out);")
+
+
+def test_the_watchdog_is_fed_only_after_a_new_tick():
+    """A tick that stopped with the dose line high must reset the board."""
+    _in_order("main.c", "watchdog_enable(WATCHDOG_MS, true);", "for (;;) {", "uint32_t t = tick_count;", "if (t != fed_at) { watchdog_update(); fed_at = t; }")
+    assert "".join(_sources("*.c").values()).count("watchdog_update(") == 1
+
+
+def test_the_dose_line_is_low_before_it_is_driven():
+    _in_order("dose.c", "static void dose_hold_low(void) {", "sio_hw->gpio_clr = DOSE_MASK;", "sio_hw->gpio_oe_set = DOSE_MASK;", "dose_pin_low(PIN_DOSE_OE);", "dose_pin_low(PIN_DOSE_MCU);")
