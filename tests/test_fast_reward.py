@@ -319,3 +319,33 @@ def test_while_the_light_stays_dark_the_line_is_quiet_however_often_the_host_ask
     cut[0] = -10**12                                                # light again, and the pump hears nothing more: only the answer counts
     r.run(300)
     assert isinstance(r.dose(200, 1), Ack)
+
+
+@pytest.mark.parametrize("beat_first", [False, True])
+def test_after_a_silence_only_a_heartbeat_before_the_open_lets_it_arm(beat_first):
+    """Note, sections 1 and 3: a host that comes back after 1 s or more to a board that did not restart."""
+    r = Rig(1).open()
+    r.beats = False
+    r.run(1500)
+    r.tick(Hello())
+    if beat_first:
+        r.tick(Heartbeat())
+    r.tick(Session(False))
+    r.tick(Session(True))
+    r.beats = True
+    r.tick(Heartbeat())
+    r.run(900)
+    assert r.state().armed == beat_first
+    answer = r.dose(5, 1)
+    assert isinstance(answer, Ack) if beat_first else answer.reason == N.NOT_ARMED
+
+
+def test_a_stopped_reward_can_have_missing_doses_and_latch():
+    """Note, section 3: `end` alone doesn't show them. Here the light is stuck on."""
+    r = Rig(1, light=lambda now, lit: True).open()
+    r.dose(1, 10)
+    r.run(80)
+    r.tick(Stop())
+    r.run(900)
+    [got] = r.results()
+    assert (got.end, got.sent, got.confirmed) == (E.STOPPED, 2, 0) and r.state().witness_anomaly

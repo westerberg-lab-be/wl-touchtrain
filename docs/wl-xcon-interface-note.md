@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 16, 2026-12-24.** Protocol 4 is for wl-xreward's
+**Written 2026-12-06. Protocol version 4. Note revision 17, 2026-12-24.** Protocol 4 is for wl-xreward's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -22,6 +22,8 @@ Revision 13 adds three scenarios that wl-xcon found missing (the 55 ms, and both
 Revision 14 changes no byte: protocol 4 supports the pump's preset `q250` only (§4, §9).
 Revision 15 changes no byte: the fast pump's status line begins with `XREWARD` (§9).
 Revision 16 changes no byte: what a host does after the pump has restarted (§4).
+Revision 17 changes no byte: after a review, it corrects how a session is opened again (a heartbeat comes first: §1, §3), where missing doses show
+(`confirmed` under `sent`, whatever `end` says: §3), and "never accepted" (§4), and says how long a `Reward` can take (§4).
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -94,7 +96,7 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 | Re-arm after heartbeat loss | heartbeats resumed, then `Session(open=False)`, then `Session(open=True)`. wl-xcon may do it automatically (§4) |
 | Lost messages | the MCU's header `seq` counts every message it makes: a jump is a loss (§2) |
 | Closed port | the session ends and the doses not sent are dropped at once; a pulse already HIGH completes (§1, §4) |
-| Newly opened port | `Hello`, answered by `HelloAck`, the last `Reward` and one `State`; then `Session(open=False)` before the first `Session(open=True)` (§1) |
+| Newly opened port | `Hello`, answered by `HelloAck`, the last `Reward` and one `State`; then a `Heartbeat`, `Session(open=False)`, the first `Session(open=True)`, and a `Heartbeat`, which arms (§1) |
 | Host clock | `CLOCK_MONOTONIC` for code send instants and touch stamps. `t_mcu_us` is diagnostic only |
 | Scale samples | raw ADC codes, numbered by `index`: §7 says what it counts, where each run's 0 is, and how it pairs with `scale_drdy` edges. The scale factors are in §7's table, keyed by `HelloAck.board_rev`. On board revision 1, ch0 and ch1 come from two ADCs (§7) |
 
@@ -190,6 +192,10 @@ process keeps it open. If DTR did not fall, the 1 s heartbeat limit (§4) would 
 `Session(open=True)` on a newly opened port, the host still sends `Session(open=False)`. It is
 always `Ack`ed, open or not (§3), so it costs one round trip and cannot fault, and it keeps the
 host's sequence the same whatever the driver did with DTR.
+
+**A heartbeat before the open.** The whole sequence is `Hello`, `Heartbeat`, `Session(open=False)`, `Session(open=True)`, `Heartbeat`. If the
+board didn't restart, it still counts the silence from the last process's heartbeat. After 1 s of it an open without a new one is
+`Ack`ed and lost again on the next tick, and later heartbeats don't arm it (§4, "Host silence").
 
 The reference host is this repository's bench client: `_open_session` in
 `wl_xarcade/bench.py` sends the close before every open. The tests are the restart tests in
@@ -376,7 +382,9 @@ time: trials pause and `/health` answers `down`. A fault is:
   `JUICER_NOT_READY` can also mean that the pump changed between the `State` the host read and
   the tick its `Dose` reached the bridge. It is a fault all the same, and nothing was sent (R104).
 
-A `Reward` whose `end` is 2 or 3 is a fault of the pump, not of the link. None is retried silently. A retried
+**A `Reward` with `confirmed` less than `sent` has missing doses, whatever its `end`:** a fault of the pump or its light, not of the link. `end` 2 and 3 always
+have them. 4 to 7 (closed, no heartbeat, port closed, stopped) can have them too, and then latch the anomaly just the same (§4). Test the two counts, and
+`State.witness_anomaly` for the latch, not `end`. None is retried silently. A retried
 `Code` puts a duplicate on the record. A `Dose` sent again under its own number can't give a reward twice, but it
 is no way to ask what became of the first: that is the next `HelloAck`'s `Reward`.
 
@@ -428,12 +436,12 @@ interleaved with answers, so the host reads the port continuously.
 **An MCU reset** leaves it closed and disarmed, with the dose line LOW from the reset on. A
 pulse HIGH at the reset is cut by the hardware pull-down, and that one dose is ambiguous (§4).
 Every `Dose` is refused until a session is open and armed and the pump is ready (§4). USB
-re-enumerates, so the port closes under wl-xcon. That is a fault. Recovery is a new `Hello`, the
-close §1 requires, and a new `Session(open=True)`, after which the scale index restarts at 0
-(§7).
+re-enumerates, so the port closes under wl-xcon. That is a fault. Recovery is §1's sequence: `Hello`,
+`Heartbeat`, `Session(open=False)`, `Session(open=True)`, `Heartbeat`. The scale index then restarts at 0 (§7).
 
 **A port closed and reopened without an MCU reset** finds no session: the closing ended it (§1,
-R112). The last result, the counts and the anomaly are as the last process left them. The host's recovery is the same sequence: `Hello`, `Session(open=False)`, `Session(open=True)`.
+R112). The last result, the counts and the anomaly are as the last process left them. The host's recovery is the same sequence, with the
+heartbeat before the open: here the board still remembers the last process's silence.
 
 ---
 
@@ -453,14 +461,15 @@ wl-xcon's part.
 
 **Only the preset `q250` (250 rpm) is supported.** The counting rule below is for it alone. At `q200` the pump rests after its 14th dose, not
 its 16th (wl-xreward, 2026-12-24): the bridge would then ask for 70 ms of dark at the wrong dose, refuse a real one and end the reward as
-`NOT_CONFIRMED`. wl-xreward sees no way that this counts too many; nobody has simulated it. So a host opens no session unless `cfg` begins
+`NOT_CONFIRMED`. wl-xreward has simulated it (`hardware/fast/sim/kiosk_presets.py` at 76456e3): false stalls. So a host opens no session unless `cfg` begins
 with `q250,`. Another preset needs its own table of light times first, and then a new firmware number.
 
 **After a restart of the pump, go by its `limit`** (wl-xreward `docs/fast-interface.md` §3, at 76456e3). The pump is ready about 5 s after its
 power returns, and counts the last minute's doses as if given then, so it may allow fewer than the bridge does. The bridge can't see that.
 A host asks for no more doses than the status line's `limit`. If more are asked for, the pump refuses, goes dark with `why=history` for at most
-about 65 s, and the reward ends as `WENT_DARK`. The bridge gives the pump the second of quiet that it needs by itself: while it is dark no
-pulse goes out, and every `Dose` is refused as `JUICER_NOT_READY`, however often the host asks.
+about 65 s, and the reward ends as `WENT_DARK`. The bridge gives the pump the second of quiet that it needs by itself: of the reward that
+was running at most two more pulses go out, within 120 ms of the light's going out. After that, while it is dark, no pulse does, and every `Dose` is refused
+(`BUSY` until that reward's result, then `JUICER_NOT_READY`), however often the host asks.
 
 ### Asking for a reward
 
@@ -493,7 +502,8 @@ clears and which locks it until a person comes, so the host counts the minute to
 
 Each dose is one pulse: **10 ms HIGH, then at least 50 ms LOW**. Pulse 2 follows pulse 1 after 60 ms. From
 then on each confirmed dose lets one more pulse go, so that one dose runs and one waits: **never more than 2
-are outstanding**. In simulation 15 doses take 0.93 s and 137 doses 8.8 s. Heartbeats go on all that time.
+are outstanding**. In simulation 15 doses take 0.93 s and 137 doses 8.8 s. A reward
+ends once 300 ms pass without a confirmation, so its result comes after 42 s at the very latest: if none has by then, ask with a `Hello`. Heartbeats go on all that time.
 
 `rwd_cmd` (Pi GPIO22) is a copy of the line taken after the dose buffer, so the recorder sees the
 pulse that left the board. The volume and the pump's own totals are wl-xreward's.
@@ -560,8 +570,8 @@ port. Only a board that starts again forgets it: `Reward.reward` is then 0 and `
 started again: whatever was sent and not settled is unknown, to be settled by the pump's totals. If the reward was still ending, `Reward`
 comes twice: first the one before, then its own. 
 
-**When a `Dose` was never accepted.** Send `Hello` after the `Dose`, on the same port or a new one, and judge only by what follows that `HelloAck`: if its
-`Reward` has an older number, the `State` directly after it has `owed` and `unsent` 0, and `boot` is the same, the board never accepted the `Dose` and sent no pulse of it.
+**When a `Dose` was never accepted.** Send `Hello` after the `Dose`, on the same port or a new one, and judge only by what follows that `HelloAck`: if every
+`Reward` between it and the next `State` has an older number (there can be two, when a reward ends just then), the `State` directly after it has `owed` and `unsent` 0, and `boot` is the same, the board never accepted the `Dose` and sent no pulse of it.
 **Never judge by a `State` without that `Hello`:** one that was already on its way shows 0 and 0 too, while the reward is running.
 
 **Another host's numbers count too.** The bench client takes the last number plus one. If it was used on a board that has not restarted since,
@@ -914,7 +924,7 @@ told apart only by their order.
 **Timing.** A host that stamps each line on arrival keeps the ±250 ms alignment of §7 with the
 witness record (contract §11). The line has no timestamp of its own.
 
-**Checked where.** `docs/bench-day.md` steps 12b (enumeration, the lines, the CM5 USB power cycle)
+**Checked where.** `docs/bench-day.md` steps 12b (enumeration, the lines, the power cycle of the PC's USB)
 and 12c (the receiver's LOW at the MCP2221A's input). None of this has been run on a board.
 
 **Sources.** wl-xreward's `docs/fiber-interface-draft.md` and `docs/wl-xcon-interface-note.md`, both
@@ -951,7 +961,7 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 16 (2026-12-24).
+As of note revision 17 (2026-12-24).
 
 **Built and tested** (this repository, under `pytest`):
 

@@ -420,3 +420,7 @@ front of the screen, and the side boards had screw holes that met no other board
 - **Before a rule excuses a failure, show that the cause makes it and that without the cause it goes away.** A long reward failed on a busy
   computer, so the pauses looked guilty. The same reward failed at the same dose wherever the pause fell: the simulated pump subtracted two
   unsigned times and got a huge number instead of one below 0. An excuse for pauses would have hidden it. Compare unsigned times by adding.
+- **A check that something is there does not say that it works.** Reviewers found it four times in a day (2026-12-24). "Ready" with a library that could not
+  be loaded: load it. "Ready" after an installation that stopped half way: write a mark as its last step, and look for that. "No problem" with a
+  pump far from its own specification, since only the board's wide limit was compared: compare with what the part should do as well. And "no
+  problem" with the results of another run: tie two files together by their times, not by their counts.

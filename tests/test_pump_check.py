@@ -133,7 +133,8 @@ def test_too_few_rewards_of_a_size_is_told(tmp_path, recorded):
 
 def weights(tmp_path, a, b, noise=0.0, ks=(1, 2, 3, 15, 137), each=4):
     path = tmp_path / "w.csv"
-    path.write_text("doses,rewards,grams\n" + "".join(f"{k},10,{10 * (a + b * k) + noise * (-1) ** i:.4f}\n" for k in ks for i in range(each)))
+    n = {137: 1}                    # the largest one at a time, as the page has it
+    path.write_text("doses,rewards,grams\n" + "".join(f"{k},{n.get(k, 10)},{n.get(k, 10) * (a + b * k + noise / 10 * (-1) ** i):.4f}\n" for k in ks for i in range(each)))
     return path
 
 
@@ -339,7 +340,8 @@ def test_a_light_just_under_30_ms_is_too_close(tmp_path):
         light += [(at, GPIO["rwd_dlvr"], 1), (at + d * MS, GPIO["rwd_dlvr"], 0)]
         at += d * MS + 29_600
     edges = light + [(p + dt, GPIO["rwd_cmd"], v) for p in (1_000_000, 1_060_000, 1_135_000) for dt, v in ((0, 1), (10 * MS, 0))]
-    results = [{"boot": 1, "fw": 1, "reward": 1, "asked": 3, "sent": 3, "confirmed": 3, "end": "DONE", "odd_darks": 0, "odd_lights": 0}]
+    results = [{"boot": 1, "fw": 1, "reward": 1, "asked": 3, "sent": 3, "confirmed": 3, "end": "DONE", "odd_darks": 0, "odd_lights": 0,
+                "first_sent_us": 1_000_000}]
     c = check(tmp_path, sorted(edges), results, need={3: 1}, pump_given=3)
     assert any(p.startswith("Light between two doses of a run: 29.6 to 29.6 ms, less than 3 ms") for p in c.problems), c.problems
 
@@ -380,3 +382,109 @@ def test_a_minute_is_judged_by_the_worse_of_the_line_and_the_largest_rewards():
     assert w.most_minute == pytest.approx(275 * 9.98 / 137)
     w.largest = 0.0
     assert w.most_minute == pytest.approx(275 * 0.0653)
+
+
+# Found by the second review (2026-12-24): each of these passed too.
+
+def test_a_dark_longer_than_the_pump_ever_makes_is_told(tmp_path, recorded):
+    """The board takes up to 300 ms; wl-xreward says that a healthy pump is never dark for more than 120 ms."""
+    c = check(tmp_path, moved(recorded[0], lambda d: 79 * MS <= d <= 84.5 * MS, 50 * MS), recorded[1])
+    assert any("a single dose" in p and "120 ms" in p and "fibre or the receiver" in p for p in c.problems), c.problems
+
+
+def test_times_unlike_those_on_paper_stay_open(tmp_path, recorded):
+    """No limit is broken, but the pump is not the one that was calculated."""
+    assert not any("on paper" in o for o in check(tmp_path, *recorded).open)
+    late = sorted((t + (30 * MS if g == GPIO["rwd_dlvr"] else 0), g, v) for t, g, v in recorded[0])
+    c = check(tmp_path, late, recorded[1])
+    assert any("From the pulse to the dark" in o and "3 to 5" in o and "on paper" in o for o in c.open), c.open
+
+
+@pytest.mark.parametrize("preset", ["q200", "q250s50", "banana"])
+def test_a_preset_that_the_rule_does_not_fit_is_refused(tmp_path, recorded, capsys, preset):
+    check(tmp_path, *recorded)
+    out = tmp_path / "r.md"
+    assert pc.main([str(tmp_path / "series.jsonl"), str(tmp_path / "seg-0.log"), "--preset", preset, "--out", str(out)]) == 2
+    assert "q250" in capsys.readouterr().err and not out.exists()
+
+
+def test_a_series_file_of_another_run_is_refused(tmp_path, recorded):
+    """The same plan, given again: the counts agree and the times between the rewards don't."""
+    results = [dict(x) for x in recorded[1]]
+    results[3]["first_sent_us"] += 7 * MS
+    with pytest.raises(pc.Unusable, match="not of the same run"):
+        check(tmp_path, recorded[0], results)
+
+
+def test_two_clocks_that_run_a_little_apart_are_the_same_run(tmp_path, recorded):
+    results = [{**x, "first_sent_us": 5_000_000 + round(x["first_sent_us"] * 1.00005)} for x in recorded[1]]
+    assert check(tmp_path, recorded[0], results).problems == []
+
+
+def test_the_pumps_total_too_high_is_told(tmp_path, recorded):
+    assert any("the pump says it gave 80" in p for p in check(tmp_path, *recorded, pump_given=80).problems)
+
+
+def test_odd_lights_are_told(tmp_path, recorded):
+    results = [dict(x) for x in recorded[1]]
+    results[3]["odd_lights"] = 1
+    assert "reward 4: 1 odd lights" in check(tmp_path, recorded[0], results).problems
+
+
+def test_the_amounts_asked_for_are_the_pages(tmp_path):
+    assert pc.NEED == {1: 20, 2: 20, 3: 20, 15: 20, 17: 20, 40: 20, 137: 5}
+
+
+def test_a_kind_of_time_that_never_came_is_told(tmp_path):
+    r = Rig(5).open()
+    r.dose(1, 1)
+    r.run(500)
+    edges, before = [], (0, 1)
+    for inp, out in r.log:
+        now = (int(out.dose_mcu), int(inp.witness_high))
+        edges += [(inp.now_us, GPIO[line], b) for line, a, b in zip(("rwd_cmd", "rwd_dlvr"), before, now) if a != b]
+        before = now
+    c = check(tmp_path, edges, [{**dataclasses.asdict(x), "end": x.end.name, "fw": 1} for x in r.results()], need={1: 1}, pump_given=1)
+    assert "Dark, the first after the rest: none was seen" in c.problems
+
+
+def test_the_dark_after_the_rest_is_held_to_its_own_limit(tmp_path, recorded):
+    c = check(tmp_path, moved(recorded[0], lambda d: 94 * MS <= d <= 99.5 * MS, -23 * MS), recorded[1])
+    assert any("the first after the rest" in p for p in c.problems), c.problems
+
+
+@pytest.mark.parametrize("density", ["0.9", "1.2"])
+def test_a_density_that_is_no_drinks_is_refused(tmp_path, recorded, capsys, density):
+    """0.080 g a dose is too much, and looks right with 1.2."""
+    check(tmp_path, *recorded)
+    assert pc.main([str(tmp_path / "series.jsonl"), str(tmp_path / "seg-0.log"), "--preset", "q250", "--density", density, "--out", str(tmp_path / "r")]) == 2
+    assert "density" in capsys.readouterr().err
+
+
+def weighed_well(tmp_path, a=0.0, b=0.065):
+    path = weights(tmp_path, a, b, ks=(1, 2, 3, 15))
+    path.write_text(path.read_text() + f"137,1,{a + 137 * b:.4f}\n" * 3)
+    return path
+
+
+def test_the_largest_rewards_are_weighed_one_at_a_time(tmp_path):
+    path = weighed_well(tmp_path)
+    assert pc.weigh(path).problems == []
+    path.write_text(path.read_text().replace(f"137,1,{137 * .065:.4f}", f"137,2,{274 * .065:.4f}"))
+    assert any("137" in p and "one at a time" in p for p in pc.weigh(path).problems)
+
+
+@pytest.mark.parametrize("a, stays", [(0.05, True), (-0.05, True), (0.0, False)])
+def test_a_single_dose_unlike_what_the_pump_is_built_for_stays_open_for_the_owner(tmp_path, recorded, a, stays):
+    c = check(tmp_path, *recorded)
+    c.weighing = pc.weigh(weighed_well(tmp_path, a))
+    still = pc.report(c).split("**Still open.")[1].split("| Time |")[0]
+    assert ("a single dose gives" in still and "lab owner" in still) is stays
+
+
+def test_the_clocks_drift_in_a_long_wait_is_the_same_run(tmp_path, recorded):
+    """62 s between two rewards, and 100 parts in a million between the clocks: 6 ms."""
+    edges, results = recorded
+    at = results[4]["first_sent_us"] - 100 * MS
+    far = [(t + (62_000 * MS if t > at else 0), g, v) for t, g, v in edges]
+    assert check(tmp_path, far, [{**x, "first_sent_us": x["first_sent_us"] + (62_006 * MS + 200 if x["first_sent_us"] > at else 0)} for x in results]).problems == []

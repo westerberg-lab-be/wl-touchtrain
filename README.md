@@ -46,9 +46,9 @@ carrier is a HAT+ on the IO Board's 40-pin header.
 | [`docs/wl-xcon-interface-note.md`](docs/wl-xcon-interface-note.md) | The USB bridge protocol, for wl-xcon |
 | [`docs/identity-feed-note.md`](docs/identity-feed-note.md) | The identity feed (who is at the screen, who drank), for wl-xcon |
 | [`docs/picture-log-note.md`](docs/picture-log-note.md) | The camera's log of its pictures, for wl-xsavefile and wl-xcon |
-| [`camera/`](camera/README.md) | The camera program, in C++. The camera is simulated and what it sees is scripted, so far |
+| [`camera/`](camera/README.md) | The camera program, in C++. The camera is simulated so far; what it sees is scripted, or looked for by ready-made face networks |
 | [`docs/wl-juicer-counterpart-note.md`](docs/wl-juicer-counterpart-note.md) | The fibre links (reward, witness, status), for wl-xreward |
-| [`docs/rulings.md`](docs/rulings.md) | The design rulings R1–R114 that the other documents cite by number |
+| [`docs/rulings.md`](docs/rulings.md) | The design rulings R1–R121 that the other documents cite by number |
 | [`firmware/README.md`](firmware/README.md) | The bridge firmware: build, flash, host tests, bench counters |
 | [`wl_xarcade/bench.py`](wl_xarcade/bench.py) | The bench client (`python -m wl_xarcade.bench`) |
 | [`docs/rehearsal.md`](docs/rehearsal.md) | The rehearsal: the parts together for hours on simulated hardware, with faults |

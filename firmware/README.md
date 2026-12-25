@@ -71,7 +71,7 @@ cmake --build firmware/target/build
 ```
 
 It is cached: a later `cmake --build` keeps it, and a new value needs a new `-D`. The bench
-client prints it (`python -m wl_xarcade.bench hello`: `HelloAck proto=3 fw=2 board_rev=1`).
+client prints it (`python -m wl_xarcade.bench hello`: `HelloAck proto=4 fw=2 board_rev=1`).
 
 Flash: hold BOOTSEL on the PGA2350 while it powers up and copy the UF2 to the drive that
 appears, or `picotool load -x firmware/target/build/xarcade_bridge.uf2`.

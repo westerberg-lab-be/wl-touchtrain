@@ -16,15 +16,17 @@ person=${SUDO_USER:-}
 model=$(tr -d '\0' <"${WL_MODEL_FILE:-/proc/device-tree/model}" 2>/dev/null || true)
 [[ $model == "Raspberry Pi Compute Module 5"* ]] || die "This is ${model:-no Raspberry Pi}. The recorder is a Compute Module 5."
 [ -f $boot ] || die "No $boot."
-! systemctl is-active --quiet wl-sync || die "The recorder is on. Between sessions: sudo systemctl stop wl-sync, then this, then sudo systemctl start wl-sync."
+! systemctl is-active --quiet wl-sync && ! systemctl is-enabled --quiet wl-sync || die "The recorder is on. Between sessions: sudo systemctl disable --now wl-sync, then this, then sudo systemctl enable --now wl-sync."
+[ "$(grep -c '^# wl-kiosk recorder: these lines' $boot)" = "$(grep -c '^# wl-kiosk recorder: end' $boot)" ] || die "In $boot our lines have no end. Put '# wl-kiosk recorder: end' back on a line of its own, right after display_auto_detect=0."
 
+mkdir -p /opt/wl-sync; rm -f /opt/wl-sync/installed          # written again at the end: without it, check.sh says so
 apt-get update
 apt-get install -y --no-install-recommends build-essential git gpiod python3-venv python3-dev
 
 # The firmware's settings. The event codes come in on GPIO0 to 15, so no I2C, SPI or serial port may use those pins.
 [ -e $boot.before-wl-kiosk ] || cp $boot $boot.before-wl-kiosk
 { sed -E -e '/^# wl-kiosk recorder: these lines/,/^# wl-kiosk recorder: end/d' \
-         -e 's/^((dtparam=i2c(_arm|_vc|1|0)?(=on)?|camera_auto_detect=1|display_auto_detect=1|force_eeprom_read=1|dtparam=spi=on|enable_uart=1)[[:space:]]*)$/#\1/' $boot
+         -e "s@^($PIN_USERS|(camera_auto_detect|display_auto_detect|force_eeprom_read)=1[[:space:]]*)\$@#\1@" $boot
   [ -z "$(tail -c 1 $boot)" ] || echo            # its last line had no end
   cat config.txt; } >$boot.new
 sync $boot.new; mv $boot.new $boot; sync
@@ -37,13 +39,13 @@ at() { # folder, repository, commit
     git -C "$1" cat-file -e "$3^{commit}" 2>/dev/null || git -C "$1" fetch -q origin
     git -C "$1" checkout -q --detach "$3"
 }
-mkdir -p /opt/wl-sync /data/kiosk0
+mkdir -p /data/kiosk0
 at /opt/wl-sync/utils https://github.com/raspberrypi/utils.git "$UTILS"
 at /opt/wl-sync/src https://github.com/westerberg-lab-be/wl-sync.git "$WL_SYNC"
 built=$(mktemp -d); trap 'rm -rf "$built"' EXIT
 /opt/wl-sync/src/pio/build-shim.sh /opt/wl-sync/utils/piolib "$built"
 install -m 644 "$built/libwlsync_pio.so" /usr/local/lib/; ldconfig
-[ -x /opt/wl-sync/venv/bin/python ] || python3 -m venv /opt/wl-sync/venv
+/opt/wl-sync/venv/bin/pip --version >/dev/null 2>&1 || python3 -m venv --clear /opt/wl-sync/venv          # a cut-off one has no pip
 /opt/wl-sync/venv/bin/pip install -q -e "/opt/wl-sync/src[pi]"
 ln -sfn /opt/wl-sync/venv/bin/wl-sync /usr/local/bin/wl-sync
 
@@ -54,6 +56,7 @@ systemctl daemon-reload
 usermod -aG gpio "$person"
 install -d -m 700 /etc/wl-sync
 [ -s /etc/wl-sync/session-token ] || (umask 077; python3 -c 'import secrets; print(secrets.token_hex(32))' >/etc/wl-sync/session-token)
+install -m 644 versions /opt/wl-sync/installed; sync
 
 cat <<'M'
 

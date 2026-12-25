@@ -51,7 +51,7 @@ checked was `9e935a2`). Every § below is that draft's, and every figure is cite
 - **Receiver: HFBR-2412TZ** (U18) into a Microchip **MCP2221A** (U19), which has its **own USB-C**
   (J14) to the kiosk PC. **115200 baud, 8N1, no inversion** (mark is dark, space is lit). The line
   is yours (your `docs/wl-xcon-interface-note.md` §3); our interface note §9 says only where it comes
-  out. It includes `cfg=<N>rev`.
+  out. It includes `cfg`: `q250,…` from the fast pump, `<N>rev` from the parked slow one.
 - **Pull-up: 1.8 kΩ 1 % to +3V3** (R62), under your §2.2's worked example for the MCP2221A,
   **≤ 1.91 kΩ at V_IH 0.8 × VDD** (your §11). Ours is 1.99 kΩ at most from our own rail corner
   (part-selection §17.4), and the lit LOW leaves **0.1 mV** under URx's V_IL less the 0.15 V guard:
@@ -85,7 +85,7 @@ checked was `9e935a2`). Every § below is that draft's, and every figure is cite
 | The fibre sheet's netlist | `tests/test_sheet_fibre.py` |
 | The `+5V_FIB` thermal and PTC checks (R82) | `tests/test_fibre_budget.py`; bench row 4a |
 | The LED dark in every power state | bench row 4b |
-| The status port enumerates, `cfg=<N>rev`, RST | bench row 12b |
+| The status port enumerates, `cfg=q250,`, RST | bench row 12b |
 
 Rulings: **R77** (the links are fibre), **R79** (the status port), **R81** (the 47 kΩ gate
 pull-down), **R82** (`+5V_FIB`), **R84** (the ports on the left edge), all in `docs/rulings.md`.

@@ -21,11 +21,14 @@ is "the bootloader is of 2025-08-20 or later" [ "${when:-0}" -ge 1755648000 ]
 is "the start order has the NVMe and USB (BOOT_ORDER=0xf2461)" has "$(rpi-eeprom-config 2>/dev/null)" "BOOT_ORDER=0xf2461"
 boot=/boot/firmware/config.txt          # the last line that sets something wins, so ours have to come last
 is "config.txt ends with our lines" [ "$(tail -n "$(wc -l <config.txt)" $boot)" = "$(cat config.txt)" ]
-is "config.txt turns no I2C, SPI or serial port on" bash -c "! grep -qE '^(dtparam=(i2c(_arm|_vc|1|0)?|spi)(=on)?|enable_uart=1)[[:space:]]*$' $boot"
+is "config.txt turns no I2C, SPI or serial port on, nor 1-Wire" bash -c '! grep -qE "^$1\$" "$2"' - "$PIN_USERS" $boot
 # a7 is the PIO, which wl-sync has once it has recorded, until a restart.
 strobe=$(pinctrl get 16 2>/dev/null); [[ $strobe =~ 16:\ (ip|a7)\ +pd\ \|\ lo ]] && ok "the strobe rests low" || no "the strobe rests low: ${strobe:-no answer}"
-codes=$(pinctrl get 0-15 2>/dev/null); others=$(grep -E ':[[:space:]]*a[0-689]' <<<"$codes")
+codes=$(pinctrl get 0-15 2>/dev/null); others=$(grep -vE ':[[:space:]]*(no|ip|a7)[[:space:]]' <<<"$codes")
 [ -n "$codes" ] && [ -z "$others" ] && ok "nothing else uses the code lines, 0 to 15" || no "nothing else uses the code lines, 0 to 15: ${others:-no answer}"
+
+lines=$(gpioinfo -c gpiochip0 $(seq 0 16) 2>/dev/null); held=$(grep 'consumer=' <<<"$lines" | grep -vE 'consumer="?(wl-sync|kernel)')     # 1-Wire looks like a plain input to pinctrl
+[ -n "$lines" ] && [ -z "$held" ] && ok "no driver holds a code line or the strobe" || no "no driver holds a code line or the strobe: ${held:-no answer}"
 
 is "no radio" bash -c "[ -z \"\$(ls -A '$r/sys/class/ieee80211' 2>/dev/null)\" ]"
 is "/dev/pio0 is open to the group gpio" [ "$(stat -c '%G %a' "$r/dev/pio0" 2>/dev/null)" = "gpio 660" ]
@@ -38,9 +41,11 @@ is "the log is kept across restarts" bash -c 'systemd-analyze cat-config systemd
 
 src=/opt/wl-sync/src
 is "wl-sync is at ${WL_SYNC:0:7}" [ "$(git -c safe.directory=$src -C $src rev-parse HEAD 2>/dev/null)" = "$WL_SYNC" ]
-is "its shim is installed" [ -e "$r/usr/local/lib/libwlsync_pio.so" ]
+is "install.sh went to its end, with these versions" cmp -s versions "$r/opt/wl-sync/installed"
+is "wl-sync can open the pins: gpiod, and its own shim" "$r/opt/wl-sync/venv/bin/python" -I -c 'import gpiod; from wl_sync.rp1.backend import _load_shim; _load_shim()'
 is "wl-sync runs" "$r/usr/local/bin/wl-sync" --help
-is "its service has the kiosk's board and folder" has "$(systemctl cat wl-sync 2>/dev/null | grep '^ExecStart=/' | tail -1)" " --board kiosk --out /data/kiosk0"
+run=$(systemctl cat wl-sync 2>/dev/null | grep '^ExecStart=/' | tail -1)
+[[ $run == *" --board kiosk --out /data/kiosk0"* && $run != *" --fake"* ]] && ok "its service has the kiosk's board and folder, and the real pins" || no "its service has the kiosk's board and folder, and the real pins: ${run:-no answer}"
 is "/data/kiosk0 is there" [ -d "$r/data/kiosk0" ]
 is "nothing failed at start" bash -c '[ -z "$(systemctl --failed --no-legend)" ]'
 

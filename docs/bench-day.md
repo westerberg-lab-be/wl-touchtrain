@@ -20,7 +20,7 @@ source is right, and this file is the one to fix. The sources are:
   R47, R49, R54, and protocol 4's R115 to R120). They are recorded in
   [`docs/rulings.md`](rulings.md);
 - **the interface note**, [`docs/wl-xcon-interface-note.md`](wl-xcon-interface-note.md), at
-  revision 16 (protocol 4), for what `bench` sends and what the bridge answers;
+  revision 17 (protocol 4), for what `bench` sends and what the bridge answers;
 - the requests for bench checks in `hardware/part-selection.md` and `hardware/carrier/review.md`,
   where a step names them;
 - **wl-sync at origin/main `72da929`**, for the recorder: `docs/boards.md`, `deploy/README.md`,
@@ -266,9 +266,9 @@ the Pi, so the carrier comes up with it. Then, on the host:
   `:230`) and gives no pass line. Record the two ramps and the largest difference between
   them during the ramp.
 - `bench` prints `light=AMBER_IDLE` once it has sent heartbeats and the recorder's barcode
-  has been seen (note §5, `docs/wl-xcon-interface-note.md:822-833`). Before the first
+  has been seen (note §5, the light's table). Before the first
   heartbeat, the light is red: "the host has never been heard, and the light is `RED_FAST`"
-  (note §5, `:804`).
+  (note §5).
 - `DOSE_5V` stays LOW through the power-up and after.
 
 ### 4a. `+5V_FIB` and its regulator, with the reward LED lit (R82)
@@ -319,7 +319,7 @@ a fail, and the case of the trace says which gate-drive condition caused it.
 ### 5. USB
 
 **Cite.** README row 4 (moved here; `firmware/README.md:239-248` at `1349bd3`), ruling R34;
-the interface note's 20 ms answer deadline (note §3, `:340-346`).
+the interface note's 20 ms answer deadline (note §3).
 
 > 4. **USB.** `lsusb` shows `1209:0001` and the product string; the serial is the chip ID; the
 >    udev rule makes `/dev/wl-xarcade-bridge`. Then the host round-trip script for the note's
@@ -346,9 +346,9 @@ gives about 240 heartbeat answers.
 **Pass:**
 - `1209:0001`, product `wl-xarcade bridge`, a serial, and the link present (README row 4).
 - **[composed]** `over 20 ms: 0`. The note's guarantee is that the answer "arrives within
-  **20 ms**, measured from the host's `write()` of the frame" (note §3, `:340-341`). Record
+  **20 ms**, measured from the host's `write()` of the frame" (note §3). Record
   the median and the maximum: they are the first measurement of the USB path the note calls
-  unmeasured (`:343-344`).
+  unmeasured.
 
 **D+ and VBUS (ruling R34).** The three passes are README row 4's sub-items, quoted above:
 D+ at or near 0 V with the host off and `VBUS_SENSE` LOW; `VBUS_SENSE` 2.6–3.1 V and D+ up at
@@ -442,7 +442,7 @@ needs the spread.
 ### 8. Scales
 
 **Cite.** Plan row 6 (`plan:989-994`); README row 7 (`firmware/README.md:252-276` at
-`1349bd3`), rulings R31 and R32; the interface note §7 (`docs/wl-xcon-interface-note.md:940-953`).
+`1349bd3`), rulings R31 and R32; the interface note §7.
 
 Moved from `firmware/README.md`, unchanged:
 
@@ -484,18 +484,18 @@ Then run the segment summary for the `scale_drdy` count.
 - "`ADC_DRDY` edge count = `Scale` count over 10 min" (plan:990). `bench` prints the `Scale`
   count, `N samples, index 0..N-1`. The edge count is the segment's `scale_drdy falling`.
   A close may add strays: "at most two per close (or MCU reset), all within 1 ms after the
-  bridge acts on it" (note §7, `:944-945`). So the falling-edge count is N, N + 1 or N + 2.
+  bridge acts on it" (note §7). So the falling-edge count is N, N + 1 or N + 2.
 - `bench` ends `PASS scale-dump: N samples, index 0..N-1 with no gap`. Any index gap ends it
   with `FAULT UNALIGNABLE`, which is note §7's rule: "A skipped `index` ... marks the run
-  **unalignable**" (`:951-952`).
+  **unalignable**".
 - "the mass-module input reads the band table's 0 g at +0.1 V from a bench supply"
-  (plan:992). ch1 code × 1.2 / 2^23 × r is the module voltage (note §7, `:984-985`). At
-  +0.1 V it is in the band "+0.1 V | valid, zero delivered" (`:1006`).
+  (plan:992). ch1 code × 1.2 / 2^23 × r is the module voltage (note §7). At
+  +0.1 V it is in the band "+0.1 V | valid, zero delivered".
 - Every pass of README row 7, quoted above: the SWD counters (`tt_adc_clock_readback`
   `0x031E`; `tt_adc_crc_errors`, `tt_adc_double_reads`, `tt_drdy_multi` and
   `tt_adc_drdy_low_at_start` 0; `tt_adc_uncounted` ≤ 2 per close), ch1 starting about 50 ms
   after the open, and the ch1 divider ratio, recorded against the
-  board's serial (note §7, `:989-991`).
+  board's serial (note §7).
 - **R32's close-then-open on consecutive ticks.** `bench` waits for each Ack, and its opens
   wait 50 ms after their close, so it never does this. To put a close and an open on
   consecutive ticks, write both frames before reading either answer, with `bench`'s own
@@ -525,7 +525,7 @@ The negative control (a dropped edge) is step 21: it needs the stack opened.
 ### 9. Light
 
 **Cite.** Plan row 7 (`plan:995-998`); spec §16's status-light row (`spec:717`); README row 9
-(`firmware/README.md:279` at `1349bd3`); the note's light rule (§5, `:822-833`);
+(`firmware/README.md:279` at `1349bd3`); the note's light rule (§5);
 part-selection §14.4 (`:937-940`).
 
 Moved from `firmware/README.md`, unchanged:
@@ -558,9 +558,9 @@ and `bench`'s `State` lines:
 - "powering off gives dark" (plan:997). Power the Pi off.
 - "killing `bench` while green → red within 1 s" (plan:998). Use `kill -KILL`: Ctrl-C and
   `kill -TERM` make `bench` close the session first, which is a clean exit, not a crash
-  **[composed]**. The killed `bench` sent no close: the session stays open, disarmed by the
-  heartbeat timeout. **Start `bench open` again** before the next fault in the table, or
-  before step 10. Its close-then-open re-arms (note §4).
+  **[composed]**. The killed `bench` sent no close, but the closing port ends the session at once (R112): the light goes
+  amber, and red 1 s after the last heartbeat. **Start `bench open` again** before the next fault in the table, or
+  before step 10.
 - README row 9: "Each pattern's timing by eye or scope; dark when the MCU is held in reset."
   Hold SW2 (RUN) for the second part. The timings are the firmware's:
   "`GREEN_SLOW`: green 1 s on, 1 s off. `AMBER_IDLE`: amber, dark for 100 ms every 2 s.
@@ -586,7 +586,7 @@ BNC of README row 2 is gone, R77). Trigger on any edge of it, in normal mode, so
 - 100 presses of SW2 (RUN);
 - 100 unplug-and-replug cycles of the host's USB cable.
 
-Meanwhile the recorder records `rwd_cmd`, the dose line after the buffer (note §4, `:442-443`),
+Meanwhile the recorder records `rwd_cmd`, the dose line after the buffer (note §4),
 for the MCU and USB cycles. While the Pi is off, the recorder is off too.
 
 **Pass:**
@@ -723,29 +723,29 @@ is out**, with an opaque (metal or black, never clear) cap, and **unplug at the 
 so a lit fibre is not left shining at an open receiver. An uncapped receiver can read room light as
 "armed, idle" (contract §2.2).
 
-### 12b. The status port: a CDC port on the CM5, and wl-xreward's lines
+### 12b. The status port: a CDC port on the kiosk's PC, and wl-xreward's lines
 
 **Cite.** Ruling R79; wl-xreward's contract §10 (item 5) and §11; `docs/wl-xcon-interface-note.md`
 "The juicer status port".
 
-The status port is J14, the carrier's second USB-C, to the CM5 IO Board. U18's DATA feeds the
+The status port is J14, the carrier's second USB-C, to the kiosk's PC, as the bridge's J2 (R79). U18's DATA feeds the
 MCP2221A (U19) and its pull-up R62, 1.8 kΩ. With wl-xreward powered and its status fibre in U18,
-and the CM5's `dmesg` open:
+and a terminal on the PC:
 
     sudo dmesg | tail
     stty -F /dev/ttyACM<n> 115200 cs8 -cstopb -parenb raw -echo
     cat /dev/ttyACM<n>
 
 `<n>` is the new node. The MCP2221A's default is Microchip's VID:PID 04d8:00dd, a `cdc_acm`
-device **[composed]**. Then, with the cable and the juicer left in place, power-cycle the CM5's USB
-(reboot the CM5, or cut its USB-C power and restore it) **[composed]**.
+device **[composed]**. Then, with the cable and the juicer left in place, power-cycle the PC's USB
+(restart the PC, then once switch it off at the wall and on) **[composed]**.
 
 **Pass:**
 - The port enumerates as a CDC port (`cdc_acm`, a `/dev/ttyACM<n>`), and `cat` shows
   wl-xreward's status lines at **115200 8N1, no inversion** (contract §10 item 5): lines that start
   `XREWARD`, end `*HH`, and include **`cfg=q250,`**. That is the fast pump; the parked slow one's start `JUICER seq=` and
   include `cfg=<N>rev`. With any other `cfg` stop: the board's rule fits no other preset (note §4).
-- **After the CM5's USB power cycle the port enumerates again** with no one touching the carrier.
+- **After the power cycle of the PC's USB the port enumerates again** with no one touching the carrier.
   The MCP2221A's RST is tied to `+3V3` through 10 k, not to VBUS (`hardware/gen/gen_carrier_fibre.py`, its RST note), so a power cycle of the
   host's port must not leave it held in reset. A port that does not return is a fail of that tie.
 
@@ -806,7 +806,7 @@ close mid-pulse". Run
 `bench dose 15` and press Ctrl-C while the pulses run: `bench` closes the
 session at once **[composed]**. **Pass:** the pulse that was HIGH at the close runs its full
 10 ms, `DOSE_OE` falls on the same tick it does, and no pulse starts after it. "A started
-pulse always completes (ruling R24)" (note §4, `:660`).
+pulse always completes (ruling R24)" (note §4).
 
 **Unplugged.** With a session open (`bench open`), pull the witness fibre out of U17. **Unplug at
 the juicer end first**, so the carrier's receiver is not left looking into a lit fibre, and **put
@@ -836,6 +836,7 @@ all times from the recorder's file by the board's own rule, checks 1 and 2, and 
 
 - **The recorder runs for this series alone.** Stop step 3's, start one with its own folder (`--out /tmp/wl-bench/series`), and stop it after the last reward. Any other pulse or
   movement of the pump in its files counts as a problem.
+- **It refuses** another preset than `q250`, a series file that is not of the same run as the recording, and a density that is no drink's (0.95 to 1.1).
 - Its files are on the recorder and the series file is on the kiosk's computer: copy the `seg-*.log`, all of them, over before `pump_check`.
 - N is how much the pump's `given` rose from just before the series to just after. Leave the option out and it stays open.
 - `w.csv` has the columns `doses,rewards,grams`, a line for each weighing: so many rewards of so many doses weighed **so much together**. The 137s one reward at a time, at least three.
@@ -876,21 +877,25 @@ Precautions, from wl-xreward's session (2026-12-24; nothing is built yet, so the
 | How long the motor must stand for its 16 doses before a rest to begin again | 10 doses, a pause after the last return of 30 to 60 ms in steps of 1 ms, 10 doses: is there a rest after the 16th? | 45 ms | in doubt from 35 to 50 ms |
 | Dark after a missing dose | five jams, at least 100 good doses between them | at least 3.4 s | `WENT_DARK` from 200 ms, looked at 300 ms after the last return |
 
-**Pass, 1 and 1b:** every reward `DONE`, `odd_darks` and `odd_lights` 0, and **every measured time at least 3 ms inside its limit**. If one is not, the
+**Pass, 1 and 1b:** every reward `DONE`, `odd_darks` and `odd_lights` 0, **every measured time at least 3 ms inside its limit**, and **no dark of a dose over 120 ms**: the board
+would take up to 300, but a healthy pump never makes one, so look at the fibre and the receiver. Times unlike the ones on paper are listed as open, and wl-xreward explains them
+before the step passes. If a limit is not kept is not, the
 constants in `witness.py` and `bridge_core.c` change, the vectors are made again, and the counting rule goes back to the lab owner.
 
-**2. The count.** After each reward compare three numbers: `confirmed`, the rises of `rwd_cmd`, and how much the pump's `given` has risen on its
-status line. **Pass:** all three are the same, every time.
+**2. The count.** `pump_check` compares `confirmed` with the recorder's doses for each reward, and with the pump's `given` over the whole series. Over a series one `given` too many and
+one too few would cancel out, so also give ten rewards by hand, `bench dose` with 1, 2, 3, 15 and 40 twice each, and read `given` on the status line before and after each.
+**Pass:** `confirmed` and the rise of `given` are the same, every time.
 
 **3. A missing dose.** During `bench dose 40` jam the pump the way wl-xreward's own bench steps do it. **Pass:** `WENT_DARK`, no pulse after it, also not when the light
 returns, and `sent` less `confirmed` is 1 or 2.
 
-**4. Lost pulses.** Pull the reward fibre at the juicer's end and run `bench dose 5`. **Pass:** `NOT_CONFIRMED` with 2 sent and 0 confirmed. Every
+**4. Lost pulses.** Pull the reward fibre at the juicer's end, **put the opaque metal cap on the juicer's port at once** (room light in it can ask for a dose, or stop the pump), and run `bench dose 5`. **Pass:** `NOT_CONFIRMED` with 2 sent and 0 confirmed. Every
 further `bench dose` fails as not ready, also after `bench close`, until `bench clear` names the reward.
 
 **5. Stops.** `bench dose 60 --stop-after 1`, ten times. **Pass:** `STOPPED`, `sent` equal to `confirmed`, and no rise of `rwd_cmd` after the stop.
 
-**6. The weighing.** wl-xreward's list: rewards of 1, 2, 3, 15 and 137 doses through this board, each several times, on the balance. Fit a fixed
+**6. The weighing.** wl-xreward's list: rewards of 1, 2, 3, 15 and 137 doses through this board, each several times, on the balance. `bench series 1x20 --out w1.jsonl` gives twenty of one dose for one
+weighing, and `bench dose 137` one large one; these are not part of the recorded series. Fit a fixed
 part per reward and a part per dose. The largest dose that the fit allows, times 137, must stay under 10 mL, and times 275 under 20 mL. Store it with the preset's
 name and this firmware's number. **Raising 137 and 275 is the lab owner's decision.** A raise is a new
 firmware number, which voids the record of 1 and the weighing. So weigh once first, let the owner decide the limits, build with them, and only then do the recorded 1 to 7 and the
@@ -903,8 +908,8 @@ weighing that counts, on that build.
 **Cite.** Interface note §1 and §4; ruling R112. Simulated until now: this is the
 first look at how a closing shows on real USB. **[composed]**
 
-Each row runs with wl-xreward disarmed or its line on a scope, and the scope or the recorder on
-the dose line. Start a long reward, `bench dose 15 --hold 30`, and within half a second:
+Each row needs **the fast pump armed, its spout in a cup**, and the scope or the recorder on the dose line. Without its light `bench` never sends a dose, and with a
+light that just stays on the reward ends after two pulses. Start a long reward, `bench dose 60 --hold 30` (about 4 s), and within the first two seconds:
 
 1. end `bench` with `kill -9 <its process id>`;
 2. pull the USB cable;
@@ -919,7 +924,7 @@ stopped it. Check `stty -F /dev/wl-xarcade-bridge -a` for `-hupcl`.
 
 ### 14. Heartbeat loss
 
-**Cite.** Plan row 5 (`plan:987-988`); the note §4 (`:652-691`).
+**Cite.** Plan row 5 (`plan:987-988`); the note §4, "Arming, host silence and the session".
 
     bench heartbeat-off --dose 15
 
@@ -949,7 +954,7 @@ queue. Sent 0.5 s in, at most 9 can **[composed]**.
   comes about 0.50 s after it, so the check is that the last rise is at most about 0.5 s after
   the first (nominally 8 × 60 ms = 0.48 s) **[composed]**. Ten or more rises, or a span
   clearly over 0.5 s, fails the row: the loss did not clear the queue.
-- A pulse HIGH at the loss runs its full 10 ms (R24, note §4, `:657-658`).
+- A pulse HIGH at the loss runs its full 10 ms (R24, note §4).
 
 If the probe's `Dose` is ever Acked, `bench` stops with a FAULT. That would be a dose the
 bridge should have refused, and the juicer delivers it.
@@ -1189,7 +1194,7 @@ fibre gives `witness_fault=1` after 500 ms **[composed]**.
 
 ### 21. A dropped `ADC_DRDY` edge: the run is unalignable
 
-**Cite.** Plan row 6's control (`plan:993-994`); spec §16 (`spec:716`); note §7 (`:951-952`).
+**Cite.** Plan row 6's control (`plan:993-994`); spec §16 (`spec:716`); note §7.
 
 "lift `ADC_DRDY` at the Pi briefly" (plan:993). J1 is a socket on the Pi's header, so to lift
 one pin, fit a 2×20 stacking header between them with pin 22 (GPIO25) bent out, and bridge pin
@@ -1203,7 +1208,7 @@ and pull the jumper for about 100 ms in the middle, then put it back.
 The MCU's sample count is unchanged, but the segment's `scale_drdy falling` count is short by
 the edges missed (about 25 at 250 SPS for 100 ms). So the counts of step 8 differ, and by note
 §7 the run is unalignable: "a run whose edges from its first through its last index's do not
-number that index + 1, marks the run **unalignable**" (`:951-952`). `bench`'s own `PASS` here
+number that index + 1, marks the run **unalignable**". `bench`'s own `PASS` here
 is expected: it sees the MCU's indices, which are whole. The recorder's edge count is what
 fails.
 
@@ -1219,12 +1224,12 @@ Remove the stacking header before the board goes back into its enclosure.
   measured values, and "recorder" or "scope" where the step asks which.
 - **Per-board values** go with the board's serial (the USB serial, step 5). They are the ch1
   divider ratio (step 8) and the witness LOW and HIGH (step 12). wl-xcon logs the serial with
-  each session (note §1, `:126-127`).
+  each session (note §1).
 - **Per-rig values:** the photodiode threshold and the two delays (step 17).
 - **What replaces an assumption:** the `PD_TIA` levels (`design.pd_iph_white_*`), the lick
   receiver's current (`receiver_ma_5v_assumed`), the `+5V` minimum under load
   (`design.dose_vcc_min_v`), and the measured answer round trip (note §3, §6). Each goes back
   into `hardware/datasheet-params.toml` or the note, marked as measured, with the date.
 - **`wl.yaml`.** Update `status` and `next`, and run `wl-check` (CLAUDE.md).
-- **The interface note's Status** says "Measured: nothing" (`docs/wl-xcon-interface-note.md:1212`).
+- **The interface note's Status** says "Measured: nothing" (its last section).
   Revise it with what this day measured.

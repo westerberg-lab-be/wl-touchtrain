@@ -27,7 +27,7 @@ frame,camera_ns,mono_ns,utc_ns,exposure_ns,complete
 | `camera_ns` | the **start** of the exposure, on the camera's clock, whatever moment the camera itself stamps: wl-xeyes' interface promises this. `time_stamp_marks` is the camera's own word for what it stamps |
 | `mono_ns`, `utc_ns` | when the picture was in this computer's memory, on both clocks |
 | `exposure_ns` | this picture's exposure, as the camera reports it |
-| `complete` | `0`: part of it is missing. Empty: not known, which is every other picture until wl-xeyes' interface can say (its XY-095). `1` is for then |
+| `complete` | `0`: part of it is missing. Empty: not known, which is every other picture until we take over wl-xgaze's newer interface, which can say (its XY-095, there since 2026-12-24). `1` is for then |
 | `pictures` | how many pictures reached the program: those that never came are not in it. More than there are rows means that the disk refused some. The camera's own last count is not known here, so pictures lost after the last row show only on the recorder |
 | `why` | why the run ended: `asked to stop`, `lost: …`, `ended: …`, `no picture for 5 s`, `the count went from 65535 to 0`, `a run long enough, and nobody there`. A program that ends by a fault of its own also says `asked to stop` |
 

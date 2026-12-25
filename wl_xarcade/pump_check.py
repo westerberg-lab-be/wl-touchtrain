@@ -32,6 +32,10 @@ NEED = {1: 20, 2: 20, 3: 20, 15: 20, 17: 20, 40: 20, 137: 5}       # rewards of 
 WEIGHED = (1, 2, 3, 15, 137)
 MARGIN_US = 3_000                       # every time has to be so far inside its limit
 PULSE_OFF_US = 1_000                    # a pulse's length and the pause after it: the recorder's own lateness is not measured yet
+PRESET = "q250"                         # the only one that the board's rule fits (docs/wl-xcon-interface-note.md, section 4)
+HEALTHY_DARK_US = 120_000               # wl-xreward: a healthy pump is never dark for longer, and a fault is 3.4 s or more
+PAPER_OFF_US = 1_000                    # how far a time may lie outside what was calculated before somebody has to look
+CLOCKS_APART, SAME_RUN_US = 200e-6, 1_000       # the board's clock against the recorder's, and the recorder's lateness
 REWARD_ML, MINUTE_ML = 10.0, 20.0
 DOSE_ML = 0.065                         # what the pump is built for; a third more or less is taken for a mistake in the CSV
 OFF_THE_LINE = 0.10                     # a weighing further from the fit than this is looked at again
@@ -52,6 +56,7 @@ class Row:
     most_us: int = 0
     room_us: int | None = None          # to the nearest limit, at its smallest. None: it has no limit
     limit: str = ""
+    paper: tuple[float, float] = (0, 0)     # what wl-xreward calculated, ms (docs/bench-day.md, step 13a)
 
     def add(self, us: int, room: int | None = None) -> None:
         self.least_us, self.most_us = (us, us) if not self.n else (min(self.least_us, us), max(self.most_us, us))
@@ -146,10 +151,11 @@ def check(series: Path, segments: list[Path], *, need: dict[int, int] = NEED, pu
     if not results:
         raise Unusable(f"{series.name} has no result")
     line, light = read_segments(segments)
-    row = {what: Row(what, limit=limit) for what, limit in (
-        ("Dark, a single dose", "60 to 300"), ("Dark, the first of a run", "60 to 300"), ("Dark, a middle dose", "30 to 300"),
-        ("Dark, the last of a run, or the last before a rest", "30 to 300"), ("Dark, the first after the rest", "70 to 300"),
-        ("Light between two doses of a run", "18, and 30 unless the dark after it is long enough for that"), ("From the pulse to the dark, motor at rest", ""))}
+    row = {what: Row(what, limit=limit, paper=paper) for what, limit, paper in (
+        ("Dark, a single dose", "60 to 300", (79, 84)), ("Dark, the first of a run", "60 to 300", (69, 72)), ("Dark, a middle dose", "30 to 300", (36, 51)),
+        ("Dark, the last of a run, or the last before a rest", "30 to 300", (46, 51)), ("Dark, the first after the rest", "70 to 300", (94, 117)),
+        ("Light between two doses of a run", "18, and 30 unless the dark after it is long enough for that", (22.4, 22.6)),
+        ("From the pulse to the dark, motor at rest", "", (3, 5)))}
     c = Check(results, list(row.values()))
     say = c.problems.append
 
@@ -179,6 +185,17 @@ def check(series: Path, segments: list[Path], *, need: dict[int, int] = NEED, pu
     if len(pulses) != sum(r["sent"] for r in results):
         say(f"the recorder saw {len(pulses)} pulses, and the board says it sent {sum(r['sent'] for r in results)}. The times were not judged")
         return c
+
+    # Two runs of the same plan have the same counts. Their rewards don't begin equally far apart.
+    began, n = [], 0
+    for r in results:
+        if r["sent"]:
+            began.append((r["reward"], r["first_sent_us"], pulses[n]))
+        n += r["sent"]
+    for (_, was, saw), (reward, board, recorder) in zip(began, began[1:]):
+        if abs((board - was) - (recorder - saw)) > SAME_RUN_US + CLOCKS_APART * abs(recorder - saw):
+            raise Unusable(f"{series.name} and the recording are not of the same run: reward {reward} began {(board - was) / 1000:.1f} ms after the one before "
+                           f"it by the board, and {(recorder - saw) / 1000:.1f} ms by the recorder")
 
     # The board's rule, on the recorder's edges.
     whose = [i for i, r in enumerate(results) for _ in range(r["sent"])]
@@ -228,6 +245,10 @@ def check(series: Path, segments: list[Path], *, need: dict[int, int] = NEED, pu
             say(f"{w.what}: none was seen")
         elif w.room_us is not None and w.room_us < MARGIN_US:
             say(f"{w.what}: {w.least:.1f} to {w.most:.1f} ms, less than 3 ms from its limit ({w.limit} ms)")
+        if w.n and w.what.startswith("Dark") and w.most_us > HEALTHY_DARK_US:
+            say(f"{w.what}: up to {w.most:.1f} ms, and a healthy pump is never dark for more than 120 ms. Look at the fibre or the receiver, and ask wl-xreward")
+        elif w.n and not w.paper[0] - PAPER_OFF_US / 1000 <= w.least <= w.most <= w.paper[1] + PAPER_OFF_US / 1000:
+            c.open.append(f"{w.what}: {w.least:.1f} to {w.most:.1f} ms, and {w.paper[0]:g} to {w.paper[1]:g} was calculated on paper. wl-xreward has to explain it.")
     return c
 
 
@@ -282,6 +303,8 @@ def weigh(path: Path, density: float = 1.0) -> Weighing:
     times = Counter(k for k, _, _ in rows)
     w.problems += [f"no weighing of {k} doses" if not times[k] else f"{k} doses were weighed {times[k]} times, and three are asked for"
                    for k in WEIGHED if times[k] < 3]
+    if any(k == policy.MOST_DOSES and n > 1 for k, n, _ in rows):
+        w.problems.append(f"rewards of {policy.MOST_DOSES} doses were weighed together: they are weighed one at a time, since a mean hides how much they differ")
     w.problems += [f"{n} rewards of {k} doses gave {y * n:.3f} mL, and the line gives {w.reward(k) * n:.3f}" for k, n, y in ml
                    if abs(y - w.reward(k)) > OFF_THE_LINE * abs(w.reward(k))]
     w.problems += [f"one weighing of {k} doses gave {y:.2f} mL a reward, and a reward has to stay under {REWARD_ML:g}" for k, n, y in ml if y >= REWARD_ML]
@@ -304,13 +327,16 @@ def report(c: Check, preset: str = "", segments: list[Path] = ()) -> str:
     problems = c.problems + (c.weighing.problems if c.weighing else [])
     still = c.open + [GENERATOR] + ([] if c.weighing else ["The weighing (step 13a, 6)."]) + [
         "A missing dose, lost pulses, stops, and resets with the pump armed (step 13a, 3 to 5 and 7)."]
+    if c.weighing and (abs(c.weighing.reward(1) / DOSE_ML - 1) > 1 / 3 or c.weighing.most(1) * policy.MOST_A_MINUTE >= MINUTE_ML):
+        still.append(f"By the weighing a single dose gives {c.weighing.reward(1):.3f} mL, and {policy.MOST_A_MINUTE} of them up to {c.weighing.most(1) * policy.MOST_A_MINUTE:.1f} mL "
+                     f"(built for {DOSE_ML} mL a dose, and under {MINUTE_ML:g} mL a minute): for the lab owner to decide.")
     out = ["# The fast pump on the bench", "",
            f"Preset {preset or 'not given'}, firmware {c.rewards[0]['fw']}, {len(c.rewards)} rewards, {sum(r['confirmed'] for r in c.rewards)} doses confirmed."
            + (f" Recorder's files: {', '.join(p.name for p in segments)}." if segments else ""), "",
            f"**{len(problems)} problem{'s' * (len(problems) != 1)}.**" if problems else "**No problem in what was measured.**", *(f"- {p}" for p in problems), "",
            "**Still open. The step has not passed until these are done too:**", *(f"- {o}" for o in still), "",
-           "| Time | Seen | Shortest, ms | Longest, ms | Limit, ms | Least room, ms |", "|---|---|---|---|---|---|",
-           *(f"| {w.what} | {w.n} | " + (f"{w.least:.1f} | {w.most:.1f}" if w.n else " | ") + f" | {w.limit} | {'' if w.room_us is None else f'{w.room_us / 1000:.1f}'} |"
+           "| Time | Seen | Shortest, ms | Longest, ms | On paper, ms | Limit, ms | Least room, ms |", "|---|---|---|---|---|---|---|",
+           *(f"| {w.what} | {w.n} | " + (f"{w.least:.1f} | {w.most:.1f}" if w.n else " | ") + f" | {w.paper[0]:g} to {w.paper[1]:g} | {w.limit} | {'' if w.room_us is None else f'{w.room_us / 1000:.1f}'} |"
              for w in c.rows), ""]
     if w := c.weighing:
         most, singles = policy.MOST_DOSES, w.most(1) * policy.MOST_A_MINUTE
@@ -336,8 +362,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if a.out.exists():
             raise Unusable(f"{a.out} is there already")
-        if not 0.5 < a.density < 2:
-            raise Unusable(f"a density of {a.density} g/mL is no drink's")
+        if a.preset != PRESET:
+            raise Unusable(f"the board's rule fits the pump's preset {PRESET} only, not {a.preset}. Set the pump, and record again")
+        if not 0.95 <= a.density <= 1.1:
+            raise Unusable(f"a density of {a.density} g/mL is no drink's: water has 1.00 and juice about 1.05")
         c = check(a.series, a.segments, pump_given=a.pump_given)
         c.weighing = weigh(a.weighings, a.density) if a.weighings else None
     except (Unusable, OSError) as e:

@@ -2,3 +2,5 @@
 WL_SYNC=20243642f4596a3217e0e2af2a057d014436c5f9
 # Raspberry Pi's utils, for piolib: the one commit that wl-sync's shim was checked against (its pio/build-shim.sh refuses others).
 UTILS=b57c48e
+# What puts another user on the event codes' pins, in config.txt: I2C, SPI, a serial port, or 1-Wire (GPIO4 unless told otherwise).
+PIN_USERS='(dtparam=([^#]*,)?(i2c(_arm|_vc|1|0)?|spi|uart0)(=(on|1|true|yes))?([,[:space:]].*)?|enable_uart=1[[:space:]]*|dtoverlay=w1-gpio.*)'
