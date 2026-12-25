@@ -32,7 +32,7 @@ if [ "$part" = refuses ]; then
 fi
 
 bash /w/install.sh >/tmp/out 2>&1 || fail "the first run: $(tail -20 /tmp/out)"
-bash /w/install.sh --kiosk-only >/tmp/out 2>&1 || fail "the second run, as wl-stack runs it: $(tail -20 /tmp/out)"
+bash /w/install.sh >/tmp/out 2>&1 || fail "the second run: $(tail -20 /tmp/out)"
 [ "$(stat -c '%a %G' /run/wl-kiosk)" = "2770 wl-kiosk" ] || fail "/run/wl-kiosk: $(stat -c '%a %G' /run/wl-kiosk)"
 for g in input video render; do id -nG wl-kiosk | grep -qw "$g" || fail "the kiosk's user is not in $g"; done
 setpriv --reuid wl-kiosk --regid wl-kiosk --init-groups touch /var/lib/wl-kiosk/sessions/x || fail "the kiosk cannot write its sessions"

@@ -45,9 +45,10 @@ status:
     identity feed for wl-xcon (docs/identity-feed-note.md, revision 1: who is
     at the screen and who drank each reward) is built with a scripted
     stand-in for the camera (wl_xarcade/faceid/), and in C++ in the kiosk's
-    camera program (camera/), which also logs and keeps pictures: its camera is
-    simulated and what it sees is scripted. No camera, face model or drinking
-    judgement exists yet. The
+    camera program (camera/), which also logs and keeps pictures and has
+    ready-made face networks. Its camera is simulated, it has seen none of the
+    lab's animals, and its judgement of who drank is off until people have
+    checked it. The
     counterpart note for wl-xreward is at revision 4 (short, against
     wl-juicer-build d0b9144: what the carrier sends and receives, by the
     contract's sections). The design rulings are recorded in docs/rulings.md,

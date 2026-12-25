@@ -6,7 +6,7 @@
 [here](../docs/superpowers/specs/2026-12-23-camera-program-design.md).
 
 **So far the camera is simulated.** What it sees is scripted, or looked for in the simulated pictures by the face networks. The driver for
-the real camera is wl-xeyes' to write. Nothing here has seen an animal of ours, and nothing about its accuracy or its speed on the
+the real camera is written in a private lab repository, shared with the behavior cameras. Nothing here has seen an animal of ours, and nothing about its accuracy or its speed on the
 kiosk is known.
 
 ## Build and run

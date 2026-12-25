@@ -12,8 +12,7 @@ die() { echo "$*" >&2; exit 1; }
 person=${SUDO_USER:-}
 [ -n "$person" ] && [ "$person" != root ] || die "Run it with sudo from your own account, which it gives access to the kiosk's devices."
 
-# --kiosk-only, which that stack passes, once left those two out. It still works, and changes nothing.
-[ $# = 0 ] || [ "$*" = --kiosk-only ] || die "Unknown: $*"
+[ $# = 0 ] || die "Unknown: $*"
 [ -n "$(modinfo -F signer nvidia 2>/dev/null)" ] || die "No signed graphics driver. Do wl-stack's stacks/wl-kiosk-host.md first: this is its last part."
 
 mapfile -t tools < <(grep -v '^#' packages.txt)

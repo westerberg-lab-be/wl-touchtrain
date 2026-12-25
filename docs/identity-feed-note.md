@@ -10,7 +10,10 @@ where the two differ, this note holds.
 - **Built and tested:** the messages, the rule for each reward's answer, the socket service, and a
   scripted stand-in for the camera (`wl_xarcade/faceid/`), with
   [test vectors](identity-vectors/identity-v1.json).
-- **Not built:** the camera, the face model and the drinking judgement. No camera has been chosen.
+- **Built since, tried on simulated pictures only** (`camera/`): the camera program behind this feed, with ready-made face networks and a
+  judgement of who drank. The judgement is off, so wl-xcon is told `judge_off`, until people have checked it against real pictures.
+- **Not there yet:** the camera itself (tentatively a Basler a2A2464-77umBAS, [`camera-choice.md`](camera-choice.md)), its driver, and
+  any picture of the lab's animals.
 - **Not measured:** every time limit in section 6 is a placeholder.
 
 ## 1. The connection
