@@ -29,6 +29,8 @@ C
     truncate -s -1 /boot/firmware/config.txt        # a last line without its end
 }
 stock
+sleepless=/usr/local/lib/systemd/sleep.conf.d/50-no-sleep.conf          # wl-stack's, which comes before ours
+mkdir -p ${sleepless%/*}; printf '[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowSuspendThenHibernate=no\nAllowHybridSleep=no\n' >$sleepless
 
 if [ "$part" = refuses ]; then
     fake apt-get
@@ -164,5 +166,7 @@ broken "its service has the kiosk's board" "fake systemctl 'case \"\$*\" in \"is
 broken "wl-sync runs" "printf '#!/bin/sh\nexit 1\n' >$WL_ROOT/usr/local/bin/wl-sync"
 broken "wl-sync runs" "rm $WL_ROOT/usr/local/bin/wl-sync"
 broken "its service has the kiosk's board" "fake systemctl 'case \"\$*\" in \"is-active systemd-timesyncd\") echo active;; \"cat wl-sync\") echo ExecStart=/usr/local/bin/wl-sync record --out /data/rig0 --fake;; esac'"
+mv $sleepless /tmp/sleepless; broken "never sleeps" ":"; mv /tmp/sleepless $sleepless
+mkdir -p /etc/systemd/sleep.conf.d; printf '[Sleep]\nAllowSuspend=yes\n' >/etc/systemd/sleep.conf.d/90-other.conf; broken "never sleeps" ":"; rm /etc/systemd/sleep.conf.d/90-other.conf
 broken "/data/kiosk0" "rmdir $WL_ROOT/data/kiosk0"
-echo "ok (check): a good recorder passes, before and after a recording, and 36 single faults are each named"
+echo "ok (check): a good recorder passes, before and after a recording, and 38 single faults are each named"

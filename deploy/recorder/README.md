@@ -13,6 +13,7 @@ The general steps are wl-sync's (`deploy/README.md`, "Setting up the OS"). Why e
 3. **Start from the USB drive,** with the SD slot empty, on a network that gives addresses. Then `sudo apt update && sudo apt full-upgrade`, and restart.
 4. **Copy it to the NVMe:** step 5 of [wl-sync's own guide](https://github.com/westerberg-lab-be/wl-sync/blob/main/deploy/README.md), under "Setting up the OS" (`rpi-clone`). **That erases the NVMe.** Switch off, take the USB drive out, switch on.
 5. **Fetch this repository:** `sudo apt install -y git`, then `git clone https://github.com/westerberg-lab-be/wl-xarcade`.
+   Then **the general part, from wl-stack:** its `stacks/wl-kiosk-sync.md`, up to this folder's row. It is the setting that this computer never sleeps.
 6. **Run ours:** `cd wl-xarcade && sudo deploy/recorder/install.sh 2>&1 | tee ~/recorder-install.log`. It is safe to run again, and refuses while the
    recorder's service is on. **Its last lines have to begin with "Installed."** Without them it stopped on the way: see the log, and run it again.
 7. **Do what it prints at the end,** a restart among it. If `check.sh` then names the start order, set `BOOT_ORDER=0xf2461` with `sudo rpi-eeprom-config --edit`
@@ -31,6 +32,7 @@ First run `install.sh` again, restart, and check again: that repairs whatever it
 | the bootloader | `sudo rpi-eeprom-update -a`, and restart |
 | the start order | step 7 |
 | config.txt, the strobe, the code lines, a driver that holds one | something was turned on in `config.txt`, with `raspi-config` for example. If `install.sh` doesn't clear it, look for a `dtoverlay=` or `dtparam=` that names the pin, and take it out |
+| it never sleeps | wl-stack's no-sleep setting (step 5) is missing, or another file turns sleep on: `systemd-analyze cat-config systemd/sleep.conf` |
 | the clock | is it on a network with internet? It can take some minutes after the start |
 | something failed at start | `systemctl --failed`, then `journalctl -b -u` and that name |
 

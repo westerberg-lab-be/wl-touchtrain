@@ -37,6 +37,7 @@ is "the GPIO chip is gpiochip0, pinctrl-rp1" has "$(gpiodetect 2>/dev/null)" "gp
 
 is "the clock is set over the network" has "$(timedatectl show -p NTPSynchronized 2>/dev/null)" "=yes"
 is "systemd-timesyncd keeps it, as wl-sync needs" [ "$(systemctl is-active systemd-timesyncd 2>/dev/null)" = active ]
+is "it never sleeps (wl-stack's no-sleep)" [ "$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null | sed -n 's/^AllowSuspend=//p' | tail -1)" = no ]
 is "the log is kept across restarts" bash -c 'systemd-analyze cat-config systemd/journald.conf | grep -q "^Storage=persistent"'
 
 src=/opt/wl-sync/src
