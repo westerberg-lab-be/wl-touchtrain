@@ -297,3 +297,25 @@ def test_the_longest_dark_after_the_rest_is_a_dose(dark):
     [got] = r.results()
     assert (got.end, got.confirmed, len(r.pump.given), got.odd_darks) == (E.DONE, 17, 17, 0)
     assert dark * MS <= r.pump.given[16] - r.pump.given[15] - 22_500 <= (dark + 60) * MS
+
+
+@pytest.mark.parametrize("cut_ms", [1, 70, 1000])
+def test_while_the_light_stays_dark_the_line_is_quiet_however_often_the_host_asks(cut_ms):
+    """After a power cut the pump may stay dark for 65 s, until the line has been quiet for 1 s (wl-xreward, 2026-12-24)."""
+    cut = [None]
+    r = Rig(2, light=lambda now, lit: lit and (cut[0] is None or not cut[0] <= now < cut[0] + 3_600_000 * MS),
+            line=lambda now, high: high and cut[0] is None)         # without power it hears nothing
+    r.open().dose(1, 40)
+    r.run(cut_ms)
+    cut[0], before = r.now, len(r.pulses)
+    refused = []
+    for n in range(2, 42):                                          # 6 s
+        r.run(150)
+        refused.append(r.dose(n, 40))
+    late = r.pulses[before:]
+    assert len(late) <= 2 and all(p <= cut[0] + 120 * MS for p in late)
+    assert r.results()[0].end == E.WENT_DARK and len(r.results()) == 1
+    assert {a.reason for a in refused} <= {N.JUICER_NOT_READY, N.BUSY} and not r.high
+    cut[0] = -10**12                                                # light again, and the pump hears nothing more: only the answer counts
+    r.run(300)
+    assert isinstance(r.dose(200, 1), Ack)

@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 15, 2026-12-24.** Protocol 4 is for wl-xreward's
+**Written 2026-12-06. Protocol version 4. Note revision 16, 2026-12-24.** Protocol 4 is for wl-xreward's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -21,6 +21,7 @@ Revision 12, the same day, changes no byte either: `ch0` is not connected on the
 Revision 13 adds three scenarios that wl-xcon found missing (the 55 ms, and both ends of the minute) and says why the doubt about the motor's stand has none (§4).
 Revision 14 changes no byte: protocol 4 supports the pump's preset `q250` only (§4, §9).
 Revision 15 changes no byte: the fast pump's status line begins with `XREWARD` (§9).
+Revision 16 changes no byte: what a host does after the pump has restarted (§4).
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -454,6 +455,12 @@ wl-xcon's part.
 its 16th (wl-xreward, 2026-12-24): the bridge would then ask for 70 ms of dark at the wrong dose, refuse a real one and end the reward as
 `NOT_CONFIRMED`. wl-xreward sees no way that this counts too many; nobody has simulated it. So a host opens no session unless `cfg` begins
 with `q250,`. Another preset needs its own table of light times first, and then a new firmware number.
+
+**After a restart of the pump, go by its `limit`** (wl-xreward `docs/fast-interface.md` §3, at 76456e3). The pump is ready about 5 s after its
+power returns, and counts the last minute's doses as if given then, so it may allow fewer than the bridge does. The bridge can't see that.
+A host asks for no more doses than the status line's `limit`. If more are asked for, the pump refuses, goes dark with `why=history` for at most
+about 65 s, and the reward ends as `WENT_DARK`. The bridge gives the pump the second of quiet that it needs by itself: while it is dark no
+pulse goes out, and every `Dose` is refused as `JUICER_NOT_READY`, however often the host asks.
 
 ### Asking for a reward
 
@@ -944,7 +951,7 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 15 (2026-12-24).
+As of note revision 16 (2026-12-24).
 
 **Built and tested** (this repository, under `pytest`):
 
