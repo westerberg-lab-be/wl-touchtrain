@@ -35,7 +35,8 @@ frame,camera_ns,mono_ns,utc_ns,exposure_ns,complete
 | `pictures` | how many pictures reached the program, broken ones included: those that never came are not in it. More than there are rows means that the disk refused some. The camera's own last count is not known here, so pictures lost after the last row show only on the recorder |
 | `why` | why the run ended: `asked to stop`, `lost: …`, `ended: …`, `no picture for 5 s`, `no whole picture for 5 s` (only broken ones came), `the count went from 65535 to 0`, `a run long enough, and nobody there`. A program that ends by a fault of its own also says `asked to stop` |
 
-- **A number left out** is a picture that never arrived, or a row the disk refused. Its exposure was made, so its edge should be there.
+- **A number left out,** with no broken row in its place, is a picture that never arrived, or a row the disk refused. Its exposure was made if
+  the camera counts exposures, as the simulated one does, and then its edge is there; see the last paragraph for the real one.
 - **No last line:** the program or the computer was cut off. The camera may have gone on, so edges after the last row are
   expected.
 - **The names of the columns begin with `f`, and a line that is no row with `#`:** wl-xcon counts the rows by that.
