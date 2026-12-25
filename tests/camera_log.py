@@ -15,15 +15,15 @@ class Picture:
     mono_ns: int
     utc_ns: int
     exposure_ns: int | None
-    complete: bool | None
+    complete: bool
 
 
 def _row(line: str) -> Picture | None:
-    """Nothing for a line without exactly the right fields: a disk that was full may have kept part of a row."""
-    if not re.fullmatch(r"\d*,(-?\d+)?,\d+,\d+,\d*,[01]?", line):
+    """Nothing for a line without exactly the right fields, a number just where the picture is whole: a disk that was full may have kept part of a row."""
+    if not re.fullmatch(r"\d+,(-?\d+)?,\d+,\d+,\d+,1|,(-?\d+)?,\d+,\d+,,0", line):
         return None
     *numbers, complete = line.split(",")
-    return Picture(*(int(n) if n else None for n in numbers), {"": None, "0": False, "1": True}[complete])
+    return Picture(*(int(n) if n else None for n in numbers), complete == "1")
 
 
 @dataclass(frozen=True)

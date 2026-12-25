@@ -29,7 +29,7 @@ frame,camera_ns,mono_ns,utc_ns,exposure_ns,complete
 | `rate_hz`, `exposure_ms` | what the camera was set to, and took. Neither is changed during a run |
 | `frame` | the camera's own count. **Empty exactly when `complete` is `0`:** a broken picture's number is not to be relied on. Its row stands in its place, so between 1 and 3 with one such row it was 2. If numbers and rows don't add up, nobody can tell which it was. The count is from 0. It only rises: if a camera's count ever went back, that would end the run. The camera is then stopped and rested as after any other run, so the pause is there too |
 | `camera_ns` | the **start** of the exposure, on the camera's clock, whatever moment the camera itself stamps: `xcore`'s interface (wl-xgaze) promises this. **Empty: the camera gave no time.** It may be negative. `time_stamp_marks` is the camera's own word for what it stamps |
-| `mono_ns`, `utc_ns` | when the picture was in this computer's memory, on both clocks |
+| `mono_ns`, `utc_ns` | when the picture was in this computer's memory, on both clocks. Where the camera's reader doesn't say, as it may for a broken one, when the program took it, which can be a little later than the next row's |
 | `exposure_ns` | this picture's exposure, as the camera reports it. Empty for a broken one |
 | `complete` | `1`: the whole picture came. `0`: part of it is missing, and the program looked at none of it |
 | `pictures` | how many pictures reached the program, broken ones included: those that never came are not in it. More than there are rows means that the disk refused some. The camera's own last count is not known here, so pictures lost after the last row show only on the recorder |

@@ -12,7 +12,7 @@ kiosk is known.
 ## Build and run
 
 Needs CMake 3.28, Ninja, a C++20 compiler and TurboJPEG 3 (Fedora: `turbojpeg-devel`; macOS: `brew install jpeg-turbo`). The first
-build fetches three pinned sources and ONNX Runtime 1.32.0, by checksum.
+build fetches wl-xgaze at a pinned commit, and by checksum what that needs and ONNX Runtime 1.32.0. Of wl-xgaze only its camera library, `xcore`, is built.
 
 ```
 cmake -S camera -B camera/build -G Ninja && cmake --build camera/build

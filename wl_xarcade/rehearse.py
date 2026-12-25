@@ -536,6 +536,8 @@ def picture_problems(folder: Path) -> list[str]:
         seen += len(frames)
         if missing := sum(max(0, (b - a) - (n - m)) for a, b, m, n in zip(frames, frames[1:], at, at[1:])):
             out.append(f"{path.name} misses {missing} frames")
+        if broken := len(whole) - len(at):
+            out.append(f"{path.name} has {broken} broken pictures")
         out += [f"{path.name} has frame {b} after {a}" for a, b in zip(frames, frames[1:]) if b <= a]
     for path in sorted(folder.glob("*/kept.csv")):
         for run, frame, *_ in [r.split(",") for r in path.read_bytes().rpartition(b"\n")[0].decode().split("\n") if r][1:]:

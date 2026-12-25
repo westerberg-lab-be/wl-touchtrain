@@ -79,6 +79,7 @@ int main(int, char** argv) {
     xcore::Faults faults;
     faults.drop_every = config.value("drop_every", 0U);
     faults.broken_every = config.value("broken_every", 0U);
+    if (config.contains("clock_step_ns")) faults.clock_step_at = 0, faults.clock_step_ns = config["clock_step_ns"].get<std::int64_t>();
     std::optional<std::uint64_t> broken_frame;
     if (config.contains("broken_frame")) broken_frame = config["broken_frame"].get<std::uint64_t>();
     if (config.contains("die_at")) faults.die_at = config["die_at"].get<std::uint64_t>();

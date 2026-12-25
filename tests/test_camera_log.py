@@ -70,9 +70,13 @@ def test_a_lost_camera_ends_the_run_pauses_and_starts_another(tmp_path):
 
 
 def test_a_silent_camera_is_started_again(tmp_path):
-    got, logs, _ = play(tmp_path, freeze_at=10, silent_s=0.5, seconds=1.2)
+    got, logs, _ = play(tmp_path, freeze_at=10, silent_s=0.5, seconds=2.6)
+    assert len(logs) >= 2 and logs[1].pictures[0].frame == 0
     assert [p.frame for p in logs[0].pictures] == list(range(10)) and logs[0].stop["why"] == "no picture for 0.5 s"
-    assert [g["frame"] for g in got] == sorted({g["frame"] for g in got}), "a picture was given twice"
+    given = [(g["run"], g["frame"]) for g in got]
+    assert given == sorted(set(given), key=given.index), "a picture was given twice"
+    first = [f for run, f in given if run == logs[0].start["run"]]
+    assert first == sorted(first)
 
 
 def test_a_slow_reader_gets_the_newest_and_costs_the_log_nothing(tmp_path):
@@ -93,9 +97,10 @@ def test_an_incomplete_picture_is_logged_and_not_looked_at(tmp_path):
     assert len(got) > 20 and all(g["frame"] % 5 != 4 for g in got)
 
 
-def test_a_broken_picture_has_its_row_and_no_number(tmp_path):
+@pytest.mark.parametrize("told", [3, 100_000])
+def test_a_broken_picture_has_its_row_and_no_number(tmp_path, told):
     """Its own number is not to be relied on: the whole pictures on either side say it."""
-    got, [log], _ = play(tmp_path, broken_every=5, broken_frame=3)
+    got, [log], _ = play(tmp_path, broken_every=5, broken_frame=told)
     assert len(log.pictures) > 50 and log.stop["pictures"] == len(log.pictures)
     for k, p in enumerate(log.pictures):
         if k % 5 == 4:
@@ -114,9 +119,14 @@ def test_a_camera_without_a_time_leaves_it_empty(tmp_path):
     assert all(log.start["mono_ns"] <= p.mono_ns <= log.stop["mono_ns"] for p in log.pictures)
 
 
+def test_a_camera_time_before_0_is_written_as_it_is(tmp_path):
+    _, [log], _ = play(tmp_path, clock_step_ns=-S)
+    assert len(log.pictures) > 50 and all(p.camera_ns == p.frame * 10 * MS - S for p in log.pictures)
+
+
 def test_a_camera_that_sends_only_broken_pictures_is_started_again(tmp_path):
-    got, logs, said = play(tmp_path, broken_every=1, silent_s=0.5, seconds=1.2)
-    assert got == [] and logs[0].stop["why"] == "no whole picture for 0.5 s" and said.count("no whole picture") == 1
+    got, logs, said = play(tmp_path, broken_every=1, silent_s=0.5, seconds=3.2)
+    assert len(logs) >= 2 and got == [] and logs[0].stop["why"] == "no whole picture for 0.5 s" and said.count("no whole picture") == 1
     assert len(logs[0].pictures) > 20 and {p.complete for p in logs[0].pictures} == {False}
 
 

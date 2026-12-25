@@ -341,9 +341,9 @@ def test_no_pictures_and_frames_told_twice_are_problems(tmp_path):
 def test_a_broken_picture_has_no_number_and_is_no_missing_frame(tmp_path):
     for name in "abc":
         (tmp_path / name).mkdir()
-    assert day_of(tmp_path / "a", [0, 1, "", 3]) == []
-    assert day_of(tmp_path / "b", [0, "", 3, 4]) == ["20270115T000000Z-r1.csv misses 1 frames"]
-    assert day_of(tmp_path / "c", ["", 1, 2, "", 4, 6]) == ["20270115T000000Z-r1.csv misses 1 frames"]
+    assert day_of(tmp_path / "a", [0, 1, "", 3]) == ["20270115T000000Z-r1.csv has 1 broken pictures"]       # the simulated camera sends none
+    assert day_of(tmp_path / "b", [0, "", 3, 4]) == ["20270115T000000Z-r1.csv misses 1 frames", "20270115T000000Z-r1.csv has 1 broken pictures"]
+    assert day_of(tmp_path / "c", ["", 1, 2, "", 4, 6]) == ["20270115T000000Z-r1.csv misses 1 frames", "20270115T000000Z-r1.csv has 2 broken pictures"]
 
 
 def test_a_picture_that_is_not_whole_and_a_missing_frame_are_told(tmp_path):
