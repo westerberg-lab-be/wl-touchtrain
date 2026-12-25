@@ -2,20 +2,28 @@
 
 from __future__ import annotations
 
-import csv
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 
 @dataclass(frozen=True)
 class Picture:
-    frame: int
-    camera_ns: int
+    frame: int | None           # None: a broken picture, whose number is not sure
+    camera_ns: int | None       # None: the camera gave no time
     mono_ns: int
     utc_ns: int
-    exposure_ns: int
+    exposure_ns: int | None
     complete: bool | None
+
+
+def _row(line: str) -> Picture | None:
+    """Nothing for a line without exactly the right fields: a disk that was full may have kept part of a row."""
+    if not re.fullmatch(r"\d*,(-?\d+)?,\d+,\d+,\d*,[01]?", line):
+        return None
+    *numbers, complete = line.split(",")
+    return Picture(*(int(n) if n else None for n in numbers), {"": None, "0": False, "1": True}[complete])
 
 
 @dataclass(frozen=True)
@@ -32,9 +40,5 @@ def read_log(path: Path) -> Log:
     first, last = json.loads(lines[0].removeprefix("# ")), None
     if lines[-1].startswith("# "):
         last = json.loads(lines.pop().removeprefix("# "))
-    # Nor does one without exactly the right fields: a disk that was full may have kept part of a row.
-    width = lines[1].count(",")
-    rows = csv.DictReader([lines[1], *(r for r in lines[2:] if r.count(",") == width and all(v.isdigit() for v in r.split(",")[:-1]))])
-    return Log(path, first["start"], [Picture(int(r["frame"]), int(r["camera_ns"]), int(r["mono_ns"]), int(r["utc_ns"]), int(r["exposure_ns"]),
-                                              {"": None, "0": False, "1": True}[r["complete"]]) for r in rows],
-               last and last["stop"])
+    assert lines[1] == "frame,camera_ns,mono_ns,utc_ns,exposure_ns,complete"
+    return Log(path, first["start"], [p for p in map(_row, lines[2:]) if p], last and last["stop"])

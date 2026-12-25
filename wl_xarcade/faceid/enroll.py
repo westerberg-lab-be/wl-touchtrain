@@ -141,7 +141,7 @@ def kept_pictures(folder: Path) -> tuple[list[Kept], dict[str, int], list[str]]:
             start = json.loads(line.removeprefix("# "))["start"]
         except (ValueError, KeyError):
             continue                        # cut off in its first line: its pictures have no known start
-        if start.get("format") != 1 or not start.get("boot_id"):
+        if start.get("format") not in (1, 2) or not start.get("boot_id"):
             raise Refused(f"{log}: not a log this tool can read")
         boot, at = start["boot_id"], start["utc_ns"] - start["mono_ns"]
         if abs(zero.setdefault(boot, at) - at) > SLACK:

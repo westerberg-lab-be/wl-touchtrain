@@ -15,8 +15,8 @@ namespace {
 
 std::chrono::nanoseconds seconds(double s) { return std::chrono::nanoseconds(static_cast<std::int64_t>(s * 1e9)); }
 
-xeyes::CameraFacts facts(double rate_hz, double exposure_ms) {
-  xeyes::CameraFacts f{};
+xcore::CameraFacts facts(double rate_hz, double exposure_ms) {
+  xcore::CameraFacts f{};
   f.name = "simulated";
   f.width = 32;
   f.height = 24;
@@ -26,16 +26,19 @@ xeyes::CameraFacts facts(double rate_hz, double exposure_ms) {
   return f;
 }
 
-/// The simulated camera, with faults it has no name for: one that does not open, pictures cut short, and a count that begins again.
-class Odd final : public xeyes::Camera {
+/// The simulated camera, with faults it has no name for: one that does not open, pictures cut short, and a count that begins again,
+/// broken ones with a wrong number, and no time.
+class Odd final : public xcore::Camera {
  public:
-  Odd(xeyes::SimCamera& inner, int fail_opens, std::uint64_t short_every, std::uint64_t wrap_at)
-      : Camera(inner.facts()), inner_(inner), fail_opens_(fail_opens), short_every_(short_every), wrap_at_(wrap_at) {}
-  xeyes::CameraReport report() const override { return inner_.report(); }
+  Odd(xcore::SimCamera& inner, int fail_opens, std::uint64_t short_every, std::uint64_t wrap_at,
+      std::optional<std::uint64_t> broken_frame, bool no_time)
+      : Camera(inner.facts()), inner_(inner), fail_opens_(fail_opens), short_every_(short_every), wrap_at_(wrap_at),
+        broken_frame_(broken_frame), no_time_(no_time) {}
+  xcore::CameraReport report() const override { return inner_.report(); }
 
  private:
   void do_open() override {
-    if (fail_opens_-- > 0) throw xeyes::CameraError("not plugged in");
+    if (fail_opens_-- > 0) throw xcore::CameraError("not plugged in");
     inner_.open();
   }
   bool do_set(std::string_view name, double value) noexcept override {
@@ -44,19 +47,26 @@ class Odd final : public xeyes::Camera {
     return took;
   }
   void do_arm() override { inner_.arm(); }
-  xeyes::Next do_next(std::chrono::nanoseconds wait) noexcept override {
+  xcore::Next do_next(std::chrono::nanoseconds wait) noexcept override {
     auto next = inner_.next(wait);
-    if (auto* image = std::get_if<xeyes::Image>(&next)) {
+    if (auto* image = std::get_if<xcore::Image>(&next)) {
       if (short_every_ && image->header.frame % short_every_ == short_every_ - 1) image->pixels = image->pixels.first(100);
       if (wrap_at_) image->header.frame %= wrap_at_;
+      if (no_time_) image->header.camera_ns = xcore::kCameraTimeUnknown;
+    }
+    if (auto* broken = std::get_if<xcore::Broken>(&next)) {
+      if (broken_frame_) broken->header.frame = *broken_frame_;
+      if (no_time_) broken->header.camera_ns = xcore::kCameraTimeUnknown, broken->header.arrived_ns = 0;
     }
     return next;
   }
   void do_stop() noexcept override { inner_.stop(); }
 
-  xeyes::SimCamera& inner_;
+  xcore::SimCamera& inner_;
   int fail_opens_;
   std::uint64_t short_every_, wrap_at_;
+  std::optional<std::uint64_t> broken_frame_;
+  bool no_time_;
 };
 
 }  // namespace
@@ -66,14 +76,18 @@ int main(int, char** argv) {
     std::string line;
     std::getline(std::cin, line);
     const json config = json::parse(line);
-    xeyes::Faults faults;
+    xcore::Faults faults;
     faults.drop_every = config.value("drop_every", 0U);
+    faults.broken_every = config.value("broken_every", 0U);
+    std::optional<std::uint64_t> broken_frame;
+    if (config.contains("broken_frame")) broken_frame = config["broken_frame"].get<std::uint64_t>();
     if (config.contains("die_at")) faults.die_at = config["die_at"].get<std::uint64_t>();
     if (config.contains("freeze_at")) faults.freeze_at = config["freeze_at"].get<std::uint64_t>();
     std::vector<std::vector<std::uint8_t>> images;
     for (std::uint8_t k = 0; k < 10; ++k) images.emplace_back(32 * 24, 20 * k);  // each picture shows its number's last digit
-    xeyes::SimCamera simulated(facts(30, 1), images, 30, faults);
-    Odd camera(simulated, config.value("fail_opens", 0), config.value("short_every", 0U), config.value("wrap_at", 0U));
+    xcore::SimCamera simulated(facts(30, 1), images, 30, faults);
+    Odd camera(simulated, config.value("fail_opens", 0), config.value("short_every", 0U), config.value("wrap_at", 0U),
+               broken_frame, config.value("no_time", false));
 
     kiosk::Storage storage(config.value("most_jobs", std::size_t{100'000}));
     if (config.contains("stall_s")) storage.post([&] { std::this_thread::sleep_for(seconds(config["stall_s"])); });

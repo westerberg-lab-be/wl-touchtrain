@@ -26,7 +26,7 @@ json maybe(const std::optional<T>& value) {
 json now() { return {{"mono_ns", monotonic_ns()}, {"utc_ns", utc_ns()}}; }
 
 /// When it reached this computer. A camera times it by the steady clock, which is not everywhere the one we keep.
-std::int64_t arrival(const xeyes::ImageHeader& h) {
+std::int64_t arrival(const xcore::ImageHeader& h) {
 #ifdef __linux__
   return h.arrived_ns ? h.arrived_ns : monotonic_ns();  // the same clock
 #endif
@@ -55,7 +55,7 @@ std::string seconds(std::chrono::nanoseconds time) {
 
 }  // namespace
 
-Pictures::Pictures(xeyes::Camera& camera, Storage& storage, std::string folder, CameraSettings settings,
+Pictures::Pictures(xcore::Camera& camera, Storage& storage, std::string folder, CameraSettings settings,
                    std::function<void(const PicturePtr&)> on_picture)
     : camera_(camera), storage_(storage), folder_(std::move(folder)), settings_(settings), on_picture_(std::move(on_picture)) {}
 
@@ -102,7 +102,7 @@ void Pictures::work() {
   while (!stopping()) {
     try {
       one_run();
-    } catch (const xeyes::CameraError& e) {
+    } catch (const xcore::CameraError& e) {
       complain(e.what());
     }
     camera_.stop();
@@ -123,7 +123,7 @@ void Pictures::one_run() {
   const std::int64_t utc = utc_ns();
   const std::string run = run_name(utc);
 
-  json start{{"format", 1}, {"run", run}, {"boot_id", boot_id()}};
+  json start{{"format", 2}, {"run", run}, {"boot_id", boot_id()}};
   start.update(now());
   start.update({{"rate_hz", facts.rate_hz}, {"exposure_ms", facts.exposure_ms}, {"width", facts.width}, {"height", facts.height},
                 {"camera", {{"maker", maybe(report.maker)}, {"model", maybe(report.model)}, {"serial", maybe(report.serial)},
@@ -144,49 +144,64 @@ void Pictures::one_run() {
 /// Takes pictures until something ends the run, and says what.
 std::string Pictures::take(const Log& log, const std::string& run, std::int64_t& taken) {
   const auto begun = std::chrono::steady_clock::now();
-  auto last = begun;
+  auto last = begun;  // when the last whole picture came
+  bool broken = false;  // whether one that is not whole came since
   std::int64_t frame = -1;
+  const auto row = [&](const xcore::ImageHeader& h, std::int64_t at, std::int64_t utc, bool whole) {
+    put(log, (whole ? std::to_string(h.frame) : "") + "," + (xcore::knows_time(h.camera_ns) ? std::to_string(h.camera_ns) : "") + "," +
+                 std::to_string(at) + "," + std::to_string(utc) + "," + (whole ? std::to_string(h.exposure_ns) : "") + "," + (whole ? "1" : "0"));
+    ++taken;
+  };
+  const auto silent = [&]() -> std::string {
+    if (std::chrono::steady_clock::now() - last < settings_.silent) return "";
+    return (broken ? "no whole picture for " : "no picture for ") + seconds(settings_.silent);
+  };
+  const auto not_whole = [&](const xcore::ImageHeader& h) {
+    broken = true;
+    const std::int64_t at = arrival(h);
+    row(h, at, at + utc_ahead(), false);  // nobody may rely on its number, so it gets none
+    return silent();
+  };
+  // What each answer does; a text ends the run.
+  const xcore::Answers answers{
+      [&](const xcore::Image& image) -> std::string {
+        const auto& h = image.header;
+        // A camera says `Broken` for one that is cut. Should one ever not, nothing may read past its end.
+        if (image.pixels.size() < xcore::pixel_bytes(h)) return not_whole(h);
+        last = std::chrono::steady_clock::now();
+        broken = false;
+        const auto count = static_cast<std::int64_t>(h.frame);
+        if (count <= frame) return "the count went from " + std::to_string(frame) + " to " + std::to_string(count);
+        frame = count;
+        said_.clear();  // it works again, so the next failure is news
+        auto picture = std::make_shared<Picture>();
+        picture->run = run;
+        picture->frame = frame;
+        picture->at = arrival(h);
+        picture->utc_ns = picture->at + utc_ahead();
+        row(h, picture->at, picture->utc_ns, true);
+        picture->exposure_ns = h.exposure_ns;
+        if (h.gain_mdb != xcore::kGainUnknown) picture->gain_db = h.gain_mdb / 1000.0;
+        picture->width = h.width;
+        picture->height = h.height;
+        picture->pixels.resize(static_cast<std::size_t>(picture->width) * static_cast<std::size_t>(picture->height));
+        xcore::to_eight(image.pixels, h.format, h.bits, picture->pixels);
+        {
+          const std::lock_guard hold(lock_);
+          ring_.push_back(picture);
+          while (picture->at - ring_.front()->at > settings_.ring.count()) ring_.pop_front();
+        }
+        changed_.notify_all();
+        if (on_picture_) on_picture_(picture);
+        return "";
+      },
+      [&](const xcore::Broken& cut) { return not_whole(cut.header); },
+      [&](const xcore::Waited&) { return silent(); },
+      [](const xcore::Lost& lost) { return "lost: " + std::string(lost.why); },
+      [](const xcore::Ended& ended) { return "ended: " + std::string(ended.why); }};
   while (!stopping()) {
     if (may_renew_ && std::chrono::steady_clock::now() - begun >= settings_.longest) return "a run long enough, and nobody there";
-    const auto next = camera_.next(kLook);
-    if (const auto* lost = std::get_if<xeyes::Lost>(&next)) return "lost: " + std::string(lost->why);
-    if (const auto* ended = std::get_if<xeyes::Ended>(&next)) return "ended: " + std::string(ended->why);
-    const auto* image = std::get_if<xeyes::Image>(&next);
-    if (!image) {
-      if (std::chrono::steady_clock::now() - last >= settings_.silent) return "no picture for " + seconds(settings_.silent);
-      continue;
-    }
-    last = std::chrono::steady_clock::now();
-    const auto& h = image->header;
-    const auto count = static_cast<std::int64_t>(h.frame);
-    if (count <= frame) return "the count went from " + std::to_string(frame) + " to " + std::to_string(count);
-    frame = count;
-    ++taken;
-    said_.clear();  // it works again, so the next failure is news
-    auto picture = std::make_shared<Picture>();
-    picture->run = run;
-    picture->frame = frame;
-    picture->camera_ns = h.camera_ns;
-    picture->at = arrival(h);
-    picture->utc_ns = picture->at + utc_ahead();
-    picture->exposure_ns = h.exposure_ns;
-    if (h.gain_mdb != xeyes::kGainUnknown) picture->gain_db = h.gain_mdb / 1000.0;
-    picture->width = h.width;
-    picture->height = h.height;
-    // wl-xeyes' interface does not yet say that a picture is whole (its XY-095), so only one that is not can be told.
-    const bool cut = image->pixels.size() < xeyes::pixel_bytes(h);
-    put(log, std::to_string(picture->frame) + "," + std::to_string(picture->camera_ns) + "," + std::to_string(picture->at) + "," +
-                 std::to_string(picture->utc_ns) + "," + std::to_string(picture->exposure_ns) + "," + (cut ? "0" : ""));
-    if (cut) continue;
-    picture->pixels.resize(static_cast<std::size_t>(picture->width) * static_cast<std::size_t>(picture->height));
-    xeyes::to_eight(image->pixels, h.format, h.bits, picture->pixels);
-    {
-      const std::lock_guard hold(lock_);
-      ring_.push_back(picture);
-      while (picture->at - ring_.front()->at > settings_.ring.count()) ring_.pop_front();
-    }
-    changed_.notify_all();
-    if (on_picture_) on_picture_(picture);
+    if (const std::string why = std::visit(answers, camera_.next(kLook)); !why.empty()) return why;
   }
   return "asked to stop";
 }

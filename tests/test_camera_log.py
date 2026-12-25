@@ -1,4 +1,4 @@
-"""The camera thread and its log (camera/src/pictures.cpp, docs/picture-log-note.md), on wl-xeyes' simulated camera."""
+"""The camera thread and its log (camera/src/pictures.cpp, docs/picture-log-note.md), on xcore's simulated camera."""
 
 import json
 import os
@@ -47,7 +47,7 @@ def test_the_log_says_when_and_on_which_boot(tmp_path):
     before, mono = time.time_ns(), time.monotonic_ns()
     _, [log], _ = play(tmp_path)
     s = log.start
-    assert s["format"] == 1 and len(s["boot_id"]) == 36
+    assert s["format"] == 2 and len(s["boot_id"]) == 36
     assert (s["rate_hz"], s["exposure_ms"], s["width"], s["height"]) == (100.0, 2.0, 32, 24)
     assert s["camera"]["model"] == "simulated"
     assert before <= s["utc_ns"] <= log.stop["utc_ns"] <= time.time_ns()
@@ -88,8 +88,36 @@ def test_a_slow_reader_gets_the_newest_and_costs_the_log_nothing(tmp_path):
 
 def test_an_incomplete_picture_is_logged_and_not_looked_at(tmp_path):
     got, [log], _ = play(tmp_path, short_every=5)
-    assert [p.complete for p in log.pictures[:10]] == [None, None, None, None, False] * 2
+    assert [p.complete for p in log.pictures[:10]] == [True, True, True, True, False] * 2
+    assert [p.frame for p in log.pictures[:10]] == [0, 1, 2, 3, None, 5, 6, 7, 8, None]      # a number only where it is whole
     assert len(got) > 20 and all(g["frame"] % 5 != 4 for g in got)
+
+
+def test_a_broken_picture_has_its_row_and_no_number(tmp_path):
+    """Its own number is not to be relied on: the whole pictures on either side say it."""
+    got, [log], _ = play(tmp_path, broken_every=5, broken_frame=3)
+    assert len(log.pictures) > 50 and log.stop["pictures"] == len(log.pictures)
+    for k, p in enumerate(log.pictures):
+        if k % 5 == 4:
+            assert (p.frame, p.exposure_ns, p.complete) == (None, None, False)
+            assert p.camera_ns == k * 10 * MS                   # it was sure of this
+        else:
+            assert (p.frame, p.exposure_ns, p.complete) == (k, 2 * MS, True)
+    assert all(a.mono_ns < b.mono_ns for a, b in zip(log.pictures, log.pictures[1:]))
+    assert len(got) > 20 and all(g["frame"] % 5 != 4 for g in got)
+
+
+def test_a_camera_without_a_time_leaves_it_empty(tmp_path):
+    got, [log], _ = play(tmp_path, no_time=True, broken_every=5)
+    assert len(got) > 20 and len(log.pictures) > 50 and {p.camera_ns for p in log.pictures} == {None}
+    assert [p.frame for p in log.pictures[:6]] == [0, 1, 2, 3, None, 5]
+    assert all(log.start["mono_ns"] <= p.mono_ns <= log.stop["mono_ns"] for p in log.pictures)
+
+
+def test_a_camera_that_sends_only_broken_pictures_is_started_again(tmp_path):
+    got, logs, said = play(tmp_path, broken_every=1, silent_s=0.5, seconds=1.2)
+    assert got == [] and logs[0].stop["why"] == "no whole picture for 0.5 s" and said.count("no whole picture") == 1
+    assert len(logs[0].pictures) > 20 and {p.complete for p in logs[0].pictures} == {False}
 
 
 def test_a_camera_that_does_not_open_is_tried_again(tmp_path):

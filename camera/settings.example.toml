@@ -5,7 +5,7 @@
 socket = "/run/wl-kiosk/identity.sock"
 
 [camera]
-kind = "simulated"      # the only one until wl-xeyes has a driver for the real one
+kind = "simulated"      # the only one until there is a driver for the real one
 rate_hz = 30.0
 exposure_ms = 2.0
 pause_s = 1.0           # between runs, at least 1: the recorder tells a run's first edge by it

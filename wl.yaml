@@ -135,15 +135,15 @@ requires:
       a refresh. Only pcbr_finish.py needs it (pip install "wl-pcbr @
       git+https://github.com/westerberg-lab-be/wl-pcbr.git@<this sha>"); build, the
       tests and the fab outputs replay the route file without it.
-  - name: wl-xgaze          # wl-xeyes until 2026-12-24; the pinned commit, and camera/, still have the old name
+  - name: wl-xgaze          # wl-xeyes until 2026-12-24
     for: >-
       the camera interface and the simulated camera that the kiosk's camera program
-      (camera/) is built on: four of its source files, compiled from its public
-      repository. Its driver for the real camera (its XY-002) is planned, not built.
-    pinned_at: 7660a049f72deb92f1192e6775c30e1d0941f5c9
+      (camera/) is built on: its library `xcore` (its docs/xcore.md), built from its
+      public repository. Its driver for the real camera (its XY-002) is planned, not built.
+    pinned_at: 383f8bf105ced59d488c95c2f1a8313c56da5646
     why: >-
-      camera/CMakeLists.txt names files inside it, not a published library, so any
-      commit may move them. Move the pin after building and running tests/test_camera_*.py.
+      `xcore` has no releases yet, and an answer added to its cameras has to be handled in
+      camera/src/pictures.cpp. Move the pin after building and running tests/test_camera_*.py.
 
 third_party:
   - name: python
@@ -241,14 +241,14 @@ third_party:
     constraint: "==3.12.0"
     where: dws
     why: >-
-      The camera program's messages and log. camera/CMakeLists.txt fetches it by hash, as
-      wl-xeyes does at the commit pinned above. Nothing to install.
+      The camera program's messages and log. It comes with wl-xgaze's `xcore`,
+      by hash, at the commit pinned above. Nothing to install.
   - name: tomlplusplus
     constraint: "==3.5.1"
     where: dws
     why: >-
-      Reads the camera program's settings. Fetched by hash, as wl-xeyes does. Nothing to
-      install.
+      Reads the camera program's settings. Comes with `xcore` too, by hash.
+      Nothing to install.
   - name: onnxruntime
     constraint: "==1.32.0"
     where: dws
@@ -291,7 +291,7 @@ third_party:
       CMakeLists.txt). 3.13 is the floor pico-sdk 2.x declares in
       cmake_minimum_required. Installed into the repository's venv with pip,
       not system-wide (built with 4.5.1). The camera program's camera/CMakeLists.txt asks
-      for 3.28, the version wl-xeyes' does.
+      for 3.28, the version wl-xgaze's does.
   - name: ninja
     where: dws
     why: >-

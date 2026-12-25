@@ -14,7 +14,7 @@
 #include <thread>
 #include <vector>
 
-#include <xeyes/camera.hpp>
+#include <xcore/camera.hpp>
 
 #include "kiosk/storage.hpp"
 
@@ -25,7 +25,6 @@ namespace kiosk {
 struct Picture {
   std::string run;             ///< names one unbroken count
   std::int64_t frame = 0;      ///< the camera's count, from 0 at each run
-  std::int64_t camera_ns = 0;  ///< the exposure's start, on the camera's clock
   std::int64_t at = 0;         ///< when it reached this computer: CLOCK_MONOTONIC
   std::int64_t utc_ns = 0;     ///< the same moment in UTC
   std::uint32_t exposure_ns = 0;
@@ -47,7 +46,7 @@ class Pictures {
  public:
   /// Logs go to `folder`/<day>/<run>.csv (docs/picture-log-note.md). `on_picture` is called on the camera's thread for each whole
   /// picture: it must not wait.
-  Pictures(xeyes::Camera& camera, Storage& storage, std::string folder, CameraSettings settings,
+  Pictures(xcore::Camera& camera, Storage& storage, std::string folder, CameraSettings settings,
            std::function<void(const PicturePtr&)> on_picture = {});
   ~Pictures() { stop(); }
   Pictures(const Pictures&) = delete;
@@ -74,7 +73,7 @@ class Pictures {
   void rest(std::chrono::nanoseconds time);
   bool stopping() const;
 
-  xeyes::Camera& camera_;
+  xcore::Camera& camera_;
   Storage& storage_;
   const std::string folder_;
   const CameraSettings settings_;

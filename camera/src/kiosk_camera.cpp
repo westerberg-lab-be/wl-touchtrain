@@ -14,18 +14,18 @@ namespace {
 std::atomic<bool> asked_to_stop{false};
 static_assert(std::atomic<bool>::is_always_lock_free);
 
-std::unique_ptr<xeyes::Camera> simulated(const kiosk::Settings& s) {
-  xeyes::CameraFacts facts{};
+std::unique_ptr<xcore::Camera> simulated(const kiosk::Settings& s) {
+  xcore::CameraFacts facts{};
   facts.name = "simulated";
   facts.width = s.simulated_width;
   facts.height = s.simulated_height;
   facts.rate_hz = s.camera.rate_hz;
   facts.exposure_ms = s.camera.exposure_ms;
   facts.bits = 8;
-  xeyes::Faults faults;
+  xcore::Faults faults;
   if (s.simulated_lose_every > 0) faults.die_at = static_cast<std::uint64_t>(s.simulated_lose_every);
   std::vector<std::vector<std::uint8_t>> gray{std::vector<std::uint8_t>(static_cast<std::size_t>(facts.width * facts.height), 128)};
-  return std::make_unique<xeyes::SimCamera>(facts, std::move(gray), facts.rate_hz, faults);
+  return std::make_unique<xcore::SimCamera>(facts, std::move(gray), facts.rate_hz, faults);
 }
 
 /// From its end the program has 10 s to finish. A disk or a camera that hangs would otherwise keep it, with its socket gone, and the

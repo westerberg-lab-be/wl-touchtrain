@@ -157,6 +157,19 @@ def test_pictures_kept_at_half_size_are_left_out_and_counted(tmp_path, networks)
     assert [f["path"] for f in used(tmp_path / "work")] == [str(whole)]
 
 
+def test_logs_of_format_2_are_read_and_a_newer_one_is_refused(tmp_path, networks):
+    k = Kiosk(tmp_path).day(0)
+    log = k.folder / f"{k.run}.csv"
+    first = log.read_text()
+    [picture] = k.named("a01", V)
+    log.write_text(first.replace('"format": 1', '"format": 2') + ",,1,2,,0\n")
+    join(k, networks, tmp_path / "work")
+    assert [f["path"] for f in used(tmp_path / "work")] == [str(picture)]
+    log.write_text(first.replace('"format": 1', '"format": 3'))
+    with pytest.raises(enroll.Refused, match="not a log this tool can read"):
+        join(k, networks, tmp_path / "work2")
+
+
 def test_pictures_with_two_faces_or_none_are_left_out_and_one_kept_twice_counts_once(tmp_path, networks):
     k = Kiosk(tmp_path).day(0)
     k.staff("asserted", "a01")

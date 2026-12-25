@@ -21,35 +21,15 @@ elseif(KIOSK_SANITIZE_THREADS)
 endif()
 
 include(FetchContent)
-# Headers alone, at the hash wl-xeyes pins; `include/` has no CMakeLists.txt, so its own project is not entered.
+# The lab's camera interface and its simulated camera, at a pinned commit of wl-xgaze (its docs/xcore.md). It brings nlohmann/json and
+# toml++ along, by hash. It also fetches libzmq and cppzmq, which nothing here uses: they are never compiled.
 FetchContent_Declare(
-  nlohmann_json
-  URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
-  URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
-  SOURCE_SUBDIR include)
-# Reads the settings. As wl-xeyes pins it, headers alone too.
-FetchContent_Declare(
-  tomlplusplus
-  URL https://github.com/marzer/tomlplusplus/archive/refs/tags/v3.5.1.tar.gz
-  URL_HASH SHA256=4821c769370a6489b6a37814f16f3769eee0f2e733a5c129d5d99e2515a95c2b
-  SOURCE_SUBDIR include)
-FetchContent_MakeAvailable(nlohmann_json tomlplusplus)
-
-# wl-xeyes' camera interface and its simulated camera, at a pinned commit. Only the sources we use: its one library is the whole eye
-# tracker. When the lab has a camera library of its own (wl-xspectator's plan, `xcore`), use that.
-set(XEYES_COMMIT 7660a049f72deb92f1192e6775c30e1d0941f5c9)
-FetchContent_Declare(
-  wl_xeyes
-  GIT_REPOSITORY https://github.com/westerberg-lab-be/wl-xeyes.git
-  GIT_TAG ${XEYES_COMMIT}
-  SOURCE_SUBDIR include)
-FetchContent_MakeAvailable(wl_xeyes)
-set(camera_sources camera.cpp camera_file.cpp camera_push.cpp camera_sim.cpp)
-# The file and pushed cameras are not used, but GCC calls the header's classes by guess and so needs them all.
-list(TRANSFORM camera_sources PREPEND ${wl_xeyes_SOURCE_DIR}/src/)
-add_library(xeyes_camera STATIC ${camera_sources} src/xeyes_version.cpp)
-target_include_directories(xeyes_camera SYSTEM PUBLIC ${wl_xeyes_SOURCE_DIR}/include)
-target_compile_definitions(xeyes_camera PRIVATE XEYES_COMMIT="${XEYES_COMMIT}")
+  wl_xgaze
+  GIT_REPOSITORY https://github.com/westerberg-lab-be/wl-xgaze.git
+  GIT_TAG 383f8bf105ced59d488c95c2f1a8313c56da5646
+  SOURCE_SUBDIR xcore
+  EXCLUDE_FROM_ALL SYSTEM)
+FetchContent_MakeAvailable(wl_xgaze)
 
 # Runs the face networks, on the processor. Its own builds, by checksum.
 set(ORT_VERSION 1.32.0)
@@ -77,10 +57,9 @@ add_library(kiosk STATIC src/answers.cpp src/feed.cpp src/judge.cpp src/keep.cpp
 find_package(Threads REQUIRED)
 find_path(TURBOJPEG_INCLUDE turbojpeg.h REQUIRED)  # Fedora: turbojpeg-devel; macOS: brew install jpeg-turbo
 find_library(TURBOJPEG turbojpeg REQUIRED)
-target_link_libraries(kiosk PUBLIC Threads::Threads xeyes_camera PRIVATE ${TURBOJPEG} ${ONNXRUNTIME})
-target_include_directories(kiosk SYSTEM PRIVATE ${TURBOJPEG_INCLUDE} ${onnxruntime_SOURCE_DIR}/include ${tomlplusplus_SOURCE_DIR}/include)
+target_link_libraries(kiosk PUBLIC Threads::Threads xcore::xcore xcore::json PRIVATE xcore::toml ${TURBOJPEG} ${ONNXRUNTIME})
+target_include_directories(kiosk SYSTEM PRIVATE ${TURBOJPEG_INCLUDE} ${onnxruntime_SOURCE_DIR}/include)
 target_include_directories(kiosk PUBLIC include)
-target_include_directories(kiosk SYSTEM PUBLIC ${nlohmann_json_SOURCE_DIR}/include)
 target_compile_options(kiosk PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 add_executable(kiosk-camera src/kiosk_camera.cpp)

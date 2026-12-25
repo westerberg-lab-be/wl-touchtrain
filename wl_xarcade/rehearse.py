@@ -530,9 +530,11 @@ def picture_problems(folder: Path) -> list[str]:
     """The camera program's own files: every picture listed is whole, and no frame is missing from a log."""
     out, seen, kept = [], 0, 0
     for path, rows, _ in _logs(folder):
-        frames = [int(r[0]) for r in rows[1:] if len(r) == len(rows[0])]
+        whole = [r for r in rows[1:] if len(r) == len(rows[0])]
+        at = [k for k, r in enumerate(whole) if r[0]]               # a broken picture has no number, and takes one up
+        frames = [int(whole[k][0]) for k in at]
         seen += len(frames)
-        if missing := sum(b - a - 1 for a, b in zip(frames, frames[1:]) if b > a):
+        if missing := sum(max(0, (b - a) - (n - m)) for a, b, m, n in zip(frames, frames[1:], at, at[1:])):
             out.append(f"{path.name} misses {missing} frames")
         out += [f"{path.name} has frame {b} after {a}" for a, b in zip(frames, frames[1:]) if b <= a]
     for path in sorted(folder.glob("*/kept.csv")):
