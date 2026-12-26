@@ -1547,7 +1547,7 @@ def without_silk_text(text: str) -> str:
             end = block.index("\n\t)\n") + len("\n\t)\n")
             block, n = block[end:], n + 1
         out.append(block)
-    ours = [t for t, *_ in gen.LABELS] + gen.KEY + list(gen.REF_SILK)
+    ours = [t for t, *_ in gen.LABELS] + gen.KEY + [" ".join([r, *v[3:]]) for r, v in gen.REF_SILK.items()]
     assert n == sum(f'\t(gr_text "{t}"\n' in text for t in ours) >= len(gen.LABELS), n
     return "".join(out)
 
@@ -2120,7 +2120,7 @@ def label_boxes(board, grow: float) -> list[tuple[str, "pcbnew.SHAPE_POLY_SET"]]
     for d in board.GetDrawings():
         if d.Type() != pcbnew.PCB_TEXT_T or d.GetLayer() != pcbnew.F_SilkS:
             continue
-        if d.GetText() in gen.REF_SILK:         # the parts' names give way: fit_refs.py runs after
+        if d.GetText().split()[0] in gen.REF_SILK:         # the parts' names give way: fit_refs.py runs after
             continue
         ps = pcbnew.SHAPE_POLY_SET()
         d.TransformShapeToPolygon(ps, pcbnew.F_SilkS, 0, nm(0.005), pcbnew.ERROR_OUTSIDE)
@@ -2642,7 +2642,8 @@ CONNECTOR_STITCH = 5.0          # around each connector's courtyard
 
 # The GND vias of J14's two CC resistors stood where PUMP is printed since R139. They are moved after the search, whose keep-outs they
 # are: each is a pad's own stub to the plane, on GND alone. (net, where it was): where it is. DRC and the label test judge the result.
-MOVED_SPECIAL = {("GND", (79.225, 202.95)): (77.4, 201.6), ("GND", (77.825, 203.1)): (76.6, 203.5)}
+MOVED_SPECIAL = {("GND", (79.225, 202.95)): (77.4, 201.6), ("GND", (77.825, 203.1)): (76.6, 203.5),
+                 ("GND", (154.64, 191.5)): (152.2, 194.4)}      # SG2's, away from PD_K's via (R141)
 
 
 def move_special(text: str, cop: Copper):
@@ -2656,6 +2657,51 @@ def move_special(text: str, cop: Copper):
     board = load(text, BUILD / "moved")
     cop.add_to(board)
     return board
+
+
+# Laid by hand after the search (R141), so that no search has to be run again. The reward's gate line, DOSE_5V: the search kept only the
+# board's 0.2 mm from it, and one bridge there may light the reward. This way was found on a grid, with every net that can be high kept 1 mm away
+# where the board allows it (floorplan.md s0 names where it doesn't). And +5V's way out of U4, which passed 0.27 mm from its pin 4.
+RELAID_NETS = ("DOSE_5V",)
+RELAID_DROP = [("+5V", (129.1375, 88.05), (129.3252, 88.2377)), ("+5V", (129.3252, 88.2377), (129.3252, 89.0771)),
+               ("+5V", (129.3252, 89.0771), (132.4728, 92.2247)), ("+5V", (129.3252, 89.0771)),
+               ("WITNESS_IN", (99.6418, 149.8269), (100.5093, 148.9594)), ("WITNESS_IN", (100.5093, 148.9594))]
+RELAID = [      # net, width, layer, points; a "via" between two runs is where they meet
+    ("DOSE_5V", 0.2, "F.Cu", [(129.1375, 89.95), (126.55, 92.1), (126.05, 92.65), (125.95, 93.0), (125.85, 95.15), (125.85, 95.4),
+                              (126.1, 95.65), (126.8625, 96.0)]),
+    ("DOSE_5V", 0.2, "F.Cu", [(125.85, 95.4), (124.3, 96.3), (123.45, 99.325)]),
+    ("DOSE_5V", 0.2, "B.Cu", [(123.45, 99.325), (128.25, 100.575)]),
+    ("DOSE_5V", 0.2, "F.Cu", [(128.25, 100.575), (129.25, 100.3), (129.9, 100.65), (129.96, 101.2), (129.96, 105.75), (129.0, 106.65),
+                              (127.95, 129.9)]),
+    ("DOSE_5V", 0.2, "B.Cu", [(127.95, 129.9), (122.7, 137.5), (121.0, 139.1)]),
+    ("DOSE_5V", 0.2, "F.Cu", [(121.0, 139.1), (109.85, 149.3)]),
+    ("DOSE_5V", 0.2, "B.Cu", [(109.85, 149.3), (102.8, 148.65)]),
+    ("DOSE_5V", 0.2, "F.Cu", [(102.8, 148.65), (101.05, 147.8), (100.1, 147.75), (99.75, 147.85), (99.6, 147.95), (95.6, 151.7),
+                              (95.25, 152.05), (94.575, 153.3), (92.3375, 155.3)]),
+    # a via of WITNESS_IN's 0.29 mm aside, to let DOSE_5V by with 1 mm on both sides
+    ("WITNESS_IN", 0.2, "F.Cu", [(99.6418, 149.8269), (100.55, 149.25)]), ("WITNESS_IN", 0.2, "B.Cu", [(100.55, 149.25), (100.5093, 148.9594)]),
+    ("+5V", 0.5, "F.Cu", [(129.1375, 88.05), (130.15, 88.05), (131.2, 89.1)]),
+    ("+5V", 0.5, "B.Cu", [(131.2, 89.1), (132.4728, 90.3728), (132.4728, 92.2247)]),
+]
+RELAID_VIAS = [("DOSE_5V", (123.45, 99.325)), ("DOSE_5V", (128.25, 100.575)), ("DOSE_5V", (127.95, 129.9)), ("DOSE_5V", (121.0, 139.1)),
+               ("DOSE_5V", (109.85, 149.3)), ("DOSE_5V", (102.8, 148.65)), ("+5V", (131.2, 89.1)), ("WITNESS_IN", (100.55, 149.25)),
+               # U19's centre pad is its only ground; it had no way down of its own
+               ("GND", (101.2, 115.05)), ("GND", (102.1, 115.0))]
+# Where 1 mm can't be had from DOSE_5V, each with its reason (the two rules of these names in carrier.kicad_dru)
+REWARD_NARROW = [("reward gap at J1", (129.3, 101.0, 130.6, 106.0)), ("reward gap at R71", (122.0, 98.3, 131.6, 107.5))]
+
+
+def relay(loose: list) -> list:
+    """The searched copper less what RELAID stands for, and that."""
+    def key(it):
+        return (it["net"], tuple(it["at"])) if "at" in it else (it["net"], tuple(it["a"]), tuple(it["b"]))
+    drop = set(RELAID_DROP)
+    kept = [it for it in loose if it["net"] not in RELAID_NETS and key(it) not in drop]
+    gone = {key(it) for it in loose} & drop
+    assert gone == drop, f"not in the route file: {sorted(drop - gone, key=str)}"
+    for net, w, layer, pts in RELAID:
+        kept += [{"net": net, "layer": layer, "w": w, "a": a, "b": b} for a, b in zip(pts, pts[1:])]
+    return kept + [{"net": net, "at": at, "size": VIA[0], "drill": VIA[1]} for net, at in RELAID_VIAS]
 
 
 # Where PUMP stood when seed 2 was searched. The sites are the router's keep-outs, so with the label moved (R139) the
@@ -3009,7 +3055,7 @@ def build(out_dir: Path = ROUTED, pcbr: bool = True, rip: tuple = ()) -> Path:
     if pd:
         loose = trim_stubs(board, cop.tracks + cop.vias, loose,
                            {it["net"] for it in loose} - set(PLANE_NETS))
-    loose = redraw_at_jacks(list(loose))
+    loose = redraw_at_jacks(relay(list(loose)))
     items += [(via_text if "at" in it else seg_text)(it, codes, False) for it in loose]
     # the planes and pours (s5)
     items.append(zone_text("GND", codes["GND"], ["In1.Cu"], "In1 GND plane", outline_pts()))
@@ -3021,6 +3067,8 @@ def build(out_dir: Path = ROUTED, pcbr: bool = True, rip: tuple = ()) -> Path:
     for o in outlines(camera_area(board, cop, CAM_CLR)):
         items.append(rule_area_text("camera LED side (R26, R50): no pour on any layer",
                                     ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"], o, pour=False))
+    for name, (x0, y0, x1, y1) in REWARD_NARROW:
+        items.append(rule_area_text(name, ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"], [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], pour=True))
     for x, y in doc["stitch"]:
         items.append(via_text({"net": "GND", "at": (x, y)}, codes, False))
     kicad_pcb.seed_uuids(None)

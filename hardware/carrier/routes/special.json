@@ -128,8 +128,8 @@
  ],
  "stamp": {
   "code_sha256": "ef2bdb7f2be0c7544e6fd0c067bcf0064cd04b7995ce871b6f0f4658777b9394",
-  "placement_less_labels_and_notes_sha256": "6a0e07bdb2813d7c5f54abb036bb54e83607d0d60d888b3c3484f815686ea97d",
-  "rules_sha256": "db8e5959b6e73e7a78670f50a5c23711a8fdd12c2fb0c8158525fc0d302d85b9"
+  "placement_less_labels_and_notes_sha256": "f428be3093dcee1cd516d5350e2d10ad00ced449c7e2d421a0af4ae69dd8133d",
+  "rules_sha256": "368e8c2f409372e553ab5126b526e751b3855bfcb329f53f45511598bae0c55b"
  },
  "tracks": [
   {

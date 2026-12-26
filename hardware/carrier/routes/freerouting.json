@@ -39,10 +39,10 @@
     "F.Cu"
    ],
    "net": "CODE9",
-   "pad": "the WL-XARCADE CARRIER REV 2 label",
+   "pad": "the 12V IN: 1 +12V, 2 GND label",
    "to": [
-    134.32,
-    116.3221
+    131.72,
+    117.1721
    ]
   },
   {
@@ -68,8 +68,8 @@
   "sha256": "533ea417e4baa773d98cf9009bd632b616883c50398a9abfbeeace6a74f03383"
  },
  "stamp": {
-  "placement_less_labels_and_notes_sha256": "6a0e07bdb2813d7c5f54abb036bb54e83607d0d60d888b3c3484f815686ea97d",
-  "rules_sha256": "db8e5959b6e73e7a78670f50a5c23711a8fdd12c2fb0c8158525fc0d302d85b9",
+  "placement_less_labels_and_notes_sha256": "f428be3093dcee1cd516d5350e2d10ad00ced449c7e2d421a0af4ae69dd8133d",
+  "rules_sha256": "368e8c2f409372e553ab5126b526e751b3855bfcb329f53f45511598bae0c55b",
   "special_sha256": "f151356447a0380b49c789ae332795eff06ac92a18510da1276f7b02f6a79645"
  },
  "stitch": [
@@ -9465,8 +9465,8 @@
     117.0721
    ],
    "b": [
-    134.32,
-    116.3221
+    131.72,
+    117.1721
    ],
    "layer": "B.Cu",
    "net": "CODE9",
@@ -9660,8 +9660,8 @@
     117.0721
    ],
    "b": [
-    134.32,
-    116.3221
+    131.72,
+    117.1721
    ],
    "layer": "F.Cu",
    "net": "CODE9",
@@ -18407,8 +18407,8 @@
   },
   {
    "at": [
-    134.32,
-    116.3221
+    131.72,
+    117.1721
    ],
    "drill": 0.3,
    "net": "CODE9",

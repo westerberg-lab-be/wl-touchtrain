@@ -327,6 +327,8 @@ def judge(path: Path) -> dict:
     facts["screws"] = _screws(b)
     facts["usb_pairs"] = {k: _usb_pair(b, *v) for k, v in USB_PAIRS.items()}
     facts["wet"] = _wet(b)
+    facts["reward_gaps"] = _reward_gaps(b)
+    facts["mask"] = _mask(b)
     # the comparator's hysteresis resistor at its pin (R42 beside U9): pad to pad, and by track
     facts["r42_u9"] = {"gap_mm": _pad_gap(b, "R42.2", "U9.3"),
                        "path_mm": Net(b, "PD_HYS").path_mm("R42.2", ["U9.3"])}
@@ -633,6 +635,97 @@ def _wet(b) -> dict:
                 if bare:
                     e[f"{kind}_under"] = sorted(under)
     return out
+
+
+# One bridge of solder, or a sliver of copper, from one of these lines to another net, and the reward's LED may light: DOSE_5V taken high (any
+# net that can be high: with U4 released only R32's 4.7 kOhm holds it down), or FIB_LED_K taken low. The nets each may touch without that:
+# GND keeps DOSE_5V down, the LED's own anode only shorts it, and a pin with nothing inside does nothing. J1's 3.3 V pins have no
+# net on this board, but the recorder puts 3.3 V on them.
+REWARD_HARMLESS = {"DOSE_5V": ("GND",), "FIB_LED_K": ("FIB_LED_A",)}
+REWARD_MM = 0.995      # 1 mm, less what the fill of a pour rounds off its arcs
+
+
+def _reward_gaps(b, limit: float = REWARD_MM) -> list:
+    """Every copper nearer than `limit` to one of those lines, its filled pours included, on each layer: [line, what of it, what
+    comes near ("U4.5 +5V", "track CODE11", "pour +12V"), layer, mm]. Two pins of one part are left out: the part sets them."""
+    items = list(b.GetPads()) + list(b.GetTracks())
+    out = {}
+
+    def name(it):
+        if it.Type() == pcbnew.PCB_PAD_T:
+            return f"{it.GetParentFootprint().GetReference()}.{it.GetNumber()}"
+        return "via" if it.Type() == pcbnew.PCB_VIA_T else "track"
+    far = int(limit * NM)
+    for net, safe in REWARD_HARMLESS.items():
+        for lay in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+            mine = [(it, _copper(it, lay)) for it in items if it.GetNetname() == net and it.IsOnLayer(lay)]
+            for it in items:
+                n = it.GetNetname()
+                if n == net or n in safe or not it.IsOnLayer(lay):
+                    continue
+                if (n == "" or n.startswith("unconnected-")) and "3V3" not in n:
+                    continue
+                other = None
+                for m, p in mine:
+                    both = m.Type() == it.Type() == pcbnew.PCB_PAD_T
+                    if both and m.GetParentFootprint().GetReference() == it.GetParentFootprint().GetReference():
+                        continue
+                    bb = p.BBox()
+                    bb.Inflate(far)
+                    if not bb.Intersects(it.GetBoundingBox()):
+                        continue
+                    other = other or _copper(it, lay)
+                    d = round(_poly_poly(p, other), 3)
+                    key = (net, name(m), f"{name(it)} {n}", b.GetLayerName(lay))
+                    if d < limit and d < out.get(key, limit):
+                        out[key] = d
+            for z in b.Zones():
+                n = z.GetNetname()
+                if z.GetIsRuleArea() or not z.IsOnLayer(lay) or n == net or n in safe:
+                    continue
+                fill = z.GetFilledPolysList(lay)
+                for m, p in mine:
+                    near = pcbnew.SHAPE_POLY_SET(p)
+                    near.Inflate(far + 10_000, pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, 5000)
+                    near.BooleanIntersection(fill)
+                    if near.OutlineCount():
+                        d = round(_poly_poly(p, near), 3)
+                        key = (net, name(m), f"pour {n}", b.GetLayerName(lay))
+                        if d < limit and d < out.get(key, limit):
+                            out[key] = d
+    return sorted([*k, d] for k, d in out.items())
+
+
+def _mask(b) -> dict:
+    """The solder mask's openings as they are plotted: each pad's own expansion (`grow`: {mm: [parts]}), and the webs left between the openings
+    of two pads that are not one piece of copper (`webs`: {part: narrowest, mm}; between two parts, "R1/C2"), under 0.25 mm."""
+    grow, webs = {}, {}
+    for lay in (pcbnew.F_Mask, pcbnew.B_Mask):
+        pads = []
+        for p in b.GetPads():
+            if p.IsOnLayer(lay) and p.IsOnCopperLayer():
+                g = p.GetSolderMaskExpansion(lay)
+                ps = pcbnew.SHAPE_POLY_SET()
+                p.TransformShapeToPolygon(ps, lay, g, ARC_ERROR, pcbnew.ERROR_OUTSIDE)
+                pads.append((p, ps, ps.BBox()))
+                grow.setdefault(mm(g), set()).add(p.GetParentFootprint().GetReference())
+        pads.sort(key=lambda q: q[2].GetX())
+        for i, (p, ps, bb) in enumerate(pads):
+            wide = pcbnew.BOX2I(bb.GetPosition(), bb.GetSize())
+            wide.Inflate(int(0.25 * NM))
+            for q, qs, qb in pads[i + 1:]:
+                if qb.GetX() > wide.GetRight():
+                    break
+                if not wide.Intersects(qb):
+                    continue
+                a, c = p.GetParentFootprint().GetReference(), q.GetParentFootprint().GetReference()
+                d = _poly_poly(ps, qs)
+                if a == c and (p.GetNumber() == q.GetNumber() or (p.GetNetname() == q.GetNetname() != "" and d == 0)):
+                    continue
+                k = a if a == c else "/".join(sorted((a, c)))
+                if d < min(0.25, webs.get(k, 1)):
+                    webs[k] = round(d, 3)
+    return {"grow": {str(k): sorted(v) for k, v in sorted(grow.items())}, "webs": webs}
 
 
 def _in2_runs(b) -> dict:
@@ -1026,10 +1119,11 @@ def _labels(b, at: dict | None = None) -> dict:
     # and to the nearest other's
     cys = {name: ps.BBox() for kind, name, ps in things if kind == "courtyard"}
     refs = {}
-    for t in [t for t in out if t in cys]:
-        e = out.pop(t)
-        refs[t] = {**{k: e[k] for k in ("hits", "size_mm", "line_mm")}, "own": _box_gap(boxes[t], cys[t]),
-                   "other": min(_box_gap(boxes[t], c) for r, c in cys.items() if r != t)}
+    for t in [t for t in out if t.split()[0] in cys]:       # "TP1 DOSE_5V": a test pad's with its net
+        e, own = out.pop(t), t.split()[0]
+        refs[own] = {**{k: e[k] for k in ("hits", "size_mm", "line_mm")}, "net": " ".join(t.split()[1:]),
+                     "own": _box_gap(boxes[t], cys[own]),
+                     "other": min(_box_gap(boxes[t], c) for r, c in cys.items() if r != own)}
     # a connector's label is the start of its value in the schematic, or names its role
     # (NAMED_LABELS); the rest is the key
     key = [t for t in out if t not in NAMED_LABELS
@@ -1160,8 +1254,8 @@ if __name__ == "__main__":
                                  json.loads(sys.argv[3]) if len(sys.argv) > 3 else None)))
         raise SystemExit(0)
     if len(sys.argv) > 3 and sys.argv[2] == "--with":       # --with TEXT: revision 2's facts on the
-        b = _edited(path, add=sys.argv[3])                 # board with more copper (a planted fault)
-        print(json.dumps({"screws": _screws(b), "wet": _wet(b),
+        b = _edited(path, add=sys.argv[3], fill="--as-is" not in sys.argv)     # board with more copper (a planted fault)
+        print(json.dumps({"screws": _screws(b), "wet": _wet(b), "reward_gaps": _reward_gaps(b), "mask": _mask(b),
                           "usb_pairs": {k: _usb_pair(b, *v) for k, v in USB_PAIRS.items()}}))
         raise SystemExit(0)
     if len(sys.argv) > 4 and sys.argv[2] == "--in1-over":  # --in1-over NET x1,y1 x2,y2

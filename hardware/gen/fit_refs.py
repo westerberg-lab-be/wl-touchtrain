@@ -5,7 +5,7 @@
 Run it after `route_carrier.py build`: it reads the routed board, and looks for a place beside each part for its name (0.8 mm,
 PCBWay's smallest legend), upright or turned a quarter, clear by 0.2 mm of everything judge_carrier.py's label check knows on
 the top side (courtyards, bodies, pads, mask, holes, drills, other print, the edge), and nearer to its own part than to any
-other. A part without such a place goes without, and the assembly drawing (fab/carrier-assembly.pdf) names it. Then
+other. A test pad's name has its net with it, where that fits ("TP1 DOSE_5V"). A part without such a place goes without, and the assembly drawing (fab/carrier-assembly.pdf) names it. Then
 gen_carrier_pcb.py prints them, and `route_carrier.py build` makes the board again: no router reads them, so no route goes stale.
 """
 from __future__ import annotations
@@ -43,7 +43,7 @@ def fit(b) -> dict[str, list[float]]:
     things, _ = judge._top_side(b)
     names = {f.GetReference() for f in b.GetFootprints()}
     for d in b.GetDrawings():
-        if d.Type() == pcbnew.PCB_TEXT_T and d.GetLayer() == pcbnew.F_SilkS and d.GetText() not in names:
+        if d.Type() == pcbnew.PCB_TEXT_T and d.GetLayer() == pcbnew.F_SilkS and d.GetText().split()[0] not in names:
             things.append(("label", d.GetText(), judge._box(judge._poly(d, pcbnew.F_SilkS).BBox(), int(WORDS * NM))))
     solid = [(_tup(ps.BBox()), ps) for _, _, ps in things]
     cys = {name: _tup(ps.BBox()) for kind, name, ps in things if kind == "courtyard"}
@@ -57,15 +57,18 @@ def fit(b) -> dict[str, list[float]]:
     # the parts one looks for by name first
     order = sorted((r for r in cys if re.fullmatch(r"(?!H\d|FID)[A-Z]+\d+", r) and r not in SKIP),
                    key=lambda r: ("UQDFJXSTPRC".find(r[0]), key(r)))
-    for ref in order:
+    nets = {f.GetReference(): f.Pads()[0].GetNetname() for f in b.GetFootprints() if re.fullmatch(r"TP\d+", f.GetReference())}
+    for ref, net in [(r, n) for r in order for n in ([nets[r], None] if r in nets else [None])]:
+        if ref in out:
+            continue
         t = pcbnew.PCB_TEXT(b)
-        t.SetText(ref)
+        t.SetText(f"{ref} {net}" if net else ref)
         t.SetLayer(pcbnew.F_SilkS)
         t.SetTextSize(pcbnew.VECTOR2I(int(SIZE * NM), int(SIZE * NM)))
         t.SetTextThickness(int(0.15 * NM))
         own, spots = cys[ref], []
         cx, cy = (own[0] + own[2]) / 2, (own[1] + own[3]) / 2
-        reach = (own[0] - 6, own[1] - 6, own[2] + 6, own[3] + 6)
+        reach = (own[0] - 14, own[1] - 14, own[2] + 14, own[3] + 14)    # "TP2 +5V_FIB" is 9 mm long
         others = [c for r, c in cys.items() if r != ref and _gap(c, reach) == 0]
         close = [(o, ps) for o, ps in solid if _gap(o, reach) == 0]
         for turn in (0, 90):
@@ -92,7 +95,7 @@ def fit(b) -> dict[str, list[float]]:
                 room = _rect(grown)
                 if any(_meet(room, ps) for ps in hit):
                     continue
-            out[ref] = [x, y, turn]
+            out[ref] = [x, y, turn, net] if net else [x, y, turn]
             solid.append((at, _rect(at)))
             break
     return out

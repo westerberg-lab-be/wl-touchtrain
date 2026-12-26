@@ -207,6 +207,8 @@ KEY = {"WL-XARCADE CARRIER REV 2": (None, []),        # the board's name, then e
        # revision 2: J13's line went with it; J9, J10 and J11 have theirs
        "FRONT MODULE: 3 +5V, 4 MOD, 5 LICK, 7 + 8 GND":
            ("J10", {3: "FM_5V", 4: "LICK_MOD", 5: "LICK_RAW", 7: "GND", 8: "GND"}),
+       "FRONT MODULE: 1 + 2 + 6 UNUSED": ("J10", {1: None, 2: None, 6: None}),
+       "SWD: 1 SWCLK, 2 GND, 3 SWDIO": ("J3", {1: "MCU_SWCLK", 2: "GND", 3: "MCU_SWDIO"}),
        "CAMERA: 1 +, 2 -": ("J11", {1: "CAM_IN_P", 2: "CAM_IN_N"}),
        "PHOTODIODE: 1 SHIELD, 2 K, 3 A": ("J9", {1: "GND", 2: "PD_K", 3: "PD_BIAS"})}
 
@@ -388,19 +390,22 @@ def test_drc_finds_no_warning(drc):
 
 def test_drc_has_our_own_rules_and_the_screws_keep_outs_loaded(tmp_path):
     """Negative control for the two above: a 0.2 mm piece of +5V (rule power_width), a GND track 0.1 mm from the board's edge
-    (rule pcbway_edge) and one beside H8's hole (the keep-out in its footprint) are each found, by name."""
+    (rule pcbway_edge), one beside H8's hole (the keep-out in its footprint), a signal's track beside DOSE_5V (reward_gate) and a GND track
+    beside FIB_LED_K (reward_cathode) are each found, by name."""
     for name in ("carrier.kicad_dru", "carrier.kicad_pro", "fp-lib-table", "sym-lib-table"):
         shutil.copy(ROUTED / name, tmp_path / name)
     x, y = [float(v) for v in _footprints(PCB.read_text())["H8"][1].split()][:2]
     text = PCB.read_text()
     i = text.rindex(")")
     planted = _seg("+5V", (130, 140), (133, 140), k=1) + _seg("GND", (76.2, 141), (76.2, 143), k=2) \
-        + _seg("GND", (x - 1, y - 2.6), (x + 1, y - 2.6), k=3)
+        + _seg("GND", (x - 1, y - 2.6), (x + 1, y - 2.6), k=3) \
+        + _seg("CODE1", (112, 148.3), (113, 148.3), "F.Cu", k=4) + _seg("GND", (87, 153.9), (88, 153.9), "F.Cu", k=5)
     (tmp_path / "carrier.kicad_pcb").write_text(text[:i] + planted + text[i:])
     bad = _drc(tmp_path / "carrier.kicad_pcb", tmp_path / "drc.json")
     said = [(v["type"], v["description"]) for v in bad["violations"]]
     assert any("power_width" in d for _, d in said), said
     assert any("pcbway_edge" in d for _, d in said), said
+    assert any("reward_gate" in d for _, d in said) and any("reward_cathode" in d for _, d in said), said
     assert any(t == "items_not_allowed" for t, _ in said), said
 
 
@@ -432,7 +437,7 @@ def test_no_via_or_track_dangles(drc):
 def test_the_spark_gap_stubs_are_as_floorplan_prescribes(facts):
     """R50, R59: each line pad joined at its neck end by a straight 0.3 mm stub down to its
     J11 pin; each GND pad joined 0.1 mm inside its neck end by a 0.5 mm stub 1.5 mm outward,
-    on the gap's axis, to a GND via that lands in the In1 plane."""
+    on the gap's axis (SG2's aside, away from PD_K), to a GND via that lands in the In1 plane."""
     from test_placement import _attach_local_x, _board_point
     import gen_carrier_pcb as gen
     rot = {"SG1": 180.0, "SG2": 0.0}
@@ -443,7 +448,8 @@ def test_the_spark_gap_stubs_are_as_floorplan_prescribes(facts):
         at = (*sg["pos"], rot[ref])
         line = _board_point(at, _attach_local_x("1"))
         gnd = _board_point(at, _attach_local_x("2"))
-        out = _board_point(at, _attach_local_x("2") + 1.5)
+        # SG2's via stands aside since revision 2 (R141): on its old spot it was 1.1 mm from PD_K's via, edge to edge
+        out = {"SG1": _board_point(at, _attach_local_x("2") + 1.5), "SG2": (152.2, 194.4)}[ref]
         stubs = sg["1"]["tracks"]
         assert any({tuple(t["start"]), tuple(t["end"])} == {tuple(round(v, 4) for v in line), j11[ref]}
                    and t["width"] == 0.3 for t in stubs), (ref, stubs)
@@ -578,7 +584,8 @@ def test_the_critical_nets_run_over_unbroken_in1(facts):
 
 
 def test_no_via_in_an_smd_pad_and_none_within_0_2_mm_of_a_pad(facts):
-    assert facts["via_in_smd_pad"] == []
+    # but U19's centre pad, its only ground, which has two of its own (R141)
+    assert [(v["net"], v["pad"]) for v in facts["via_in_smd_pad"] if v["pad"] != "U19."] == [("GND", "U19.25")] * 2
     assert facts["via_to_pad_under_0_2"] == []
 
 
@@ -616,9 +623,9 @@ SCREW_CLEAR = 3.5       # mm from a hole's centre: half a steel M2.5 washer or s
 USB_VIAS_MAX, USB_DIFF_MAX = 4, 5.0
 
 
-def _with(text: str, board: Path = PCB) -> dict:
-    """The judge's revision 2 facts on `board` with more copper in it, its zones filled again."""
-    r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(board), "--with", text],
+def _with(text: str, board: Path = PCB, refill: bool = True) -> dict:
+    """The judge's revision 2 facts on `board` with more copper in it, its zones filled again (or as they are written)."""
+    r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(board), "--with", text, *([] if refill else ["--as-is"])],
                        check=True, capture_output=True, text=True)
     return json.loads(r.stdout[r.stdout.index("{"):])
 
@@ -702,6 +709,66 @@ def test_the_usb_check_finds_too_many_vias_and_an_open_line(tmp_path):
     for n in ("carrier.kicad_pro", "carrier.kicad_dru"):
         shutil.copy(ROUTED / n, tmp_path / n)
     assert ("USB", "not joined") in _usb_faults(_with("", tmp_path / "carrier.kicad_pcb")["usb_pairs"])
+
+
+# R141: where something that may light the reward's LED by one bridge comes nearer than 1 mm to its line, and why it must. All of it is where
+# DOSE_5V crosses the recorder's 40-pin header, whose pads leave 0.84 mm between their rows, and the parts and lines crowded beside it.
+REWARD_NEAR = {
+    ("track", "J1.17 unconnected-(J1-3V3-Pad1)"): 0.3, ("track", "J1.18 LICK"): 0.3, ("track", "J1.19 CODE10"): 0.3,     # between the pads
+    ("via", "J1.18 LICK"): 0.5, ("track", "via CODE11"): 0.5,                                                            # above and below them
+    ("track", "R71.2 WITNESS"): 0.5, ("track", "track WITNESS"): 0.5, ("via", "R71.2 WITNESS"): 0.5, ("via", "track WITNESS"): 0.5,
+    ("track", "track MCU_3V3"): 0.5, ("via", "track MCU_3V3"): 0.5,                                                      # at R71
+    ("track", "track STROBE"): 0.5, ("via", "track STROBE"): 0.5,
+}
+
+
+def _reward_faults(gaps: list) -> list:
+    return [g for g in gaps if g[0] != "DOSE_5V" or g[4] < REWARD_NEAR.get((g[1], g[2]), 1)]
+
+
+def test_no_single_bridge_lights_the_reward_but_at_the_places_named(facts):
+    """Every pour, track, via and pad: 1 mm from DOSE_5V if it is or can be high, and from FIB_LED_K if it can be low, but at the places above."""
+    assert _reward_faults(facts["reward_gaps"]) == []
+    assert {(g[1], g[2]) for g in facts["reward_gaps"]} == REWARD_NEAR.keys(), "a named place that is none any more"
+
+
+def test_the_reward_check_finds_a_track_a_via_and_a_pour():
+    """Negative controls: a signal's track 0.4 mm from DOSE_5V, a GND track beside FIB_LED_K, and +5V's via as it stood before, with a pour of its own."""
+    pour = ('\t(zone\n\t\t(net "+5V")\n\t\t(layer "F.Cu")\n\t\t(uuid "00000000-0000-4000-9000-000000000077")\n\t\t(priority 5)\n'
+            '\t\t(connect_pads yes (clearance 0.2))\n\t\t(min_thickness 0.2)\n\t\t(fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3))\n'
+            '\t\t(polygon (pts (xy 130.1 87.8) (xy 131 87.8) (xy 131 91) (xy 130.1 91)))\n'
+            '\t\t(filled_polygon (layer "F.Cu") (pts (xy 130.1 87.8) (xy 131 87.8) (xy 131 91) (xy 130.1 91)))\n\t)\n')
+    assert ["DOSE_5V", "U4.4", "pour +5V", "F.Cu", 0.3] in _reward_faults(_with(pour, refill=False)["reward_gaps"])
+    got = _reward_faults(_with(_seg("CODE1", (112, 148.3), (113, 148.3), "F.Cu", k=4) + _seg("GND", (87, 153.9), (88, 153.9), "F.Cu", k=5)
+                               + _via("+5V", 129.3252, 89.0771, 6))["reward_gaps"])
+    assert {(g[0], g[2]) for g in got} >= {("DOSE_5V", "track CODE1"), ("FIB_LED_K", "track GND"), ("DOSE_5V", "via +5V")}, got
+
+
+def _mask_faults(m: dict) -> list:
+    """R140: a web of 4 mil (0.1016 mm) between any two openings, PCBWay's least in normal quality, but at the spark gaps, which are open;
+    and what each part's sheet asks: U19 0.06 mm at least (its centre pad less, R140), U2 and U20 0.07 at most."""
+    grow = {r: float(g) for g, refs in m["grow"].items() for r in refs}
+    out = [(r, w) for r, w in m["webs"].items() if w < 0.1015 and not re.fullmatch(r"SG\d", r)]
+    out += [("U19", m["grow"])] if "U19" not in m["grow"].get("0.06", []) else []
+    return out + [(r, grow[r]) for r in ("U2", "U20") if not 0 < grow[r] <= 0.07]
+
+
+def test_the_masks_openings_leave_a_web_everywhere(facts):
+    """The openings are drawn as they are to be made, wider than the pads."""
+    m = facts["mask"]
+    assert _mask_faults(m) == []
+    assert len(m["grow"]["0.05"]) > 100 and "0.0" not in m["grow"]
+    assert set(m["webs"]) >= {"U2", "U20", "U19", "U15", "J2", "J14"}
+
+
+def test_the_mask_check_finds_a_web_too_thin(tmp_path):
+    """Negative control: without U2's rule its openings grow by the board's 0.05 mm, and the web is 0.05."""
+    for n in ("carrier.kicad_pcb", "carrier.kicad_pro"):
+        shutil.copy(ROUTED / n, tmp_path / n)
+    rules = (ROUTED / "carrier.kicad_dru").read_text()
+    a = rules.index('(rule "mask_U2"')
+    (tmp_path / "carrier.kicad_dru").write_text(rules[:a] + rules[rules.index("(rule", a + 5):])
+    assert ("U2", 0.05) in _mask_faults(_with("", tmp_path / "carrier.kicad_pcb")["mask"])
 
 
 # The one pair that a package fixes: U4's own pins 4 (DOSE_5V) and 5 (+5V)
@@ -999,6 +1066,11 @@ def test_every_parts_name_on_the_board_is_readable_and_beside_its_part():
     assembly drawing has them all: test_export_fab.py)."""
     refs = _labels_of()["refs"]
     assert refs.keys() == json.loads(REF_SILK.read_text()).keys()
+    # a test pad's says its net too, where that fits: true for all that have it, and the reward gate's has it
+    pads = {r: re.search(r'\(pad "1" .*?\(net (?:\d+ )?"([^"]+)"\)', b, re.S).group(1)
+            for r, b in _footprint_blocks(PCB.read_text()).items() if r.startswith("TP")}
+    said = {r: e["net"] for r, e in refs.items() if e["net"]}
+    assert said.items() <= pads.items() and "TP1" in said, said
     assert len(refs) >= 83
     assert _name_faults(refs) == {}
 
@@ -1034,7 +1106,8 @@ def test_the_pin_key_is_readable_and_says_what_the_netlist_says():
     says = {"+12V": ("VIN_12V_RAW", "+12V"), "GND": ("GND",), "RED": ("LIGHT_R_SINK",),
             "AMBER": ("LIGHT_A_SINK",), "GREEN": ("LIGHT_G_SINK",), "+5V": ("FM_5V",),
             "MOD": ("LICK_MOD",), "LICK": ("LICK_RAW",), "+": ("CAM_IN_P",), "-": ("CAM_IN_N",),
-            "SHIELD": ("GND",), "K": ("PD_K",), "A": ("PD_BIAS",)}
+            "SHIELD": ("GND",), "K": ("PD_K",), "A": ("PD_BIAS",),
+            "SWCLK": ("MCU_SWCLK",), "SWDIO": ("MCU_SWDIO",), "UNUSED": (None,)}
     blocks = _footprint_blocks(PCB.read_text())
     for t, (ref, want) in KEY.items():
         if ref is None:
@@ -1043,9 +1116,10 @@ def test_the_pin_key_is_readable_and_says_what_the_netlist_says():
         assert d["connectors"][ref].replace("_", " ").startswith(name)
         nets = {int(m.group(1)): m.group(2) for c in kicad_pcb._split_children(blocks[ref])
                 for m in [re.search(r'^\(pad "(\d)" .*?\(net (?:\d+ )?"([^"]+)"\)', c, re.S)] if m}
+        nets = {n: None if v.startswith("unconnected-") else v for n, v in nets.items()}
         assert {n: nets[n] for n in want} == want, ref
-        # a pin the line leaves out has nothing on it; "7 + 8 GND" names two
-        assert all(v.startswith("unconnected-") for n, v in nets.items() if n not in want), (ref, nets)
+        # every pin of the block is in one of its lines; "7 + 8 GND" names two
+        assert {n for r, w in KEY.values() if r == ref for n in w} == nets.keys(), (ref, nets)
         said = {}
         for pin in pins.split(", "):
             *ns, word = re.split(r" \+ | ", pin)

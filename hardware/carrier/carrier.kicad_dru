@@ -51,8 +51,52 @@
 	(condition "A.Type == 'Pad' && A.Pad_Type == 'SMD' && (A.memberOfFootprint('Resistor_SMD:R_0603*') || A.memberOfFootprint('Capacitor_SMD:C_0603*'))"))
 
 # No via in an SMD pad, and 0.2 mm from a via's copper to every SMD pad, its own net's
-# included: a solder-mask web between the pad's opening and the tented via (wl-sync's rule
+# included, but for the ground vias in U19's centre pad (R141): a solder-mask web between the pad's opening and the tented via (wl-sync's rule
 # N-16, hardware/breakout/constraints.md; physical_clearance holds within a net).
 (rule "via_clear_of_smd_pads"
 	(constraint physical_clearance (min 0.2mm))
-	(condition "A.Type == 'Via' && B.Type == 'Pad' && B.Pad_Type == 'SMD'"))
+	(condition "A.Type == 'Via' && B.Type == 'Pad' && B.Pad_Type == 'SMD' && !(B.memberOfFootprint('U19') && (B.Pad_Number == '25' || B.Pad_Number == ''))"))
+
+# One bridge from the reward's gate line to a net that is or can be high, or from its LED's cathode to one that is low, may light the
+# reward (R141): 1 mm, pours, tracks, vias and pads. GND may come near DOSE_5V: it holds it down.
+(rule "reward_gate"
+	(constraint clearance (min 1mm))
+	(condition "A.NetName == 'DOSE_5V' && B.NetName != 'DOSE_5V' && B.NetName != 'GND' && B.NetName != '' && (B.NetName != 'unconnected-*' || B.NetName == 'unconnected-(J1-3V3*')"))
+(rule "reward_cathode"
+	(constraint clearance (min 1mm))
+	(condition "A.NetName == 'FIB_LED_K' && B.NetName != 'FIB_LED_K' && B.NetName != 'FIB_LED_A' && B.NetName != '' && B.NetName != 'unconnected-*'"))
+# ...except between the pins of one part, which the part sets,
+(rule "reward_one_part"
+	(constraint clearance (min 0.3mm))
+	(condition "A.Type == 'Pad' && B.Type == 'Pad' && ((A.memberOfFootprint('Q4') && B.memberOfFootprint('Q4')) || (A.memberOfFootprint('U4') && B.memberOfFootprint('U4')) || (A.memberOfFootprint('U5') && B.memberOfFootprint('U5')) || (A.memberOfFootprint('U16') && B.memberOfFootprint('U16'))) && (A.NetName == 'DOSE_5V' || A.NetName == 'FIB_LED_K')"))
+# ...beside the recorder's header, where it has to pass between R71, J1's pins 16 to 18, STROBE's line and CODE11's via,
+(rule "reward_at_r71"
+	(constraint clearance (min 0.5mm))
+	(condition "A.NetName == 'DOSE_5V' && A.intersectsArea('reward gap at R71') && B.intersectsArea('reward gap at R71') && B.NetName != 'GND'"))
+# ...and between two rows of the header's pads: they leave 0.84 mm, and the line takes 0.2.
+(rule "reward_at_j1"
+	(constraint clearance (min 0.3mm))
+	(condition "A.NetName == 'DOSE_5V' && A.intersectsArea('reward gap at J1') && B.intersectsArea('reward gap at J1') && B.NetName != 'GND'"))
+
+# The parts whose mask openings are not the board's 0.05 mm wider than their pads (gen_carrier_pcb.MASK_OWN, ruling R140).
+(rule "mask_J2"
+	(constraint solder_mask_expansion (opt 0.045mm))
+	(condition "A.memberOfFootprint('J2')"))
+(rule "mask_J14"
+	(constraint solder_mask_expansion (opt 0.045mm))
+	(condition "A.memberOfFootprint('J14')"))
+(rule "mask_U15"
+	(constraint solder_mask_expansion (opt 0.045mm))
+	(condition "A.memberOfFootprint('U15')"))
+(rule "mask_U2"
+	(constraint solder_mask_expansion (opt 0.024mm))
+	(condition "A.memberOfFootprint('U2')"))
+(rule "mask_U20"
+	(constraint solder_mask_expansion (opt 0.024mm))
+	(condition "A.memberOfFootprint('U20')"))
+(rule "mask_U19"
+	(constraint solder_mask_expansion (opt 0.06mm))
+	(condition "A.memberOfFootprint('U19')"))
+(rule "mask_U19_25"
+	(constraint solder_mask_expansion (opt 0.038mm))
+	(condition "A.memberOfFootprint('U19') && A.Pad_Number == '25'"))
