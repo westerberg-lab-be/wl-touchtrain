@@ -35167,7 +35167,7 @@
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
 	(gr_text "LIGHT"
-		(at 88.65 141.91 0)
+		(at 88.65 141.785 0)
 		(layer "F.SilkS")
 		(uuid "9ed3c84c-05e0-53b0-a049-ab134825ae27")
 		(effects (font (size 0.8 0.8) (thickness 0.150)))
@@ -35185,7 +35185,7 @@
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
 	(gr_text "USB"
-		(at 99.85 196.7 0)
+		(at 99.6 196.7 0)
 		(layer "F.SilkS")
 		(uuid "2968ee8b-b5bb-5390-bd27-af8a5c08c137")
 		(effects (font (size 0.8 0.8) (thickness 0.150)))
@@ -35196,8 +35196,8 @@
 		(uuid "eee8cff4-f6d7-5d99-b5b0-f2faa8d68cb2")
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
-	(gr_text "PUMP USB"
-		(at 76.95 200.75 90)
+	(gr_text "PUMP"
+		(at 76.95 200.6 90)
 		(layer "F.SilkS")
 		(uuid "485ccae8-c613-5c7e-944e-8c26a81eec6d")
 		(effects (font (size 0.8 0.8) (thickness 0.150)))
@@ -35221,7 +35221,7 @@
 		(effects (font (size 0.8 0.8) (thickness 0.150)))
 	)
 	(gr_text "STATUS"
-		(at 92.0 187.6 0)
+		(at 92.6 187.64 0)
 		(layer "F.SilkS")
 		(uuid "5d3ccb40-2c16-540c-85c5-0dc040da2a55")
 		(effects (font (size 0.8 0.8) (thickness 0.150)))
@@ -35245,7 +35245,7 @@
 		(effects (font (size 1.0 1.0) (thickness 0.150)))
 	)
 	(gr_text "SWD"
-		(at 109.6 95.3 0)
+		(at 110.0 95.0 0)
 		(layer "F.SilkS")
 		(uuid "269fe2fa-7db7-5fbb-99a1-7be6bfd8c97e")
 		(effects (font (size 1.0 1.0) (thickness 0.150)))

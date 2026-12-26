@@ -1,0 +1,186 @@
+# Check E's limits and loads (the lab's board protocol, wl-pcbr docs/board-protocol.md), declared before the board was
+# computed. hardware/gen/power_mesh.py reads this file; floorplan.md s9 gives the results.
+#
+# "params" is hardware/datasheet-params.toml, which cites each data sheet by page. [call] is a choice of this check.
+# UNVERIFIED is a figure nobody has read or measured. mA, V, mm, degC.
+
+[copper]
+# Least finished copper: 1 oz inside after processing, and 0.5 oz plated up outside (params [pcbway_4l_1v6]). IPC-6012's
+# least values as wl-xmultitap's file of this name quotes them (the standard itself was not read: UNVERIFIED).
+inner_um = 24.9
+outer_um = 33.4
+barrel_um = 18.0        # least hole plating, PCBWay's capabilities page, "18 to 25 um", as the same file read it
+z_mm = [0.0, 0.2205, 1.2855, 1.506]     # the middle of each layer (params [pcbway_4l_1v6]: 0.1855 prepreg, 1.03 core)
+rho_20 = 1.724e-5       # ohm mm, annealed copper (IACS)
+alpha = 0.0039          # per degC, the protocol's figure
+hot_c = 105.0           # the copper's temperature for every resistance here: the air below plus nearly 40 [call]
+
+[limits]
+air_c = 66.0            # the plan's figure for the box
+rise_c = 20.0           # the plan's: greatest steady rise of any copper over the board round it
+neck_report_c = 1.0     # every place above this rise is listed
+fault_short_c = 260.0   # copper while a fuse opens, up to 5 s: a soldering temperature [call]
+fault_long_c = 170.0    # copper in a fault that goes on: under the glue's own limit for a short time (Tg 150 board) [call]
+board_c = 120.0         # the laminate anywhere, steady [call]
+copper_drop_mv = 50.0   # greatest copper loss, supply and return, where a load has no least supply [call]
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Every supply: `v` its lowest at its source, or `feed`: the pin of the part that feeds it, and the part's ohms and volts at
+# their greatest. `need`: the least a load's pin may see. Loads as [pins, mA]; the same current comes back by `gnd`, or, for a
+# regulator's input, by the loads of the rail named in `from`. All loads run together.
+# `short`: [A, s], what a dead short there draws, and for how long at most (inf: for good).
+
+# F1 and F3, MF-MSMF050/24X (params, and its sheet's table): 1.0 A may never open it; 8 A opens it in 0.2 s; 4 A at the same
+# A2s in 0.8 s [call]. More than 8 A is not taken: R131 names the supply (1.5 A, never more than 2 A).
+[rail.VIN_12V_RAW]
+source = ["J4.1"]
+v = 11.4                # the plan's lowest 12 V
+short = [[1.0, inf], [4.0, 0.8], [8.0, 0.2]]
+loads = [{ pins = ["F1.1"], gnd = [], ma = 288.0, why = "all of +12V: before F1, so a short here is the 12 V supply's to stop; taken as F1's", from = "+12V" }]
+
+[rail.VIN_12V_FUSED]
+source = ["F1.2"]
+feed = { pin = "F1.1", ohm = 1.3 }
+short = [[1.0, inf], [4.0, 0.8], [8.0, 0.2]]
+loads = [{ pins = ["D1.2"], gnd = [], ma = 288.0, why = "all of +12V", from = "+12V" }]
+
+[rail."+12V"]
+source = ["D1.1"]
+feed = { pin = "D1.2", volt = 0.6 }     # MBRS140 at 1 A, 25 degC: less at 0.3 A and hot
+short = [[1.0, inf], [4.0, 0.8], [8.0, 0.2]]
+loads = [
+  { pins = ["J5.1"], gnd = [], ma = 183.0, need = 10.2, why = "the light, all three tiers: LE-301's 2.2 W; its sheet gives 12 V and no least, 15 % under is [call]", from = "LIGHT" },
+  { pins = ["U15.1", "U15.2"], gnd = [], ma = 105.0, need = 5.66, why = "TPS7B8150: 5.075 V and its greatest dropout, 0.585 V", from = "+5V_FIB" },
+]
+# the light's three returns, from its plug to the FETs (a pseudo-supply: the 183 mA split as 50 : 50 : 40)
+[rail.LIGHT]
+source = ["J5.2"]
+loads = [{ pins = ["Q1.3"], gnd = ["Q1.2"], ma = 65.4, why = "red's return" }]
+[rail.LIGHT_A]
+source = ["J5.3"]
+loads = [{ pins = ["Q3.3"], gnd = ["Q3.2"], ma = 65.4, why = "amber's return" }]
+[rail.LIGHT_G]
+source = ["J5.4"]
+loads = [{ pins = ["Q2.3"], gnd = ["Q2.2"], ma = 52.2, why = "green's return" }]
+
+[rail."+5V_FIB"]
+source = ["U15.6"]
+v = 4.925               # 5 V - 1.5 %
+short = [[0.69, inf]]   # TPS7B81's greatest current limit (SBVS370F p.6)
+loads = [
+  { pins = ["R60.1"], gnd = ["Q4.2"], ma = 84.4, need = 4.045, why = "the reward light: 45 mA at least [call] at VF 2.09 V, 43.43 ohm" },
+  { pins = ["U17.2"], gnd = ["U17.3"], ma = 10.0, need = 4.75, why = "HFBR-2412TZ" },
+  { pins = ["U18.2"], gnd = ["U18.3"], ma = 10.0, need = 4.75, why = "HFBR-2412TZ" },
+]
+[rail.FIB_LED_A]
+source = ["R60.2"]
+loads = [{ pins = ["U16.2", "U16.6", "U16.7"], gnd = [], ma = 84.4, why = "the reward light" }]
+[rail.FIB_LED_K]
+source = ["U16.3"]
+loads = [{ pins = ["Q4.3"], gnd = [], ma = 84.4, why = "the reward light" }]
+
+# The recorder's 5 V at the 40-pin header: what the IO Board's own supply gives through its Type-C plug. A 5 A supply's limit
+# is taken as 6.5 A for 0.1 s before it stops (UNVERIFIED: no sheet of the supply was read).
+[rail."+5V"]
+source = ["J1.2", "J1.4"]
+v = 4.75
+short = [[6.5, 0.1]]
+loads = [
+  { pins = ["U1.A3"], gnd = ["U1.A1", "U1.A10", "U1.B2", "U1.B9", "U1.J1", "U1.J10"], ma = 300.0, need = 3.7, why = "PGA2350: its own regulator's greatest, 300 mA; 3.3 V and 0.4 V over it [call]" },
+  { pins = ["U3.1", "U3.3"], gnd = [], ma = 40.0, need = 3.55, why = "AP2112K: 3.35 V and 0.2 V of dropout", from = "+3V3" },
+  { pins = ["U4.5"], gnd = ["U4.3"], ma = 3.0, need = 4.5, why = "SN74AHCT1G126, and the dose gate's 1.2 mA" },
+  { pins = ["F2.1"], gnd = [], ma = 40.0, why = "the front module", from = "FM_5V" },
+]
+[rail.FM_5V]
+source = ["F2.2"]
+feed = { pin = "F2.1", ohm = 6.5 }
+short = [[0.34, inf], [1.5, 0.15], [40.0, 0.0002]]     # MF-MSMF014: its trip current, its table, its greatest
+loads = [{ pins = ["J10.3"], gnd = ["J10.7", "J10.8"], ma = 40.0, need = 3.3, why = "the lick sensor's two halves (params [adafruit_breakbeam])" }]
+
+[rail."+3V3"]
+source = ["U3.5"]
+v = 3.2505              # 3.3 V - 1.5 %
+short = [[1.0, inf]]    # AP2112K gives 0.6 A at least and folds back to 50 mA; its greatest is in no table: 1 A [call]
+loads = [
+  { pins = ["U13.1", "U13.20"], gnd = ["U13.2", "U13.19"], ma = 2.5, need = 2.7, why = "ADS131M02" },
+  { pins = ["X1.1", "X1.4"], gnd = ["X1.2"], ma = 6.7, need = 1.62, why = "CDC6C" },
+  { pins = ["U8.5"], gnd = ["U8.2"], ma = 3.0, need = 2.2, why = "OPA376 and the photodiode's current" },
+  { pins = ["U9.5"], gnd = ["U9.2"], ma = 0.5, need = 2.7, why = "TLV3201" },
+  { pins = ["U5.5", "U6.5", "U7.5", "U10.5", "U12.5"], gnd = ["U7.3"], ma = 13.0, need = 1.65, why = "five SN74LVC1G17 and the barcode's cable, 100 ohm into 1 Mohm: 13 mA together [call]" },
+  { pins = ["R61.1"], gnd = ["U17.7"], ma = 4.9, need = 3.0, why = "the witness receiver's pull-up, lit" },
+  { pins = ["R37.1", "R43.1", "R45.1", "R49.1", "R51.1"], gnd = ["U9.2"], ma = 3.0, need = 3.0, why = "dividers and pull-ups" },
+]
+
+# The kiosk PC's 5 V at J14. A port may give 5 A at most before its own protection acts (USB 2.0, 7.2.1.2.1); that it acts
+# within 50 ms is UNVERIFIED [call]. Before F3 nothing else limits it, as in any USB device.
+[rail.USB_STAT_VBUS]
+source = ["J14.A4", "J14.A9", "J14.B4", "J14.B9"]
+v = 4.4
+short = [[1.0, inf], [5.0, 0.05]]
+loads = [{ pins = ["F3.1"], gnd = [], ma = 117.1, why = "all of +5V_USB", from = "+5V_USB" }]
+[rail."+5V_USB"]
+source = ["F3.2"]
+feed = { pin = "F3.1", ohm = 1.3 }
+short = [[1.0, inf], [5.0, 0.05]]
+loads = [
+  { pins = ["R72.1"], gnd = ["Q5.2"], ma = 94.4, need = 4.045, why = "the stop light: 45 mA at least [call] at VF 2.09 V, 43.43 ohm" },
+  { pins = ["R75.1"], gnd = [], ma = 22.7, why = "the CP2105", from = "USBSER_5V" },
+]
+[rail.STOP_LED_A]
+source = ["R72.2"]
+loads = [{ pins = ["U22.2", "U22.6", "U22.7"], gnd = [], ma = 94.4, why = "the stop light" }]
+[rail.STOP_LED_K]
+source = ["U22.3"]
+loads = [{ pins = ["Q5.3"], gnd = [], ma = 94.4, why = "the stop light" }]
+[rail.USBSER_5V]
+source = ["R75.2"]
+feed = { pin = "R75.1", ohm = 15.15 }
+loads = [{ pins = ["U19.7", "U19.8"], gnd = ["U19.2", "U19.25"], ma = 22.7, need = 3.6, why = "CP2105 REGIN: 3.3 V out, 0.3 V over it [call]" }]
+
+# Where each supply's current goes back. A light's 183 mA comes back through three pseudo-supplies.
+[return]
+take = [
+  { rail = "VIN_12V_RAW", pins = ["J4.2"] },
+  { rail = "LIGHT_A", pins = ["J4.2"] },
+  { rail = "LIGHT_G", pins = ["J4.2"] },
+  { rail = "+5V", pins = ["J1.6", "J1.9", "J1.14", "J1.20", "J1.25", "J1.30", "J1.34", "J1.39"] },
+  { rail = "USB_STAT_VBUS", pins = ["J14.A1", "J14.A12", "J14.B1", "J14.B12"] },
+]
+
+# The parts that get warm: mW at most, junction to board and to still air (degC per W), greatest junction
+[[hot]]
+ref = "U15"             # (12.6 - 4.925) V x 104.4 mA
+mw = 801
+jb = 13.8               # its pad's figure (SBVS370F p.5)
+ja = 72.8
+max_c = 150
+[[hot]]
+ref = "R60"             # 84.4 mA in 43.43 ohm
+mw = 310
+jb = 40.0               # [call]: 1 W and 85 degC over 70 degC's rating
+ja = 85.0
+max_c = 155
+[[hot]]
+ref = "R72"             # 94.4 mA
+mw = 390
+jb = 40.0
+ja = 85.0
+max_c = 155
+[[hot]]
+ref = "D1"              # 0.29 A at 0.6 V
+mw = 175
+jb = 12.0               # junction to lead (MBRS140T3/D)
+ja = 100.0
+max_c = 125
+[[hot]]
+ref = "U3"              # (5.25 - 3.25) V x 40 mA
+mw = 80
+jb = 60.0               # [call]
+ja = 184.0
+max_c = 125
+[[hot]]
+ref = "U19"             # (5.25 - 3.3) V x 22.7 mA and its own 18.5 mA at 3.45 V
+mw = 110
+jb = 30.0               # [call]
+ja = 60.0               # [call]
+max_c = 105

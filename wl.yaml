@@ -204,6 +204,17 @@ third_party:
     why: >-
       Runs Freerouting's jar for route_carrier.py route (Java 27 here). Not
       needed to build or test the routed board.
+  - name: numpy
+    where: dws
+    why: >-
+      The board's own checks read the order files back and solve the supplies' copper with it
+      (hardware/gen/fab_read.py, read_back.py, power_mesh.py; tests/test_read_back.py,
+      tests/test_power_mesh.py). pyproject.toml's board extra; 2.5.5 here.
+  - name: scipy
+    where: dws
+    why: >-
+      The solver of hardware/gen/copper_mesh.py (check E). pyproject.toml's board extra;
+      1.18.1 here.
   - name: ngspice
     where: dws
     why: >-
@@ -417,3 +428,34 @@ tools:
       package: wl-pcbr
       at: wl_pcbr/count_drc.py
       commit: b0f0358299b1ce3a0d82fba6322158a0babc8257
+  - name: board-read-back
+    at: hardware/gen/read_back.py
+    topics: [kicad, pcb, testing]
+    what: >-
+      Reads the carrier's order files back without KiCad's exporter (its own Gerber
+      and drill reader, fab_read.py, and board and netlist reader, board_read.py):
+      layers, copper, nets, drills, outline, and each part's side, place, turn and pin 1.
+      Changed here: one board, and a bottom part's turn in the placement file is taken as
+      KiCad 10 writes it (the original mirrors it).
+    forked_from:
+      package: wl-xmultitap
+      at: hardware/gen/read_back.py
+      commit: ee973ebb380888de2b5bced19d1676f4b7a5ca9b
+  - name: board-power-check
+    at: hardware/gen/power_mesh.py
+    topics: [kicad, pcb, testing]
+    what: >-
+      Voltage drop, heat and shorts of the carrier's supply copper from the order files: a
+      resistor mesh (copper_mesh.py) of every supply and its return, held to
+      hardware/power_limits.toml. Changed here: a supply can be fed through a fuse, a diode or
+      a resistor, and names what its short lets through; no battery pack.
+    forked_from:
+      package: wl-xmultitap
+      at: hardware/gen/power_mesh.py
+      commit: ee973ebb380888de2b5bced19d1676f4b7a5ca9b
+  - name: fit-ref-silk
+    at: hardware/gen/fit_refs.py
+    topics: [kicad, pcb, silkscreen]
+    what: >-
+      Finds room on a routed board's silkscreen for each part's name, clear of courtyards,
+      mask, holes and other print, and nearer to its own part than to any other.

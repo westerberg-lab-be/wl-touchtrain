@@ -4,7 +4,7 @@
 # own files and, for the board's, exactly the KiCad that made them: run these on the Mac. WORKERS=5 sets how many run at once.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-board='bom_matches_netlist|carrier_root|custom_lib|export_fab|mockup|netlist|pin_maps_agree|placement|routing|sheet_[a-z_]+|stackup'
+board='bom_matches_netlist|carrier_root|custom_lib|export_fab|mockup|netlist|pin_maps_agree|placement|power_mesh|read_back|routing|sheet_[a-z_]+|stackup'
 docker build -q -t wl-kiosk-camera-test camera/linux >/dev/null
 docker build -q -t wl-xarcade-tests tests/linux >/dev/null
 [ $# -gt 0 ] || set -- $(ls tests/test_*.py | grep -Ev "/test_($board)\.py$")

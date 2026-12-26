@@ -710,6 +710,12 @@ def special(board) -> tuple[Copper, list[tuple[str, str, str]], list]:
         add(grid_route(board, cop, "PD_TIA", ("pad", "U8", "1"), ("pad", ref, num), w=SIG_W,
                        layers=("F.Cu", "B.Cu"), tag="pd-tia", margin=3.0, pitch=0.05))
 
+    # --- the comparator's hysteresis (revision 2): R42 across U9's output and + input, by the shortest way (it was 72 mm
+    #     away on the first board) -------------------------------------------------------------
+    for net, src, dst in (("PD_HYS", "2", "3"), ("PD_COMP", "1", "1")):
+        add(grid_route(board, cop, net, ("pad", "R42", src), ("pad", "U9", dst), w=SIG_W, layers=("F.Cu", "B.Cu"),
+                       tag="pd-hyst", margin=2.5, pitch=0.05))
+
     # --- clamps (R46): pin -> clamp, then a GND via beside the clamp ------------------------
     for conn, pin, clamp, sig, gndpad in CLAMPS:
         net = pad_of(board, conn, pin).GetNetname()
@@ -748,8 +754,10 @@ def special(board) -> tuple[Copper, list[tuple[str, str, str]], list]:
                    w=VBUS_STAT_W, tag=f"clamp-{d16}", margin=3.0, pitch=0.025)
     hide(c, board, d16, "1")
     add(c)
-    add(grid_route(board, cop, "USB_STAT_VBUS", ("pad", d16, "1"), ("pad", f3, "1"), w=POWER_W,
-                   layers=("F.Cu", "B.Cu"), tag="vbus-f3", margin=4.0, pitch=0.05))
+    c = grid_route(board, cop, "USB_STAT_VBUS", ("pad", d16, "1"), ("pad", f3, "1"), w=POWER_W,
+                   layers=("F.Cu", "B.Cu"), tag="vbus-f3", margin=4.0, pitch=0.05)
+    twin_vias(board, c, c)
+    add(c)
     removed += [("USB_STAT_VBUS", JUSB_STAT, pin) for pin in ("A4", "B9", "A9", "B4")]
     add(gnd_via(board, cop, d16, "2"))
 
@@ -768,6 +776,9 @@ def special(board) -> tuple[Copper, list[tuple[str, str, str]], list]:
 
     # --- the fibre parts (Task 7) ---------------------------------------------------------
     add(fibre(board, cop))
+
+    # --- the supplies' trunks, wide enough for a short's current until F1, F3 or the supply opens (check E) ---
+    add(supplies(board, cop))
 
     # --- GND stitching where the stitch pass finds no room: the left edge beside U1's A pin
     #     column (Freerouting's tracks along the edge took the strip; floorplan s5: <= 10 mm) --
@@ -805,8 +816,10 @@ def offset(pts, d) -> list[tuple[float, float]]:
     return out
 
 
-def pair_run(board, cop: Copper, left, right, start, end, layer, tag, margin=10.0, pitch=0.1):
-    """A pair of lines side by side on one layer from `start` to `end` (points in free space):
+def pair_run(board, cop: Copper, left, right, start, end, layer, tag, margin=10.0, pitch=0.1,
+             lead=None):
+    """A pair of lines side by side on one layer from `start` to `end` (points in free space), or from `lead`, straight on to
+    `start`, so that the two lines begin level:
     one track as wide as the pair is searched, and the two lines are drawn on either side of its
     middle. Returns (copper, the left line's two ends, the right line's)."""
     lane = 2 * PAIR_W + PAIR_GAP + 0.1          # 0.1: a mitred corner stands out a little
@@ -820,9 +833,16 @@ def pair_run(board, cop: Copper, left, right, start, end, layer, tag, margin=10.
     g.to_copper(path, start, end, mid, left, lane)
     pts = [mid.tracks[0]["a"]] + [t["b"] for t in mid.tracks]
     # the ends are drawn to off-grid points: no kink from there to the first cell
-    pts = [pts[0]] + [p for p in pts[1:-1] if min(math.dist(p, pts[0]), math.dist(p, pts[-1])) > 1.2
-                      ] + [pts[-1]]
-    c, d = Copper(), (PAIR_W + PAIR_GAP) / 2
+    # (unless the straighter line would come too near something: H14's and H3's bare circles once)
+    for k in (1, -2):
+        if len(pts) > 2 and math.dist(pts[k], pts[0 if k == 1 else -1]) <= 1.2:
+            less = pts[:k] + pts[k + 1:] if k == 1 else pts[:-2] + pts[-1:]
+            s = less[:2] if k == 1 else less[-2:]
+            if g.clear_line(g.ij(*s[0]), g.ij(*s[1]), layer):
+                pts = less
+    if lead:
+        pts.insert(0, lead)
+    c, d = Copper(), (PAIR_W + PAIR_GAP) / 2 + 0.003        # 3 um over: the ends are rounded, and DRC counts them
     a, b = offset(pts, d), offset(pts, -d)
     c.polyline(left, layer, a, PAIR_W, tag=tag)
     c.polyline(right, layer, b, PAIR_W, tag=tag)
@@ -911,7 +931,7 @@ def usb_main_pair(board, cop: Copper) -> Copper:
     py = {k: pad_xy(board, "U1", f"A{k}")[1] for k in (1, 2, 5, 6, 7, 8)}
     mx, my = px["H"], py[6]                     # the pair's middle, up through U1 and across it
     foot = py[1] + 2.2
-    c, lo, hi = pair_run(board, cop, dm, dp, (ux, y - 0.7), (mx, foot), "B.Cu", "usb-pair")
+    c, lo, hi = pair_run(board, cop, dm, dp, (ux, y - 1.6), (mx, foot), "B.Cu", "usb-pair", lead=(ux, y - 0.7))
     d = (PAIR_W + PAIR_GAP) / 2
     for net, end, x, s in ((dm, lo, ux - 0.4, 1), (dp, hi, ux + 0.4, -1)):
         c.track(net, "B.Cu", (x, y), end[0], PAIR_W, tag="usb-pair")
@@ -1084,11 +1104,6 @@ def fibre(board, cop: Copper) -> Copper:
     # U19's GND pin, and through it the exposed pad, to the light's 100 nF and its via
     add(grid_route(board, cop, "GND", ("pad", u, "2"), ("pad", F["STOP_C_HF"], "2"), w=SIG_W,
                    tag=f"ep-{u}", margin=2.0, pitch=0.025))
-    # +12V to the regulator's input capacitor, from the 12 V entry's bulk capacitor (C1, in the
-    # +12V pour): +12V is a plane net, which finish() leaves to its pours, and the In2 +12V pour
-    # covers only the entry; Freerouting left this run open on the first try
-    add(grid_route(board, cop, "+12V", ("pad", "C1", "1"), ("pad", F["REG5_CIN"], "1"), w=FIB_W,
-                   layers=("F.Cu", "B.Cu"), tag="reg-feed", margin=4.0, pitch=0.1))
     # GND vias in the regulator's room, nearest its exposed pad first
     half = gen.REG_ROOM_MM / 2
     rx_, ry_ = off_origin(board, reg, 0.0, 0.0)
@@ -1116,6 +1131,68 @@ def fibre(board, cop: Copper) -> Copper:
 # (and U1.A1, a GND pin 2.1 mm from the edge) keep the edge's gaps under 10 mm; a third,
 # between A2 and A1, walled +5V off A3 (route 19).
 EDGE_RESERVE_Y = (79.9, 87.54)
+
+
+A3_TURN = ("pt", 92.5, 104.4, "B.Cu")
+RAIL_W = 0.8                    # the recorder's 5 V: 6.5 A for 0.1 s needs 0.45 mm
+SUPPLY_W = 1.0                  # 8 A for 0.2 s (F1, F3) needs 0.8 mm of the outer copper to stay under 260 degC
+
+
+def supplies(board, cop: Copper) -> Copper:
+    """The supplies' trunks (revision 2), before the signals can stand in their way:
+    - 12 V: the plug, F1, D1, the bulk capacitor and the light's plug (the In2 +12V pour lies under them as well), and on to
+      the regulator's input capacitor, which that pour does not reach;
+    - the PC's 5 V, from F3 to the stop light's capacitors and resistor and to the CP2105's R75;
+    - the recorder's 5 V, from the header to the PGA2350's A3 (power_width: the strip between its pads and the edge holds no
+      more), to the 3.3 V regulator, to the dose buffer and to the front module's fuse. The first trial routing had every
+      signal through and only this net open."""
+    out = Copper()
+    F = gen.FIB
+    for net, src, dst, w, layers in (
+            ("VIN_12V_RAW", ("J4", "1"), ("F1", "1"), SUPPLY_W, ("F.Cu",)),
+            ("VIN_12V_FUSED", ("F1", "2"), ("D1", "2"), SUPPLY_W, ("F.Cu",)),
+            ("+12V", ("J5", "1"), ("C1", "1"), SUPPLY_W, ("F.Cu",)),
+            ("+12V", ("D1", "1"), ("C1", "1"), SUPPLY_W, ("F.Cu",)),
+            ("+12V", ("C1", "1"), (F["REG5_CIN"], "1"), SUPPLY_W, ("F.Cu",)),
+            ("+5V_USB", (F["USB_STAT_FUSE"], "2"), (F["STOP_R"], "1"), SUPPLY_W, ("F.Cu", "B.Cu")),
+            ("+5V_USB", (F["STOP_C_HF"], "1"), (F["USBSER_R"], "1"), POWER_W, ("F.Cu", "B.Cu")),
+            ("+5V", ("J1", "2"), ("J1", "4"), RAIL_W, ("F.Cu",)),
+            # on B.Cu below U1's bottom row, whose pins go to the series resistors on F.Cu
+            ("+5V", ("U1", "A3"), A3_TURN, POWER_W, ("B.Cu",)),
+            ("+5V", A3_TURN, ("J1", "2"), POWER_W, ("F.Cu", "B.Cu")),
+            ("+5V", ("J1", "2"), ("C2", "1"), RAIL_W, ("F.Cu", "B.Cu")),
+            ("+5V", ("C2", "1"), ("U3", "1"), POWER_W, ("F.Cu",)),
+            ("+5V", ("U3", "1"), ("U3", "3"), POWER_W, ("F.Cu", "B.Cu")),
+            ("+5V", ("J1", "4"), ("C4", "1"), POWER_W, ("F.Cu", "B.Cu")),
+            ("+5V", ("C4", "1"), ("U4", "5"), POWER_W, ("F.Cu",)),
+            ("+5V", ("F2", "1"), ("C2", "1"), RAIL_W, ("F.Cu", "B.Cu"))):       # onto the trunk above
+        ends = [e if e == A3_TURN else ("pad", *e) for e in (src, dst)]
+        c = grid_route(board, out, net, *ends, w=w, layers=layers, tag=f"supply-{src[0]}-{dst[0]}",
+                       margin=6.0, pitch=0.1, join=("supply-J1-C2",) if src[0] == "F2" else ())
+        out.tracks += c.tracks
+        out.vias += c.vias
+        if w >= RAIL_W:
+            twin_vias(board, out, c)
+    return out
+
+
+def twin_vias(board, out: Copper, c: Copper) -> None:
+    """A second via beside each of `c`'s, joined to it on both sides: one 0.3 mm barrel's plating is 0.018 mm2 at its least,
+    and 8 A for 0.2 s needs 0.027."""
+    for v in list(c.vias):
+        x, y = v["at"]
+        g = Grid(board, v["net"], (x - 2, y - 2, x + 2, y + 2), VIA[0], layers=("F.Cu", "B.Cu"), pitch=0.05, vias=True)
+        g._ok = set()
+        spots = [(round(math.dist(g.xy(i, j), (x, y)), 3), i, j) for j in range(g.ny) for i in range(g.nx) if not g.vblock[j * g.nx + i]]
+        at = next(g.xy(i, j) for d, i, j in sorted(spots)
+                  if d >= VIA[0] + 0.05 and all(g.clear_line(g.ij(x, y), (i, j), la) for la in ("F.Cu", "B.Cu")))
+        two = Copper()
+        for la in ("F.Cu", "B.Cu"):
+            two.track(v["net"], la, (x, y), at, VIA[0], tag=v["tag"])
+        two.via(v["net"], at, tag=v["tag"])
+        two.add_to(board)
+        out.tracks += two.tracks
+        out.vias += two.vias
 
 
 def hide(c: Copper, board, ref, num):
@@ -1267,7 +1344,7 @@ def camera_area(board, cop: Copper, inflate: float) -> "pcbnew.SHAPE_POLY_SET":
 
 
 END_APRON = 0.5                 # dsn_keepouts: the opening round a stub's end pad
-R12V = (76.0, 116.8, 91.5, 137.2)      # In2.Cu: the +12V pour over the 12 V entry (J4, F1, D1, J5)
+R12V = (76.0, 116.8, 94.4, 137.2)      # In2.Cu: the +12V pour over the 12 V entry (J4, F1, D1, J5)
 
 
 def outline_pts():
@@ -1318,10 +1395,10 @@ def dsn_keepouts(board, cop: Copper) -> list[tuple[list, tuple[str, ...]]]:
     emit(camera_area(board, cop, CAM_CLR + 0.05), ("F.Cu", "B.Cu"))
     by_layer: dict[str, list] = {"F.Cu": [], "B.Cu": []}
     for t in cop.tracks:
-        if t["hidden"] and t["net"] not in CAMERA and not t["tag"].startswith("SG"):
+        if t["hidden"] and t["net"] not in CAMERA:
             by_layer[t["layer"]].append(poly_of(track_obj(board, t), LAYERS[t["layer"]], CLR + 0.15))
     for v in cop.vias:
-        if v.get("hidden") and not v["tag"].startswith("SG"):
+        if v.get("hidden") and v["net"] not in CAMERA:      # the spark gaps' GND vias too: a line once ran into SG2's
             via = make_via(board, v["net"], v["at"])
             for l in by_layer:
                 by_layer[l].append(poly_of(via, LAYERS[l], CLR + 0.15))
@@ -1444,7 +1521,7 @@ def without_silk_text(text: str) -> str:
             end = block.index("\n\t)\n") + len("\n\t)\n")
             block, n = block[end:], n + 1
         out.append(block)
-    ours = [t for t, *_ in gen.LABELS] + gen.KEY
+    ours = [t for t, *_ in gen.LABELS] + gen.KEY + list(gen.REF_SILK)
     assert n == sum(f'\t(gr_text "{t}"\n' in text for t in ours) >= len(gen.LABELS), n
     return "".join(out)
 
@@ -2013,6 +2090,8 @@ def label_boxes(board, grow: float) -> list[tuple[str, "pcbnew.SHAPE_POLY_SET"]]
     for d in board.GetDrawings():
         if d.Type() != pcbnew.PCB_TEXT_T or d.GetLayer() != pcbnew.F_SilkS:
             continue
+        if d.GetText() in gen.REF_SILK:         # the parts' names give way: fit_refs.py runs after
+            continue
         ps = pcbnew.SHAPE_POLY_SET()
         d.TransformShapeToPolygon(ps, pcbnew.F_SilkS, 0, nm(0.005), pcbnew.ERROR_OUTSIDE)
         bb, g = ps.BBox(), nm(grow)
@@ -2540,7 +2619,7 @@ def stitch_points(board, cop: Copper) -> list[tuple[float, float]]:
         items += [g for g in fp.GraphicalItems() if g.IsOnCopperLayer()]
     items += list(board.GetTracks())
     keep = []
-    for z in board.Zones():
+    for z in list(board.Zones()) + [z for fp in board.GetFootprints() for z in fp.Zones()]:     # the screws' are the footprints'
         if z.GetIsRuleArea() and z.GetDoNotAllowVias():
             q = pcbnew.SHAPE_POLY_SET(z.Outline())
             q.Inflate(nm(vr + 0.05), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, nm(0.005))

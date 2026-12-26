@@ -179,7 +179,12 @@ OLD_LABELS = {
     "FRONT MODULE": (112.0 + 7.5, 156.3 + 37, 0, 1.0),
     "USB": (89.0 + 8.8, 159.0 + 37, 0, 1.0), "MASS": (121.0, 73.5, 0, 1.0),
     "BARCODE": (158.8, 73.5, 0, 1.0), "SWD": (105.8, 94.2, 0, 1.0)}
-LABELS = sorted(OLD_LABELS) + ["STATUS"]
+# Revision 2: LOAD CELL went with J13; J14's label says PUMP, and the four fibre ports and the
+# two buttons have labels too.
+NAMED = {"PUMP": "JUSB_STAT", "STOP": "STOP_TX", "REWARD": "TX", "READY LIGHT": "WIT_RX",
+         "STATUS": "STAT_RX"}                                       # by role in the fibre sheet
+BUTTONS = {"BOOTSEL": "SW1", "RUN": "SW2"}
+LABELS = sorted(set(OLD_LABELS) - {"LOAD CELL"}) + [*NAMED, *BUTTONS]
 
 
 def _without_labels(text: str) -> str:
@@ -195,12 +200,17 @@ def _without_notes(text: str) -> str:
 
 
 # The pin key (R76) on the three terminal blocks a person wires.
-KEY = {"WL-XARCADE CARRIER REV 1": (None, []),        # the board's name, then each block's pins
-       "12V IN: 1 +12V, 2 GND": ("J4", ["VIN_12V_RAW", "GND"]),
+KEY = {"WL-XARCADE CARRIER REV 2": (None, []),        # the board's name, then each block's pins
+       "12V IN: 1 +12V, 2 GND": ("J4", {1: "VIN_12V_RAW", 2: "GND"}),
        "LIGHT: 1 +12V, 2 RED, 3 AMBER, 4 GREEN":
-           ("J5", ["+12V", "LIGHT_R_SINK", "LIGHT_A_SINK", "LIGHT_G_SINK"]),
-       "LOAD CELL: 1 E+, 2 E-, 3 S+, 4 S-, 5 SHIELD":
-           ("J13", ["+3V3", "GND", "LC_SIG_P", "LC_SIG_N", "GND"])}
+           ("J5", {1: "+12V", 2: "LIGHT_R_SINK", 3: "LIGHT_A_SINK", 4: "LIGHT_G_SINK"}),
+       # revision 2: J13's line went with it; J9, J10 and J11 have theirs
+       "FRONT MODULE: 3 +5V, 4 MOD, 5 LICK, 7 + 8 GND":
+           ("J10", {3: "FM_5V", 4: "LICK_MOD", 5: "LICK_RAW", 7: "GND", 8: "GND"}),
+       "CAMERA: 1 +, 2 -": ("J11", {1: "CAM_IN_P", 2: "CAM_IN_N"}),
+       "PHOTODIODE: 1 SHIELD, 2 K, 3 A": ("J9", {1: "GND", 2: "PD_K", 3: "PD_BIAS"})}
+
+
 def _footprint_blocks(text: str) -> dict:
     out = {}
     for m in re.finditer(r'(?m)^\t\(footprint "', text):
@@ -226,12 +236,12 @@ def test_the_route_was_searched_on_this_board_and_carries_nothing():
 def test_the_stamp_leaves_out_what_the_bom_notes_say_and_nothing_else():
     """Rewording a note keeps the stamp. Losing the property, renaming it, or changing any
     other property (an MPN, a value) does not. Every part has a note, and all are found; the
-    fifteen footprints with none (thirteen mounting holes since the final review's H13; twelve
-    after R84's bottom-row posts; two spark gaps) are on no BOM."""
+    nineteen footprints with none (fourteen mounting holes since revision 2's H14; three
+    fiducials, revision 2; two spark gaps) are on no BOM."""
     text = PLACED.read_text()
     bare = _without_notes(text)
     assert bare.count('(property "BOM Comments" ""\n') == text.count('(property "BOM Comments"')
-    assert len(re.findall(r'\n\t\(footprint "', text)) - text.count('(property "BOM Comments"') == 15
+    assert len(re.findall(r'\n\t\(footprint "', text)) - text.count('(property "BOM Comments"') == 19
     for old, new, same in (("ORIENTATION: module pad A1", "ORIENTATION: pad A1", True),
                            ('(property "BOM Comments" "0603', '(property "Comments" "0603', False),
                            ('(property "MPN" "ESQ-120-23-G-D"', '(property "MPN" "X"', False),
@@ -426,28 +436,16 @@ def test_the_spark_gap_stubs_are_as_floorplan_prescribes(facts):
         assert sg["gnd_via_in_plane"] == [True]
 
 
-def test_adc_miso_is_one_net_with_no_stub_over_10_mm_within_its_length(facts):
-    """K11/R31: I10 to U13.15, then U14.15: the arm to U13.15 off the I10-U14 path is <= 10 mm,
-    and the whole net is within adc_miso_length (150 mm)."""
+def test_adc_miso_is_within_its_length(facts):
+    """K11/R31: within adc_miso_length (150 mm). (Its arms' test went with U14, revision 2: the net
+    has two pads, so it has no stub.)"""
     m = facts["adc_miso"]
-    assert m["arms"]["U13.15"] <= 10.0, m
     assert m["length"] <= 150.0, m
 
 
 def test_adc_clk_is_on_f_cu_with_no_via_and_short(facts):
     c = facts["adc_clk"]
     assert c["layers"] == ["F.Cu"] and c["vias"] == 0 and c["length"] <= 15.0, c
-
-
-def test_the_kelvin_reference_runs_on_f_cu_and_the_net_ties_reach_only_j13(facts):
-    """K3: LC_REFP/LC_REFN on F.Cu with no via; each net tie's supply pad joins its J13 pin
-    by its stub and nothing else (no other pad, no via to a plane, no pour)."""
-    for n, v in facts["lc_ref"].items():
-        assert v["layers"] == ["F.Cu"] and v["vias"] == 0, (n, v)
-    assert facts["kelvin"]["NT1.1"]["first_pads"] == ["J13.1"]
-    assert facts["kelvin"]["NT2.1"]["first_pads"] == ["J13.2"]
-    for k, v in facts["kelvin"].items():
-        assert v["vias"] == 0 and not v["touches_pour"], (k, v)
 
 
 def test_every_clamp_sits_between_its_connector_pin_and_the_line(facts):
@@ -472,9 +470,9 @@ def _fibre_refs() -> dict:
     return gen_carrier_fibre.build()[1]
 
 
-def test_status_usb_data_pads_reach_their_esd_before_the_mcp2221a(facts):
+def test_status_usb_data_pads_reach_their_esd_before_the_cp2105(facts):
     """R79, as K2 for J2: each of the status USB-C's data pads (through its own pad of the same
-    net) meets the TPD2E2U06's IO pad first, not the MCP2221A."""
+    net) meets the TPD2E2U06's IO pad first, not the CP2105."""
     f = _fibre_refs()
     j, esd = f["JUSB_STAT"], f["USB_STAT_ESD"]
     want = {"USB_STAT_DP": [f"{esd}.3"], "USB_STAT_DM": [f"{esd}.5"]}
@@ -501,20 +499,22 @@ def test_each_receivers_bypass_track_is_at_most_20_mm(facts):
             assert b[leg] is not None and b[leg] <= BYPASS_LEAD_MAX, (rx, leg, b)
 
 
-MCP_BYPASS_MAX = 5.0       # mm: the final review's bound for the MCP2221A's capacitors
+CP2105_BYPASS_MAX = 5.0       # mm: the final review's bound for the MCP2221A's, kept for the CP2105
 
 
-def test_each_mcp2221a_capacitor_has_its_own_short_track_to_its_pin(facts):
-    """The final review: the 470 nF at VUSB (pin 11; DS20005565C s1.6.2.1, p.17) and the
-    100 nF at VDD (pin 1; s1.6, p.16, "locally bypassed"), each joined to its own pin by at
-    most 5 mm of track, measured as the receivers' bypass is (a plane does not count)."""
+def test_each_cp2105_capacitor_has_its_own_short_track_to_its_pin(facts):
+    """Revision 2, as the final review had it for the MCP2221A: the 100 nF and one 4.7 uF at VDD
+    (pin 6), and the 1 uF or more at REGIN (pin 7), each joined to its pin by at most 5 mm of track
+    (a plane does not count); the second 4.7 uF within 8 mm; VIO (pin 5) on the same copper."""
     f = _fibre_refs()
-    u = f["USBSER"]
-    assert sorted(facts["mcp_bypass"]) == sorted((f["USBSER_C"], f["USBSER_C_VDD"]))
-    for cap, pin in (("USBSER_C", "11"), ("USBSER_C_VDD", "1")):
-        m = facts["mcp_bypass"][f[cap]]
-        assert m["pin"] == f"{u}.{pin}", m
-        assert m["mm"] is not None and m["mm"] <= MCP_BYPASS_MAX, (cap, m)
+    c, u = facts["cp2105"], f["USBSER"]
+    near, second = f["USBSER_C_BULK"]
+    assert sorted(c) == sorted([f["USBSER_C_VDD"], near, second, f["USBSER_C_REGIN"], "VIO"])
+    assert all(e["pin"] in (f"{u}.6", f"{u}.7") and e["mm"] is not None for e in c.values()), c
+    for k in (f["USBSER_C_VDD"], f["USBSER_C_REGIN"], "VIO"):
+        assert c[k]["mm"] <= CP2105_BYPASS_MAX, (k, c)
+    bulk = sorted(c[k]["mm"] for k in (near, second))
+    assert bulk[0] <= CP2105_BYPASS_MAX and bulk[1] <= 8.0, c
 
 
 def test_the_judge_measures_the_outline_the_placement_draws(facts):
@@ -533,7 +533,9 @@ def test_pd_inn_is_short_on_f_cu_with_no_other_routing_within_1_mm(facts):
 POWER_NETS = ("+12V", "VIN_12V_RAW", "VIN_12V_FUSED", "+5V", "LIGHT_R_SINK", "LIGHT_G_SINK",
               "LIGHT_A_SINK",
               # the fibre revision: the regulator's output and the reward LED's switched loop
-              "+5V_FIB", "FIB_LED_A", "FIB_LED_K")
+              "+5V_FIB", "FIB_LED_A", "FIB_LED_K",
+              # revision 2: the stop sender's
+              "+5V_USB", "STOP_LED_A", "STOP_LED_K")
 
 
 def test_power_nets_are_at_least_0_5_mm_wide(facts):
@@ -545,7 +547,7 @@ def test_power_nets_are_at_least_0_5_mm_wide(facts):
     assert set(POWER_NETS) <= set(facts["power_min_width"]), facts["power_min_width"]
     for net, w in facts["power_min_width"].items():
         assert w is None or w >= 0.5 - 1e-9, (net, w)
-    for net in ("+5V_FIB", "FIB_LED_A", "FIB_LED_K"):     # routed, so measured
+    for net in ("+5V_FIB", "FIB_LED_A", "FIB_LED_K", "+5V_USB", "STOP_LED_A", "STOP_LED_K"):
         assert facts["power_min_width"][net] is not None, net
 
 
@@ -589,12 +591,148 @@ def test_vbus_host_meets_its_clamp_d14_first_and_r21_sits_at_j2(facts):
     assert v["r21_from_j2_mm"] <= 12.0, v
 
 
+# --- revision 2: the screws, the USB pairs, the wet nets, the hysteresis resistor --------------
+
+SCREW_CLEAR = 3.5       # mm from a hole's centre: half a steel M2.5 washer or standoff, and room
+USB_VIAS_MAX, USB_DIFF_MAX = 4, 5.0
+
+
+def _with(text: str, board: Path = PCB) -> dict:
+    """The judge's revision 2 facts on `board` with more copper in it, its zones filled again."""
+    r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(board), "--with", text],
+                       check=True, capture_output=True, text=True)
+    return json.loads(r.stdout[r.stdout.index("{"):])
+
+
+def _seg(net, a, b, layer="B.Cu", w=0.2, k=1) -> str:
+    return (f'\t(segment\n\t\t(start {a[0]} {a[1]})\n\t\t(end {b[0]} {b[1]})\n\t\t(width {w})\n'
+            f'\t\t(layer "{layer}")\n\t\t(net "{net}")\n'
+            f'\t\t(uuid "00000000-0000-4000-9000-{k:012d}")\n\t)\n')
+
+
+def _via(net, x, y, k=1, extra="") -> str:
+    return (f'\t(via\n\t\t(at {x} {y})\n\t\t(size 0.6)\n\t\t(drill 0.3)\n\t\t(layers "F.Cu" "B.Cu")\n'
+            f'{extra}\t\t(net "{net}")\n\t\t(uuid "00000000-0000-4000-a000-{k:012d}")\n\t)\n')
+
+
+def _screw_faults(screws: dict) -> list:
+    return [(h, layer, d, net) for h, e in screws.items() for layer, (d, net) in e.items()
+            if d < SCREW_CLEAR]
+
+
+def test_no_copper_lies_under_a_screw(facts):
+    """3.5 mm bare round each of the 14 holes, on all four layers, every net, GND too: the mask is
+    no insulation under a steel standoff, and the bench found a standoff that met a net."""
+    assert sorted(facts["screws"], key=lambda h: int(h[1:])) == [f"H{k}" for k in range(1, 15)]
+    assert all(sorted(e) == ["B.Cu", "F.Cu", "In1.Cu", "In2.Cu"] for e in facts["screws"].values())
+    assert _screw_faults(facts["screws"]) == []
+
+
+def test_the_screw_check_finds_a_track_and_a_pour_under_one(tmp_path):
+    """Negative controls: a track laid 3.45 mm from H11's centre (3.35 to its edge); and H11's
+    keep-out taken out of its footprint, so that every pour runs up to the hole."""
+    x, y = next(f["at"][:2] for f in [dict(at=[float(v) for v in at.split()]) for _, at in [
+        _footprints(PCB.read_text())["H11"]]])
+    faults = _screw_faults(_with(_seg("GND", (x - 0.5, y + 3.45), (x + 0.5, y + 3.45)))["screws"])
+    assert [(h, layer) for h, layer, _, _ in faults] == [("H11", "B.Cu")], faults
+    text = PCB.read_text()
+    block = _footprint_blocks(text)["H11"]
+    bare = block.replace("(copperpour not_allowed)", "(copperpour allowed)")
+    assert bare != block
+    (tmp_path / "carrier.kicad_pcb").write_text(text.replace(block, bare))
+    for n in ("carrier.kicad_pro", "carrier.kicad_dru"):
+        shutil.copy(ROUTED / n, tmp_path / n)
+    faults = _screw_faults(_with("", tmp_path / "carrier.kicad_pcb")["screws"])
+    assert {(h, layer) for h, layer, _, _ in faults} == {
+        ("H11", n) for n in ("F.Cu", "In1.Cu", "In2.Cu", "B.Cu")}, faults
+
+
+def _usb_faults(pairs: dict) -> list:
+    out = []
+    for name, p in pairs.items():
+        if None in p["length_mm"].values():
+            out.append((name, "not joined"))
+            continue
+        out += [(name, net, "vias", n) for net, n in p["vias"].items() if n > USB_VIAS_MAX]
+        if p["difference_mm"] > USB_DIFF_MAX:
+            out.append((name, "difference", p["difference_mm"]))
+        out += [(name, net, "coupled", c) for net, c in p["coupled_of_all_mm"].items()
+                if c[0] < 0.75 * c[1]]
+    return out
+
+
+def test_both_usb_pairs_are_routed_as_pairs(facts):
+    """Revision 2: each line at most 4 vias, the two of a pair within 5 mm of each other's length,
+    and side by side for at least three quarters of their way [call]."""
+    assert sorted(facts["usb_pairs"]) == ["USB", "USB_STAT"]
+    assert _usb_faults(facts["usb_pairs"]) == [], facts["usb_pairs"]
+
+
+def test_the_usb_check_finds_too_many_vias_and_an_open_line(tmp_path):
+    """Negative controls: four more vias on USB_DP; and one piece of USB_DP taken out."""
+    d = _with("".join(_via("USB_DP", 120 + 2 * k, 180, k) for k in range(4)))
+    assert ("USB", "USB_DP", "vias", 5) in _usb_faults(d["usb_pairs"]), d["usb_pairs"]
+    text = PCB.read_text()
+    segs = [m.group(0) for m in re.finditer(r"\n\t\(segment\n(?:\t\t.*\n)+\t\)", text)
+            if '(net "USB_DP")' in m.group(0) and '(layer "B.Cu")' in m.group(0)]
+
+    def length(s):
+        a, b = ([float(v) for v in re.search(rf"\({k} (\S+) (\S+)\)", s).groups()] for k in ("start", "end"))
+        return math.dist(a, b)
+    (tmp_path / "carrier.kicad_pcb").write_text(text.replace(max(segs, key=length), ""))
+    for n in ("carrier.kicad_pro", "carrier.kicad_dru"):
+        shutil.copy(ROUTED / n, tmp_path / n)
+    assert ("USB", "not joined") in _usb_faults(_with("", tmp_path / "carrier.kicad_pcb")["usb_pairs"])
+
+
+# The one pair that a package fixes: U4's own pins 4 (DOSE_5V) and 5 (+5V)
+WET_FIXED = {("U4.4", "U4.5 +5V")}
+
+
+def _wet_faults(wet: dict) -> list:
+    return [(net, kind, *u) for net, e in wet.items() for kind in ("5v", "12v")
+            for u in e[f"{kind}_under"] if (u[1], u[2]) not in WET_FIXED]
+
+
+def test_a_wet_film_cannot_join_the_valves_or_the_stops_gate_to_a_supply(facts):
+    """Bare copper (pads, and vias the mask leaves open) of DOSE_5V, TP1 on it, and STOP_GATE: 3 mm
+    from bare copper of 5 V, 8 mm from 12 V's, but for the two pins of U4 side by side."""
+    assert sorted(facts["wet"]) == ["DOSE_5V", "STOP_GATE"]
+    assert _wet_faults(facts["wet"]) == []
+    assert facts["wet"]["DOSE_5V"]["5v_under"], "U4's own pins were not seen"
+
+
+def test_the_wet_check_finds_an_open_via(tmp_path):
+    """Negative control: an open +5V via and an open +12V one put near R32 (DOSE_5V); the same +5V
+    via under the mask is no fault."""
+    x, y = [float(v) for v in _footprints(PCB.read_text())["R32"][1].split()][:2]
+    bare = "\t\t(tenting none)\n"
+    d = _with(_via("+5V", x, y + 2.0, 1, bare) + _via("+12V", x, y + 5.0, 2, bare))
+    assert {(n, k) for n, k, *_ in _wet_faults(d["wet"])} >= {("DOSE_5V", "5v"), ("DOSE_5V", "12v")}
+    assert _wet_faults(_with(_via("+5V", x, y + 2.0))["wet"]) == []
+
+
+def test_the_comparators_hysteresis_resistor_is_at_its_pin(facts):
+    """R42 beside U9: at most 2 mm pad to pad, and joined by at most 4 mm of track."""
+    r = facts["r42_u9"]
+    assert 0 < r["gap_mm"] <= 2.0 and r["path_mm"] is not None and r["path_mm"] <= 4.0, r
+
+
+def test_the_pump_usbs_5_v_meets_its_clamp_before_its_fuse(facts):
+    """Revision 2: from each of J14's VBUS pads the copper meets D16 first, with no via."""
+    f = _fibre_refs()
+    v = facts["vbus_stat_clamp"]
+    assert sorted(v) == sorted(f"{f['JUSB_STAT']}.{p}" for p in ("A4", "A9", "B4", "B9"))
+    for pad, c in v.items():
+        assert c == {"first_pads": [f"{f['USB_STAT_TVS']}.1"], "vias": 0}, (pad, c)
+
+
 # --- ruling R74: the inner layers ------------------------------------------------------------
-IN2_ALLOWED = ("ADC_MISO", "ADC_MOSI", "ADC_SCLK", "LC_DRDY")
+IN2_ALLOWED = ()        # revision 2: U14 is gone, nothing crosses, and In2 is whole again
 
 
 def test_the_in2_allowed_net_list_is_ruling_r74s():
-    """R74 lets only the U14 crossing nets onto In2: route_carrier's list is pinned here, so
+    """R74 let only the U14 crossing nets onto In2, and U14 is gone: route_carrier's list is empty, so
     no other net can drift onto In2 by a change to the router."""
     import ast
     src = (GEN / "route_carrier.py").read_text()
@@ -625,15 +763,6 @@ def test_the_in2_run_cap_is_ruling_r74as():
         return ast.literal_eval(node.value)
     assert const(GEN / "pcbr_finish.py", "IN2_RUN_CAP") == IN2_RUN_CAP
     assert const(GEN / "route_carrier.py", "IN2_MAX_RUN") <= IN2_RUN_CAP
-
-
-def test_in2_runs_are_short_and_adc_miso_uses_in2_only_on_its_i10_leg(facts):
-    """R74, R74a: each In2 run is at most 30 mm; ADC_MISO's U14-to-U13 leg is whole without
-    In2, so any ADC_MISO In2 copper is on the I10 leg."""
-    for net, runs in facts["in2_runs"].items():
-        for r in runs:
-            assert r["length"] <= IN2_RUN_CAP, (net, r)
-    assert "U13.15" in facts["adc_miso_u14_leg_without_in2"], facts
 
 
 def _runs_with(net: str, *lines) -> list[dict]:
@@ -678,13 +807,11 @@ def _outside(runs: list[dict]) -> list[dict]:
             or r["extent"][2] > x1 or r["extent"][3] > y1]
 
 
-def test_every_in2_run_lies_in_floorplans_window(facts):
-    """floorplan s5: In2 carries signals only at x 95-122, y 88-112. Every run's copper, at
-    its full width, lies inside, and the routers are held to the same window."""
+def test_the_routers_in2_window_is_floorplans(facts):
+    """floorplan s5: In2 carried signals only at x 95-122, y 88-112. Revision 2 has no In2 run at
+    all (test_nothing_is_routed_on_in1_...), so this only holds the routers to the window."""
     import ast
-    assert facts["in2_runs"], "no In2 run measured"
-    for net, runs in facts["in2_runs"].items():
-        assert _outside(runs) == [], (net, runs)
+    assert facts["in2_runs"] == {}, facts["in2_runs"]
     src = (GEN / "route_carrier.py").read_text()
     (node,) = [n for n in ast.parse(src).body if isinstance(n, ast.Assign)
                and any(getattr(t, "id", "") == "IN2_AREA" for t in n.targets)]
@@ -820,7 +947,7 @@ def _label_faults(d: dict) -> dict:
         # USB is then J2's
         (own,) = [named[t]] if t in named else [
             r for r, v in d["connectors"].items()
-            if v.replace("_", " ").startswith(t) and r not in named.values()]
+            if v.replace("_", " ").startswith(t) and r.startswith("J") and r not in named.values()]
         near = e["to"][own]
         other = min(v for r, v in e["to"].items() if r != own)
         why = [f"{k} {n}".strip() for k, n in e["hits"]]
@@ -836,15 +963,16 @@ def _label_faults(d: dict) -> dict:
 def test_every_connector_label_can_be_read_on_the_assembled_board():
     d = _labels_of()
     assert sorted(d["labels"]) == sorted(LABELS)
-    assert d["named"] == {"STATUS": _fibre_refs()["JUSB_STAT"]}      # R79: J2's part, by role
+    f = _fibre_refs()
+    assert d["named"] == {**{t: f[role] for t, role in NAMED.items()}, **BUTTONS}
     # every connector on the top side has one (J1, the recorder's socket, is underneath)
     assert len(d["labels"]) == len(d["connectors"]) and "J1" not in d["connectors"]
     assert _label_faults(d) == {}
 
 
 def test_the_pin_key_is_readable_and_says_what_the_netlist_says():
-    """The board's name, and which pin is which on J4, J5 and J13 (a wrong wire there puts 12 V
-    on the load cell or the lamp's sinks). Each line meets the same room and size rules as a
+    """The board's name, and which pin is which on J4, J5, J9, J10 and J11 (a wrong wire there
+    puts 12 V on the lamp's sinks, or the lick line on the front module's supply). Each line meets the same room and size rules as a
     connector's label, names its connector as the label does, and gives each pin, in order, the
     name of the net the routed board has on it."""
     d = _labels_of()
@@ -852,26 +980,30 @@ def test_the_pin_key_is_readable_and_says_what_the_netlist_says():
     for t, e in d["key"].items():
         assert e["hits"] == [] and e["size_mm"] >= 1.0 and e["line_mm"] >= 0.15, (t, e)
     says = {"+12V": ("VIN_12V_RAW", "+12V"), "GND": ("GND",), "RED": ("LIGHT_R_SINK",),
-            "AMBER": ("LIGHT_A_SINK",), "GREEN": ("LIGHT_G_SINK",), "E+": ("+3V3",), "E-": ("GND",),
-            "S+": ("LC_SIG_P",), "S-": ("LC_SIG_N",), "SHIELD": ("GND",)}
+            "AMBER": ("LIGHT_A_SINK",), "GREEN": ("LIGHT_G_SINK",), "+5V": ("FM_5V",),
+            "MOD": ("LICK_MOD",), "LICK": ("LICK_RAW",), "+": ("CAM_IN_P",), "-": ("CAM_IN_N",),
+            "SHIELD": ("GND",), "K": ("PD_K",), "A": ("PD_BIAS",)}
     blocks = _footprint_blocks(PCB.read_text())
     for t, (ref, want) in KEY.items():
         if ref is None:
             continue
         name, pins = t.split(": ")
         assert d["connectors"][ref].replace("_", " ").startswith(name)
-        nets = {re.match(r'\(pad "(\d)" ', c).group(1):
-                re.search(r'\(net (?:\d+ )?"([^"]+)"\)', c).group(1)
-                for c in kicad_pcb._split_children(blocks[ref]) if c.startswith('(pad "')}
-        assert [nets[str(k + 1)] for k in range(len(want))] == want and len(nets) == len(want), ref
-        for k, pin in enumerate(pins.split(", ")):
-            n, word = pin.split(" ")
-            assert n == str(k + 1) and want[k] in says[word], (t, pin)
+        nets = {int(m.group(1)): m.group(2) for c in kicad_pcb._split_children(blocks[ref])
+                for m in [re.search(r'^\(pad "(\d)" .*?\(net (?:\d+ )?"([^"]+)"\)', c, re.S)] if m}
+        assert {n: nets[n] for n in want} == want, ref
+        # a pin the line leaves out has nothing on it; "7 + 8 GND" names two
+        assert all(v.startswith("unconnected-") for n, v in nets.items() if n not in want), (ref, nets)
+        said = {}
+        for pin in pins.split(", "):
+            *ns, word = re.split(r" \+ | ", pin)
+            said |= {int(n): word for n in ns}
+        assert said.keys() == want.keys() and all(want[n] in says[w] for n, w in said.items()), t
 
 
 def test_the_old_label_positions_fail_the_label_test():
     """The negative check: the positions these replaced. Each of the six that a part covered
     in the render fails, and for a part (seven until WITNESS went with J7, R77)."""
-    faults = _label_faults(_labels_of(json.dumps(OLD_LABELS)))
-    for t in ("LOAD CELL", "12V IN", "LIGHT", "FRONT MODULE", "PHOTODIODE", "SWD"):
+    faults = _label_faults(_labels_of(json.dumps(OLD_LABELS)))      # (LOAD CELL is gone)
+    for t in ("12V IN", "LIGHT", "FRONT MODULE", "PHOTODIODE", "SWD"):
         assert any(w.split()[0] in ("courtyard", "body") for w in faults[t]), (t, faults.get(t))

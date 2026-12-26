@@ -59,6 +59,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -272,7 +273,36 @@ def run_drc(pcb: Path, report: Path) -> dict:
     return drc
 
 
-TOP_FILES = [f"{NAME}-gerber.zip", "carrier-cpl.csv", "carrier-bom-pcbway.csv"]
+DRAWINGS = {f"{NAME}-assembly-top.pdf": ("F.Fab,Edge.Cuts", []),        # the back as seen from the back
+            f"{NAME}-assembly-bottom.pdf": ("B.Fab,Edge.Cuts", ["--mirror"])}
+TOP_FILES = [f"{NAME}-gerber.zip", "carrier-cpl.csv", "carrier-bom-pcbway.csv", *DRAWINGS]
+
+
+def one_name(text: str) -> str:
+    """The board with each part's name once on its fabrication layer: where the library draws ${REFERENCE}
+    in the body, the footprint's own Reference beside it is hidden."""
+    def hide(m: re.Match) -> str:
+        block = m.group(0)
+        if "${REFERENCE}" not in block:
+            return block
+        return re.sub(r'(\(property "Reference" .*?\(uuid "[^"]*"\))', r"\1\n\t\t\t(hide yes)", block, count=1,
+                      flags=re.S)
+    return re.sub(r"(?ms)^\t\(footprint .*?^\t\)$", hide, text)
+
+
+def write_drawings(pcb: Path, out: Path) -> None:
+    """The assembly drawings: every part's body and name, from above and from below."""
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / pcb.name
+        copy.write_text(one_name(pcb.read_text()))
+        for name, (layers, more) in DRAWINGS.items():
+            run("pcb", "export", "pdf", "--mode-single", "--layers", layers, "--black-and-white",
+                "--scale", "0", "--no-property-popups", *more, "-o", str(out / name), str(copy))
+            data = (out / name).read_bytes()        # the date, as long as it was: the PDF counts bytes
+            data, n = re.subn(rb"/CreationDate \(D:[\d:]{19}\)", b"/CreationDate (D:2000:01:01:00:00:00)", data)
+            if n != 1:
+                raise FabError(f"{name}: {n} creation dates")
+            (out / name).write_bytes(data)
 
 
 def expected_files(pcb: Path = ROUTED_PCB) -> list[str]:
@@ -318,6 +348,7 @@ def fab(force: bool, pcb: Path = ROUTED_PCB, out: Path = FAB) -> None:
     run("pcb", "export", "pos", "--format", "csv", "--units", "mm", "--side", "both",
         "-o", str(FAB / "carrier-cpl.csv"), str(PCB))
     write_pcbway_bom(FAB / "carrier-bom-pcbway.csv")
+    write_drawings(PCB, FAB)
     for p in problems:
         print("WARNING (forced):", p)
     print("wrote", FAB, "copper", ", ".join(copper))

@@ -36,16 +36,35 @@ FIB = gen_carrier_fibre.build()[1]
 BOARD = ROOT / "hardware" / "carrier" / "routed" / "carrier.kicad_pcb"
 NM = 1_000_000
 POWER_NETS = ("+12V", "VIN_12V_RAW", "VIN_12V_FUSED", "+5V",
-              "LIGHT_R_SINK", "LIGHT_G_SINK", "LIGHT_A_SINK", "+5V_FIB", "FIB_LED_A", "FIB_LED_K")
+              "LIGHT_R_SINK", "LIGHT_G_SINK", "LIGHT_A_SINK", "+5V_FIB", "FIB_LED_A", "FIB_LED_K",
+              # revision 2: the stop sender's supply and its light's loop
+              "+5V_USB", "STOP_LED_A", "STOP_LED_K")
 # the nets s5 (and the task) want over unbroken In1
-OVER_IN1 = ("ADC_MISO", "ADC_MOSI", "ADC_SCLK", "ADC_CS_N", "LC_CS_N", "ADC_CLK", "LC_REFP",
-            "LC_REFN", "PD_K", "PD_INN", "WITNESS", "WITNESS_IN", "USB_DP",
-            "USB_DM", "MASS_AINP", "MASS_AINN", "LC_AINP", "LC_AINN",
+OVER_IN1 = ("ADC_MISO", "ADC_MOSI", "ADC_SCLK", "ADC_CS_N", "ADC_CLK",
+            "PD_K", "PD_INN", "WITNESS", "WITNESS_IN", "USB_DP",
+            "USB_DM", "MASS_AINP", "MASS_AINN",
             # the fibre revision: the reward line to the LED's switch, and the status USB
-            "DOSE_5V", "USB_STAT_DP", "USB_STAT_DM")
+            "DOSE_5V", "USB_STAT_DP", "USB_STAT_DM",
+            # revision 2: the stop light's gate and the status receiver's line
+            "STOP_GATE", "STATUS_RX")
+ARC_ERROR = 5000   # nm: KiCad's own tolerance for a circle drawn as a polygon (0.005 mm)
 CLAMPS = [("J12", "1", "D13", "1", "2"),
           ("J8", "1", "D5", "2", "1"), ("J9", "2", "D6", "2", "1"), ("J9", "3", "D7", "2", "1"),
-          ("J10", "5", "D8", "1", "2"), ("J10", "3", "D9", "1", "2")]
+          ("J10", "5", "D8", "1", "2"), ("J10", "3", "D9", "1", "2"),
+          ("J10", "4", "D15", "1", "2")]
+# Revision 2. The bare circle at every screw (a steel standoff or washer lies there); the two USB
+# pairs, each from its port to its chip; and the nets the moisture rule is about: copper that would
+# open the valve or light the stop if a wet film joined it to a supply.
+SCREW_CLEAR_MM = 3.5
+USB_PAIRS = {"USB": ("USB_DP", "USB_DM", ("J2.A6", "J2.B6"), ("J2.A7", "J2.B7"), "U1.A6", "U1.A7"),
+             "USB_STAT": ("USB_STAT_DP", "USB_STAT_DM",
+                          tuple(f"{FIB['JUSB_STAT']}.{p}" for p in ("A6", "B6")),
+                          tuple(f"{FIB['JUSB_STAT']}.{p}" for p in ("A7", "B7")),
+                          f"{FIB['USBSER']}.3", f"{FIB['USBSER']}.4")}
+COUPLED_GAP_MM = 0.35       # edge to edge, on one layer: the pair is one line there
+WET = ("DOSE_5V", "STOP_GATE")
+WET_5V = ("+5V", "+5V_FIB", "+5V_USB", "USBSER_5V", "FM_5V", "USB_STAT_VBUS", "VBUS_HOST")
+WET_12V = ("+12V", "VIN_12V_RAW", "VIN_12V_FUSED", "LIGHT_R_SINK", "LIGHT_G_SINK", "LIGHT_A_SINK")
 
 
 def mm(v):
@@ -168,33 +187,6 @@ class Net:
         got = [d[("pad", b)] for b in bs if ("pad", b) in d]
         return round(min(got), 3) if got else None
 
-    def tree_arms(self, pads):
-        """For a net of three pads routed as a tree: the length of copper from each pad to
-        the point where the three paths meet."""
-        def dijkstra(src):
-            dist = {src: 0.0}
-            todo = [(0.0, src)]
-            import heapq
-            while todo:
-                d, n = heapq.heappop(todo)
-                if d > dist[n]:
-                    continue
-                for m in self.adj[n]:
-                    nd = d + self.length.get((n, m), 0.0)
-                    if nd < dist.get(m, 1e18):
-                        dist[m] = nd
-                        heapq.heappush(todo, (nd, m))
-            return dist
-        ds = {p: dijkstra(("pad", p)) for p in pads}
-        a, b, c = pads
-        # the meeting node minimises the sum of the three distances
-        meets = [(ds[a][n] + ds[b][n] + ds[c][n], n) for n in ds[a] if n in ds[b] and n in ds[c]]
-        if not meets:       # the three pads are not joined: no tree to measure
-            return None, None
-        best = min(meets)
-        n = best[1]
-        return {p: round(ds[p][n], 3) for p in pads}, round(best[0], 3)
-
 
 def zone_fill(board, net, layer):
     for z in board.Zones():
@@ -251,15 +243,9 @@ def judge(path: Path) -> dict:
     def length(net):
         return round(sum(mm(t.GetLength()) for t in tracks if t.GetNetname() == net), 3)
 
-    miso = Net(b, "ADC_MISO")
-    arms, total = miso.tree_arms(["U1.I10", "U13.15", "U14.15"])
-    facts["adc_miso"] = {"arms": arms, "tree_length": total, "length": length("ADC_MISO"),
-                         "vias": nvias("ADC_MISO")}
+    facts["adc_miso"] = {"length": length("ADC_MISO"), "vias": nvias("ADC_MISO")}
     facts["adc_clk"] = {"layers": layers_of("ADC_CLK"), "vias": nvias("ADC_CLK"),
                         "length": length("ADC_CLK")}
-    facts["lc_ref"] = {n: {"layers": layers_of(n), "vias": nvias(n), "length": length(n)}
-                       for n in ("LC_REFP", "LC_REFN")}
-
     # clamps: from the connector pin, the first pad met is the clamp's, and nothing forks
     cl = {}
     for conn, pin, clamp, sig, gnd in CLAMPS:
@@ -314,18 +300,16 @@ def judge(path: Path) -> dict:
                   "gnd_pin": f"{r}.3 {g3.GetNetname()}",
                   "gnd_mm": gnd.path_mm(f"{c}.{cp['GND']}", [f"{r}.3"])}
     facts["rx_bypass"] = byp
-    # the MCP2221A's capacitors (the final review), measured as the receivers' are: the track
-    # path from each capacitor's +3V3 pad to its own pin (the 470 nF to VUSB, the 100 nF to VDD)
-    v33, u = Net(b, "+3V3"), FIB["USBSER"]
-    mb = {}
-    for cap, pin in (("USBSER_C", "11"), ("USBSER_C_VDD", "1")):      # [mcp2221a].pins_sl
-        c = FIB[cap]
-        if not b.FindFootprintByReference(c):
-            mb[c] = {"pin": f"{u}.{pin}", "mm": None}
-            continue
-        cp = {p.GetNetname(): p.GetNumber() for p in b.FindFootprintByReference(c).Pads()}
-        mb[c] = {"pin": f"{u}.{pin}", "mm": v33.path_mm(f"{u}.{pin}", [f"{c}.{cp['+3V3']}"])}
-    facts["mcp_bypass"] = mb
+    # the CP2105's capacitors (revision 2), measured as the receivers' are: the track path from each
+    # one's supply pad to its own pin. VDD (6) is the regulator's output, VIO (5) its input for the
+    # pins' level: one copper; REGIN (7) is the regulator's input. [cp2105].
+    u = FIB["USBSER"]
+    v345, v5 = Net(b, "+3V45_USB"), Net(b, "USBSER_5V")
+    c100, (c47a, c47b), cin = FIB["USBSER_C_VDD"], FIB["USBSER_C_BULK"], FIB["USBSER_C_REGIN"]
+    facts["cp2105"] = {**{c: {"pin": f"{u}.6", "mm": v345.path_mm(f"{u}.6", [f"{c}.1"])}
+                          for c in (c100, c47a, c47b)},
+                       cin: {"pin": f"{u}.7", "mm": v5.path_mm(f"{u}.7", [f"{cin}.1"])},
+                       "VIO": {"pin": f"{u}.6", "mm": v345.path_mm(f"{u}.6", [f"{u}.5"])}}
 
     # the reward LED's switched loop (a routing note, not a rule): each leg's track path
     tx, res, q = FIB["TX"], FIB["TX_R"], FIB["TX_Q"]
@@ -334,6 +318,18 @@ def judge(path: Path) -> dict:
         "C_HF-R": vcc.path_mm(f"{FIB['TX_C_HF']}.1", [f"{res}.1"]),
         "R-anode": led[0].path_mm(f"{res}.2", [f"{tx}.2"]),
         "cathode-Q": led[1].path_mm(f"{tx}.3", [f"{q}.3"])}
+    tx, res, q = FIB["STOP_TX"], FIB["STOP_R"], FIB["STOP_Q"]
+    leg = Net(b, "+5V_USB"), Net(b, "STOP_LED_A"), Net(b, "STOP_LED_K")
+    facts["stop_led_loop"] = {
+        "C_HF-R": leg[0].path_mm(f"{FIB['STOP_C_HF']}.1", [f"{res}.1"]),
+        "R-anode": leg[1].path_mm(f"{res}.2", [f"{tx}.2"]),
+        "cathode-Q": leg[2].path_mm(f"{tx}.3", [f"{q}.3"])}
+    facts["screws"] = _screws(b)
+    facts["usb_pairs"] = {k: _usb_pair(b, *v) for k, v in USB_PAIRS.items()}
+    facts["wet"] = _wet(b)
+    # the comparator's hysteresis resistor at its pin (R42 beside U9): pad to pad, and by track
+    facts["r42_u9"] = {"gap_mm": _pad_gap(b, "R42.2", "U9.3"),
+                       "path_mm": Net(b, "PD_HYS").path_mm("R42.2", ["U9.3"])}
 
     # DOSE_5V (a routing note): its length, layers, vias and nearest LIGHT_* or +12V copper on
     # its own layer
@@ -370,15 +366,12 @@ def judge(path: Path) -> dict:
     facts["vbus_clamp"] = {"pads": vbus, "gnd_via_mm": gvia,
                            "r21_from_j2_mm": round(mm((r21.GetPosition() - j2a9.GetPosition())
                                                       .EuclideanNorm()), 2)}
-    kel = {}
-    for ref, pin in (("NT1", "1"), ("NT2", "1")):
-        pad = b.FindFootprintByReference(ref).FindPadByNumber(pin)
-        net = pad.GetNetname()
-        met, nv = Net(b, net).first_pads_from(f"{ref}.{pin}")
-        in_pour = any(_touches(fs, pad) for fs in zone_fill(b, net, pcbnew.F_Cu))
-        kel[f"{ref}.{pin}"] = {"net": net, "first_pads": met, "vias": nv,
-                               "touches_pour": in_pour}
-    facts["kelvin"] = kel
+    # J14's 5 V the same (revision 2): the clamp D16 before the fuse F3
+    vb2, js = Net(b, "USB_STAT_VBUS"), FIB["JUSB_STAT"]
+    facts["vbus_stat_clamp"] = {
+        f"{js}.{p.GetNumber()}": dict(zip(("first_pads", "vias"), vb2.first_pads_from(
+            f"{js}.{p.GetNumber()}", transparent=(js,))))
+        for p in vb2.pads if p.GetParentFootprint().GetReference() == js}
 
     # PD_INN: other nets' tracks and vias within 1 mm of its tracks
     # (the placement puts other nets' pads within 1 mm of the node: a track of theirs is not
@@ -468,14 +461,10 @@ def judge(path: Path) -> dict:
     facts["via_to_pad_under_0_2"] = close
     facts["via_sizes"] = sorted({(mm(v.GetWidth(pcbnew.F_Cu)), mm(v.GetDrillValue())) for v in vias})
 
-    # --- the inner layers (R74): nothing on In1; on In2 only short runs of the U14 crossing
-    #     nets, and the In2 planes' regions reach the same vias and pins as without them --------
+    # --- the inner layers (R74): nothing on either. In2 carried the LC converter's crossings until
+    #     revision 2 took that converter out; now the In2 planes are whole
     facts["in1_tracks"] = sorted({t.GetNetname() for t in tracks if t.GetLayer() == pcbnew.In1_Cu})
-    in2 = [t for t in tracks if t.GetLayer() == pcbnew.In2_Cu]
     facts["in2_runs"] = _in2_runs(b)
-    # ADC_MISO's U13-to-U14 leg needs no In2: U14.15 still reaches U13.15 with In2 left out
-    met, _ = Net(b, "ADC_MISO", skip_layers=(pcbnew.In2_Cu,)).first_pads_from("U14.15")
-    facts["adc_miso_u14_leg_without_in2"] = met
     facts["in2_planes"] = _in2_planes(path)
 
     # GND stitching along the edges: the longest stretch of each edge without a GND via
@@ -497,6 +486,153 @@ def judge(path: Path) -> dict:
         edge_gap[name] = round(max(b2 - a2 for a2, b2 in zip(marks, marks[1:])), 2)
     facts["edge_stitch_max_gap_mm"] = edge_gap
     return facts
+
+
+def _copper(it, layer) -> "pcbnew.SHAPE_POLY_SET":
+    ps = pcbnew.SHAPE_POLY_SET()
+    it.TransformShapeToPolygon(ps, layer, 0, ARC_ERROR, pcbnew.ERROR_OUTSIDE)
+    return ps
+
+
+def _from(ps, c) -> float:
+    """Distance (mm) from point c to the nearest copper of `ps`, 0 inside it."""
+    return 0.0 if ps.Contains(c) else mm(math.sqrt(ps.SquaredDistance(c)))
+
+
+def _screws(b) -> dict:
+    """The nearest copper of any net to each screw hole's centre, on each layer: tracks, vias,
+    other parts' pads and the poured zones as filled."""
+    out = {}
+    layers = {"F.Cu": pcbnew.F_Cu, "In1.Cu": pcbnew.In1_Cu, "In2.Cu": pcbnew.In2_Cu,
+              "B.Cu": pcbnew.B_Cu}
+    holes = {f.GetReference(): f.GetPosition() for f in b.GetFootprints()
+             if re.fullmatch(r"H\d+", f.GetReference())}
+    for ref, c in sorted(holes.items(), key=lambda kv: int(kv[0][1:])):
+        out[ref] = {}
+        for name, lay in layers.items():
+            best = (math.inf, None)
+            for it in list(b.GetTracks()) + list(b.GetPads()):
+                if not it.IsOnLayer(lay):
+                    continue
+                if it.Type() == pcbnew.PCB_PAD_T and it.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
+                    continue
+                if mm((it.GetPosition() - c).EuclideanNorm()) > 60:
+                    continue
+                box = it.GetBoundingBox()
+                if not box.Inflate(8 * NM).Contains(c):
+                    continue
+                best = min(best, (_from(_copper(it, lay), c), it.GetNetname()))
+            for z in b.Zones():
+                if not z.GetIsRuleArea() and z.IsOnLayer(lay):
+                    best = min(best, (_from(z.GetFilledPolysList(lay), c), f"{z.GetNetname()} pour"))
+            out[ref][name] = [round(best[0], 3), best[1]]
+    return out
+
+
+def _usb_pair(b, dp, dm, jp, jm, up, um) -> dict:
+    """One USB pair: each line's track length from its port's pads to the chip (the nearer pad of
+    the port's two), its vias, the difference, and how much of the longer line runs beside the
+    other (COUPLED_GAP_MM edge to edge or less, on the same layer), sampled every 0.05 mm. The
+    whole net's track length is given too: it holds the port's own join of its two pads."""
+    nets = Net(b, dp), Net(b, dm)
+    path = [n.path_mm(chip, list(port)) for n, chip, port in zip(nets, (up, um), (jp, jm))]
+
+    def coupled(a, o):
+        tot = near = 0.0
+        for t in a.tracks:
+            n = max(1, int(mm(t.GetLength()) / 0.05))
+            step = mm(t.GetLength()) / n
+            for k in range(n):
+                q = t.GetStart() + pcbnew.VECTOR2I(
+                    int((t.GetEnd().x - t.GetStart().x) * (k + 0.5) / n),
+                    int((t.GetEnd().y - t.GetStart().y) * (k + 0.5) / n))
+                gap = min((mm(_seg_dist(q, u.GetStart(), u.GetEnd()) - (t.GetWidth() + u.GetWidth()) / 2)
+                           for u in o.tracks if u.GetLayer() == t.GetLayer()), default=math.inf)
+                tot += step
+                near += step if gap <= COUPLED_GAP_MM + 1e-6 else 0.0
+        return round(near, 2), round(tot, 2)
+    joined = None not in path
+    return {"length_mm": dict(zip((dp, dm), path)),
+            "difference_mm": round(abs(path[0] - path[1]), 3) if joined else None,
+            "vias": {dp: len(nets[0].vias), dm: len(nets[1].vias)},
+            "coupled_of_all_mm": {dp: coupled(*nets), dm: coupled(*nets[::-1])},
+            "widths_mm": sorted({mm(t.GetWidth()) for n in nets for t in n.tracks})}
+
+
+def _pad_gap(b, p: str, q: str) -> float:
+    (r1, n1), (r2, n2) = p.split("."), q.split(".")
+    a = _copper(b.FindFootprintByReference(r1).FindPadByNumber(n1), pcbnew.F_Cu)
+    c = _copper(b.FindFootprintByReference(r2).FindPadByNumber(n2), pcbnew.F_Cu)
+    return round(_poly_poly(a, c), 3)
+
+
+def _poly_poly(a, c) -> float:
+    """Edge-to-edge distance (mm) of two polygon sets, 0 where they meet."""
+    x = pcbnew.SHAPE_POLY_SET(a)
+    x.BooleanIntersection(c)
+    if x.OutlineCount():
+        return 0.0
+
+    def segs(ps):
+        return [ps.Outline(i).CSegment(k) for i in range(ps.OutlineCount())
+                for k in range(ps.Outline(i).SegmentCount())]
+    sc = segs(c)
+    return mm(min(s.Distance(u) for s in segs(a) for u in sc))
+
+
+def _wet(b) -> dict:
+    """The moisture rule. For DOSE_5V (TP1 is one of its pads) and STOP_GATE: the distance from its
+    bare copper (a pad with a mask opening, a via the mask leaves open) to the nearest bare copper of
+    a 5 V net and of a 12 V net on the same side; every pair under the limit but the fixed one; and,
+    under the mask as well, from all its copper to all of theirs (`any_mm`)."""
+    sides = ((pcbnew.F_Cu, pcbnew.F_Mask), (pcbnew.B_Cu, pcbnew.B_Mask))
+    out = {}
+
+    def items(nets, bare):
+        got = []
+        for it in list(b.GetPads()) + list(b.GetTracks()):
+            if it.GetNetname() not in nets:
+                continue
+            for cu, mask in sides:
+                if not it.IsOnLayer(cu):
+                    continue
+                if bare:
+                    if it.Type() == pcbnew.PCB_VIA_T:
+                        if it.IsTented(mask):
+                            continue
+                    elif it.Type() != pcbnew.PCB_PAD_T or not it.IsOnLayer(mask):
+                        continue
+                if it.Type() == pcbnew.PCB_PAD_T:
+                    name = f"{it.GetParentFootprint().GetReference()}.{it.GetNumber()}"
+                else:
+                    name = "via" if it.Type() == pcbnew.PCB_VIA_T else "track"
+                got.append((name, it.GetNetname(), cu, _copper(it, cu)))
+        return got
+    for net in WET:
+        e = out[net] = {}
+        for bare in (True, False):
+            mine = items((net,), bare)
+            for kind, nets, lim in (("5v", WET_5V, 3.0), ("12v", WET_12V, 8.0)):
+                best, under = [math.inf, None, None], []
+                for n1, _, l1, p1 in mine:
+                    for n2, m2, l2, p2 in items(nets, bare):
+                        if l1 != l2:
+                            continue
+                        b1, b2 = p1.BBox(), p2.BBox()
+                        dx = max(b2.GetX() - b1.GetRight(), b1.GetX() - b2.GetRight(), 0)
+                        dy = max(b2.GetY() - b1.GetBottom(), b1.GetY() - b2.GetBottom(), 0)
+                        lo = mm(math.hypot(dx, dy))
+                        if lo > max(lim, 0) and lo > best[0]:
+                            continue
+                        d = round(_poly_poly(p1, p2), 3)
+                        if d < best[0]:
+                            best = [d, n1, f"{n2} {m2}"]
+                        if d < lim:
+                            under.append([d, n1, f"{n2} {m2}"])
+                e[f"{kind}_{'bare' if bare else 'any'}_mm"] = best
+                if bare:
+                    e[f"{kind}_under"] = sorted(under)
+    return out
 
 
 def _in2_runs(b) -> dict:
@@ -651,7 +787,6 @@ def _feed_paths(b, net: str) -> dict:
     return out
 
 
-ARC_ERROR = 5000   # nm: KiCad's own tolerance for a circle drawn as a polygon (0.005 mm)
 
 
 def _in1_over_in2(b) -> dict:
@@ -789,7 +924,7 @@ def _in2_track(net: str, a, c, k: int = 1) -> str:
 def feed_with_cut(path: Path, a, c) -> dict:
     """For the tests' negative check: R74b's measure, and the old connectivity one, on the
     board with one more In2 track, from `a` to `c`, laid across the +3V3 feed."""
-    b = _edited(path, add=_in2_track("LC_DRDY", a, c))
+    b = _edited(path, add=_in2_track("MCU_RUN", a, c))
     return {"wide": _feed_wide(b, "+3V3"), "regions": len(_plane_regions(b, "+3V3"))}
 
 
@@ -842,7 +977,10 @@ def _in2_planes(path: Path) -> dict:
 LABEL_GAP = 0.2      # mm from a label's text box to anything on the top side
 # The status USB-C (R79) is the same part as J2 (USB4105-GF-A), so no value tells the two apart:
 # its label names its role, and the fibre sheet's role names the part
-NAMED_LABELS = {"STATUS": FIB["JUSB_STAT"]}
+NAMED_LABELS = {"PUMP": FIB["JUSB_STAT"],
+                # revision 2: the four fibre ports and the two buttons, by role too
+                "STOP": FIB["STOP_TX"], "REWARD": FIB["TX"], "READY LIGHT": FIB["WIT_RX"],
+                "STATUS": FIB["STAT_RX"], "BOOTSEL": "SW1", "RUN": "SW2"}
 
 
 def _labels(b, at: dict | None = None) -> dict:
@@ -861,26 +999,78 @@ def _labels(b, at: dict | None = None) -> dict:
             d.SetTextAngleDegrees(turn)
             d.SetTextSize(pcbnew.VECTOR2I(int(size * NM), int(size * NM)))
 
-    def poly(it, layer, grow=0):
-        ps = pcbnew.SHAPE_POLY_SET()
-        it.TransformShapeToPolygon(ps, layer, grow, ARC_ERROR, pcbnew.ERROR_OUTSIDE)
-        return ps
+    things, conns = _top_side(b)
+    boxes = {d.GetText(): _poly(d, lay).BBox() for d in texts}
+    things += [("label", t, _box(bb)) for t, bb in boxes.items()]
+    edge = b.GetBoardEdgesBoundingBox()
+    out = {}
+    for d in texts:
+        t, bb = d.GetText(), boxes[d.GetText()]
+        near = _box(bb, int(LABEL_GAP * NM))
+        hits = set()
+        for kind, name, ps in things:
+            if (kind, name) == ("label", t) or not ps.BBox().Intersects(near.BBox()):
+                continue
+            x = pcbnew.SHAPE_POLY_SET(near)
+            x.BooleanIntersection(ps)
+            if x.OutlineCount():
+                hits.add((kind, name))
+        if not all(edge.Contains(near.Outline(0).CPoint(i)) for i in range(4)):
+            hits.add(("edge", ""))
+        out[t] = {"hits": sorted(map(list, hits)), "size_mm": mm(d.GetTextSize().y),
+                  "line_mm": mm(d.GetTextThickness()),
+                  "to": {r: _box_gap(bb, c) for r, (c, _) in sorted(conns.items())}}
+    # the parts' own names (revision 2, fit_refs.py): each one's distance to its own part's courtyard
+    # and to the nearest other's
+    cys = {name: ps.BBox() for kind, name, ps in things if kind == "courtyard"}
+    refs = {}
+    for t in [t for t in out if t in cys]:
+        e = out.pop(t)
+        refs[t] = {**{k: e[k] for k in ("hits", "size_mm", "line_mm")}, "own": _box_gap(boxes[t], cys[t]),
+                   "other": min(_box_gap(boxes[t], c) for r, c in cys.items() if r != t)}
+    # a connector's label is the start of its value in the schematic, or names its role
+    # (NAMED_LABELS); the rest is the key
+    key = [t for t in out if t not in NAMED_LABELS
+           and not any(v.replace("_", " ").startswith(t) for _, v in conns.values())]
+    return {"labels": {t: e for t, e in out.items() if t not in key},
+            "key": {t: out[t] for t in key}, "refs": refs,
+            "connectors": {r: v for r, (_, v) in sorted(conns.items())},
+            "named": {t: r for t, r in NAMED_LABELS.items() if t in out}}
 
-    def box(bb, grow=0):
-        ps = pcbnew.SHAPE_POLY_SET()
-        ps.NewOutline()
-        x0, y0, x1, y1 = (bb.GetX() - grow, bb.GetY() - grow, bb.GetRight() + grow,
-                          bb.GetBottom() + grow)
-        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
-            ps.Append(x, y)
-        return ps
+
+def _poly(it, layer, grow=0):
+    ps = pcbnew.SHAPE_POLY_SET()
+    it.TransformShapeToPolygon(ps, layer, grow, ARC_ERROR, pcbnew.ERROR_OUTSIDE)
+    return ps
+
+
+def _box(bb, grow=0):
+    ps = pcbnew.SHAPE_POLY_SET()
+    ps.NewOutline()
+    x0, y0, x1, y1 = bb.GetX() - grow, bb.GetY() - grow, bb.GetRight() + grow, bb.GetBottom() + grow
+    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        ps.Append(x, y)
+    return ps
+
+
+def _box_gap(bb, c) -> float:
+    """mm between two boxes, 0 where they meet."""
+    dx = max(c.GetX() - bb.GetRight(), bb.GetX() - c.GetRight(), 0)
+    dy = max(c.GetY() - bb.GetBottom(), bb.GetY() - c.GetBottom(), 0)
+    return round(mm(math.hypot(dx, dy)), 2)
+
+
+def _top_side(b) -> tuple[list, dict]:
+    """Everything on the assembled board's top side that a text can meet, as (kind, name, polygon);
+    and the connectors (and the ports and buttons with a label): {ref: (courtyard box, value)}."""
+    lay, poly = pcbnew.F_SilkS, _poly
     things, conns = [], {}
     for f in b.GetFootprints():
         ref = f.GetReference()
         cy = f.GetCourtyard(pcbnew.F_CrtYd)
         if cy.OutlineCount():
             things.append(("courtyard", ref, cy))
-            if re.fullmatch(r"J\d+", ref):
+            if re.fullmatch(r"J\d+", ref) or ref in NAMED_LABELS.values():
                 conns[ref] = (cy.BBox(), f.GetValue())
         for g in f.GraphicalItems():
             for layer, kind in ((pcbnew.F_Fab, "body"), (lay, "silk"), (pcbnew.F_Mask, "mask")):
@@ -907,53 +1097,7 @@ def _labels(b, at: dict | None = None) -> dict:
             s = pcbnew.SHAPE_CIRCLE(v.GetPosition(), v.GetDrillValue() // 2)
             s.TransformToPolygon(ps, ARC_ERROR, pcbnew.ERROR_OUTSIDE)
             things.append(("via hole", v.GetNetname(), ps))
-    boxes = {d.GetText(): poly(d, lay).BBox() for d in texts}
-    things += [("label", t, box(bb)) for t, bb in boxes.items()]
-    edge = b.GetBoardEdgesBoundingBox()
-    out = {}
-    for d in texts:
-        t, bb = d.GetText(), boxes[d.GetText()]
-        near = box(bb, int(LABEL_GAP * NM))
-        hits = set()
-        for kind, name, ps in things:
-            if (kind, name) == ("label", t):
-                continue
-            x = pcbnew.SHAPE_POLY_SET(near)
-            x.BooleanIntersection(ps)
-            if x.OutlineCount():
-                hits.add((kind, name))
-        if not all(edge.Contains(near.Outline(0).CPoint(i)) for i in range(4)):
-            hits.add(("edge", ""))
-
-        def to(c):
-            dx = max(c.GetX() - bb.GetRight(), bb.GetX() - c.GetRight(), 0)
-            dy = max(c.GetY() - bb.GetBottom(), bb.GetY() - c.GetBottom(), 0)
-            return round(mm(math.hypot(dx, dy)), 2)
-        out[t] = {"hits": sorted(map(list, hits)), "size_mm": mm(d.GetTextSize().y),
-                  "line_mm": mm(d.GetTextThickness()),
-                  "to": {r: to(c) for r, (c, _) in sorted(conns.items())}}
-    # a connector's label is the start of its value in the schematic, or names its role
-    # (NAMED_LABELS); the rest is the key
-    key = [t for t in out if t not in NAMED_LABELS
-           and not any(v.replace("_", " ").startswith(t) for _, v in conns.values())]
-    return {"labels": {t: e for t, e in out.items() if t not in key},
-            "key": {t: out[t] for t in key},
-            "connectors": {r: v for r, (_, v) in sorted(conns.items())},
-            "named": {t: r for t, r in NAMED_LABELS.items() if t in out}}
-
-
-def _in_outline(fs, p) -> bool:
-    for i in range(fs.OutlineCount()):
-        if fs.COutline(i).PointInside(p):
-            return True
-    return False
-
-
-def _touches(fs, pad) -> bool:
-    ps = pad.GetEffectivePolygon(pcbnew.F_Cu, pcbnew.ERROR_INSIDE)
-    a = pcbnew.SHAPE_POLY_SET(fs)
-    a.BooleanIntersection(ps)
-    return a.OutlineCount() > 0
+    return things, conns
 
 
 def _poly_gap(pad_poly, via, lay) -> float:
@@ -1012,6 +1156,11 @@ if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[2] == "--labels":   # --labels [JSON, _labels' `at`]
         print(json.dumps(_labels(pcbnew.LoadBoard(str(path)),
                                  json.loads(sys.argv[3]) if len(sys.argv) > 3 else None)))
+        raise SystemExit(0)
+    if len(sys.argv) > 3 and sys.argv[2] == "--with":       # --with TEXT: revision 2's facts on the
+        b = _edited(path, add=sys.argv[3])                 # board with more copper (a planted fault)
+        print(json.dumps({"screws": _screws(b), "wet": _wet(b),
+                          "usb_pairs": {k: _usb_pair(b, *v) for k, v in USB_PAIRS.items()}}))
         raise SystemExit(0)
     if len(sys.argv) > 4 and sys.argv[2] == "--in1-over":  # --in1-over NET x1,y1 x2,y2
         a, c = ([float(v) for v in q.split(",")] for q in sys.argv[4:6])

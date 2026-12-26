@@ -811,20 +811,20 @@ def ref_to_fab(block: str) -> str:
 # committed session, N the route file's item_order_seed; see route_carrier.routing_text).
 LABELS = [
     ("12V IN", "J4", 89.5, 128.7, 0, 1.0), ("CAMERA", "J11", 143.2 + ROW_SHIFT, 152.7 + DY, 0, 1.0),
-    ("LIGHT", "J5", 88.65, 141.91, 0, 0.8),
+    ("LIGHT", "J5", 88.65, 141.785, 0, 0.8),
     ("PHOTODIODE", "J9", 154.25 + ROW_SHIFT, 152.5 + DY, 90, 0.8),
     ("FRONT MODULE", "J10", 128.5 + ROW_SHIFT, 151.9 + DY, 90, 1.0),
-    ("USB", "J2", 99.85, 196.7, 0, 0.8), ("MASS", "J12", 115.05, 75.95, 90, 1.0),
+    ("USB", "J2", 99.6, 196.7, 0, 0.8), ("MASS", "J12", 115.05, 75.95, 90, 1.0),
     # R79's USB-C (R84), 0.8 mm text (PCBWay's smallest legend) in the board's corner. It said
     # STATUS until revision 2, when that name went to its fibre port, U18; this one carries both
     # of the pump's lines to the kiosk PC
-    ("PUMP USB", FIB["JUSB_STAT"], 76.95, 200.75, 90, 0.8),
-    # revision 2: the four fibre ports, each at its own port's body, and the two buttons
+    ("PUMP", FIB["JUSB_STAT"], 76.95, 200.6, 90, 0.8),
+    # (PUMP USB is too long for the corner.) Revision 2: the four fibre ports, each at its own port's body, and the two buttons
     ("STOP", FIB["STOP_TX"], 82.0, 118.0, 0, 1.0), ("REWARD", FIB["TX"], 91.95, 162.9, 0, 0.8),
     ("READY LIGHT", FIB["WIT_RX"], 94.1, 178.4, 0, 0.8),
-    ("STATUS", FIB["STAT_RX"], 92.0, 187.6, 0, 0.8),
+    ("STATUS", FIB["STAT_RX"], 92.6, 187.64, 0, 0.8),
     ("BOOTSEL", "SW1", 106.4, 122.3, 0, 1.0), ("RUN", "SW2", 108.2, 130.0, 0, 1.0),
-    ("BARCODE", "J8", 157.75, 89.4, 90, 1.0), ("SWD", "J3", 109.6, 95.3, 0, 1.0),
+    ("BARCODE", "J8", 157.75, 89.4, 90, 1.0), ("SWD", "J3", 110.0, 95.0, 0, 1.0),
 ]
 
 # The board's name and revision (the bridge's `board_rev`, 1), and which pin is which on the
@@ -841,6 +841,11 @@ KEY = [
     "CAMERA: 1 +, 2 -",
     "PHOTODIODE: 1 SHIELD, 2 K, 3 A",
 ]
+
+
+# Revision 2: each part's name on the top side, where one fits: {ref: [x, y, turn]}, by fit_refs.py from
+# the routed board. Like the labels, they make no route stale.
+REF_SILK = json.loads((OUT / "ref_silk.json").read_text()) if (OUT / "ref_silk.json").exists() else {}
 
 
 def build(net_path: Path = NET_PATH):
@@ -916,6 +921,11 @@ def build(net_path: Path = NET_PATH):
                 "(floorplan.md s2, s3)", 132.5, 67.5, size=1.0, layer="Dwgs.User")
     for k, text in enumerate(KEY):      # last, so the ids of all the above stay as they were
         b.silk_text(text, KEY_AT[0], round(KEY_AT[1] + 1.7 * (k - (len(KEY) - 1) / 2), 3), size=1.0)
+    for ref, (tx, ty, turn) in REF_SILK.items():        # the parts' names, where fit_refs.py found room
+        b.silk_text(ref, tx, ty, size=0.8)
+        at = f"(at {tx} {ty} 0)"
+        assert ref in pl.at and b.graphics_text[-1].count(at) == 1
+        b.graphics_text[-1] = b.graphics_text[-1].replace(at, f"(at {tx} {ty} {turn})")
     return b, pl
 
 
