@@ -876,6 +876,7 @@ every load at once. `tests/test_power_mesh.py` holds it, checks two tracks by ha
 - **A dead short** of `+12V` or before it: at most 211 °C anywhere, by a bound that is too high (U15's input pin, 8 A for 0.2 s); the limit is 260 °C. At U15's enable pin, where the same bound says
   352 °C, the heat computed in three dimensions gives 92 °C: the neck is 0.6 mm wide but so short that the pour beside it takes the heat. The same computation finds a planted neck of 0.2 mm, 3 mm long, at
   over 260 °C. The supply named in R131 gives 2 A at most, so 8 A would need a stronger one.
+- **A dead short of `+5V`** (6.5 A for 0.1 s): at most 238 °C by the same bound, in a bottom track 0.44 mm wide at (115.1, 97.1). It is the place nearest to the 260 °C limit.
 - **A lasting fault that F1 never opens** (1.0 A, just its trip current at 23 °C): the warmest copper is 87 °C, limit 170 °C. Nothing on the board ends it; the 12 V supply does, or a person. In a warm
   box F1 opens sooner: from about 0.4 A in 66 °C air.
 - **F1 in normal use:** 170 mA (one tier of the light, and U15 with the reward light lit) against 265 mA that it holds at its own 82 °C in 66 °C air. With two tiers lit, which takes a FET
