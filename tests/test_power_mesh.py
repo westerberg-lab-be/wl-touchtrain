@@ -3,6 +3,7 @@
 import math
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 import numpy as np
@@ -223,6 +224,44 @@ def test_a_neck_cut_into_a_plane_is_found():
     n = max((n for n in res.necks if n["net"] == "+3V3"), key=lambda n: n["rise"])
     assert n["layer"] == "In2.Cu" and math.hypot(n["x"] - x1, n["y"] - at) < 0.4, n
     assert res.tops["+3V3"] > whole.limits["limits"]["rise_c"] and any(f.startswith("+3V3: copper") for f in res.faults)
+
+
+def _shorted(cu, pin):
+    res = pm.Result()
+    pm.shorts(cu, {"rail": {"+12V": cu.limits["rail"]["+12V"]}}, res, only={pin})
+    (s,) = res.shorts
+    return s, res.faults
+
+
+def test_a_long_neck_at_u15s_pins_fails_a_short(cu):
+    """The control of the shorts: +12V's copper at U15's pins 1 and 2 cut free but for a neck of 0.2 mm, 3 mm long. With F1's 8 A for 0.2 s that
+    neck passes 260 degC, by heat in three dimensions; the same place uncut does not, with no limit of its own for any pin."""
+    assert "short_known" not in str(cu.limits)
+    s, faults = _shorted(cu, "U15.2")
+    assert faults == [] and s["temp"] < 260, s
+    files = rb.unzip((rb.FAB / "carrier-gerber.zip").read_bytes())
+    name = "carrier-F_Cu.gtl"
+    at, draw = -162.6, ""
+    for side in (1, -1):  # a 0.2 mm slot each side, then round the pins
+        path = [(105.4, at + side * 0.2), (108.5, at + side * 0.2), (108.5, at + (1.2 if side > 0 else -2.2))]
+        draw += "".join(f"X{round(x * 1e6)}Y{round(y * 1e6)}D0{1 if i else 2}*\n" for i, (x, y) in enumerate(path))
+    cut = pm.Copper(files | {name: files[name].replace("M02*", f"%LPC*%\n%ADD99C,0.2*%\nD99*\n{draw}M02*")})
+    s, faults = _shorted(cut, "U15.2")
+    assert s["temp"] > 260 and faults and s["layer"] == "F.Cu", s
+    assert 105 < s["x"] < 108.9 and abs(s["y"] - at) < 0.3, s
+
+
+def test_a_fuse_is_judged_as_warm_as_its_place():
+    """The plan's normal current passes; more air, or a second and third tier of the light in normal use, does not."""
+    f = tomllib.loads(pm.LIMITS.read_text())["fuse"]["F1"]
+    assert pm.hold(f, 60) == 0.37 and pm.hold(f, 77.5) == pytest.approx(0.29) and pm.hold(f, 86) == 0.0, "the sheet's table, and nothing past it"
+    faults = []
+    pm.fuse("F1", f, 66.0, 13.0, 40.0, faults)
+    assert faults == []
+    pm.fuse("F1", f, 75.0, 13.0, 40.0, faults)
+    assert len(faults) == 1 and "may open" in faults[0]
+    pm.fuse("F1", {**f, "runs": [[0.288, "all three", True]]}, 66.0, 18.0, 40.0, faults)
+    assert len(faults) == 2
 
 
 def test_the_board_passes_check_e():

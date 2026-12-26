@@ -9,7 +9,8 @@ its fuse, regulator or supply takes to stop it; then each hot part's temperature
 
 How warm copper gets: a place that carries K amperes per mm on a net of I amperes is taken for an endless track I / K wide,
 by IPC-2221's fit (0.048 outside, 0.024 inside, UNVERIFIED against the standard itself). Copper near it is cooler, so this is
-an upper bound. In a fault it is the least of that and Onderdonk's figure with no heat lost.
+an upper bound. In a fault it is the least of that and Onderdonk's figure with no heat lost; where that bound passes the limit and the
+fault lasts no more than 5 s, `neck_heat` computes the place in three dimensions, the same for every place, and its figure stands.
 
 Forked from wl-xmultitap's tool of this name (wl.yaml, `tools:`). Changed here: one board, routed in `carrier/routed/`; the
 stack-up is read from the limits file; a rail can be fed from another through a part (`feed`: a fuse, a diode or a resistor),
@@ -34,6 +35,7 @@ sys.path.insert(0, str(HERE))
 import board_read as br  # noqa: E402
 import copper_mesh as cm  # noqa: E402
 import fab_read as fr  # noqa: E402
+import neck_heat as nh  # noqa: E402
 import read_back as rb  # noqa: E402
 
 LIMITS = HERE.parent / "power_limits.toml"
@@ -278,6 +280,54 @@ def fault_rise(k: float, amps: float, thick: float, inner: bool, seconds: float,
     return min(ipc_rise(amps, area, inner), onderdonk_rise(amps, area, seconds, start))
 
 
+def neck_temp(cu: Copper, mesh: cm.Mesh, sheet: np.ndarray, x: float, y: float, amps: float, seconds: float, start: float,
+              half: float = 2.5) -> float:
+    """The hottest copper near (x, y): a window 2 x `half` mm wide round it, by `neck_heat`. `sheet`: A/mm for 1 A."""
+    h = mesh.h
+    r, c = mesh.grid.cell(x, y)
+    n = round(half / h)
+    rows, cols = np.arange(r - n, r + n + 1), np.arange(c - n, c + n + 1)
+    source, copper = [], []
+    ys, xs = mesh.grid.y0 + (rows + .5) * h, mesh.grid.x0 + (cols + .5) * h
+    inr, inc = (rows >= 0) & (rows < mesh.grid.ny), (cols >= 0) & (cols < mesh.grid.nx)
+    br_, bc = zip(*(cu.grid.cell(a, b) for a, b in zip(xs, ys)))
+    br_, bc = np.array(br_), np.array(bc)
+    okr, okc = (br_ >= 0) & (br_ < cu.grid.ny), (bc >= 0) & (bc < cu.grid.nx)
+    for i in range(mesh.nl):
+        s, m = np.zeros((len(rows), len(cols))), np.zeros((len(rows), len(cols)), bool)
+        m[np.ix_(okr, okc)] = cu.pieces[i][np.ix_(br_[okr], bc[okc])] > 0
+        s[np.ix_(inr, inc)] = sheet[i][np.ix_(rows[inr], cols[inc])]
+        used = np.zeros_like(m)
+        used[np.ix_(inr, inc)] = mesh.used[i][np.ix_(rows[inr], cols[inc])]
+        source.append((s * amps) ** 2)
+        copper.append(m | used)
+    c_ = cu.limits["copper"]
+    z, um = c_["z_mm"], cu.stack.um
+    gaps = [b - a - (p + q) / 2e3 for a, b, p, q in zip(z, z[1:], um, um[1:])]
+    return nh.rise(source, copper, um, gaps, h, seconds, start, c_["rho_20"], c_["alpha"])
+
+
+def _by_heat(cu, mesh, sheet, kept, places, amps, sec, start, top) -> list[tuple]:
+    """`places` less the bounds over `top` on copper, and in their stead what `neck_heat` finds: on each layer the place with the highest
+    bound is computed, and then the next place more than 1.5 mm off, until the bound itself passes. `kept` is where a place may be (not on the
+    shorted pads, which solder thickens); `sheet`, the whole current, heats those pads too. A hole keeps its bound."""
+    out = [p for p in places if p[0] <= top or p[2] == "hole"]
+    for _, _, layer, _, _ in [p for p in places if p[0] > top and p[2] != "hole"]:
+        i = cu.board.copper.index(layer)
+        left = kept[i].copy()
+        while True:
+            at = np.unravel_index(np.argmax(left), left.shape)
+            k = float(left[at])
+            thick, inner = cu.stack.um[i] * 1e-3, 0 < i < mesh.nl - 1
+            if k <= 0 or start + fault_rise(k, amps, thick, inner, sec, start) <= top:
+                break
+            x, y = mesh.grid.x0 + (at[1] + .5) * mesh.h, mesh.grid.y0 + (at[0] + .5) * mesh.h
+            out.append((neck_temp(cu, mesh, sheet, x, y, amps, sec, start), k, layer, x, y))
+            n = round(1.5 / mesh.h)
+            left[max(0, at[0] - n):at[0] + n + 1, max(0, at[1] - n):at[1] + n + 1] = 0
+    return out
+
+
 def shorts(cu: Copper, spec: dict, res: Result, only: set[str] | None = None) -> None:
     """Each pad of a rail shorted: the current a fuse or a regulator lets through, for as long as it does."""
     lim = cu.limits["limits"]
@@ -298,13 +348,14 @@ def shorts(cu: Copper, spec: dict, res: Result, only: set[str] | None = None) ->
             cu.put(mesh, b, [pin], -1.0)
             v = mesh.solve(b)
             sheet, n = mesh.sheet(v), mesh.nl
-            tight = []
+            tight, kept = [], np.zeros_like(sheet)
             for i in range(n):
                 k = np.where(mesh.used[i], sheet[i], 0)
                 k = np.where(mesh.used[i], ndimage.uniform_filter(k, 3) / np.maximum(ndimage.uniform_filter(mesh.used[i].astype(np.float32), 3), 1e-6), 0)
                 for p in (*cu.pads[pin], *[q for s in r["source"] for q in cu.pads[s]]):  # solder and the lead thicken a pad
                     w = mesh.grid.window(p.poly)
                     k[w[0], w[1]][w[2]] = 0
+                kept[i] = k
                 at = np.unravel_index(np.argmax(k), k.shape)
                 if k[at] > 0:
                     tight.append((float(k[at]), mesh.stack.um[i] * 1e-3, 0 < i < n - 1, cu.board.copper[i],
@@ -315,12 +366,13 @@ def shorts(cu: Copper, spec: dict, res: Result, only: set[str] | None = None) ->
                     tight.append((float(i) / (math.pi * (hole.d + t)), t, True, "hole", hole.x, hole.y))
             worst = None
             for amps, sec in cases:
-                for k, thick, inner, layer, x, y in tight:
-                    rise = fault_rise(k, amps, thick, inner, sec, start)
-                    top = r.get("short_known", {}).get(pin, lim["fault_short_c"] if sec <= 5 else lim["fault_long_c"])
-                    over = (start + rise) / top
-                    if worst is None or over > worst["over"]:
-                        worst = {"rail": name, "pin": pin, "amps": amps, "s": sec, "temp": start + rise, "top": top, "over": over,
+                top = lim["fault_short_c"] if sec <= 5 else lim["fault_long_c"]
+                places = [(start + fault_rise(k, amps, thick, inner, sec, start), k, layer, x, y) for k, thick, inner, layer, x, y in tight]
+                if sec <= 5:
+                    places = _by_heat(cu, mesh, sheet, kept, places, amps, sec, start, top)
+                for temp, k, layer, x, y in places:
+                    if worst is None or temp / top > worst["over"]:
+                        worst = {"rail": name, "pin": pin, "amps": amps, "s": sec, "temp": temp, "top": top, "over": temp / top,
                                  "layer": layer, "x": x, "y": y, "width": 1 / k,
                                  "second": start + laminate_rise(cu, cu.board.copper.index(layer), amps * k, 1 / k) if layer != "hole" else None}
             res.shorts.append(worst)
@@ -355,13 +407,16 @@ def heat(cu: Copper, res: Result, step: float = 1.0) -> None:
     off = sparse.coo_matrix((np.concatenate([-c, -c]), (np.concatenate([a, b]), np.concatenate([b, a]))), (nx * ny,) * 2).tocsr()
     loss = np.where(inside, 2 * CONVECTION * (step * 1e-3) ** 2, 1.0).ravel()
     lu = linalg.splu((off + sparse.diags(loss - np.asarray(off.sum(axis=1)).ravel())).tocsc())
+    def pads_of(ref):
+        pts = np.vstack([p.poly for p in cu.board.parts[ref].pads if p.poly is not None])
+        r0, c0 = plate.cell(*pts.min(axis=0))
+        r1, c1 = plate.cell(*pts.max(axis=0))
+        return ids[r0:r1 + 1, c0:c1 + 1].ravel()
+
     under, own = {}, {}
     plate = fr.Grid(g.x0, g.y0, g.x0 + nx * step, g.y0 + ny * step, step)
     for h in hot:
-        pts = np.vstack([p.poly for p in cu.board.parts[h["ref"]].pads if p.poly is not None])
-        r0, c0 = plate.cell(*pts.min(axis=0))
-        r1, c1 = plate.cell(*pts.max(axis=0))
-        under[h["ref"]] = ids[r0:r1 + 1, c0:c1 + 1].ravel()
+        under[h["ref"]] = pads_of(h["ref"])
         q = np.zeros(nx * ny)
         q[under[h["ref"]]] = h["mw"] / 1000 / len(under[h["ref"]])
         own[h["ref"]] = lu.solve(q)
@@ -379,6 +434,37 @@ def heat(cu: Copper, res: Result, step: float = 1.0) -> None:
             res.faults.append(f"{ref}: {row['model']:.0f} degC on this board's copper, limit {h['max_c']:g}")
         elif row["still"] > h["max_c"]:
             res.faults.append(f"{ref}: {row['still']:.0f} degC by the maker's still-air figure, limit {h['max_c']:g} ({row['model']:.0f} by the board's own copper)")
+    for ref, f in cu.limits.get("fuse", {}).items():
+        at = pads_of(ref)
+        q = np.zeros(nx * ny)
+        q[at] = 1 / len(at)
+        res.lines += fuse(ref, f, lim["air_c"], float(all_[at].mean()), float(lu.solve(q)[at].mean()), res.faults)
+
+
+def hold(f: dict, temp: float) -> float:
+    """What a resettable fuse holds at `temp`, A, by its sheet's derating table; past the table's end, none."""
+    t, a = zip(*f["hold"])
+    return float(np.interp(temp, t, a)) if temp <= t[-1] else 0.0
+
+
+def fuse(ref: str, f: dict, air: float, warm: float, per_watt: float, faults: list[str]) -> list[str]:
+    """A resettable fuse's two cases, at its own place on the board: `warm`, the board there over the air from the other parts' heat (degC),
+    and `per_watt`, what the fuse's own heat adds there (degC/W). The normal current must be under what it holds; then the greatest
+    current that never opens it (its trip current, `trip` times what it holds, as warm as that current itself makes it)."""
+    out = []
+    for amps, why, must in f["runs"]:
+        temp = air + warm + per_watt * amps ** 2 * f["ohm"]
+        h = hold(f, temp)
+        out.append(f"{ref}: {amps * 1000:.0f} mA ({why}), {temp:.0f} degC there: it holds {h * 1000:.0f} mA" + ("" if amps < h else "; IT MAY OPEN"))
+        if must and amps >= h:
+            faults.append(f"{ref} may open in normal use: {amps * 1000:.0f} mA, holds {h * 1000:.0f} at {temp:.0f} degC")
+    for a, w in ((23.0, 0.0), (air, warm)):
+        lo, hi = 0.0, 5.0
+        for _ in range(50):
+            i = (lo + hi) / 2
+            lo, hi = (i, hi) if i < f["trip"] * hold(f, a + w + per_watt * i * i * f["ohm"]) else (lo, i)
+        out.append(f"{ref}: a lasting fault may draw {lo:.2f} A in {a:.0f} degC air and never open it ({lo * lo * f['ohm']:.2f} W in it)")
+    return out
 
 
 def check(files: dict[str, str] | None = None, limits: dict | None = None, faults: bool = True) -> Result:

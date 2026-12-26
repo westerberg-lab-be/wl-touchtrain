@@ -47,9 +47,6 @@ loads = [{ pins = ["D1.2"], gnd = [], ma = 288.0, why = "all of +12V", from = "+
 [rail."+12V"]
 source = ["D1.1"]
 feed = { pin = "D1.2", volt = 0.6 }     # MBRS140 at 1 A, 25 degC: less at 0.3 A and hot
-# One pin above fault_short_c, found on the finished board and accepted after it [call]: the regulator's own enable pin, 0.35 mm wide.
-# The copper stays whole (it melts at 1083), and the supply R131 names can't give the 8 A.
-short_known = { "U15.2" = 400.0 }
 short = [[1.0, inf], [4.0, 0.8], [8.0, 0.2]]
 loads = [
   { pins = ["J5.1"], gnd = [], ma = 183.0, need = 10.2, why = "the light, all three tiers: LE-301's 2.2 W; its sheet gives 12 V and no least, 15 % under is [call]", from = "LIGHT" },
@@ -187,3 +184,23 @@ mw = 110
 jb = 30.0               # [call]
 ja = 60.0               # [call]
 max_c = 105
+
+# The resettable fuses' two cases (power_mesh.fuse). `hold`: degC and A, the MF-MSMF sheet's derating table (Rev. BE, p.10), for 050/24X.
+# `trip`: its trip current over what it holds, both at 23 degC, taken for every temperature [call: the sheet gives no trip current for others].
+# `ohm`: R1max. `runs`: A, why, and whether it must hold.
+# The firmware lights one tier of the light at a time (plat_light.c: every pattern gives one bit or none), and at a reset each FET's gate
+# is pulled down; a second tier takes a FET that has failed shorted, and all three two such FETs.
+[fuse.F1]
+hold = [[-40, 0.77], [-20, 0.68], [0, 0.59], [23, 0.50], [40, 0.44], [50, 0.40], [60, 0.37], [70, 0.33], [85, 0.25]]
+trip = 2.0
+ohm = 1.3
+runs = [
+  [0.1704, "one tier of the light, and U15 with the reward light lit", true],
+  [0.2358, "two tiers: one FET shorted", false],
+  [0.2880, "all three tiers: two FETs shorted", false],
+]
+[fuse.F3]
+hold = [[-40, 0.77], [-20, 0.68], [0, 0.59], [23, 0.50], [40, 0.44], [50, 0.40], [60, 0.37], [70, 0.33], [85, 0.25]]
+trip = 2.0
+ohm = 1.3
+runs = [[0.1171, "the stop light and U19", true]]
