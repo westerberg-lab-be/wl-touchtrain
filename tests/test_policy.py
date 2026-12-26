@@ -219,7 +219,7 @@ def test_adc_restart_refused_while_open():                # Review Focus 5
 
 def test_hello_has_one_answer():
     trace = run([Hello()])
-    assert trace.answers == [HelloAck(4, 0, 1, 137, 275, 0)]
+    assert trace.answers == [HelloAck(4, 0, 2, 137, 275, 0)]
     s = BridgeState.reset(fw=0x00010203, board_rev=7, boot=9)
     _, o = tick(s, Inputs(0, (5, Hello())))
     assert [m for m in o.tx if isinstance(m, ANSWERS)] == [HelloAck(4, 0x00010203, 7, 137, 275, 9)]
