@@ -1,6 +1,6 @@
 # Carrier revision 2: the fourth fibre, and what four reviews found (design)
 
-**Status: waits for the owner's approval.** Revision 1 was never ordered. On 2026-12-26 four fresh reviewers judged it: requirements, electronics, layout and manufacture, failures. None
+**Status: APPROVED by the owner on 2026-12-26 ("Approve and build").** Revision 1 was never ordered. On 2026-12-26 four fresh reviewers judged it: requirements, electronics, layout and manufacture, failures. None
 found a blocker. The owner then decided, in the question dialog: fix it all now, in one revision; build the fourth fibre into the board; a red light and an alert after a dose nobody asked
 for (rewards go on, no limit changes); a wire for a 38 kHz lick sensor.
 
