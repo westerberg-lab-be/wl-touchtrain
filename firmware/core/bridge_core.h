@@ -241,7 +241,7 @@ size_t bc_encode(const bc_msg_t *m, uint16_t seq, uint8_t *out, size_t cap);
 #define BC_FW_VERSION 0u
 #endif
 #ifndef BC_BOARD_REV
-#define BC_BOARD_REV 1u
+#define BC_BOARD_REV 2u
 #endif
 
 /* The most frames one tick sends: a Code's Ack, two for a Hello or an open

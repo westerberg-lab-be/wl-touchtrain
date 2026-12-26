@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 20, 2026-12-26.** Protocol 4 is for wl-xreward's
+**Written 2026-12-06. Protocol version 4. Note revision 21, 2026-12-26.** Protocol 4 is for wl-xreward's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -27,6 +27,8 @@ Revision 17 changes no byte: after a review, it corrects how a session is opened
 It also has the lab owner's new decision: the host may send `ClearAnomaly` by itself (§4, R122).
 Revision 18 changes no byte: the numbers for that, 60 s and three (§4). Nor does revision 19: the pump no longer locks after missing doses (§4).
 Nor does revision 20: `fw` can't be set for a single build any more, and 0 is never a kiosk's (§1).
+Revision 21 changes no layout and no time: the carrier board is at **revision 2**, so `HelloAck.board_rev` is **2** (§7 has its row, and so do the
+policy vectors, where it is the only value that changed). It has no load cell's converter: `ch0` is always 0 and never clipped. For `ch1` nothing changes.
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -101,7 +103,7 @@ Sections 1–7 answer the six conditions wl-xcon set when it accepted the bridge
 | Closed port | the session ends and the doses not sent are dropped at once; a pulse already HIGH completes (§1, §4) |
 | Newly opened port | `Hello`, answered by `HelloAck`, the last `Reward` and one `State`; then a `Heartbeat`, `Session(open=False)`, the first `Session(open=True)`, and a `Heartbeat`, which arms (§1) |
 | Host clock | `CLOCK_MONOTONIC` for code send instants and touch stamps. `t_mcu_us` is diagnostic only |
-| Scale samples | raw ADC codes, numbered by `index`: §7 says what it counts, where each run's 0 is, and how it pairs with `scale_drdy` edges. The scale factors are in §7's table, keyed by `HelloAck.board_rev`. On board revision 1, ch0 and ch1 come from two ADCs (§7) |
+| Scale samples | raw ADC codes, numbered by `index`: §7 says what it counts, where each run's 0 is, and how it pairs with `scale_drdy` edges. The scale factors are in §7's table, keyed by `HelloAck.board_rev`. On board revision 2, ch0 is always 0 (§7) |
 
 ---
 
@@ -394,7 +396,7 @@ is no way to ask what became of the first: that is the next `HelloAck`'s `Reward
 
 | Host sends | `Ack` means | `Nack` reasons | wl-xcon's response to a `Nack` |
 |---|---|---|---|
-| `Session(open=True)` | the session is open, and the MCU has started the scale ADC sequence: the ch0 ADC now, the ch1 ADC after the ch0 ADC's first conversion (§5, §7). `witnessed`, `unwitnessed` and `last_witness_us` are 0. A reward still ending goes on to its result, and an anomaly stays (§4) | `BAD_ARG`: **a session is already open; close first.** The ADC is **not** restarted, so sample indices never silently restart. A session can be open when the port is newly opened (§1), so a host that follows §1's close-before-open rule never sees this | fault: host bug (the open was sent without the close §1 requires) |
+| `Session(open=True)` | the session is open, and the MCU has begun the scale ADC's start, which takes at least 49 ms (§5, §7). `witnessed`, `unwitnessed` and `last_witness_us` are 0. A reward still ending goes on to its result, and an anomaly stays (§4) | `BAD_ARG`: **a session is already open; close first.** The ADC is **not** restarted, so sample indices never silently restart. A session can be open when the port is newly opened (§1), so a host that follows §1's close-before-open rule never sees this | fault: host bug (the open was sent without the close §1 requires) |
 | `Session(open=False)` | the session is closed and disarmed. The doses not sent are dropped, a pulse in progress runs to its full 10 ms and `DOSE_OE` drops when it falls (§4), and the ADCs are stopped. Also `Ack`ed when already closed | — | — |
 | `Heartbeat` | the 1 s heartbeat deadline is renewed, and an open session not yet armed is armed, unless its heartbeat loss has latched (§4) | — | — |
 | `Code(word)` | the word was put on GPIO0–15 and strobed, and **the strobe has fallen** | `CODE_REFUSED`: the output stage did not take the word (R113). It was not strobed and is **not on the record**. Never expected | fault. The code is missing from the record; not retried |
@@ -671,13 +673,13 @@ heartbeat latches the loss (§4). A heartbeat exactly 1 s after the last one is 
 
 **The session:**
 
-- `Session(open=True)` starts the scale ADCs. **Sample 0 is the first conversion of the
+- `Session(open=True)` starts the scale ADC. **Sample 0 is the first conversion of the
   session's own ch1 run**, at least 49 ms after the open. §7 says how to find its edge on the
   recorder's `scale_drdy` line (Pi GPIO25);
 - **send it after the recorder's session is open**, so the recorder sees every `scale_drdy`
   edge and every code of the bridge session;
 - for the same reason, send `Session(open=False)` before the recorder's session closes. Close
-  stops the ADCs, disarms and drops the doses not sent. A pulse in progress completes
+  stops the ADC, disarms and drops the doses not sent. A pulse in progress completes
   its 10 ms first (§4). To end a reward and keep the session, send `Stop`.
 
 **The status light** is driven by the MCU, independent of the host (spec §10). It is reported
@@ -769,10 +771,12 @@ at the sample rate in the table below.
   `scale_drdy` (Pi GPIO25), so sample *n* has the recorder time of the run's *n*-th edge (the
   pairing rule below). Each open starts a new run at 0. A run reaching 2³² samples is outside
   this contract.
-- **`ch0`**: a load cell's channel, **not connected on the kiosk** (R121, 2026-12-24: the drip tray has no scale). A plug on the connector
-  holds it near 0. Its codes mean nothing: keep or drop them, and judge nothing by them. What follows about `ch0` holds if a cell is ever fitted. **`ch1`**: the mass module's ±5 V output, through a
+- **`ch0`**: a load cell's channel, **always 0 from board revision 2 on** (R121, R123: the drip tray has no scale, so the board has no converter for one).
+  It means nothing: keep or drop it, and judge nothing by it. What follows about a cell holds for board revision 1 only, which was never built. **`ch1`**: the mass module's ±5 V output, through a
   divider. Both are **raw ADC codes**: the ADC's two's-complement conversion result,
   sign-extended to i32.
+- **On board revision 2, one ADC, `ch1`'s.** `ADC_DRDY`, and so `index` and `scale_drdy`, are its own. The bridge starts it 50 ms after the open
+  (R123), so that the pairing rule below holds as it did on revision 1.
 - **On board revision 1, the two channels come from two ADCs** (the table below). `ADC_DRDY`,
   and so `index` and `scale_drdy`, belong to the **ch1** ADC. **`ch0` in sample *n* is the ch0
   ADC's most recent completed conversion when the *n*-th edge arrives.** The ch0 ADC converts at
@@ -785,7 +789,7 @@ at the sample rate in the table below.
 | Bit | Meaning |
 |---|---|
 | 0 | overrun: at least one ch1-ADC conversion before this one was not read, so `index` has skipped |
-| 1 | `ch0` clipped: the code is at the ADC's positive or negative full scale. On the kiosk no cell is connected there (R121), only a plug that should keep it clear; if it is set, no alarm |
+| 1 | `ch0` clipped: the code is at the ADC's positive or negative full scale. From board revision 2 on it is always clear |
 | 2 | `ch1` clipped |
 | 3–7 | 0 in protocol 4 |
 
@@ -795,8 +799,8 @@ first ch1 edge is the first `scale_drdy` falling edge at least 30 ms after its
 instant as it does each `Code`'s. Pair index *i* with the *i*-th falling edge from there,
 counting that edge as 0. Edges after the session's last index are strays: at most two per close
 (or MCU reset), all within 1 ms after the bridge acts on it, and never between a session's index
-0 and its last index. The 30 ms has margin both ways. The bridge starts the ch1 ADC only after
-the ch0 ADC's first conversion, so index 0 comes at least 49 ms after it acts on the open. It
+0 and its last index. The 30 ms has margin both ways. The bridge starts the ch1 ADC 50 ms after it
+acts on the open (on board revision 1, after the ch0 ADC's first conversion), so index 0 comes at least 49 ms after it. It
 acts on a frame within the 20 ms answer deadline, so a previous close's strays end at most
 21 ms after the open's send instant.
 
@@ -810,18 +814,19 @@ them, keyed by `HelloAck.board_rev`. A new board revision adds a row and changes
 | `board_rev` | ADC part | ch0 gain | reference | ch1 divider ratio | sample rate |
 |---|---|---|---|---|---|
 | 1 | ch0: TI **ADS1220**; ch1: TI **ADS131M02**. Both 24-bit two's complement | **128** (ch1 at gain 1) | ch0: the load cell's own excitation, **ratiometric** (+3.3 V nominal); ch1: the ADS131M02's internal **1.2 V** | **4.98** nominal, measured per board | **250 SPS** (ch1 ADC, sets `index`); ch0 updates at **20 SPS** |
+| 2 | ch1: TI **ADS131M02**, 24-bit two's complement. No ch0 ADC: `ch0` is 0 | none (ch1 at gain 1) | ch1: the ADS131M02's internal **1.2 V** | **4.98** nominal, measured per board | **250 SPS** (sets `index`) |
 
 Every value is from `hardware/datasheet-params.toml`: the parts' values from their datasheet
 tables, and the divider (82.5 kΩ / 22.1 kΩ, ratio 4.98) from its `[design]` table. The reasons are in
 `hardware/part-selection.md` §4. Sources:
 
-- ADS1220: TI SBAS501D (revised May 2026). Gain and data rate: §6.5 and Table 7-1. Reference
+- ADS1220 (board revision 1): TI SBAS501D (revised May 2026). Gain and data rate: §6.5 and Table 7-1. Reference
   inputs: §6.3 and §9.1.3. Code format: §8.5.2, Equation 15 and Table 8-6.
 - ADS131M02: TI SBAS853A (revised April 2021). Internal reference 1.2 V: §6.5. Rate: Table 8-2,
   OSR 16384 at 8.192 MHz. Code format: §8.5.1, Equation 10 and Table 8-10. Input impedance:
   §8.3.3, Equation 4.
 
-**ch0 to grams.** The code is a fraction of the excitation, so the reference value cancels:
+**ch0 to grams (board revision 1).** The code is a fraction of the excitation, so the reference value cancels:
 
     bridge ratio (V/V) = code / (128 × 2^23)                  (ADS1220 Eq. 15, gain 128)
     volts at the ADC pin = code × V_exc / (128 × 2^23)        (V_exc ≈ 3.3 V, not needed)
@@ -858,7 +863,7 @@ read on 2026-12-06:
 | +0.1 V | valid, zero delivered |
 | +0.1 to +5.0 V | valid, 0 → 500 g delivered (~9.8 mV/g; one dose ≈ 0.49 mV) |
 
-**ch0's grams are the cell's, not the board's.** They come from a tare and a reference mass on
+**ch0's grams are the cell's, not the board's** (board revision 1). They come from a tare and a reference mass on
 that unit, recorded in the session snapshot, as above.
 
 ---
@@ -972,7 +977,7 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 20 (2026-12-26).
+As of note revision 21 (2026-12-26).
 
 **Built and tested** (this repository, under `pytest`):
 

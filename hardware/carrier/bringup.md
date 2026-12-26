@@ -273,9 +273,9 @@ On macOS there is no udev: the port is `/dev/cu.usbmodem<serial>`, so pass it wi
 - `idVendor 0x1209`, `idProduct 0x0001`, `iProduct ... wl-xarcade bridge`, and a serial
   (`usb.c`; note §1).
 - `/dev/wl-xarcade-bridge` exists and links to a `ttyACM` node.
-- `bench` prints `HelloAck proto=4 fw=... board_rev=1 ...`, then `PASS hello`. Note §1: "`proto`
+- `bench` prints `HelloAck proto=4 fw=... board_rev=2 ...`, then `PASS hello`. Note §1: "`proto`
   is the protocol version, **4**", and `board_rev` "is the carrier's revision" (`:92-94`);
-  the firmware reports `BOARD_REV = 1` (`wl_xarcade/bridge/policy.py:48`).
+  the firmware reports `BOARD_REV = 2` (`wl_xarcade/bridge/policy.py`).
 - With the recorder not running yet, the `State` lines show `recorder_ok=0` and the light
   stays `RED_FAST` (note §5, `:429`). That is expected until bench-day step 3.
 

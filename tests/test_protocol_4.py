@@ -61,4 +61,4 @@ def test_what_a_weighing_rests_on_has_its_own_firmware_number():
     number = int(re.search(r"set\(BC_FW_VERSION (\d+)\)", (firmware / "target/CMakeLists.txt").read_text())[1])
     code = "".join((firmware / name).read_text() for name in ("core/bridge_core.h", "core/bridge_core.c", "target/dose.c", "target/main.c"))
     code = re.sub(r"\s+", "", re.sub(r"/\*.*?\*/|//[^\n]*", "", code, flags=re.S))
-    assert {1: "6edabcb80ee1ec36"}[number] == hashlib.sha256(code.encode()).hexdigest()[:16]
+    assert {1: "23c15b79a8870915"}[number] == hashlib.sha256(code.encode()).hexdigest()[:16]

@@ -46,7 +46,7 @@ def test_hello_is_the_first_frame_and_prints_the_hello_ack(capsys):
         assert run(fake, "hello") == 0
     assert isinstance(fake.received[0][2], Hello)
     out = capsys.readouterr().out
-    assert "HelloAck proto=4 fw=0 board_rev=1 most_doses=137 most_a_minute=275 boot=7" in out
+    assert "HelloAck proto=4 fw=0 board_rev=2 most_doses=137 most_a_minute=275 boot=7" in out
     assert "PASS" in out
 
 

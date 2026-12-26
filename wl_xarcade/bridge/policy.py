@@ -69,7 +69,7 @@ WITNESSED_MAX = 0xFFFF_FFFF         # State.witnessed is u32: it saturates too
 ODD_MAX = 0xFF
 
 FW_VERSION = 0
-BOARD_REV = 1
+BOARD_REV = 2
 
 
 @dataclass(frozen=True)

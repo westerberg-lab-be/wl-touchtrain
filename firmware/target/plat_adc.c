@@ -24,14 +24,14 @@ void plat_adc_seq_init(plat_adc_seq_t *s)
     s->phase = PLAT_ADC_IDLE;
 }
 
-uint32_t plat_adc_step(plat_adc_seq_t *s, uint32_t run_word, uint32_t ch0_count)
+uint32_t plat_adc_step(plat_adc_seq_t *s, uint32_t run_word, uint32_t clock_us)
 {
     uint32_t act = 0;
     uint32_t gen = run_word >> 1;
     bool run = (run_word & 1u) != 0;
 
     /* Any change since the last pass ends whatever was running: a close, or
-     * a close and an open, each start from both stopped. */
+     * a close and an open, each start from stopped. */
     if (gen != s->run_gen) {
         s->run_gen = gen;
         if (s->phase != PLAT_ADC_IDLE) {
@@ -45,19 +45,13 @@ uint32_t plat_adc_step(plat_adc_seq_t *s, uint32_t run_word, uint32_t ch0_count)
     }
 
     if (run && s->phase == PLAT_ADC_IDLE) {
-        act |= PLAT_ADC_ACT_START_CH0;
-        s->phase = PLAT_ADC_WAIT_CH0;
-        s->ch0_mark = ch0_count;
-    } else if (s->phase == PLAT_ADC_WAIT_CH0 && ch0_count != s->ch0_mark) {
+        s->phase = PLAT_ADC_WAIT;
+        s->wait_from = clock_us;
+    } else if (s->phase == PLAT_ADC_WAIT && clock_us - s->wait_from >= PLAT_ADC_START_WAIT_US) {
         act |= PLAT_ADC_ACT_START_CH1;
         s->phase = PLAT_ADC_RUN;
     }
     return act;
-}
-
-void plat_adc_ch0_started(plat_adc_seq_t *s, uint32_t ch0_count)
-{
-    s->ch0_mark = ch0_count;
 }
 
 bool plat_adc_start_valid(const plat_adc_seq_t *s, uint32_t live_word)

@@ -147,8 +147,7 @@ boot safety meanwhile.
   `deploy/README.md` "Installing wl-sync and its hardware backend" says (wl-sync
   `deploy/README.md:618`), and configured as in step 2.
 - **The instruments:** a 4-channel scope, a logic analyser (step 18), a DMM, a bench supply
-  that goes to 0.1 V for the mass input (step 8), a 12 V supply for J4, a balance for step 13a, and the
-  plug for J13 (step 8).
+  that goes to 0.1 V for the mass input (step 8), a 12 V supply for J4, and a balance for step 13a.
 - **The front module and the camera** for Part D: the lick module on its M12 cable, the
   photodiode on its shielded cable, and the face camera on J11.
 - **wl-xreward, built, calibrated and able to arm,** for Part C (above), and **the fibre cords**
@@ -463,18 +462,13 @@ Moved from `firmware/README.md`, unchanged:
 >      - Pass: `tt_adc_drdy_low_at_start` stays 0. This checks that DRDY is high, and stays
 >        high, from the release through standby until the wake-up. The datasheet does not say.
 >      - Pass: `tt_adc_uncounted` ≤ 2 per close.
->    - ch1 starts about 50 ms after the open (the ADS1220's first conversion, Table 8-4).
->    - The load cell is wired to the ADS1220's AIN1 (+) and AIN2 (−), as `LC_REG0` assumes (the
->      scales sheet, plan Task 11, draws it so: `tests/test_sheet_scales.py`). Check the sign
->      with a weight on the cell.
+>    - ch1 starts about 50 ms after the open (`PLAT_ADC_START_WAIT_US`, R123).
 >    - **The ch1 divider ratio, per board.** Apply a known voltage (about 4 V) at the mass BNC and
 >      read ch1. The ratio is about 4.98 (`design.ch1_divider_ratio_nominal`; it depends on the
 >      ADS131M02's input impedance, which is not guaranteed). Record the measured ratio for the
 >      board; the host divides by it.
 
-**J13 gets a plug, not a load cell** (R121: the kiosk has no drip scale): two resistors of 1 kΩ, 1%, one from pin 1 (excitation +) to pins 3 and 4
-(both signals) and one from there to pin 2 (excitation −). The converter then sees 0 V, as from a balanced cell. By design its codes stay near 0 and its clip flag clear **[composed]**:
-look at both in the CSV. README row 7's load cell line falls away. Put a bench supply on the mass BNC (J12). Then:
+`ch0` is 0 in every sample and its clip flag is clear: board revision 2 has no load cell's converter (R123). Put a bench supply on the mass BNC (J12). Then:
 
     bench scale-dump --seconds 600 --out /tmp/scale-600.csv
 

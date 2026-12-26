@@ -275,3 +275,27 @@ def test_the_tick_comes_first_and_every_100_us_from_its_start():
     assert tick < 0x80 < gpio           # USB's is the SDK's default, 0x80; a lower number goes first
     _in_order("main.c", "irq_set_priority(IO_IRQ_BANK0, PRIO_GPIO);", "irq_set_priority(hardware_alarm_get_irq_num(alarm_pool_timer_alarm_num(pool)), PRIO_TICK);",
               "add_repeating_timer_us(-(int64_t)BC_TICK_US, tick, NULL, &timer)")
+
+
+def test_the_board_revision_is_the_same_everywhere():
+    """HelloAck.board_rev picks the host's scale factors (note section 7): the core, the model and the note's table must name one board."""
+    from wl_xarcade.bridge import policy
+    core = (ROOT / "firmware" / "core" / "bridge_core.h").read_text()
+    assert re.search(r"#define BC_BOARD_REV (\d+)u", core)[1] == str(policy.BOARD_REV) == "2"
+    note = (ROOT / "docs" / "wl-xcon-interface-note.md").read_text()
+    assert re.search(rf"^\| {policy.BOARD_REV} \| ch1: TI \*\*ADS131M02\*\*", note, re.M)
+
+
+def test_no_load_cell_converter_is_left_and_ch0_is_sent_as_zero():
+    """R123: board revision 2 has no ADS1220. A build that still waited for its first conversion would never start ch1."""
+    every = "".join(_strip_comments(p.read_text()) for p in sorted(TARGET.glob("*.[ch]")))
+    assert not re.search(r"LC_CS|LC_DRDY|ACT_START_CH0|WAIT_CH0", every)
+    puts = re.findall(r"plat_sample_ring_put\(&adc_samples, tag, (\w+),", (TARGET / "adc.c").read_text())
+    assert puts == ["0"]
+
+
+def test_the_lick_sensors_flicker_pin_stays_an_input():
+    """GPIO23 is for a lick sensor whose light flickers at 38 kHz (R129). Until one is chosen nothing may touch it: an input with the RP2350's
+    own pull-down from reset, so the light stays dark."""
+    users = [p.name for p in sorted(TARGET.glob("*.[chS]")) if "PIN_LICK_MOD" in _strip_comments(p.read_text())]
+    assert users == ["pins.h"]

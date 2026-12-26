@@ -5,11 +5,16 @@
  * Pure C: no SDK, no hardware. Built into the firmware and on the host.
  *
  * THE SEQUENCE (ruling R18; note §7). The core's `adc_run` output says when
- * the scale runs. At each start the ch0 ADC (ADS1220) starts first; the ch1
- * ADC (ADS131M02), whose ADC_DRDY edges the core counts, starts only after
- * the ch0 ADC's first conversion, so sample 0 already carries a ch0. At each
- * stop both stop. A stop and a start between two main-loop passes (a close
- * and an open) are both carried out, in that order.
+ * the scale runs. The ADS131M02 (ch1), whose ADC_DRDY edges the core counts,
+ * starts PLAT_ADC_START_WAIT_US after the run does, and stops with it. A stop
+ * and a start between two main-loop passes (a close and an open) are both
+ * carried out, in that order.
+ *
+ * WHY THE WAIT (ruling R123). Up to the carrier's revision 1 a second ADC
+ * (the load cell's ADS1220, ch0) converted once before ch1 started, 49.1 to
+ * 51 ms. The part is gone, but the note's offline rule rests on that time: a
+ * session's index 0 is the first scale_drdy edge at least 30 ms after its
+ * open, and comes at least 49 ms after it. ch0 is sent as 0 (note §7).
  *
  * THE PAIRING. Each ADC_DRDY falling edge has a tag: the 16-bit hardware
  * count of falling edges after it. The tick, which counts the edge into the
@@ -46,21 +51,22 @@
 /* ---- The sequence ------------------------------------------------------- */
 
 enum {
-    PLAT_ADC_IDLE = 0,      /* both ADCs stopped */
-    PLAT_ADC_WAIT_CH0 = 1,  /* the ch0 ADC started; its first conversion due */
-    PLAT_ADC_RUN = 2        /* both running */
+    PLAT_ADC_IDLE = 0,      /* stopped */
+    PLAT_ADC_WAIT = 1,      /* the run began; ch1 starts after the wait */
+    PLAT_ADC_RUN = 2        /* running */
 };
 
 /* Actions for the caller, in this order when several are set. */
-#define PLAT_ADC_ACT_STOP 0x1u       /* stop both ADCs */
-#define PLAT_ADC_ACT_START_CH0 0x2u  /* start the ch0 ADC, then call
-                                        plat_adc_ch0_started */
+#define PLAT_ADC_ACT_STOP 0x1u       /* stop the ADC */
 #define PLAT_ADC_ACT_START_CH1 0x4u  /* start the ch1 ADC */
+
+/* From the run's start to ch1's: see "why the wait" above. */
+#define PLAT_ADC_START_WAIT_US 50000u
 
 typedef struct {
     uint8_t phase;          /* PLAT_ADC_* */
     uint32_t run_gen;       /* the run word's generation last acted on */
-    uint32_t ch0_mark;      /* the ch0 conversion count when ch0 started */
+    uint32_t wait_from;     /* when the wait began, us */
 } plat_adc_seq_t;
 
 /* The tick publishes `adc_run` as one word: its level in bit 0 and, above
@@ -70,13 +76,9 @@ uint32_t plat_adc_run_word(uint32_t prev_word, bool run);
 
 void plat_adc_seq_init(plat_adc_seq_t *s);
 
-/* One main-loop step. `run_word` is the tick's latest word; `ch0_count` is
- * the number of ch0 conversions read so far. Returns PLAT_ADC_ACT_* bits. */
-uint32_t plat_adc_step(plat_adc_seq_t *s, uint32_t run_word, uint32_t ch0_count);
-
-/* After carrying out PLAT_ADC_ACT_START_CH0: the ch0 conversion count at
- * that moment. The ch1 ADC waits for a conversion after it. */
-void plat_adc_ch0_started(plat_adc_seq_t *s, uint32_t ch0_count);
+/* One main-loop step. `run_word` is the tick's latest word; `clock_us` is
+ * a microsecond clock that may wrap. Returns PLAT_ADC_ACT_* bits. */
+uint32_t plat_adc_step(plat_adc_seq_t *s, uint32_t run_word, uint32_t clock_us);
 
 /* During START_CH1, with interrupts masked so the tick cannot run: true if
  * the tick's live run word is still the one plat_adc_step started from. If

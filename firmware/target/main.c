@@ -247,7 +247,7 @@ int main(void)
             }
         }
 
-        uint32_t actions = plat_adc_step(&adc_seq, adc_run_word, adc_ch0_count());
+        uint32_t actions = plat_adc_step(&adc_seq, adc_run_word, time_us_32());
         adc_act(actions, &adc_seq, &adc_run_word);
 
         /* Scales before the tick's messages: a closed run's Scales paired in

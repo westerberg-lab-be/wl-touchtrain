@@ -550,54 +550,70 @@ static void test_run_word(void)
     CHECK((w & 1u) == 0 && (w >> 1) == 2, "fall: gen 2");
 }
 
+/* Revision 2 of the carrier (R123): no ADS1220, so nothing to wait for but the
+ * clock. The wait stays, because note §7's offline rule counts on it. */
 static void test_sequence(void)
 {
+    const uint32_t W = PLAT_ADC_START_WAIT_US;
+    CHECK(W >= 49000u && W <= 51000u, "note §7: index 0 comes at least 49 ms after the open");
     plat_adc_seq_t s;
     plat_adc_seq_init(&s);
     uint32_t w = 0;
     CHECK(plat_adc_step(&s, w, 0) == 0 && s.phase == PLAT_ADC_IDLE, "idle stays idle");
 
     w = plat_adc_run_word(w, true);                    /* open */
-    CHECK(plat_adc_step(&s, w, 3) == PLAT_ADC_ACT_START_CH0, "open: ch0 first");
-    CHECK(s.phase == PLAT_ADC_WAIT_CH0, "waiting for ch0");
-    plat_adc_ch0_started(&s, 3);
-    CHECK(plat_adc_step(&s, w, 3) == 0, "ch1 waits for ch0's first conversion");
-    CHECK(plat_adc_step(&s, w, 3) == 0, "still waiting");
-    CHECK(plat_adc_step(&s, w, 4) == PLAT_ADC_ACT_START_CH1, "ch0 converted: ch1 starts");
+    CHECK(plat_adc_step(&s, w, 700) == 0, "open: nothing starts yet");
+    CHECK(s.phase == PLAT_ADC_WAIT, "waiting");
+    CHECK(plat_adc_step(&s, w, 700) == 0, "no time has passed");
+    CHECK(plat_adc_step(&s, w, 700 + W - 1) == 0, "one microsecond short");
+    CHECK(plat_adc_step(&s, w, 700 + W) == PLAT_ADC_ACT_START_CH1, "the wait is over: ch1 starts");
     CHECK(s.phase == PLAT_ADC_RUN, "running");
-    CHECK(plat_adc_step(&s, w, 9) == 0, "running steady");
+    CHECK(plat_adc_step(&s, w, 700 + 3 * W) == 0, "running steady");
 
+    uint32_t t = 1000000;
     w = plat_adc_run_word(w, false);                   /* close */
-    CHECK(plat_adc_step(&s, w, 9) == PLAT_ADC_ACT_STOP && s.phase == PLAT_ADC_IDLE, "close");
-    CHECK(plat_adc_step(&s, w, 9) == 0, "closed stays closed");
+    CHECK(plat_adc_step(&s, w, t) == PLAT_ADC_ACT_STOP && s.phase == PLAT_ADC_IDLE, "close");
+    CHECK(plat_adc_step(&s, w, t + 2 * W) == 0, "closed stays closed");
 
-    /* A close and an open between two passes: stop, then start again. */
+    /* A close and an open between two passes: stop, then the whole wait again. */
+    t = 2000000;
     w = plat_adc_run_word(w, true);
-    CHECK(plat_adc_step(&s, w, 9) == PLAT_ADC_ACT_START_CH0, "reopen");
-    plat_adc_ch0_started(&s, 9);
-    CHECK(plat_adc_step(&s, w, 10) == PLAT_ADC_ACT_START_CH1, "reopen: ch1");
+    CHECK(plat_adc_step(&s, w, t) == 0, "reopen");
+    CHECK(plat_adc_step(&s, w, t + W + 5) == PLAT_ADC_ACT_START_CH1, "reopen: ch1");
     w = plat_adc_run_word(w, false);
     w = plat_adc_run_word(w, true);
-    CHECK(plat_adc_step(&s, w, 10) == (PLAT_ADC_ACT_STOP | PLAT_ADC_ACT_START_CH0),
-          "close and open in one gap: stop, then ch0 first again");
-    plat_adc_ch0_started(&s, 10);
-    CHECK(plat_adc_step(&s, w, 10) == 0, "the old ch0 count does not start ch1");
+    t = 3000000;
+    CHECK(plat_adc_step(&s, w, t) == PLAT_ADC_ACT_STOP && s.phase == PLAT_ADC_WAIT,
+          "close and open in one gap: stop, then wait");
+    CHECK(plat_adc_step(&s, w, t + W - 1) == 0, "the old run's wait does not count");
 
-    /* A close while waiting for ch0. */
+    /* The same while still waiting: the wait begins again. */
     w = plat_adc_run_word(w, false);
-    CHECK(plat_adc_step(&s, w, 10) == PLAT_ADC_ACT_STOP && s.phase == PLAT_ADC_IDLE,
+    w = plat_adc_run_word(w, true);
+    CHECK(plat_adc_step(&s, w, t + W) == PLAT_ADC_ACT_STOP && s.phase == PLAT_ADC_WAIT,
+          "reopened while waiting");
+    CHECK(plat_adc_step(&s, w, t + 2 * W - 1) == 0, "a new wait");
+    CHECK(plat_adc_step(&s, w, t + 2 * W) == PLAT_ADC_ACT_START_CH1, "a new wait, over");
+
+    /* A close while waiting. */
+    w = plat_adc_run_word(w, false);
+    plat_adc_step(&s, w, t);
+    w = plat_adc_run_word(w, true);
+    plat_adc_step(&s, w, t);
+    w = plat_adc_run_word(w, false);
+    CHECK(plat_adc_step(&s, w, t + 10) == PLAT_ADC_ACT_STOP && s.phase == PLAT_ADC_IDLE,
           "close before ch1 started");
 
     /* An open and a close between two passes, from idle: nothing to do. */
     w = plat_adc_run_word(w, true);
     w = plat_adc_run_word(w, false);
-    CHECK(plat_adc_step(&s, w, 10) == 0 && s.phase == PLAT_ADC_IDLE, "open+close unseen");
+    CHECK(plat_adc_step(&s, w, t + 10) == 0 && s.phase == PLAT_ADC_IDLE, "open+close unseen");
 
-    /* The ch0 count wraps. */
+    /* The microsecond clock wraps during the wait. */
     w = plat_adc_run_word(w, true);
-    CHECK(plat_adc_step(&s, w, 0xFFFFFFFFu) == PLAT_ADC_ACT_START_CH0, "open near wrap");
-    plat_adc_ch0_started(&s, 0xFFFFFFFFu);
-    CHECK(plat_adc_step(&s, w, 0) == PLAT_ADC_ACT_START_CH1, "ch0 count wraps");
+    CHECK(plat_adc_step(&s, w, 0xFFFFFF00u) == 0, "open near the wrap");
+    CHECK(plat_adc_step(&s, w, 0u) == 0, "wrapped: 256 us have passed");
+    CHECK(plat_adc_step(&s, w, W - 0x100u) == PLAT_ADC_ACT_START_CH1, "the clock wraps");
 }
 
 /* ---- Pairing --------------------------------------------------------------- */
@@ -608,7 +624,7 @@ static void test_start_valid_and_reads(void)
     plat_adc_seq_init(&s);
     uint32_t w = plat_adc_run_word(0, true);
     plat_adc_step(&s, w, 0);
-    CHECK(plat_adc_step(&s, w, 1) == PLAT_ADC_ACT_START_CH1, "start ch1");
+    CHECK(plat_adc_step(&s, w, PLAT_ADC_START_WAIT_US) == PLAT_ADC_ACT_START_CH1, "start ch1");
     CHECK(plat_adc_start_valid(&s, w), "the word the step acted on");
     uint32_t closed = plat_adc_run_word(w, false);
     CHECK(!plat_adc_start_valid(&s, closed), "a close since: abandon");
@@ -835,8 +851,6 @@ static void test_light(void)
 #define BM_TRSL 250u            /* SYNC/RESET low this long resets (2048 tCLKIN) */
 #define BM_SETTLE_DEFAULT 323u  /* out of reset: first default-rate DRDY */
 #define BM_PERIOD_DEFAULT 250u  /* OSR 1024 */
-#define BM_LC_FIRST 49100u      /* ch0's first conversion, its oscillator 2 % fast */
-#define BM_LC_PERIOD 49000u
 #define BM_MAX 8192u
 
 enum { BM_CONV, BM_STRAY, BM_WRONG };
@@ -866,10 +880,6 @@ typedef struct {
     /* the edge counter and the DRDY interrupt */
     bool count_on, irq;
     uint16_t count, last_tag;
-    /* the ADS1220 */
-    bool lc_on;
-    uint64_t lc_next;
-    uint32_t ch0_count;
     /* the tick and the core */
     bc_state_t core;
     bc_outputs_t out;
@@ -960,10 +970,6 @@ static void bm_adc(board_t *b)
         b->latest = ++b->conv_seq;
         bm_fall(b, right ? BM_CONV : BM_WRONG, b->latest);
         b->next_conv += right ? BM_PERIOD : BM_PERIOD_DEFAULT;
-    }
-    if (b->lc_on && b->now >= b->lc_next) {
-        b->ch0_count++;
-        b->lc_next += BM_LC_PERIOD;
     }
 }
 
@@ -1117,15 +1123,9 @@ static void bm_main(board_t *b)
     if (b->now < b->main_next || (b->now >= b->stall_from && b->now < b->stall_to)) {
         return;
     }
-    uint32_t act = plat_adc_step(&b->seq, b->run_word, b->ch0_count);
+    uint32_t act = plat_adc_step(&b->seq, b->run_word, (uint32_t)b->now);
     if (act & PLAT_ADC_ACT_STOP) {
         bm_hold(b);
-        b->lc_on = false;
-    }
-    if (act & PLAT_ADC_ACT_START_CH0) {
-        b->lc_on = true;
-        b->lc_next = b->now + BM_LC_FIRST;
-        plat_adc_ch0_started(&b->seq, b->ch0_count);
     }
     if (act & PLAT_ADC_ACT_START_CH1) {
         b->start_step = 1;

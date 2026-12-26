@@ -63,7 +63,7 @@ it (interface note §4), so it stands for the code that counts and paces them: `
 the number is raised. **No build can have a number of its own;** `-D` is refused, and so is a build folder from before 2026-12-26, which
 kept one (run its first `cmake` again with `-U BC_FW_VERSION`). To know exactly which build is on a board, write the git commit into the
 bench log. 0 is what the host build and the policy oracle report, and the builds that hang (below). The bench client prints the number
-(`python -m wl_xarcade.bench hello`: `HelloAck proto=4 fw=1 board_rev=1`).
+(`python -m wl_xarcade.bench hello`: `HelloAck proto=4 fw=1 board_rev=2`).
 
 **Builds that hang on purpose,** for the bench's watchdog step (`docs/bench-day.md` step 11) and **never for a kiosk**:
 `-DTT_HANG=loop`, `tick_hangs` or `tick_stops` on the first `cmake` line, in a build folder of its own. At the first dose pulse after each
@@ -81,7 +81,7 @@ host by `tests/test_plat.py` (`make -C firmware/host plat`, plain and under ASan
 |---|---|---|
 | `plat_rx.c` | the CDC byte stream split on `0x00` into frames of ≤ 64 bytes for the tick; the frame ring | splitter, 64-byte bound, over-long verdicts, ring, a closing of the port |
 | `plat_tx.c` | the MCU's header seq (u16 from 0, wrapping; a lost message uses up its number, R114); the message ring | seq over 70 000 frames, ring, drops |
-| `plat_adc.c` | the scale ADCs' start sequence (R18); pairing each sample with its core index | sequence, pairing, codes |
+| `plat_adc.c` | the scale ADC's start sequence (R18, R123); pairing each sample with its core index | sequence, pairing, codes |
 | `plat_port.c` | the host's openings and closings of the port, also between two polls (R112) | each order |
 | `plat_light.c` | the core's light pattern as tier levels | every pattern's timing |
 
@@ -143,13 +143,13 @@ cost per tick stays bounded.
 waits: it refuses a word if the PIO's TX FIFO is not empty, or before `code_out_init`.
 
 **Scale ADCs** (`adc.c`, `plat_adc.c`; note §7; part-selection §4). At each open, as the core's
-`adc_run` says: the ADS1220 (ch0, gain 128, 20 SPS, ratiometric on REFP0/REFN0) starts first;
-the ADS131M02 (ch1, gain 1, OSR 16384, 250 SPS) starts only after the ADS1220's first
-conversion. Each `ADC_DRDY` falling edge is counted in hardware (PWM slice 2, channel B, as an
+`adc_run` says, the ADS131M02 (ch1, gain 1, OSR 16384, 250 SPS) starts 50 ms later
+(`PLAT_ADC_START_WAIT_US`: the note's offline rule counts on index 0 coming at least 49 ms after the open,
+which revision 1's second converter saw to; R123). Each `ADC_DRDY` falling edge is counted in hardware (PWM slice 2, channel B, as an
 edge counter): the tick hands the core one edge per tick, and that count is the edge's tag. The
 GPIO interrupt reads the conversion and tags it; the tick records the tag of each index the core
-assigns; the main loop pairs them by tag and sends `Scale(index, ch0, ch1, status)`. ch0 is the
-ADS1220's latest conversion. A read that finds an edge missed reads twice to empty the ADS131M02's
+assigns; the main loop pairs them by tag and sends `Scale(index, ch0, ch1, status)`. ch0 is
+always 0: the load cell's converter left with revision 2. A read that finds an edge missed reads twice to empty the ADS131M02's
 two-sample FIFO, and the pairing sets status bit 0 (overrun) on the next `Scale`; the index
 always comes from the core.
 

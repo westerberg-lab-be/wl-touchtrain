@@ -1,7 +1,7 @@
 /*
- * adc -- drive the ADS131M02 (ch1) and the ADS1220 (ch0) on SPI0. See adc.h.
+ * adc -- drive the ADS131M02 (ch1) on SPI0. See adc.h.
  *
- * Every command, register and timing below is from the two datasheets as
+ * Every command, register and timing below is from the data sheet as
  * cited; part choices and settings are hardware/part-selection.md §4.
  */
 #include "adc.h"
@@ -20,8 +20,7 @@
 
 #define ADC_SPI spi0
 
-/* SPI clocks, set per chip select (part-selection §4.2: both chips are SPI
- * mode 1, CPOL 0 / CPHA 1, and tri-state DOUT while deselected).
+/* The SPI clock (SPI mode 1, CPOL 0 / CPHA 1).
  *
  * Ruling R31: the fastest rate the PL022 reaches from clk_peri = clk_sys =
  * 150 MHz (runtime_init_clocks.c; rates are 150 MHz / 2n) that leaves >= 30 %
@@ -44,14 +43,6 @@
  *                    vs 8, tw 53.3 vs 20, tc 106.7 vs 40: all >= +30 %.
  * A 250 SPS frame is 12 bytes, ~10 us at this rate. */
 #define M02_SPI_HZ 9375000u     /* clk_peri / 16 */
-
-/* ADS1220, SBAS501D §6.6 SPI Timing Requirements and §6.7 SPI Switching
- * Characteristics: tc(SC) >= 150, tw(SCH/SCL) >= 60, tsu(DI) >= 50,
- * th(DI) >= 25, tp(SCDO) <= 50 ns. spi_set_baudrate() rounds 4 MHz down to
- * clk_peri / 38 = 3.947 MHz: T = 253.3, T/2 = 126.7 ns. Margins: tc +69 %,
- * tw +111 %, tsu(DI) 124.7 vs 50 = +149 %, th(DI) 124.7 vs 25 = +399 %,
- * MISO setup 126.7 vs (50 + 10 + 6.67) = +90 %. Same assumptions as above. */
-#define LC_SPI_HZ 4000000u      /* requested; runs at clk_peri / 38 */
 
 /* The arithmetic above assumes clk_peri = clk_sys = 150 MHz. */
 _Static_assert(SYS_CLK_HZ == 150000000u, "R31 SPI margins assume clk_peri = 150 MHz");
@@ -98,39 +89,13 @@ _Static_assert(SYS_CLK_HZ % (2u * M02_SPI_HZ) == 0u, "M02_SPI_HZ must be clk_per
 #define M02_RESET_LOW_US 1000u
 #define M02_REGACQ_US 10u
 
-/* ---- ADS1220 (SBAS501D) --------------------------------------------------------- */
-
-/* Commands (Table 8-7). */
-#define LC_RESET 0x06u
-#define LC_START 0x08u
-#define LC_POWERDOWN 0x02u
-#define LC_WREG_ALL 0x43u       /* 0100 rrnn: from register 0, four bytes */
-/* After RESET, wait 50 us + 32 tCLK (§8.5.3.1). */
-#define LC_RESET_WAIT_US 100u
-/* Register 0 (Table 8-10): MUX 0011b, AINP = AIN1, AINN = AIN2; GAIN 111b,
- * 128; PGA enabled. The load cell's signal pair must reach AIN1 (+) and
- * AIN2 (-): plan Task 11 wires it, and this value must match. */
-#define LC_REG0 0x3Eu
-/* Register 1 (Table 8-11): DR 000b, 20 SPS; MODE 00b, normal; CM 1,
- * continuous conversion; TS 0; BCS 0. */
-#define LC_REG1 0x04u
-/* Register 2 (Table 8-13): VREF 01b, external on REFP0/REFN0 (ratiometric,
- * part-selection §4.2); 50/60 00b, no FIR rejection (not chosen in part
- * selection); PSW 0; IDAC off. */
-#define LC_REG2 0x40u
-/* Register 3 (Table 8-14): no IDAC routing; DRDYM 0, DRDY on its own pin. */
-#define LC_REG3 0x00u
-
 /* ---- State ------------------------------------------------------------------------ */
 
 plat_sample_ring_t adc_samples;
 
 static uint drdy_slice;
-static uint32_t spi_hz;                 /* the rate SPI0 is set to now */
 
 /* Written by the GPIO interrupt. */
-static volatile int32_t ch0_latest;
-static volatile uint32_t ch0_count;
 static volatile uint16_t m02_last_tag;  /* the tag of the last ch1 read */
 
 /* Counters for the bench (firmware/README.md): read over SWD. */
@@ -141,14 +106,6 @@ volatile uint32_t tt_adc_uncounted;      /* ADC_DRDY falls not counted: strays, 
 volatile uint32_t tt_adc_start_aborts;   /* ch1 starts abandoned: a close came mid-start */
 volatile uint32_t tt_adc_drdy_low_at_start; /* ch1 starts that found ADC_DRDY low */
 
-static void spi_rate(uint32_t hz)
-{
-    if (hz != spi_hz) {
-        spi_set_baudrate(ADC_SPI, hz);
-        spi_hz = hz;
-    }
-}
-
 /* One ADS131M02 frame: command word, one data word, two zero words. */
 static void m02_frame(uint16_t cmd, uint16_t data, uint8_t *rx)
 {
@@ -158,30 +115,12 @@ static void m02_frame(uint16_t cmd, uint16_t data, uint8_t *rx)
     tx[1] = (uint8_t)cmd;
     tx[3] = (uint8_t)(data >> 8);
     tx[4] = (uint8_t)data;
-    spi_rate(M02_SPI_HZ);
     gpio_put(PIN_ADC_CS_N, false);
     spi_write_read_blocking(ADC_SPI, tx, rx, M02_FRAME);
     gpio_put(PIN_ADC_CS_N, true);
 }
 
-static void lc_bytes(const uint8_t *tx, uint8_t *rx, size_t n)
-{
-    spi_rate(LC_SPI_HZ);
-    gpio_put(PIN_LC_CS_N, false);
-    if (rx != NULL) {
-        spi_write_read_blocking(ADC_SPI, tx, rx, n);
-    } else {
-        spi_write_blocking(ADC_SPI, tx, n);
-    }
-    gpio_put(PIN_LC_CS_N, true);
-}
-
-static void lc_command(uint8_t cmd)
-{
-    lc_bytes(&cmd, NULL, 1);
-}
-
-/* ---- The DRDY interrupts (IO_IRQ_BANK0, below the tick's priority) ---------------- */
+/* ---- The DRDY interrupt (IO_IRQ_BANK0, below the tick's priority) ---------------- */
 
 /* ch1: a conversion is ready. Read it, tagged with the hardware edge count. */
 static void m02_read(void)
@@ -207,17 +146,9 @@ static void m02_read(void)
     if (plat_crc16(rx, 9) != crc) {
         tt_adc_crc_errors++;    /* the sample still goes out: its index must */
     }
-    plat_sample_ring_put(&adc_samples, tag, ch0_latest, plat_s24(&rx[2u * M02_WORD]));
-}
-
-/* ch0: a conversion is ready (§8.5.4: three bytes, MSB first, no command). */
-static void lc_read(void)
-{
-    const uint8_t tx[3] = {0, 0, 0};
-    uint8_t rx[3];
-    lc_bytes(tx, rx, 3);
-    ch0_latest = plat_s24(rx);
-    ch0_count++;
+    /* ch0, the load cell's, is always 0 (R123): never on a rail, so its clip
+     * bit stays clear, as the receivers expect (note §7). */
+    plat_sample_ring_put(&adc_samples, tag, 0, plat_s24(&rx[2u * M02_WORD]));
 }
 
 static void adc_gpio_irq(void)
@@ -225,10 +156,6 @@ static void adc_gpio_irq(void)
     if (gpio_get_irq_event_mask(PIN_ADC_DRDY) & GPIO_IRQ_EDGE_FALL) {
         gpio_acknowledge_irq(PIN_ADC_DRDY, GPIO_IRQ_EDGE_FALL);
         m02_read();
-    }
-    if (gpio_get_irq_event_mask(PIN_LC_DRDY) & GPIO_IRQ_EDGE_FALL) {
-        gpio_acknowledge_irq(PIN_LC_DRDY, GPIO_IRQ_EDGE_FALL);
-        lc_read();
     }
 }
 
@@ -256,11 +183,6 @@ void adc_tick_apply(bool run)
     }
 }
 
-uint32_t adc_ch0_count(void)
-{
-    return ch0_count;
-}
-
 static void out_high(uint pin)
 {
     gpio_init(pin);
@@ -272,32 +194,20 @@ void adc_init(void)
 {
     plat_sample_ring_init(&adc_samples);
 
-    /* Chip selects idle high; SYNC/RESET held low: the ADS131M02 in reset. */
+    /* Chip select idles high; SYNC/RESET held low: the ADS131M02 in reset. */
     out_high(PIN_ADC_CS_N);
-    out_high(PIN_LC_CS_N);
     gpio_init(PIN_ADC_SYNC_RST_N);
     gpio_put(PIN_ADC_SYNC_RST_N, false);
     gpio_set_dir(PIN_ADC_SYNC_RST_N, GPIO_OUT);
 
-    spi_init(ADC_SPI, LC_SPI_HZ);
-    spi_hz = LC_SPI_HZ;
+    spi_init(ADC_SPI, M02_SPI_HZ);
     spi_set_format(ADC_SPI, 8, SPI_CPOL_0, SPI_CPHA_1, SPI_MSB_FIRST);
     gpio_set_function(PIN_ADC_MISO, GPIO_FUNC_SPI);
     gpio_set_function(PIN_ADC_SCLK, GPIO_FUNC_SPI);
     gpio_set_function(PIN_ADC_MOSI, GPIO_FUNC_SPI);
 
-    gpio_init(PIN_LC_DRDY);
-    gpio_set_dir(PIN_LC_DRDY, GPIO_IN);
-
     /* ch1 stays in reset (SYNC/RESET low, above) until a session's start:
      * it is configured afresh at each start (adc_act), never at boot. */
-
-    /* ch0: reset, configure, power down until a session (§8.5.3). */
-    lc_command(LC_RESET);
-    busy_wait_us_32(LC_RESET_WAIT_US);
-    const uint8_t wreg[5] = {LC_WREG_ALL, LC_REG0, LC_REG1, LC_REG2, LC_REG3};
-    lc_bytes(wreg, NULL, sizeof wreg);
-    lc_command(LC_POWERDOWN);
 
     /* ADC_DRDY falling edges counted in hardware: PWM slice 2 with channel
      * B as its clock input (RP2350 datasheet §12.5: in any mode but
@@ -312,11 +222,10 @@ void adc_init(void)
     gpio_set_function(PIN_ADC_DRDY, GPIO_FUNC_PWM);
     m02_last_tag = adc_drdy_count();
 
-    /* The DRDY interrupts share IO_IRQ_BANK0 with the barcode input
+    /* The DRDY interrupt shares IO_IRQ_BANK0 with the barcode input
      * (main.c); main sets the bank's priority below the tick's. */
-    gpio_add_raw_irq_handler_masked((1u << PIN_ADC_DRDY) | (1u << PIN_LC_DRDY), adc_gpio_irq);
+    gpio_add_raw_irq_handler_masked(1u << PIN_ADC_DRDY, adc_gpio_irq);
     gpio_set_irq_enabled(PIN_ADC_DRDY, GPIO_IRQ_EDGE_FALL, true);
-    gpio_set_irq_enabled(PIN_LC_DRDY, GPIO_IRQ_EDGE_FALL, true);
 }
 
 /* Start ch1 for the run plat_adc_step just started (see adc.h). Every step
@@ -376,24 +285,10 @@ static void m02_start(const plat_adc_seq_t *seq, const volatile uint32_t *run_wo
     irq_set_enabled(IO_IRQ_BANK0, true);
 }
 
-void adc_act(uint32_t actions, plat_adc_seq_t *seq, const volatile uint32_t *run_word)
+void adc_act(uint32_t actions, const plat_adc_seq_t *seq, const volatile uint32_t *run_word)
 {
-    if (actions & (PLAT_ADC_ACT_STOP | PLAT_ADC_ACT_START_CH0)) {
-        /* The main loop's SPI traffic must not interleave with the
-         * interrupt's: hold off the GPIO bank (not the tick) for the few
-         * microseconds. */
-        irq_set_enabled(IO_IRQ_BANK0, false);
-        if (actions & PLAT_ADC_ACT_STOP) {
-            m02_hold();                 /* the tick did it at the close; again */
-            lc_command(LC_POWERDOWN);
-        }
-        if (actions & PLAT_ADC_ACT_START_CH0) {
-            /* A ch0 edge latched before the start is not this run's. */
-            gpio_acknowledge_irq(PIN_LC_DRDY, GPIO_IRQ_EDGE_FALL);
-            lc_command(LC_START);
-            plat_adc_ch0_started(seq, adc_ch0_count());
-        }
-        irq_set_enabled(IO_IRQ_BANK0, true);
+    if (actions & PLAT_ADC_ACT_STOP) {
+        m02_hold();                     /* the tick did it at the close; again */
     }
     if (actions & PLAT_ADC_ACT_START_CH1) {
         m02_start(seq, run_word);

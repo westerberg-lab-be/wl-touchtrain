@@ -16,8 +16,7 @@
  * | 20       | BARCODE (input)                       |
  * | 21       | ADC_DRDY                              |
  * | 22       | ADC_SYNC_RST_N                        |
- * | 23       | LC_CS_N (ADS1220)                     |
- * | 24       | LC_DRDY (ADS1220)                     |
+ * | 23       | LICK_MOD (left an input: R129)        |
  * | 25       | VBUS_SENSE (divided VBUS_HOST, R34)   |
  * | 32-35    | ADC_MISO, ADC_CS_N, ADC_SCLK, ADC_MOSI |
  * | 36-38    | LIGHT_R, LIGHT_G, LIGHT_A             |
@@ -33,8 +32,8 @@
 #define PIN_BARCODE 20u
 #define PIN_ADC_DRDY 21u        /* ADS131M02 DRDY; also PWM slice 2, channel B */
 #define PIN_ADC_SYNC_RST_N 22u
-#define PIN_LC_CS_N 23u         /* ADS1220 CS (ruling R18) */
-#define PIN_LC_DRDY 24u         /* ADS1220 DRDY (ruling R18) */
+#define PIN_LICK_MOD 23u        /* 38 kHz for a lick sensor's light, through 330 Ohm to
+                                   the front module; not driven yet: an input (R129) */
 #define PIN_VBUS_SENSE 25u      /* VBUS_HOST through 47k/68k (ruling R34) */
 #define PIN_ADC_MISO 32u        /* SPI0 RX */
 #define PIN_ADC_CS_N 33u        /* ADS131M02 CS, driven as a GPIO */
