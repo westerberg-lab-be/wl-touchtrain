@@ -102,6 +102,7 @@ How to fill a row:
 | 13a | Ten stops: nothing sent after a stop | | | | |
 | 13a | The weighing: fixed part, part per dose; 137 under 10 mL, 275 under 20 mL | | | | |
 | 13a | Resets with the fast pump armed: `given` does not rise | | | | |
+| 13c | **Before any animal:** pump ready, light fibre out: the alert, no juice, and back to normal | | | | |
 | 14 | Heartbeat loss: disarm time; `rwd_cmd` rises (at most 9, first to last ≤ about 0.5 s); `Dose` Nacked until open; re-arm | | | | |
 | 15 | Boot safety, wl-xreward armed: Pi ×100, MCU ×100, USB ×100, zero witnessed doses | | | | |
 | 16 | Finger in the beam → `lick` edges (recorder or scope) | | | | |

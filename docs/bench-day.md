@@ -940,6 +940,26 @@ right after the `HelloAck`. For row 1, repeat at once, within 1 s of the kill: t
 **If the pulses go on for up to 1 s**, the board did not see the closing: the heartbeat limit
 stopped it. Check `stty -F /dev/wl-xarcade-bridge -a` for `-hupcl`.
 
+### 13c. The pump is ready, but its light can't be seen
+
+**This step comes before any animal uses the kiosk.** It is in wl-xreward's welfare text for the fast pump (`docs/animal-welfare-review-fast.md`
+at `8c07a94`, unsigned on 2026-12-26), for every place where the pump is used. It needs wl-xcon on the kiosk's computer, with its alert for this and
+the pump's status line read (its XC-750). `bench` has no alerts, so it can't stand in.
+
+1. A session is open, the pump is ready, nobody is at the spout, and a cup is under it. Give one reward by hand: it is confirmed.
+2. **Pull the light fibre out of U17** and cap U17. Leave the reward and the status fibre in.
+3. Ask for a reward by hand.
+4. Put the fibre back.
+
+**Pass:**
+- The alert "ready but dark" comes, and names the light fibre, its plugs and the receiver, not only the pump. It comes after 3 s of dark, while the status
+  line says `armed=1` (wl-xreward `docs/fast-interface.md` §8.5).
+- The board refuses the reward of step 3 (`JUICER_NOT_READY`), and the pump's totals on its status line don't move. *(So it is until the board can
+  give rewards without the light; that design goes to the lab owner first.)*
+- With the fibre back, a reward is given and confirmed again.
+
+Write down the place, the date and the name, as the welfare text asks.
+
 ### 14. Heartbeat loss
 
 **Cite.** Plan row 5 (`plan:987-988`); the note §4, "Arming, host silence and the session".
