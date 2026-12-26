@@ -404,7 +404,7 @@ tools:
     forked_from:
       package: wl-pcbr
       at: wl_pcbr/export_fab.py
-      commit: 9b1dc19b70cf3d94e444568ef0e48575b6a00bf3
+      commit: 28e0ccf6f336b902baba40f544de130db119b445
   - name: count_drc
     at: hardware/gen/count_drc.py
     topics: [kicad, drc, routing]

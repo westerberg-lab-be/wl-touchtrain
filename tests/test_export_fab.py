@@ -11,6 +11,7 @@ import json
 import re
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -115,3 +116,89 @@ def test_a_board_with_no_schematic_beside_it_is_not_exported(tmp_path):
     pcb.with_suffix(".kicad_sch").unlink()
     with pytest.raises(SystemExit, match="no schematic beside"):
         ef.fab(force=False, pcb=pcb, out=tmp_path / "fab")
+
+
+# ---- every copper layer goes out: wl-pcbr's tests (28e0ccf), on this board --------------------
+FOUR = ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"]
+SIX = ["F.Cu", "In1.Cu", "In2.Cu", "In3.Cu", "In4.Cu", "B.Cu"]
+ROWS = '(8 "In3.Cu" signal)\n\t\t(10 "In4.Cu" signal)\n\t\t'
+
+
+def table(*names: str) -> str:
+    rows = "".join(f'\t\t({2 * i} "{n}" signal)\n' for i, n in enumerate(names))
+    return f'(kicad_pcb\n\t(layers\n{rows}\t\t(37 "F.SilkS" user "F.Silkscreen")\n\t)\n)\n'
+
+
+def _six(rows: str = ROWS):
+    """A change to the board's text: In3 and In4 in its layer table as `rows`, and one track of
+    its own on each."""
+    def change(text: str) -> str:
+        assert ef.copper_layers(text) == FOUR
+        row = '(6 "In2.Cu" '
+        assert text.count(row) == 1
+        text = text.replace(row, rows + row)
+        tracks = "".join(
+            f'\t(segment (start 125 {125 + i}) (end 127.{i} {125 + i}) (width 0.2) '
+            f'(layer "In{i}.Cu") (net 0) (uuid "00000000-0000-4000-8000-00000000000{i}"))\n'
+            for i in (3, 4))
+        return text[:text.rstrip().rindex(")")] + tracks + ")\n"
+    return change
+
+
+@pytest.mark.parametrize("names", [["F.Cu", "B.Cu"], FOUR, SIX])
+def test_copper_layers_come_from_the_board(names):
+    assert ef.copper_layers(table(*names)) == names
+    assert len([f for f in ef.gerber_files(names) if "_Cu." in f]) == len(names)
+
+
+@pytest.mark.parametrize("names", [["F.Cu"], ["F.Cu", "In1.Cu", "In3.Cu", "B.Cu"], []])
+def test_a_layer_table_it_cannot_name_is_refused(names):
+    with pytest.raises(ef.FabError):
+        ef.copper_layers(table(*names))
+    with pytest.raises(ef.FabError):
+        ef.copper_layers("(kicad_pcb)")
+
+
+def test_a_pad_that_lists_every_inner_layer_is_not_copper_on_them():
+    """KiCad's own mounting-hole footprints list In1 to In30 on any board."""
+    every = " ".join(f'"In{i}.Cu"' for i in range(1, 31))
+    text = table(*FOUR)
+    text = (text[:text.rindex(")")] + f'\t(footprint "MountingHole"\n\t\t(pad "" np_thru_hole '
+            f'circle (layers "*.Cu" {every})))\n)\n')
+    assert ef.copper_layers(text) == FOUR
+    track = '\t(segment (start 0 0) (end 1 1) (width 0.2) (layer "In3.Cu") (net 0))\n'
+    with pytest.raises(ef.FabError, match="In3.Cu.*does not declare"):
+        ef.copper_layers(text[:text.rindex(")")] + track + ")\n")
+
+
+def test_no_copper_of_a_six_layer_board_is_lost(tmp_path):
+    """Each planted inner track is looked for in its own Gerber, in the zip that is sent."""
+    out = tmp_path / "fab"
+    ef.fab(force=True, pcb=_board_copy(tmp_path, _six()), out=out)
+    with zipfile.ZipFile(out / "carrier-gerber.zip") as z:
+        assert len([n for n in z.namelist() if "_Cu." in n]) == 6
+        for i in (3, 4):
+            assert f"X127{i}00000Y" in z.read(f"carrier-In{i}_Cu.g{i}").decode()
+
+
+def _old_zip(out: Path) -> Path:
+    out.mkdir()
+    (out / "carrier-gerber.zip").write_bytes(b"old")
+    return out / "carrier-gerber.zip"
+
+
+def test_undeclared_copper_is_refused_and_no_old_zip_is_left(tmp_path):
+    old = _old_zip(tmp_path / "fab")
+    with pytest.raises(ef.FabError, match="In3.Cu.*does not declare"):
+        ef.fab(force=True, pcb=_board_copy(tmp_path, _six("")), out=old.parent)
+    assert not old.exists()
+
+
+def test_a_layer_list_shorter_than_kicads_count_is_refused(tmp_path, monkeypatch):
+    """The planted fault is the old one: a list of four for a board of six."""
+    pcb = _board_copy(tmp_path, _six())
+    old = _old_zip(tmp_path / "fab")
+    monkeypatch.setattr(ef, "copper_layers", lambda text: FOUR)
+    with pytest.raises(ef.FabError, match="KiCad counts 6"):
+        ef.fab(force=True, pcb=pcb, out=old.parent)
+    assert not old.exists()

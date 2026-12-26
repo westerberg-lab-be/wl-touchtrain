@@ -24,8 +24,8 @@ overrides a DRC that did not run: the last run's report is deleted first, so it 
 for this one's. tests/test_export_fab.py holds the committed files to the committed board.
 It writes into `hardware/carrier/fab/`:
 
-- Gerbers for the four copper layers, both masks, both silks, both pastes and the outline,
-  with Protel extensions, and the job file;
+- Gerbers for every copper layer the board declares, both masks, both silks, both pastes and
+  the outline, with Protel extensions, and the job file;
 - Excellon drill files (PTH and NPTH separate, mm, decimal, absolute origin, alternate mode
   for oval holes) with Gerber maps;
 - `carrier-gerber.zip`, the Gerbers and drill files for PCBWay's upload;
@@ -34,9 +34,13 @@ It writes into `hardware/carrier/fab/`:
 
 The Gerber and drill steps, the fixed stamps and the zip are wl-sync's (hardware/gen/
 export_fab.py at a49ee29). wl-pcbr took that module over (wl_pcbr/export_fab.py), and wl.yaml
-`tools:` follows it there, reconciled at 9b1dc19 (since b0f0358, only comments changed). wl-pcbr's fixes since a49ee29 are all to code
-this file does not have: the hand-kept parts map (two Specs on one MPN, PENDING and NO MPN
-markers), the KINDS descriptions, and the back-side check for an assembly drawing. KiCad stamps each file with the time
+`tools:` follows it there, reconciled at 28e0ccf. Carried from it: the copper layers are read
+from the board (copper_layers), never listed here, because a fixed list of four once sent a
+six-layer board out without two of its planes; copper on a layer the board does not declare is
+refused; KiCad's own count of the layers, in the job file, is compared (check_job_layers); and
+a failed run leaves no old zip to send. Its other fixes since a49ee29 are to code this file
+does not have: the hand-kept parts map (two Specs on one MPN, PENDING and NO MPN markers), the
+KINDS descriptions, and the back-side check for an assembly drawing. KiCad stamps each file with the time
 it was written, and this rewrites the stamps to a fixed one (STAMP), so the same board gives
 the same bytes and a stale output shows in a diff. Its BOM side (a hand-kept LCSC map) is
 not used: this board's BOM is the schematic's own MPN properties, as above.
@@ -77,18 +81,16 @@ BOM_FIELDS = "Reference,Value,Footprint,MPN,Manufacturer,${QUANTITY},BOM Comment
 BOM_LABELS = "Reference,Value,Footprint,MPN,Manufacturer,Qty,BOM Comments"
 PCBWAY_COLUMNS = ["Line#", "Qty", "Designator", "MPN", "Manufacturer", "Description", "Package",
                   "Type"]
-GERBER_LAYERS = ("F.Cu,In1.Cu,In2.Cu,B.Cu,F.Mask,B.Mask,F.Silkscreen,B.Silkscreen,"
-                 "F.Paste,B.Paste,Edge.Cuts")
+# the layers every board has besides copper; the copper ones come from the board
+TECH = ["F.Mask", "B.Mask", "F.Silkscreen", "B.Silkscreen", "F.Paste", "B.Paste", "Edge.Cuts"]
 NAME = "carrier"
 # from wl-sync's export_fab.py (a49ee29): what kicad-cli names each layer's file, with Protel
-# extensions, the drill files, and the fixed stamp
-GERBERS = {"F.Cu": "F_Cu.gtl", "In1.Cu": "In1_Cu.g1", "In2.Cu": "In2_Cu.g2",
-           "B.Cu": "B_Cu.gbl", "F.Paste": "F_Paste.gtp", "B.Paste": "B_Paste.gbp",
+# extensions (inner copper: gerber_name), the drill files, and the fixed stamp
+GERBERS = {"F.Cu": "F_Cu.gtl", "B.Cu": "B_Cu.gbl", "F.Paste": "F_Paste.gtp", "B.Paste": "B_Paste.gbp",
            "F.Silkscreen": "F_Silkscreen.gto", "B.Silkscreen": "B_Silkscreen.gbo",
            "F.Mask": "F_Mask.gts", "B.Mask": "B_Mask.gbs", "Edge.Cuts": "Edge_Cuts.gm1"}
 DRILLS = ["PTH.drl", "NPTH.drl", "PTH-drl_map.gbr", "NPTH-drl_map.gbr"]
 STAMP = "2000-01-01T00:00:00"    # what every write-time stamp is rewritten to
-GERBER_FILES = [f"{NAME}-{g}" for g in GERBERS.values()] + [f"{NAME}-job.gbrjob"]
 DRILL_FILES = [f"{NAME}-{d}" for d in DRILLS]
 _STAMPS = [
     # the Gerber comment and attribute, the drill-file header, the job file
@@ -101,6 +103,59 @@ _STAMPS = [
 CONSIGNED = {"PIM722": "SUPPLIED BY THE LAB (consigned), PRE-PINNED on 2 x HTSW-110-07-G-D + "
                        "2 x HTSW-106-07-G-D (ruling R57): insert the pinned module's 2.54 mm "
                        "tails into U1 and solder them (THT). " + U1_ORIENTATION}
+
+
+_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|[()]')
+_COPPER_ROW = re.compile(r'\(\s*\d+\s+"([^"]+\.Cu)"')
+
+
+class FabError(SystemExit):
+    """The board cannot be exported; the message says why."""
+
+
+# ---- the board's copper: wl-pcbr's (28e0ccf) -------------------------------------------------
+def gerber_name(layer: str) -> str:
+    """What kicad-cli calls `layer`'s Gerber, after the board's name."""
+    m = re.fullmatch(r"In(\d+)\.Cu", layer)
+    return f"In{m.group(1)}_Cu.g{m.group(1)}" if m else GERBERS[layer]
+
+
+def gerber_files(copper: list[str]) -> list[str]:
+    return [f"{NAME}-{gerber_name(x)}" for x in copper + TECH] + [f"{NAME}-job.gbrjob"]
+
+
+def copper_layers(board_text: str) -> list[str]:
+    """The copper layers the board declares, in its layer table's order. A table this cannot
+    read, or one that is not F.Cu, In1.Cu to InN.Cu and B.Cu, is refused: a copper layer with
+    no Gerber would be made as bare laminate, or not at all."""
+    m = re.search(r"\(layers\s*\(\s*\d", board_text)
+    if not m:
+        raise FabError("not writing fab outputs: the board has no layer table")
+    depth = 0
+    for tok in _TOKEN.finditer(board_text, m.start()):
+        depth += {"(": 1, ")": -1}.get(tok.group(0), 0)
+        if depth == 0:
+            break
+    have = _COPPER_ROW.findall(board_text[m.start():tok.end()])
+    want = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, len(have) - 1)] + ["B.Cu"]
+    if len(have) < 2 or sorted(have) != sorted(want):
+        raise FabError(f"not writing fab outputs: the board's copper layers are {have}, not a "
+                       f"stack this can name")
+    # items on one layer only (tracks, arcs, fills): a library pad's (layers ...) list may name
+    # all thirty inner layers whatever the board has
+    used = set(re.findall(r'\(layer\s+"((?:F|B|In\d+)\.Cu)"\s*\)', board_text)) - set(have)
+    if used:
+        raise FabError(f"not writing fab outputs: the board has copper on {sorted(used)}, which "
+                       f"its layer table ({have}) does not declare: KiCad would drop it")
+    return have
+
+
+def check_job_layers(job: Path, copper: list[str]) -> None:
+    """KiCad's own count of the board's copper layers, from the job file it wrote, against the
+    layers plotted: a second reader of the board, so a table misread here does not pass."""
+    n = json.loads(job.read_text())["GeneralSpecs"]["LayerNumber"]
+    if n != len(copper):
+        raise FabError(f"KiCad counts {n} copper layers; this plotted {len(copper)}: {copper}")
 
 
 def run(*args: str) -> None:
@@ -188,11 +243,11 @@ def fix_stamps(path: Path) -> None:
     path.write_text(text)
 
 
-def zip_gerbers(gdir: Path, dest: Path) -> None:
+def zip_gerbers(gdir: Path, dest: Path, copper: list[str]) -> None:
     """wl-sync's (a49ee29): the Gerbers and drill files, in a zip with fixed member times and
     order."""
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(GERBER_FILES + DRILL_FILES):
+        for f in sorted(gerber_files(copper) + DRILL_FILES):
             info = zipfile.ZipInfo(f, date_time=(2000, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
@@ -217,15 +272,21 @@ def run_drc(pcb: Path, report: Path) -> dict:
     return drc
 
 
-def expected_files() -> list[str]:
-    """Everything `fab` writes."""
-    return sorted(GERBER_FILES + DRILL_FILES + [f"{NAME}-gerber.zip", "carrier-cpl.csv",
-                                                "carrier-bom-pcbway.csv", "drc.json"])
+TOP_FILES = [f"{NAME}-gerber.zip", "carrier-cpl.csv", "carrier-bom-pcbway.csv"]
+
+
+def expected_files(pcb: Path = ROUTED_PCB) -> list[str]:
+    """Everything `fab` writes for `pcb`."""
+    return sorted(gerber_files(copper_layers(pcb.read_text())) + DRILL_FILES + TOP_FILES
+                  + ["drc.json"])
 
 
 def fab(force: bool, pcb: Path = ROUTED_PCB, out: Path = FAB) -> None:
     FAB, PCB = out, pcb  # noqa: N806 (where to, and the routed board, for every export below)
     FAB.mkdir(exist_ok=True)
+    for f in TOP_FILES:                     # a failed run must leave no old zip to send
+        (FAB / f).unlink(missing_ok=True)
+    copper = copper_layers(PCB.read_text())
     drc = run_drc(PCB, FAB / "drc.json")
     errors = [v for v in drc["violations"] if v["severity"] == "error"]
     unconnected, parity = drc["unconnected_items"], drc["schematic_parity"]
@@ -242,23 +303,24 @@ def fab(force: bool, pcb: Path = ROUTED_PCB, out: Path = FAB) -> None:
         problems.append(f"BOM line(s) with no MPN: {blank} (procurement-check.md)")
     if problems and not force:
         sys.exit("not writing fab outputs: " + "; ".join(problems))
-    run("pcb", "export", "gerbers", "--layers", GERBER_LAYERS, "--subtract-soldermask",
-        "--no-x2", "--no-netlist", "-o", str(FAB) + "/", str(PCB))
+    run("pcb", "export", "gerbers", "--layers", ",".join(copper + TECH),
+        "--subtract-soldermask", "--no-x2", "--no-netlist", "-o", str(FAB) + "/", str(PCB))
     run("pcb", "export", "drill", "--format", "excellon", "--drill-origin", "absolute",
         "--excellon-zeros-format", "decimal", "--excellon-oval-format", "alternate",
         "--excellon-units", "mm", "--excellon-separate-th", "--generate-map",
         "--map-format", "gerberx2", "-o", str(FAB) + "/", str(PCB))
-    for f in GERBER_FILES + DRILL_FILES:
+    for f in gerber_files(copper) + DRILL_FILES:
         if not (FAB / f).exists():
-            sys.exit(f"kicad-cli wrote no {f}")
+            raise FabError(f"kicad-cli wrote no {f}")
         fix_stamps(FAB / f)
-    zip_gerbers(FAB, FAB / f"{NAME}-gerber.zip")
+    check_job_layers(FAB / f"{NAME}-job.gbrjob", copper)
+    zip_gerbers(FAB, FAB / f"{NAME}-gerber.zip", copper)
     run("pcb", "export", "pos", "--format", "csv", "--units", "mm", "--side", "both",
         "-o", str(FAB / "carrier-cpl.csv"), str(PCB))
     write_pcbway_bom(FAB / "carrier-bom-pcbway.csv")
     for p in problems:
         print("WARNING (forced):", p)
-    print("wrote", FAB)
+    print("wrote", FAB, "copper", ", ".join(copper))
 
 
 def main() -> None:
