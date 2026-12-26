@@ -50,10 +50,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cm5io  # noqa: E402
 import gen_carrier_fibre  # noqa: E402
-from gen_xarcade_footprints import hfbr_housing_face_x  # noqa: E402
+from gen_xarcade_footprints import SCREW_CLEAR_MM, SCREW_HOLE, hfbr_housing_face_x  # noqa: E402
 from kicad_pcb import (  # noqa: E402
     Board, _child_at, _child_tag, _find_balanced, _split_children, extract_footprint,
-    footprint_courtyard_bbox, four_layer_stackup, place_point, seed_uuids,
+    footprint_courtyard_bbox, four_layer_stackup, place_point, seed_uuids, uid,
 )
 import kicad_pcb as _kicad_pcb_lib  # noqa: E402
 _kicad_pcb_lib.LOCAL_FPROOT = Path(__file__).resolve().parents[1] / "lib"  # ruling R80: our library folder
@@ -145,8 +145,10 @@ PORTS = {role: (PORT_X, round(PORT_Y0 + k * PORT_PITCH, 4), PORT_ROT)
 # - H6, the status port's, 3.89 mm below its axis and 0.19 mm above J14's courtyard, so it
 #   also holds J14 (8.37 mm from the port; 9.98 mm from J14:
 #   test_every_bottom_row_connector_is_near_a_support). It held J2 too until the final review.
+# Revision 2: H8 stands 0.3 mm higher (9.89 mm), so that Q4 can stand higher too and keep the reward
+# gate's pads 3 mm from R60's +5V_FIB one (moisture, floorplan.md s0).
 PORT_POSTS = [(round(PORT_X + dx, 4), round(PORTS[role][1] + dy, 4))
-              for role, (dx, dy) in (("TX", (7.41, -6.25)), ("WIT_RX", (8.11, -3.0)),
+              for role, (dx, dy) in (("TX", (7.41, -6.55)), ("WIT_RX", (8.11, -3.0)),
                                      ("STAT_RX", (7.41, 3.89)))]
 EXTRA_HOLES.append(PORT_POSTS[2])            # H6
 # R84, fix round 1: posts under the bottom row, which the move took 15-47 mm from any support.
@@ -159,9 +161,18 @@ EXTRA_HOLES.append(PORT_POSTS[2])            # H6
 # with the parts that move with it, so the two USB-C receptacles stand 12.86 mm apart (USB
 # Type-C r2.0 s3.10.2, Figure 3-79: at least 12.85 mm). H11 and H12 move with J11 and J9; H10
 # stays, 6.13 mm from J10.
+# Revision 2: no copper within 3.5 mm of a screw (SCREW_CLEAR_MM). H13 moves 0.5 mm right and H10 3 mm
+# right, so that J2's USB pair passes between H6 and H13 (1.6 mm free), and VBUS_HOST between H13
+# and H10. J2 is 9.87 mm from H13 and J10's pin 1 7.0 mm from H10.
 ROW_SHIFT = 1.26
-ROW_POSTS = [(106.5, 191.0), (135.5 + ROW_SHIFT, 187.3), (158.0 + ROW_SHIFT, 189.5),
-             (100.4, 192.85)]     # H10, H11, H12, H13
+ROW_POSTS = [(109.5, 190.2), (135.5 + ROW_SHIFT, 187.3), (158.0 + ROW_SHIFT, 189.5),
+             (100.9, 192.7)]     # H10, H11, H12, H13
+# The stop port (revision 2, the fourth fibre): U22 on the left edge in J13's place, between U1 and
+# J4. Its post H14 stands beside it (7.41 mm from its pin column), the LED's FET (Q5) above the post
+# at the cathode pin, its resistor (R72) below it at the anode pins. The nut and a finger's
+# 3 mm end 1.35 mm above J4's plug (tests/test_placement.py).
+STOP_PORT = (PORT_X, 110.2, PORT_ROT)
+STOP_POST = (round(PORT_X + 7.41, 4), 110.2)     # H14
 # The regulator's copper (R82, R84): REG_ROOM_MM square about U15 holds only U15 and its two
 # 10 uF capacitors, so the thermal pad's GND pour and its vias to In1 (the JEDEC high-K board
 # its 72.8 C/W assumes) have room (Task 7 pours it). Off the IO Board, >= 41 mm from the scale
@@ -172,7 +183,12 @@ ROOMS = {FIB["REG5"]: (REG_ROOM_MM / 2, {FIB["REG5_CIN"], FIB["REG5_COUT"]})}
 # No through-hole tail over this zone. It was the Pi 5's Active Cooler; over the IO Board it
 # keeps tails off BT1 (the CR2032 holder) and the HDMI receptacles' backs (floorplan.md s2).
 COOLER_ZONE = (100.0, 106.0, 164.0, 149.0)
-HOLE_FP = "MountingHole:MountingHole_2.7mm_M2.5"
+# KiCad's M2.5 hole with a keep-out for copper on every layer, SCREW_CLEAR_MM about its centre
+HOLE_FP = f"wl-xarcade:{SCREW_HOLE}"
+# Three fiducials for the assembly line (R130), board-only: not in a line, not symmetrical, 2 mm of
+# bare board round each 1 mm dot.
+FID_FP = "Fiducial:Fiducial_1mm_Mask2mm"
+FIDUCIALS = {"FID1": (105.0, 72.2), "FID2": (162.6, 161.0), "FID3": (78.5, 164.68)}
 J1_AT = (108.37, 104.77, 270)                     # pin 1; flipped to B.Cu
 
 # PCBWay's own 1.6 mm four-layer build (procurement-check B6): "Stackup for 4, 6, 8,..., 18
@@ -189,6 +205,9 @@ STACKUP = four_layer_stackup(
     prepreg_material="7628 RC46% (PCBWay 4L 1.6 mm, entry 1)",
     core_material="FR4 core (PCBWay 4L 1.6 mm, entry 1)",
     epsilon_r=4.74, loss_tangent=0.02, mask=0.01524, finish="ENIG")
+
+SCREWS = {**{f"H{k + 1}": p for k, p in enumerate(PI_HOLES + EXTRA_HOLES)}, "H7": SUPPORT_AT,
+          **{f"H{8 + k}": p for k, p in enumerate(PORT_POSTS[:2] + ROW_POSTS)}, "H14": STOP_POST}
 
 # Camera-side nets (ruling R26): isolated from everything else but the spark gaps (R50).
 CAMERA_NETS = ("CAM_IN_P", "CAM_IN_N", "CAM_LED_A")
@@ -207,8 +226,8 @@ FIXED: dict[str, tuple[float, float, float]] = {
     # BNC's GND pad, and clears it by more with an SMA's; the pitch was 12.6, so J8 stays at
     # x 158.8 (floorplan.md s3). R77 retired J6 and J7 (x 133.6, 146.2): those links are fibre
     "J12": (121.0, 81.5, 0), "J8": (158.8, 81.5, 0),
-    # left edge: load cell, 12 V in, light
-    "J13": (84.5, 102.0, 270), "J4": (84.5, 124.0, 270), "J5": J5_AT,
+    # left edge: 12 V in, light (the stop port, in J13's place, is in FIXED_STOP)
+    "J4": (84.5, 124.0, 270), "J5": J5_AT,
     # bottom edge: USB-C, front module, camera, photodiode. R65: 2 mm lower than on the Pi 5,
     # so J11's tails clear the IO Board's LEDs and HDMI1 by 1.2 mm. R84: all DY lower, under
     # the ports, and right (J2 8.8, J10 7.5, J11 5.5, J9 3 mm) to make room for the status
@@ -221,13 +240,6 @@ FIXED: dict[str, tuple[float, float, float]] = {
     "J3": (105.8, 85.5, 0),        # SWD (bench), between the MCU and the ADC
     # ICs
     "U13": (116.0, 91.5, 0),       # ADS131M02, under J12, beside the MCU's SPI corner
-    # ADS1220, in the free strip under J1's west end. It was at (96, 112), beside J13: boxed in
-    # by the code bus's resistors above, its input filter to the left and its bypass caps
-    # across DRDY/DOUT/DIN, so SCLK, MOSI and LC_DRDY found no way out to U1 and U13 (routing,
-    # Task 13; floorplan.md s4). Unturned: the Kelvin pair comes down between its pin rows to
-    # C22 below it, which puts LC_REFN on the REFN0 (west) side, as only this turn allows on
-    # one layer (NT1, LC_REFP, is north of NT2)
-    "U14": (107.5, 111.0, 0),
     "U3": (95.0, 132.0, 0),        # AP2112K
     "U4": (128.0, 89.0, 0), "U5": (128.0, 96.0, 0),   # dose buffer, dose copy
     "U6": (141.0, 89.0, 0), "U7": (154.0, 89.0, 0),   # witness, barcode
@@ -239,38 +251,30 @@ FIXED: dict[str, tuple[float, float, float]] = {
     "U10": (121.5 + ROW_SHIFT, 150.0 + DY, 0),      # lick buffer
     "U11": (143.0 + ROW_SHIFT, 140.0 + DY, 90),     # TLP291: LED pins 1-2 down (toward J11), 3-4 up
     "U12": (143.0 + ROW_SHIFT, 131.0 + DY, 0),      # CAM_FRAME buffer, carrier side
-    "SW1": (110.0, 120.0, 0), "SW2": (110.0, 129.0, 0),
-    "NT1": (88.6, 102.0, 0), "NT2": (88.6, 105.81, 0),   # on J13 pins 1 (EXC+), 2 (EXC-)
+    "SW1": (116.0, 121.0, 0), "SW2": (116.0, 130.0, 0),
     # The camera's differential clamp between J11's two pins, so each spark gap's GND tip
     # keeps the 2.5 mm barrier from it (fix round 1: the old `||` rule hid a 1.72 mm gap).
     "D11": (143.04 + ROW_SHIFT, 154.4 + DY, 0),
 }
 # Moves made for routing, applied after every other part is placed, so nothing else moves
-# with them. floorplan.md s5 (the Kelvin reference) puts C22 "at U14": straight across REFN0
-# (pin 8) and REFP0 (pin 9), below the package, pad 1 (LC_REFP) toward pin 9. The general pass
-# had put it 13 mm away beside NT1/NT2. The input filter resistors R58/R59 move down 2 mm to
-# make room, still between J13's signal pins and U14.
-# Routing (Task 13) moved U14 (FIXED, above), and with it its parts, fixed too so that the general
-# pass cannot put anything in the lanes (FIXED_U14 below). The ROUTING_MOVES of commit 1d75aa8
-# (C22, R58, R59 at the old U14) are among them.
+# with them.
 ROUTING_MOVES: dict[str, tuple[float, float, float]] = {}
-# U14's parts:
-# - the load cell's input filter west of it, below the lane the Kelvin pair takes along J1's
-#   underside: R59 and C26 (AINN) level with pin 7, C23 and C24 across the inputs, R58 and
-#   C25 (AINP) below; SCLK and CS leave pins 1-2 west above the filter;
-# - C22 straight across REFN0 (pin 8) and REFP0 (pin 9) below the package, pad 1 (LC_REFP)
-#   east toward pin 9 (K3);
-# - the bypass caps C20 (AVDD, pin 12) and C21 (DVDD, pin 13) east of the package below
-#   DRDY/DOUT/DIN's way out (NEAR had put them beside pins 12-13, across it); they reach the
-#   pins through the planes.
-FIXED_U14: dict[str, tuple[float, float, float]] = {
-    "R59": (95.3, 110.8, 0), "C26": (100.0, 110.8, 0),
-    "C23": (95.0, 113.4, 0), "C24": (100.0, 113.4, 0),
-    "R58": (97.3, 116.3, 0), "C25": (101.5, 116.3, 0),
-    "C22": (107.7, 114.9, 180),
-    "C21": (113.6, 112.0, 0), "C20": (113.6, 113.8, 0),
+# Moisture (floorplan.md s0): bare copper of DOSE_5V 3 mm from any 5 V. U4's own pins 4 and 5 are
+# neighbours; C4, its bypass on +5V, stands above the package, and TP1 beside U5's input.
+FIXED_DOSE: dict[str, tuple[float, float, float]] = {
+    "C4": (129.9, 85.6, 0), "TP1": (124.3, 96.3, 0),
 }
-FIXED.update(FIXED_U14)
+FIXED.update(FIXED_DOSE)
+# Between U1 and U22, y 98.4 to 103.3: one row of upright 0603s, the code bus's 33 Ohm resistors in the
+# order of U1's pads above them, pad 1 (the MCU's end) up; and below it at the left RUN's pull-up and
+# capacitor (R128), 16 mm from U1's pad A5. Under the module there is no room (its underside carries
+# parts). R15 to R17 (rows H and I) go right of U1.
+FIXED_RUN: dict[str, tuple[float, float, float]] = {
+    "R68": (81.4, 102.35, 180), "C35": (78.3, 102.35, 180),
+    **{ref: (round(77.95 + 1.62 * k, 2), 99.98, 270) for k, ref in enumerate(
+        ("R2", "R1", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14"))},
+}
+FIXED.update(FIXED_RUN)
 # Ruling R75 (the user's decision): VBUS_HOST's clamp D14 (CDSOD323-T08LC) at J2, pad 1
 # (VBUS_HOST) toward the receptacle's A9/B4 pins, and the VBUS_SENSE divider's top, R21
 # (47 kOhm), beside it, pad 1 (VBUS_HOST) toward D14. R21 was about 80 mm away by U1, so a
@@ -282,17 +286,15 @@ FIXED.update(FIXED_U14)
 # R84: all three move with J2 (DY down; U2 8.8 mm right, as J2; D14 and R21 8.6, clear of J10).
 # The final review: J2's own post H13 now stands where U2 and D14 were. U2 turns a quarter and
 # stands in the 2.2 mm between H6 and H13, its IO pads 5.75 and 7.66 mm from J2's A6 and A7,
-# on the way to U1. D14 and R21 go above H13, under U19, D14 pad 1 (VBUS_HOST) 9.96 mm from J2's A9
-# (`test_every_esd_part_and_bat54s_is_within_10_mm_of_its_connector_pin`), and R21 at its left,
-# pad 1 (VBUS_HOST) toward D14's.
-# J2's CC pair, R19 and R20, then stand 1.62 and 1.48 mm right of where the placer put them, in the
-# row between H13 and J2, so J2's USB label has the row's left end (above J2's A1-A5): R19's
-# pads straddle A6-A7 (the data stubs' way up, between them), and R20's pad 1 is 0.9 mm right
-# of B5.
+# on the way to U1. Revision 2 (3.5 mm bare round each post): D14 stands right of H13, pad 1
+# (VBUS_HOST) toward J2's A9 (`test_every_esd_part_and_bat54s_is_within_10_mm_of_its_connector_pin`),
+# and R21 above H13; R19 (CC1) went from above A6-A7, the pair's way up, to the gap between the
+# two receptacles' shells, under D16; R20 (CC2) stands above B5.
 FIXED_J2: dict[str, tuple[float, float, float]] = {
-    "D14": (101.6, 188.8, 0), "R21": (98.3, 188.8, 180),
-    "U2": (96.35, 192.6, 90),
-    "R19": (99.43, 196.72, 0), "R20": (102.54, 196.72, 0),
+    "D14": (105.1, 192.9, 90), "R21": (101.6, 188.3, 180),
+    # revision 2: above the gap between H6's and H13's bare circles, which the pair comes through
+    "U2": (96.6, 190.2, 90),
+    "R19": (92.63, 203.72, 270), "R20": (102.54, 196.72, 0),
 }
 FIXED.update(FIXED_J2)
 # The fibre sheet (R84): the three ports; the status USB-C (J14) at the left of J2, in its row,
@@ -304,25 +306,50 @@ FIXED.update(FIXED_J2)
 # its FIB_LED_A pad (2) toward the anode pins, under H8.
 FIXED_FIBRE: dict[str, tuple[float, float, float]] = {
     **{FIB[role]: at for role, at in PORTS.items()},
-    FIB["TX_Q"]: (91.4, 154.6, 180),
-    FIB["TX_R"]: (93.4, 158.5, 180),
-    # the gate pull-down: its DOSE_5V pad 1.84 mm from Q4's gate pad (1), clear of R60 below
-    "R32": (95.0, 155.55, 0),
+    FIB["TX_Q"]: (91.4, 154.35, 180),
+    FIB["TX_R"]: (93.6, 158.55, 180),
+    # the gate pull-down: revision 2 moved it up, 3 mm from R60's +5V_FIB pad (moisture)
+    "R32": (95.4, 153.3, 0),
+    FIB["TX_C_HF"]: (96.6, 161.25, 180),
     # The final review: J14 0.8 mm further left than R84 put it (R88), the most that keeps it
     # within 10 mm of H6 (9.98 mm) and its pads nearer the bottom edge than the left, so the
     # receptacles stand 12.86 mm apart; its TPD2E2U06 0.55 mm left with it
     FIB["JUSB_STAT"]: (86.2, 165.4 + DY, 0),
-    FIB["USB_STAT_ESD"]: (79.75, 199.2, 90),
+    FIB["USB_STAT_ESD"]: (79.65, 199.2, 270),   # turned: the pair passes it without crossing
     # Task 7 fix round 1: J14's CC2 Rd in the board's bottom-left corner, its CC2 pad toward J14,
     # under J14's STATUS label. NEAR had put it north-east of B5, over J2, where it took the only
     # room for J2's USB label.
     FIB["JUSB_STAT_RD_CC2"]: (77.9, 204.5, 180),
-    FIB["USBSER"]: (104.0, 183.0, 0),
+    FIB["JUSB_STAT_RD"]: (79.2, 201.6, 180),
+    # revision 2: J14's 5 V meets its clamp (D16), right of J14, before the fuse (F3), above H6;
+    # U18's buffer U23 stands in the 3.63 mm between the witness and status ports, R62 beside it
+    FIB["USB_STAT_TVS"]: (92.65, 200.6, 270),
+    FIB["USB_STAT_FUSE"]: (93.6, 184.9, 0),
+    FIB["STAT_BUF"]: (86.4, 181.965, 0), FIB["STAT_RX_PU"]: (80.6, 181.965, 0),
     FIB["REG5"]: REG_AT,
     FIB["REG5_CIN"]: (REG_AT[0] - 3.1, REG_AT[1], 90),
     FIB["REG5_COUT"]: (REG_AT[0] + 3.1, REG_AT[1], 90),
 }
 FIXED.update(FIXED_FIBRE)
+# The stop light's sender (R124, R125, R132, R133), beside its port: Q5 and R72 at the cathode and
+# anode pins, R73 and U21 at the gate (STOP_GATE 5 mm long), U19 below U21 turned so that its data
+# pins face down, where the pair comes from, and its supply pins right.
+FIXED_STOP: dict[str, tuple[float, float, float]] = {
+    # C41's supply pad on the right: the way to U21's pin 5 is then inside U21, and STOP_GATE's,
+    # from pin 4 straight to R73, is free
+    FIB["STOP_AND_C"]: (97.11, 104.05, 180),
+    FIB["STOP_TX"]: STOP_PORT,
+    FIB["STOP_Q"]: (91.4, 105.1, 180), FIB["STOP_R"]: (93.4, 115.7, 180),
+    FIB["STOP_GATE_PD"]: (94.75, 104.2, 90), FIB["STOP_AND"]: (98.0, 106.8, 180),
+    FIB["USBSER"]: (101.5, 114.4, 90),
+    # REGIN and VBUS (pins 7, 8) with 1 uF and the 15 Ohm; RST (9) with its pull-up; VIO and VDD (5, 6)
+    # with 100 nF, then the two 1 uF
+    FIB["USBSER_C_REGIN"]: (106.0, 115.75, 0), FIB["USBSER_R"]: (106.0, 114.2, 180),
+    FIB["USBSER_RST_PU"]: (106.0, 112.65, 180),
+    FIB["USBSER_C_VDD"]: (103.3, 118.65, 270),
+    FIB["USBSER_C_BULK"][0]: (104.95, 118.65, 270), FIB["USBSER_C_BULK"][1]: (106.6, 118.65, 270),
+}
+FIXED.update(FIXED_STOP)
 # The spark gaps (R50), (net, x, y, rot): beside J11's pins, pad 1 (the line) toward the pin
 # and pad 2 (GND) pointing outward, away from J11 and D11, so the GND tip keeps the 2.5 mm
 # barrier (fix round 1).
@@ -346,24 +373,29 @@ NEAR: dict[str, tuple[str, str]] = {
     # the PD_INN node, tight at U8's -IN (R49)
     "R40": ("U8", "4"), "R39": ("U8", "4"), "C10": ("U8", "4"),
     # power entry
-    "F1": ("J4", "1"), "D1": ("J4", "1"), "C1": ("J5", "1"), "F2": ("J10", "3"),
+    "F1": ("J4", "1"), "D1": ("F1", "2"), "C1": ("J5", "1"), "F2": ("J10", "3"),
     # decoupling (by sheet order, as the schematic's BYPASS tables give them)
-    "C2": ("U3", "1"), "C3": ("U3", "5"), "C4": ("U4", "5"), "C5": ("U5", "5"),
+    "C2": ("U3", "1"), "C3": ("U3", "5"), "C5": ("U5", "5"),
     "C6": ("U6", "5"), "C7": ("U7", "5"), "C9": ("U8", "5"), "C11": ("U9", "5"),
     "C13": ("U10", "5"), "C14": ("U12", "5"), "C15": ("U13", "1"), "C16": ("U13", "20"),
-    "C18": ("X1", "4"),     # C20, C21 (U14's) are in FIXED_U14
+    "C18": ("X1", "4"),
+    # revision 2: the hysteresis resistor at the comparator's input (it stood at J1, 70 mm away), the
+    # lick modulation's resistor at the module and its clamp and pull-down at J10, WITNESS's pull-up at
+    # the recorder's header, and the test pads: PD_TIA at U8's output, never on its input nodes
+    "R42": ("U9", "3"), "R41": ("U9", "3"),
+    "R69": ("U1", "I5"), "D15": ("J10", "4"), "R70": ("J10", "4"), "R71": ("J1", "16"),
+    "TP5": ("U8", "1"), "TP3": ("U6", "2"), "TP4": ("U6", "3"),
     # the fibre sheet (R84): each receiver's 100 nF at its VCC pin (contract s2.2: leads
     # <= 20 mm), the LED's resistor, FET and capacitors at the transmitter, R32 (the gate's
     # 47 kOhm, R81) at the FET's gate, the pull-ups at each DATA pin, the MCP2221A's parts at
     # their pins and the Rd pair at J14's CC pins (CC2's fixed in the board's corner, Task 7)
     FIB["WIT_RX_C"]: (FIB["WIT_RX"], "2"), FIB["STAT_RX_C"]: (FIB["STAT_RX"], "2"),
-    FIB["TX_C_BULK"]: (FIB["TX_R"], "1"), FIB["TX_C_HF"]: (FIB["TX_R"], "1"),
-    FIB["WIT_RX_PU"]: (FIB["WIT_RX"], "6"), FIB["STAT_RX_PU"]: (FIB["STAT_RX"], "6"),
-    # the final review: the 470 nF at VUSB (pin 11), its own 100 nF at VDD (pin 1)
-    FIB["USBSER_C"]: (FIB["USBSER"], "11"), FIB["USBSER_C_VDD"]: (FIB["USBSER"], "1"),
-    FIB["USBSER_RST_PU"]: (FIB["USBSER"], "4"),
-    FIB["USBSER_I2C_PU"]: (FIB["USBSER"], "9"), FIB["USBSER_SCL_PU"]: (FIB["USBSER"], "10"),
-    FIB["JUSB_STAT_RD"]: (FIB["JUSB_STAT"], "A5"),     # its CC2 Rd is in FIXED_FIBRE
+    FIB["TX_C_BULK"]: (FIB["TX_R"], "1"),
+    FIB["WIT_RX_PU"]: (FIB["WIT_RX"], "6"), FIB["STAT_BUF_C"]: (FIB["STAT_BUF"], "5"),
+    FIB["TP_+5V_FIB"]: (FIB["REG5_COUT"], "1"),
+    FIB["STOP_C_HF"]: (FIB["STOP_R"], "1"), FIB["STOP_C_BULK"]: (FIB["STOP_R"], "1"),
+    FIB["STOP_AWAKE_PD"]: (FIB["STOP_AND"], "1"),
+    FIB["STOP_TXD_PU"]: (FIB["STOP_AND"], "6"),
 }
 COURTYARD_GAP = 0.15
 FIELDS = ("MPN", "Manufacturer", "BOM Comments")   # carried onto each footprint (parity)
@@ -464,6 +496,20 @@ def placed_pads(lib_id: str, x: float, y: float, rot: float, flip: bool = False)
     return out
 
 
+def screw_hits(ref: str, pads: dict) -> list[tuple[str, str, float]]:
+    """Pads whose copper is within SCREW_CLEAR_MM of a screw's centre: (pad, hole, distance)."""
+    if ref.startswith("H") and ref[1:].isdigit():
+        return []
+    out = []
+    for h, (hx, hy) in SCREWS.items():
+        for num, ps in pads.items():
+            for px, py, hw, hh in ps:
+                d = math.hypot(max(abs(px - hx) - hw, 0), max(abs(py - hy) - hh, 0))
+                if d < SCREW_CLEAR_MM:
+                    out.append((num, h, d))
+    return sorted(out, key=lambda x: x[2])
+
+
 def _overlap(a, b, gap: float) -> bool:
     return not (a[2] + gap <= b[0] or b[2] + gap <= a[0] or a[3] + gap <= b[1] or b[3] + gap <= a[1])
 
@@ -505,6 +551,8 @@ class Placer:
         hit = [r for r, b in self.boxes.items() if _overlap(box, b, 0.0)
                and ref not in ROOMS.get(r, (0, ()))[1] and r not in ROOMS.get(ref, (0, ()))[1]]
         assert not hit, f"{ref} at ({x}, {y}, {rot}) overlaps {hit}"
+        bad = screw_hits(ref, pads)
+        assert not bad, f"{ref} at ({x}, {y}, {rot}): pad {bad[0][0]} is {bad[0][2]:.2f} mm from {bad[0][1]}"
         if geom(lib_id)["th"] and not flip:
             for v in pads.values():
                 for px, py, _, _ in v:
@@ -525,6 +573,8 @@ class Placer:
         box = placed_box(lib_id, x, y, rot)
         x0, y0, x1, y1 = OUTLINE
         if box[0] < x0 + 0.5 or box[1] < y0 + 0.5 or box[2] > x1 - 0.5 or box[3] > y1 - 0.5:
+            return None
+        if screw_hits(ref, placed_pads(lib_id, x, y, rot)):
             return None
         cam = self.is_camera(ref)
         for r, b in self.boxes.items():
@@ -593,7 +643,7 @@ class Placer:
 def check_fibre_refs(comps) -> None:
     """Every fibre role resolves to a part of the fibre sheet in this netlist, with the
     footprint the placement assumes for the ports."""
-    for role, ref in FIB.items():
+    for role, ref in ((role, r) for role, v in FIB.items() for r in (v if isinstance(v, list) else [v])):
         assert ref in comps and comps[ref]["sheetfile"].endswith("fibre.kicad_sch"), (role, ref)
     assert comps[FIB["TX"]]["lib_id"] == "wl-xarcade:HFBR_ST_Tx"
     assert comps[FIB["WIT_RX"]]["lib_id"] == comps[FIB["STAT_RX"]]["lib_id"] == "wl-xarcade:HFBR_ST_Rx"
@@ -616,7 +666,10 @@ def place_all(comps, pin_nets) -> Placer:
     # bottom row's (fix round 1)
     for k, (x, y) in enumerate(PORT_POSTS[:2] + ROW_POSTS):
         pl.put(f"H{8 + k}", x, y, 0, lib_id=HOLE_FP)
+    pl.put("H14", *STOP_POST, 0, lib_id=HOLE_FP)
     pl.put("J1", *J1_AT, flip=True)
+    for ref, (x, y) in FIDUCIALS.items():
+        pl.put(ref, x, y, 0, lib_id=FID_FP)
     for ref, (x, y, rot) in FIXED.items():
         pl.put(ref, x, y, rot)
     for ref, (_net, x, y, rot) in SPARK_GAPS.items():
@@ -712,6 +765,21 @@ def add_fields(block: str, fields: dict[str, str], bom: bool) -> str:
     return block
 
 
+def zones_to_board(block: str, x: float, y: float) -> str:
+    """A footprint's rule area as pcbnew writes it in a placed (unturned) footprint: its outline in
+    board coordinates, unlike everything else in the footprint, the board's own copper layers for
+    `*.Cu`, and an id. Checked against a board pcbnew saved; DRC's lib_footprint_mismatch, which
+    compares with the library, holds it."""
+    k = block.index("(zone")
+    z = _find_balanced(block, k)
+    new = re.sub(r"\(xy (-?[\d.]+) (-?[\d.]+)\)",
+                 lambda m: f"(xy {float(m.group(1)) + x:.4f} {float(m.group(2)) + y:.4f})", z)
+    new = new.replace('(layers "*.Cu")', '(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu")'
+                      f'\n\t\t(uuid "{uid()}")')
+    assert new != z and "uuid" in new
+    return block[:k] + new + block[k + len(z):]
+
+
 def _q(v: str) -> str:
     return v.replace("\\", "\\\\").replace('"', '\\"')
 
@@ -743,13 +811,19 @@ def ref_to_fab(block: str) -> str:
 # committed session, N the route file's item_order_seed; see route_carrier.routing_text).
 LABELS = [
     ("12V IN", "J4", 89.5, 128.7, 0, 1.0), ("CAMERA", "J11", 143.2 + ROW_SHIFT, 152.7 + DY, 0, 1.0),
-    ("LIGHT", "J5", 88.65, 141.91, 0, 0.8), ("LOAD CELL", "J13", 90.15, 111.4, 0, 0.8),
+    ("LIGHT", "J5", 88.65, 141.91, 0, 0.8),
     ("PHOTODIODE", "J9", 154.25 + ROW_SHIFT, 152.5 + DY, 90, 0.8),
     ("FRONT MODULE", "J10", 128.5 + ROW_SHIFT, 151.9 + DY, 90, 1.0),
-    ("USB", "J2", 96.6, 196.72, 0, 0.8), ("MASS", "J12", 115.05, 75.95, 90, 1.0),
-    # R79's USB-C (R84); the final review's moves (J14 0.8 mm left, U20 and R66 with it)
-    # took the corner's 1.0 mm room, so 0.8 mm text (PCBWay's smallest legend) at the edge
-    ("STATUS", FIB["JUSB_STAT"], 76.95, 200.3, 90, 0.8),
+    ("USB", "J2", 99.85, 196.7, 0, 0.8), ("MASS", "J12", 115.05, 75.95, 90, 1.0),
+    # R79's USB-C (R84), 0.8 mm text (PCBWay's smallest legend) in the board's corner. It said
+    # STATUS until revision 2, when that name went to its fibre port, U18; this one carries both
+    # of the pump's lines to the kiosk PC
+    ("PUMP USB", FIB["JUSB_STAT"], 76.95, 200.75, 90, 0.8),
+    # revision 2: the four fibre ports, each at its own port's body, and the two buttons
+    ("STOP", FIB["STOP_TX"], 82.0, 118.0, 0, 1.0), ("REWARD", FIB["TX"], 91.95, 162.9, 0, 0.8),
+    ("READY LIGHT", FIB["WIT_RX"], 94.1, 178.4, 0, 0.8),
+    ("STATUS", FIB["STAT_RX"], 92.0, 187.6, 0, 0.8),
+    ("BOOTSEL", "SW1", 106.4, 122.3, 0, 1.0), ("RUN", "SW2", 108.2, 130.0, 0, 1.0),
     ("BARCODE", "J8", 157.75, 89.4, 90, 1.0), ("SWD", "J3", 109.6, 95.3, 0, 1.0),
 ]
 
@@ -760,10 +834,12 @@ LABELS = [
 # tests/test_routing.py checks the pins against the netlist, and the room round each line.
 KEY_AT = (141.0, 121.6)
 KEY = [
-    "WL-XARCADE CARRIER REV 1",
+    "WL-XARCADE CARRIER REV 2",
     "12V IN: 1 +12V, 2 GND",
     "LIGHT: 1 +12V, 2 RED, 3 AMBER, 4 GREEN",
-    "LOAD CELL: 1 E+, 2 E-, 3 S+, 4 S-, 5 SHIELD",
+    "FRONT MODULE: 3 +5V, 4 MOD, 5 LICK, 7 + 8 GND",
+    "CAMERA: 1 +, 2 -",
+    "PHOTODIODE: 1 SHIELD, 2 K, 3 A",
 ]
 
 
@@ -786,6 +862,10 @@ def build(net_path: Path = NET_PATH):
         if ref.startswith("H") and ref not in comps:
             b.place(*HOLE_FP.split(":", 1), ref, "M2.5", x, y, rot=rot, board_only=True,
                     ref_angle=0)
+            b.footprints_text[-1] = zones_to_board(ref_to_fab(b.footprints_text[-1]), x, y)
+            continue
+        if ref in FIDUCIALS:
+            b.place(*FID_FP.split(":", 1), ref, "Fiducial", x, y, board_only=True, ref_angle=0)
             b.footprints_text[-1] = ref_to_fab(b.footprints_text[-1])
             continue
         if ref in SPARK_GAPS:
@@ -800,7 +880,7 @@ def build(net_path: Path = NET_PATH):
         b.place(lib, mod, ref, c["value"], x, y, rot=rot, pad_nets=pin_nets[ref],
                 layer="B.Cu" if flip else "F.Cu", ref_angle=0, sch_path=c["path"],
                 sheetname=c["sheetname"], sheetfile=c["sheetfile"], dnp=c["dnp"])
-        fp = add_fields(b.footprints_text[-1], c["fields"], bom=c["value"] != "NetTie_2")
+        fp = add_fields(b.footprints_text[-1], c["fields"], bom=not re.fullmatch(r"TP\d+", ref))
         if flip:
             fp = flip_footprint(fp, x, y)
         b.footprints_text[-1] = ref_to_fab(fp)
@@ -892,10 +972,17 @@ def rules_text() -> str:
 	(constraint length (max 15mm))
 	(condition "A.NetName == 'ADC_CLK'"))
 
-# The 12 V input and the light's sinks carry up to 0.5 A.
+# The 12 V input and the light's sinks carry up to 0.5 A; revision 2 adds the two transmitters'
+# supplies and loops.
 (rule "power_width"
 	(constraint track_width (min 0.5mm))
-	(condition "A.NetName == '+12V' || A.NetName == 'VIN_12V_RAW' || A.NetName == 'VIN_12V_FUSED' || A.NetName == '+5V' || A.NetName == 'LIGHT_R_SINK' || A.NetName == 'LIGHT_G_SINK' || A.NetName == 'LIGHT_A_SINK'"))
+	(condition "A.NetName == '+12V' || A.NetName == 'VIN_12V_RAW' || A.NetName == 'VIN_12V_FUSED' || A.NetName == '+5V' || A.NetName == 'LIGHT_R_SINK' || A.NetName == 'LIGHT_G_SINK' || A.NetName == 'LIGHT_A_SINK' || A.NetName == '+5V_FIB' || A.NetName == 'FIB_LED_*' || A.NetName == '+5V_USB' || A.NetName == 'STOP_LED_*'"))
+
+# Thermal reliefs for the 0603 parts (revision 2): the outer GND pours meet every other pad solid,
+# and a 0603 with one pad in a pour stands up in the oven or solders badly.
+(rule "relief_0603"
+	(constraint zone_connection thermal_reliefs)
+	(condition "A.Type == 'Pad' && A.Pad_Type == 'SMD' && (A.memberOfFootprint('Resistor_SMD:R_0603*') || A.memberOfFootprint('Capacitor_SMD:C_0603*'))"))
 
 # No via in an SMD pad, and 0.2 mm from a via's copper to every SMD pad, its own net's
 # included: a solder-mask web between the pad's opening and the tented via (wl-sync's rule

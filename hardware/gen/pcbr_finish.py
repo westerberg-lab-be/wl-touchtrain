@@ -108,6 +108,7 @@ NOT_FOR_THE_ROUTER = {
                      "which is stricter",
     "adc_miso_length": "a length: no router constraint; DRC and the judge grade it",
     "adc_clk_length": "a length: no router constraint; DRC grades it",
+    "relief_0603": "how a pour meets a pad: the router lays no pour; DRC grades it",
 }
 
 

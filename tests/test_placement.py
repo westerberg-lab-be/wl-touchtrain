@@ -44,6 +44,9 @@ import gen_carrier_fibre  # noqa: E402
 FIB = gen_carrier_fibre.build()[1]
 DRU = REPO / "hardware" / "carrier" / "carrier.kicad_dru"
 
+# a mounting hole's footprint: revision 2 put every screw on our own, the stock 2.7 mm hole with
+# the screw's keep-out in it (gen_xarcade_footprints.build_screw_hole)
+HOLE_LIB = "wl-xarcade:MountingHole_2.7mm_M2.5_Clear3.5mm"
 PI_X0, PI_Y0 = 100.0, 100.0
 PI_HOLES = [(103.5, 103.5), (161.5, 103.5), (103.5, 152.5), (161.5, 152.5)]
 HAT_PLUS = (100.0, 100.0, 165.0, 156.5)          # 65 x 56.5 from the Pi's top-left corner
@@ -133,7 +136,8 @@ def test_every_part_in_the_netlist_is_placed_with_its_netlist_nets(fps):
     for net, nodes in nl.nets.items():
         for ref, pin in nodes:
             pin_nets[ref][pin] = net
-    placed = {r for r in fps if not re.match(r"^(H|SG)\d+$", r)}
+    # the board's own: holes, spark gaps and, since revision 2, the assembler's fiducials
+    placed = {r for r in fps if not re.match(r"^(H|SG|FID)\d+$", r)}
     assert placed == set(nl.comps)
     for ref, nets in pin_nets.items():
         board = _pad_nets(fps[ref]["block"])
@@ -162,7 +166,7 @@ def test_the_outline_is_the_hat_plus_footprint_extended_left_up_and_down(outline
 
 
 def test_the_pi_mounting_holes_are_on_the_pi_5_grid(fps):
-    holes = sorted(f["at"][:2] for r, f in fps.items() if f["lib_id"].startswith("MountingHole:"))
+    holes = sorted(f["at"][:2] for r, f in fps.items() if f["lib_id"] == HOLE_LIB)
     for h in PI_HOLES:
         assert any(dist(h, p) < 1e-6 for p in holes), h
     # 58 x 49, 3.5 from the Pi's edges
@@ -234,6 +238,8 @@ CLAMPS = {   # clamp: (its signal pad, the connector, that connector's pin)
     "D11": ("1", "J11", "1"),    # T24LC across the camera pair
     "D13": ("1", "J12", "1"),    # T08LC, MASS_BNC
     "D14": ("1", "J2", "A9"),    # T08LC, VBUS_HOST (ruling R75)
+    "D15": ("1", "J10", "4"),    # T08LC, LICK_MOD (revision 2)
+    FIB["USB_STAT_TVS"]: ("1", FIB["JUSB_STAT"], "A9"),    # D16, USB_STAT_VBUS (revision 2)
     "U2": ("3", "J2", "A6"),     # TPD2E2U06, USB_DP
     # the status USB-C's TPD2E2U06 (R79), on USB_STAT_DP
     FIB["USB_STAT_ESD"]: (str(_PARAMS0["tpd2e2u06"]["pins_drl"]["IO1"]), FIB["JUSB_STAT"], "A6"),
@@ -272,7 +278,8 @@ def test_the_esd321_pad_1_is_gnd(d, fps):
 
 import gen_xarcade_footprints  # noqa: E402
 
-PORTS = (FIB["TX"], FIB["WIT_RX"], FIB["STAT_RX"])
+# revision 2: the stop light's transmitter on top, in the load cell connector's old place
+PORTS = (FIB["STOP_TX"], FIB["TX"], FIB["WIT_RX"], FIB["STAT_RX"])
 PORT_FACE_X = gen_xarcade_footprints.hfbr_housing_face_x()    # footprint X; the nose is +X
 PORT_HALF_W = _PARAMS0["hfbr_st_port"]["body_width_mm"] / 2
 NUT_ACROSS_CORNERS_MM = _PARAMS0["ck_472706201"]["across_corners_mm"]
@@ -283,7 +290,7 @@ PORT_SUPPORT_MM = 10.0
 # and the load cell's input filter (floorplan.md: the 12 V entry and the analog corner).
 REG_ROOM_MM = 10.0
 REG_CLEAR_OF_ADCS_MM = 20.0
-SCALE_PARTS = ("U13", "U14", "X1", "R58", "R59", "C22", "C23", "C24", "C25", "C26")
+SCALE_PARTS = ("U13", "X1")      # U14 and its filter went with the load cell (R123)
 
 
 def _edges(outline):
@@ -310,7 +317,8 @@ def test_the_st_ports_share_one_edge_with_their_housing_faces_flush(fps, outline
     points out of the board, along that edge's outward normal. The wall can stand there: the
     CM5 IO Board, and every part of it, lies wholly on the board side of the face line."""
     assert [fps[r]["lib_id"] for r in PORTS] == [
-        "wl-xarcade:HFBR_ST_Tx", "wl-xarcade:HFBR_ST_Rx", "wl-xarcade:HFBR_ST_Rx"]
+        "wl-xarcade:HFBR_ST_Tx", "wl-xarcade:HFBR_ST_Tx", "wl-xarcade:HFBR_ST_Rx",
+        "wl-xarcade:HFBR_ST_Rx"]
     edges = _edges(outline)
     on = set()
     for r in PORTS:
@@ -352,8 +360,8 @@ def test_the_st_ports_are_spaced_for_the_nut_and_a_finger(fps):
             assert dist(axes[i], axes[j]) >= need - 1e-6, (PORTS[i], PORTS[j])
 
 
-def test_the_ports_run_reward_witness_status_from_the_top(fps):
-    """R84's order along the left edge, top to bottom: the reward transmitter nearest the
+def test_the_ports_run_stop_reward_witness_status_from_the_top(fps):
+    """R84's order along the left edge, top to bottom, under the stop port: the reward transmitter nearest the
     regulator, the status receiver nearest its own USB-C at the bottom-left."""
     ys = [fps[r]["at"][1] for r in PORTS]
     assert ys == sorted(ys)
@@ -364,7 +372,7 @@ def test_every_st_port_is_near_a_support(fps, pads):
     standoff, H7 the R66 compression support among them) or a J1 pin. A threaded ST port takes
     a nut's torque and a plug's push and twist, and the ports' corner of the board is off the
     IO Board, so each port has a post within PORT_SUPPORT_MM of its axis's pin column."""
-    supports = [f["at"][:2] for f in fps.values() if f["lib_id"].startswith("MountingHole:")]
+    supports = [f["at"][:2] for f in fps.values() if f["lib_id"] == HOLE_LIB]
     supports += [pads[("J1", str(n))] for n in range(1, 41)]
     for ref in PORTS:
         c = fps[ref]["at"][:2]
@@ -382,7 +390,7 @@ def test_every_bottom_row_connector_is_near_a_support(fps, pads):
     mounting post or a J1 pin, from each footprint's own position), each bottom-row connector
     has one within BOTTOM_ROW_SUPPORT_MM: the plugs are pushed and pulled there by hand."""
     assert BOTTOM_ROW[0] == FIB["JUSB_STAT"]
-    supports = [f["at"][:2] for f in fps.values() if f["lib_id"].startswith("MountingHole:")]
+    supports = [f["at"][:2] for f in fps.values() if f["lib_id"] == HOLE_LIB]
     supports += [pads[("J1", str(n))] for n in range(1, 41)]
     for ref in BOTTOM_ROW:
         c = fps[ref]["at"][:2]
@@ -473,7 +481,10 @@ def test_the_status_usb_c_is_on_the_bottom_edge_beside_j2(fps, pads, outline):
     # `hi - lo <= 12.0`, which put the plugs 1.55 mm into each other
     # (test_bottom_row_plugs_mate_side_by_side).
     assert USBC_PITCH_MIN_MM <= hi - lo <= 13.0, hi - lo
-    between = [r for r, f in fps.items() if r not in (j, "J2")
+    # revision 2: the clamp on J14's own 5 V and J2's CC1 resistor stand in the 2 mm between the
+    # two shells, inside the board, where no plug reaches; nothing else may
+    own = (j, "J2", FIB["USB_STAT_TVS"], "R19")
+    between = [r for r, f in fps.items() if r not in own
                and lo < f["at"][0] < hi and abs(f["at"][1] - ay) < 4.0]
     assert between == [], between
 
@@ -575,27 +586,14 @@ def test_the_adcs_sit_near_the_mcus_spi_pads(pads):
     metre; the placement keeps each DOUT within 60 mm of GP32 (pad I10) and the DRC rule
     bounds the routed net at 150 mm, a tenfold margin (floorplan.md s5)."""
     gp32 = pads[("U1", "I10")]
-    for ref in ("U13", "U14"):
-        dout = pads[(ref, "15")]
-        assert abs(dout[0] - gp32[0]) + abs(dout[1] - gp32[1]) <= 60.0, ref
+    dout = pads[("U13", "15")]          # U14 went with the load cell (R123)
+    assert abs(dout[0] - gp32[0]) + abs(dout[1] - gp32[1]) <= 60.0
     assert re.search(r"\(rule \"adc_miso_length\"\s*\(constraint length \(max 150mm\)\)",
                      DRU.read_text())
 
 
 def test_the_adc_clock_is_beside_clkin(pads):
     assert dist(pads[("X1", "3")], pads[("U13", "17")]) <= 8.0
-
-
-# --- 4: the Kelvin reference (K3) ----------------------------------------------------------
-
-def test_the_reference_net_ties_sit_on_the_load_cell_connectors_excitation_pins(fps, pads):
-    assert fps["NT1"]["lib_id"] == fps["NT2"]["lib_id"] == "NetTie:NetTie-2_SMD_Pad0.5mm"
-    nt1, nt2 = _pad_nets(fps["NT1"]["block"]), _pad_nets(fps["NT2"]["block"])
-    p1 = next(p for p, n in nt1.items() if n == "+3V3")
-    p2 = next(p for p, n in nt2.items() if n == "GND")
-    assert dist(pads[("NT1", p1)], pads[("J13", "1")]) <= 4.0     # EXC+
-    assert dist(pads[("NT2", p2)], pads[("J13", "2")]) <= 4.0     # EXC-
-    assert "net_tie_pad_groups" in fps["NT1"]["block"]
 
 
 # --- 5: the CDC6C land pattern (K4) --------------------------------------------------------
@@ -816,7 +814,7 @@ BNC_PLUG_MM = 14.5
 # package standards' maxima (MO-178 SOT-23-5, MO-153 TSSOP, TO-236 SOT-23, "VSON" = 1.0 at most).
 LOW_PARTS_MM = {"C_0603_1608Metric": 1.0, "R_0603_1608Metric": 0.55, "D_SOD-323": 1.1,
                 "D_SOD-523": 0.8, "SOT-23": 1.12, "SOT-23-5": 1.45,
-                "TSSOP-20_4.4x6.5mm_P0.65mm": 1.2, "TI_DLE0004A_VSON-4_2.5x3.2mm": 1.0}
+                "TSSOP-20_4.4x6.5mm_P0.65mm": 1.2, "Fiducial_1mm_Mask2mm": 0.0, "TI_DLE0004A_VSON-4_2.5x3.2mm": 1.0}
 
 
 def _io(p):
@@ -840,7 +838,7 @@ def _tails(fps) -> list[tuple[str, str, tuple[float, float], float]]:
     file: J1 excluded (its pins go into the IO Board's J8), mounting holes too (posts, below)."""
     out = []
     for ref, f in fps.items():
-        if ref == "J1" or f["lib_id"].startswith("MountingHole:"):
+        if ref == "J1" or f["lib_id"] == HOLE_LIB:
             continue
         fx, fy, rot = f["at"]
         for child in kicad_pcb._split_children(f["block"]):
@@ -892,7 +890,7 @@ def test_the_socket_and_hat_holes_land_on_the_io_boards_j8_and_hat_holes(fps, pa
         assert got == pytest.approx(want, abs=1e-6)
     for h in PI_HOLES:   # and the carrier has a hole on each
         assert any(dist(h, f["at"][:2]) < 1e-6 for f in fps.values()
-                   if f["lib_id"].startswith("MountingHole:"))
+                   if f["lib_id"] == HOLE_LIB)
     # the IO Board's left and bottom edges are the Pi 5's (x 100, y 156)
     assert _io_box(cm5io.OUTLINE) == pytest.approx((100.0, 66.0, 260.0, 156.0))
 
@@ -920,7 +918,7 @@ def test_every_post_needs_no_io_board_hole_it_does_not_have(fps, outline):
     x0, y0, x1, y1 = _io_box(cm5io.OUTLINE)
     parts = _io_parts_under(outline)
     for ref, f in fps.items():
-        if not f["lib_id"].startswith("MountingHole:"):
+        if not f["lib_id"] == HOLE_LIB:
             continue
         c = f["at"][:2]
         on = [h for h, p in io_holes.items() if dist(p, c) < 1e-6]
@@ -986,14 +984,164 @@ def _courtyard_box(f):
             max(p[0] for p in pts), max(p[1] for p in pts))
 
 
-def test_the_bnc_rows_compression_support_is_clear_on_both_boards(fps, text):
+def _screw_clear(f, c) -> float:
+    """The radius of the circle about `c` that a hole footprint's own rule area shuts to tracks,
+    vias and pours on every copper layer; 0 if it does not. (Pads: _screw_hits.)"""
+    zones = [z for z in kicad_pcb._split_children(f["block"]) if kicad_pcb._child_tag(z) == "zone"]
+    if len(zones) != 1 or not all(f"({k} not_allowed)" in zones[0]
+                                  for k in ("tracks", "vias", "copperpour")):
+        return 0.0
+    layers = re.search(r"\(layers ([^)]*)\)", zones[0]).group(1)
+    if "*.Cu" not in layers and not all(f'"{l}"' in layers for l in
+                                        ("F.Cu", "In1.Cu", "In2.Cu", "B.Cu")):
+        return 0.0
+    xy = [tuple(map(float, m.groups())) for m in re.finditer(r"\(xy (-?[\d.]+) (-?[\d.]+)\)", zones[0])]
+    # a regular polygon about c holds the circle that touches its sides
+    return min(dist(p, c) for p in xy) * math.cos(math.pi / len(xy)) if len(xy) >= 8 else 0.0
+
+
+def _screw_hits(fps, radius=SUPPORT_CLEAR_MM) -> list:
+    """(hole, part, pad, gap): every copper pad nearer a screw's centre than `radius`."""
+    holes = {h: f["at"][:2] for h, f in fps.items() if f["lib_id"] == HOLE_LIB}
+    return [(h, ref, pad, round(_circle_to_box(c, 0.0, box), 2))
+            for ref, pad, _net, *box in _pad_boxes(fps) for h, c in holes.items()
+            if _circle_to_box(c, 0.0, box) < radius]
+
+
+def _pad_boxes(fps) -> list[tuple]:
+    """(part, pad, net, x0, y0, x1, y1) for every pad with a net or a plated hole, as the box that
+    holds it (every part here stands at a quarter turn)."""
+    out = []
+    for ref, f in fps.items():
+        nets = _pad_nets(f["block"])
+        fx, fy, rot = f["at"]
+        for child in kicad_pcb._split_children(f["block"]):
+            m = re.match(r'\(pad "([^"]*)" (\w+)', child) if kicad_pcb._child_tag(child) == "pad" else None
+            if not m or m.group(2) == "np_thru_hole":
+                continue
+            lx, ly = map(float, re.search(r"\(at (-?[\d.]+) (-?[\d.]+)", child).groups())
+            w, h = map(float, re.search(r"\(size ([\d.]+) ([\d.]+)\)", child).groups())
+            pts = [kicad_pcb.place_point(fx, fy, rot, lx + a * w / 2, ly + b * h / 2)
+                   for a in (-1, 1) for b in (-1, 1)]
+            out.append((ref, m.group(1), nets.get(m.group(1), ""), min(p[0] for p in pts),
+                        min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)))
+    return out
+
+
+def test_every_screw_keeps_copper_off_its_hardware_on_every_layer(fps):
+    """Revision 2's second finding: under a metal standoff or a screw's head, solder mask alone
+    parts it from the copper. No copper of any net, GND included, within 3.5 mm of a screw's
+    centre: the hole's own footprint shuts that circle on all four layers, and no pad is in it.
+    At H1 too: the 40-pin header's nearest pad is outside, so no screw needs to be nylon for it."""
+    holes = sorted(r for r, f in fps.items() if f["lib_id"] == HOLE_LIB)
+    assert holes == sorted(f"H{k}" for k in range(1, 15))
+    for h in holes:
+        assert _screw_clear(fps[h], fps[h]["at"][:2]) >= SUPPORT_CLEAR_MM - 1e-6, h
+    assert _screw_hits(fps) == []
+
+
+def test_the_screw_check_finds_a_pad_and_a_hole_without_its_keep_out(fps):
+    """Negative controls: a resistor put at H1, and a hole whose keep-out lets a pour in or leaves
+    out an inner layer."""
+    r1 = {**fps["R1"], "at": (*PI_HOLES[0], 0.0)}
+    assert {(h, r) for h, r, _p, _g in _screw_hits({**fps, "R1": r1})} == {("H1", "R1")}
+    f = fps["H1"]
+    c = f["at"][:2]
+    pour = {**f, "block": f["block"].replace("(copperpour not_allowed)", "(copperpour allowed)")}
+    inner = {**f, "block": f["block"].replace('"In1.Cu" ', "")}
+    assert _screw_clear(pour, c) == 0.0 and _screw_clear(inner, c) == 0.0
+
+
+# --- revision 2 ----------------------------------------------------------------------------
+
+R42_MAX_MM = 3.0        # R42's PD_HYS pad to U9's + input (pin 3)
+RUN_MAX_MM = 6.0        # the RUN pull-up and capacitor to U1's RUN pad
+
+
+def test_the_comparators_feedback_resistor_and_the_run_parts_are_at_their_pins(pads):
+    """Findings 12 and 7 of the design's section 2. The first board had R42 20 mm from U9."""
+    assert dist(pads[("R42", "2")], pads[("U9", "3")]) <= R42_MAX_MM
+    assert dist(pads[("R41", "2")], pads[("U9", "3")]) <= 2 * R42_MAX_MM
+    # RUN's pad is in U1's outer column, so its parts stand off the module's end: along the edge
+    assert dist(pads[("C35", "1")], pads[("R68", "2")]) <= 2.0
+
+
+# Moisture (floorplan.md section 0): the reward gate's nets, by bare copper: >= 3 mm from the
+# board's and the PC's 5 V, >= 8 mm from 12 V and the light's switched lines.
+GATE_NETS = ("DOSE_5V", "STOP_GATE")
+FIVE_V = ("+5V", "+5V_FIB", "FM_5V", "+5V_USB", "USBSER_5V", "USB_STAT_VBUS", "VBUS_HOST")
+TWELVE_V = ("+12V", "VIN_12V_RAW", "VIN_12V_FUSED", "LIGHT_R_SINK", "LIGHT_G_SINK", "LIGHT_A_SINK")
+
+
+def _pad_gaps(fps) -> list:
+    """(gate pad, other pad, gap in mm, floor) for every pair under its floor: pads as boxes."""
+    boxes = _pad_boxes(fps)
+    out = []
+    for a in boxes:
+        if a[2] not in GATE_NETS:
+            continue
+        for b in boxes:
+            floor = 3.0 if b[2] in FIVE_V else 8.0 if b[2] in TWELVE_V else None
+            if floor is None:
+                continue
+            dx, dy = max(b[3] - a[5], a[3] - b[5], 0.0), max(b[4] - a[6], a[4] - b[6], 0.0)
+            if math.hypot(dx, dy) < floor:
+                out.append((f"{a[0]}.{a[1]}", f"{b[0]}.{b[1]}", round(math.hypot(dx, dy), 2), floor))
+    return out
+
+
+# U4 is a 5-pin gate: its output (4) and its supply (5) are 1.3 mm apart in the package
+GATE_EXCEPTION = {("U4.4", "U4.5")}
+
+
+def test_a_drop_of_water_cannot_reach_from_a_supply_to_the_reward_or_stop_gate(fps):
+    assert {(a, b) for a, b, _g, _f in _pad_gaps(fps)} == GATE_EXCEPTION, _pad_gaps(fps)
+
+
+def test_the_moisture_check_finds_a_5_v_part_beside_the_gate_resistor(fps):
+    """Negative control: C30 (+5V_FIB) put beside R32 (DOSE_5V)."""
+    x, y, _r = fps["R32"]["at"]
+    near = {**fps, FIB["TX_C_HF"]: {**fps[FIB["TX_C_HF"]], "at": (x, y + 2.0, 0.0)}}
+    assert {a for a, _b, _g, _f in _pad_gaps(near)} >= {"R32.1"}
+
+
+MC_PLUG_BEFORE_PIN1 = _MC["body_beyond_pin1_mm"]
+
+
+def _stop_port_gaps(fps) -> tuple[float, float]:
+    """Room along the left edge between the stop port's nut, with a finger round it, and (above)
+    U1's body, (below) the 12 V plug mated in J4."""
+    y = fps[FIB["STOP_TX"]]["at"][1]
+    reach = NUT_ACROSS_CORNERS_MM / 2 + 3.0
+    return (y - reach - _courtyard_box(fps["U1"])[3],
+            fps["J4"]["at"][1] - MC_PLUG_BEFORE_PIN1 - (y + reach))
+
+
+def test_the_stop_ports_nut_turns_between_the_module_and_the_12_v_plug(fps):
+    """J4's plug body starts 2.3 mm before pin 1 (phoenix-mc-1803zzz.pdf p.3), and pin 1 is J4's
+    upper one."""
+    assert min(_stop_port_gaps(fps)) >= 0, _stop_port_gaps(fps)
+    f = fps[FIB["STOP_TX"]]
+    low = {**fps, FIB["STOP_TX"]: {**f, "at": (f["at"][0], f["at"][1] + 2.0, f["at"][2])}}
+    assert min(_stop_port_gaps(low)) < 0
+
+
+def test_the_board_has_three_fiducials_far_apart(fps):
+    """The assembler's machine finds the board by them; three, not in line."""
+    f = [v["at"][:2] for r, v in sorted(fps.items()) if re.match(r"FID\d$", r)]
+    assert len(f) == 3
+    (ax, ay), (bx, by), (cx, cy) = f
+    assert abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2 >= 1000.0       # mm2
+
+
+def test_the_bnc_rows_compression_support_is_clear_on_both_boards(fps):
     """Ruling R66. The support's hole is an NPTH at the jack row's right end, beside J8. On the
     carrier: no other part's courtyard or copper within SUPPORT_CLEAR_MM, and a keepout on
-    F.Cu and B.Cu over it, so routing keeps off it too. On the IO Board below: no top-side
+    every copper layer over it, so routing keeps off it too. On the IO Board below: no top-side
     part within POST_CLEARANCE_MM of the standoff's hex face, so it bears on bare PCB."""
     f = fps[SUPPORT_REF]
     c = f["at"][:2]
-    assert f["lib_id"] == "MountingHole:MountingHole_2.7mm_M2.5"
+    assert f["lib_id"] == HOLE_LIB
     assert _pad_kinds(f["block"]) == {"": "np_thru_hole"}
     j8 = fps["J8"]["at"][:2]
     assert c[0] >= j8[0] and dist(c, j8) <= 10.0, (c, j8)
@@ -1008,18 +1156,8 @@ def test_the_bnc_rows_compression_support_is_clear_on_both_boards(fps, text):
         if bx is not None and _circle_to_box(c, SUPPORT_CLEAR_MM, bx) < 0:
             near.append((ref, "courtyard", round(_circle_to_box(c, SUPPORT_CLEAR_MM, bx), 2)))
     assert near == [], near
-    zones = [kicad_pcb._find_balanced(text, m.start() + 1)
-             for m in re.finditer(r"\n\t\(zone\b", text)]
-    mine = [z for z in zones if "BNC row support" in z]
-    assert len(mine) == 1 and '"F.Cu"' in mine[0] and '"B.Cu"' in mine[0]
-    assert "(tracks not_allowed)" in mine[0] and "(copperpour not_allowed)" in mine[0]
-    xy = [tuple(map(float, m.groups()))
-          for m in re.finditer(r"\(xy (-?[\d.]+) (-?[\d.]+)\)", mine[0])]
-    # the keepout polygon contains the clear circle: every vertex outside it, and their
-    # inscribed circle no smaller (a regular polygon about c)
-    n = len(xy)
-    assert n >= 8
-    assert min(dist(p, c) for p in xy) * math.cos(math.pi / n) >= SUPPORT_CLEAR_MM - 1e-6
+    # its keep-out, like every other screw's, is in its footprint (test_every_screw_...)
+    assert _screw_clear(f, c) >= SUPPORT_CLEAR_MM - 1e-6
     # the IO Board under it
     io = [(round(_circle_to_box(c, POST_RADIUS_MM, b), 2), r)
           for r, (_v, side, box) in cm5io.PARTS.items() if side == "F"
@@ -1088,7 +1226,7 @@ def test_the_plug_check_fails_for_the_bnc_row_it_replaced(fps):
 
 
 def test_every_bnc_is_near_a_support(fps, pads):
-    supports = [f["at"][:2] for f in fps.values() if f["lib_id"].startswith("MountingHole:")]
+    supports = [f["at"][:2] for f in fps.values() if f["lib_id"] == HOLE_LIB]
     supports += [pads[("J1", str(n))] for n in range(1, 41)]
     for ref in ("J12", "J8"):      # J6 and J7 retired (R77)
         c = fps[ref]["at"][:2]

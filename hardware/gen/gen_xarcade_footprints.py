@@ -6,7 +6,7 @@ Written in wl-xreward's raw s-expression style (gen_wl_juicer_footprints.py): no
 net at library level, which are the instance-time fields kicad_pcb.Board.place() adds.
 Every number below is from the document named beside it.
 
-THREE FOOTPRINTS
+THE FOOTPRINTS (the HFBR ports and the mounting hole are described at their code, below)
 
 1. PGA2350 -- Pimoroni PGA2350 (PIM722). Pimoroni's mechanical diagram (PGA2350 //
    MECHANICAL DIAGRAM, (c) 2024, the PDF hashed as datasheet_params.pga2350) gives a
@@ -58,6 +58,7 @@ THREE FOOTPRINTS
 """
 from __future__ import annotations
 
+import math
 import sys
 import tomllib
 from pathlib import Path
@@ -292,7 +293,48 @@ def build_hfbr_st(kind: str) -> str:
     return assemble(modname, descr, "fiber optic ST HFBR Broadcom", "through_hole", els)
 
 
+# ---------------------------------------------------------------------------
+# MountingHole_2.7mm_M2.5_Clear3.5mm -- KiCad's MountingHole_2.7mm_M2.5 with the screw's room in
+# it (board revision 2; the lab's board protocol, gate 6: "best as a keep-out in the footprint
+# itself"). The largest hardware on an M2.5 screw is the ISO 7089 washer, 6.0 mm across, or a
+# 5.5 mm hex standoff, 6.35 mm across its corners: 3.18 mm. SCREW_CLEAR_MM leaves 0.3 mm more. No
+# track, via or pour on any copper layer inside it: a rule area on *.Cu whose inscribed circle is
+# SCREW_CLEAR_MM. The courtyard stays the stock one (2.95 mm).
+SCREW_CLEAR_MM = 3.5
+SCREW_HOLE = "MountingHole_2.7mm_M2.5_Clear3.5mm"
+
+
+def screw_keepout_points(n: int = 32) -> list[tuple[float, float]]:
+    rr = SCREW_CLEAR_MM / math.cos(math.pi / n) + 0.005
+    return [(round(rr * math.cos(2 * math.pi * k / n), 4), round(rr * math.sin(2 * math.pi * k / n), 4))
+            for k in range(n)]
+
+
+def build_screw_hole() -> str:
+    def circle(r, layer, w):
+        return (f'\t(fp_circle\n\t\t(center 0 0)\n\t\t(end {_fmt(r)} 0)\n'
+                f'\t\t(stroke (width {w}) (type solid))\n\t\t(fill no)\n\t\t(layer "{layer}")\n\t)')
+    pts = " ".join(f"(xy {_fmt(x)} {_fmt(y)})" for x, y in screw_keepout_points())
+    els = [fp_text("reference", "REF**", 0, -4.3, "F.SilkS"),
+           fp_text("value", SCREW_HOLE, 0, 4.3, "F.Fab"),
+           circle(SCREW_CLEAR_MM, "Cmts.User", 0.15), circle(2.95, "F.CrtYd", 0.05),
+           '\t(pad "" np_thru_hole circle\n\t\t(at 0 0)\n\t\t(size 2.7 2.7)\n\t\t(drill 2.7)\n'
+           '\t\t(layers "*.Cu" "*.Mask")\n\t)',
+           '\t(zone\n\t\t(net 0)\n\t\t(net_name "")\n\t\t(layers "*.Cu")\n'
+           '\t\t(name "screw: no copper")\n\t\t(hatch edge 0.5)\n'
+           '\t\t(connect_pads\n\t\t\t(clearance 0)\n\t\t)\n\t\t(min_thickness 0.25)\n'
+           '\t\t(keepout\n\t\t\t(tracks not_allowed)\n\t\t\t(vias not_allowed)\n'
+           '\t\t\t(pads allowed)\n\t\t\t(copperpour not_allowed)\n'
+           '\t\t\t(footprints allowed)\n\t\t)\n'
+           '\t\t(fill\n\t\t\t(thermal_gap 0.5)\n\t\t\t(thermal_bridge_width 0.5)\n\t\t)\n'
+           f'\t\t(polygon\n\t\t\t(pts\n\t\t\t\t{pts}\n\t\t\t)\n\t\t)\n\t)']
+    return assemble(SCREW_HOLE, "M2.5 mounting hole, 2.7 mm, not plated, with a keep-out for copper "
+                    "on every layer, 3.5 mm about its centre: the largest washer or standoff and "
+                    "clearance", "mounting hole M2.5", "exclude_from_pos_files exclude_from_bom", els)
+
+
 FOOTPRINTS = {
+    SCREW_HOLE: (build_screw_hole, 1),
     "PGA2350": (build_pga2350, 64),
     "TI_DLE0004A_VSON-4_2.5x3.2mm": (build_dle, 4),
     "SparkGap_0.2mm": (build_spark_gap, 2),

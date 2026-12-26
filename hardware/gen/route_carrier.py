@@ -17,10 +17,11 @@ footprints. Nothing in hardware/carrier/routed/ or routes/ is edited by hand. Th
 2. The special nets (floorplan.md s5), searched here in code by `special` into
    routes/special.json: the spark-gap stubs and GND vias exactly as s5 prescribes, the camera
    nets (2.5 mm barrier), the clamp stubs (connector pin to clamp, then nothing else on the
-   pin) and a via beside each clamp's GND pad, the Kelvin reference pair, ADC_CLK, the PD_INN
-   node and PD_TIA round it, ADC_MISO's U13-to-U14 leg, the USB stubs from J2 to U2 and from
-   the status USB-C to its TPD2E2U06, the fibre parts' copper (fibre(): the regulator's input,
-   output and GND vias in its room, each receiver's 100 nF to its pins, the reward LED's loop),
+   pin) and a via beside each clamp's GND pad, ADC_CLK, the PD_INN node and PD_TIA round it,
+   the two USB pairs whole (from each USB-C past its TPD2E2U06 to U1 and to the CP2105), the
+   fibre parts' copper (fibre(): the regulator's input, output and GND vias in its room, each
+   receiver's 100 nF to its pins, both transmitters' LED loops, the stop's gate, the CP2105's
+   capacitors),
    and a via beside every GND and +3V3 SMD pad (and +12V inside its pour). A small grid router
    (Grid, below) does the searching, with the clearances of s5 built into its obstacles. The
    file is stamped with the sha256 of the placement (routing_text: less the board's
@@ -114,18 +115,18 @@ SIG_W = 0.25
 POWER_NETS = ("+12V", "VIN_12V_RAW", "VIN_12V_FUSED", "+5V",
               "LIGHT_R_SINK", "LIGHT_G_SINK", "LIGHT_A_SINK",
               # the fibre revision (Task 7): the regulator's output and the reward LED's loop
-              "+5V_FIB", "FIB_LED_A", "FIB_LED_K")
+              "+5V_FIB", "FIB_LED_A", "FIB_LED_K",
+              # revision 2: the PC's 5 V after F3, and the stop light's loop
+              "+5V_USB", "STOP_LED_A", "STOP_LED_K")
 POWER_W = 0.5                   # power_width
 MIN_W = 0.2                     # the board setup's minimum track width
 PLANE_W = 0.3
 LAYERS = {"F.Cu": pcbnew.F_Cu, "B.Cu": pcbnew.B_Cu, "In2.Cu": pcbnew.In2_Cu}
-# Ruling R74 (floorplan s5): only the U14 crossing nets may use In2, and only to cross the code
-# bus, in short runs under unbroken In1. ADC_MISO's U13-to-U14 leg is routed in special() on
-# F.Cu/B.Cu, so the only ADC_MISO copper finish() can put on In2 is the I10 leg. Nothing goes
-# on In1. ADC_MOSI's U13-to-U14 leg is special() copper on F.Cu too (Task 7). tests/test_routing.py
-# pins this list.
-IN2_NETS = ("ADC_MISO", "ADC_MOSI", "ADC_SCLK", "LC_DRDY")
-IN2_AREA = (95.0, 88.0, 122.0, 112.0)     # x0, y0, x1, y1: the code bus between U1/U13 and U14
+# Ruling R74 (floorplan s5) let the nets that crossed the code bus to the load cell's converter
+# (U14) use In2 there. Revision 2 has no U14 and nothing crosses: no net may use In2, and nothing
+# goes on In1. tests/test_routing.py pins this list.
+IN2_NETS = ()
+IN2_AREA = (95.0, 88.0, 122.0, 112.0)     # x0, y0, x1, y1: the code bus
 IN2_COST = 4.0                  # an In2 step costs this many F.Cu/B.Cu steps: In2 only to cross
 IN2_MAX_RUN = 20.0              # mm: an In2 run longer than this is refused (the bus and J1 are ~15 mm deep)
 
@@ -613,16 +614,14 @@ CLAMPS = [
     ("J12", "1", "D13", "1", "2"),
     ("J8", "1", "D5", "2", "1"), ("J9", "2", "D6", "2", "1"), ("J9", "3", "D7", "2", "1"),
     ("J10", "5", "D8", "1", "2"), ("J10", "3", "D9", "1", "2"),
+    ("J10", "4", "D15", "1", "2"),              # the front module's MOD line (revision 2)
 ]
-# J2's data pads reach U2's IO pads first (R46, K2): (J2 pad, net, U2 pad).
-# A pad's stub may end on an earlier stub of its net (the fourth field) instead of at U2.
-USB_STUBS = [("A6", "USB_DP", "3", None), ("A7", "USB_DM", "5", None),
-             ("B6", "USB_DP", "3", "A6"), ("B7", "USB_DM", "5", "A7")]
-# The status USB-C (R79, R84) the same way: its data pads reach its TPD2E2U06 first. The parts
-# by their role in the fibre sheet (gen_carrier_fibre), the pads as for J2.
+# The two USB pairs (revision 2): (the receptacle, its TPD2E2U06, the nets D+ and D-). Each data
+# pad of the receptacle reaches its TPD2E2U06 first (R46, K2, R79, R84), and the pair goes on from
+# there side by side (usb_pair).
 JUSB_STAT, USB_STAT_ESD = gen.FIB["JUSB_STAT"], gen.FIB["USB_STAT_ESD"]
-USB_STAT_STUBS = [("A6", "USB_STAT_DP", "3", None), ("A7", "USB_STAT_DM", "5", None),
-                  ("B6", "USB_STAT_DP", "3", "A6"), ("B7", "USB_STAT_DM", "5", "A7")]
+USB_PAIRS = [("usb", "J2", "U2", "USB_DP", "USB_DM"),
+             ("usbstat", JUSB_STAT, USB_STAT_ESD, "USB_STAT_DP", "USB_STAT_DM")]
 
 
 def off_origin(board, ref, dx, dy) -> tuple[float, float]:
@@ -681,24 +680,11 @@ def special(board) -> tuple[Copper, list[tuple[str, str, str]], list]:
     for v in cop.vias:
         v["hidden"] = True
 
-    # --- the Kelvin reference (K3): each net tie's supply pad to its J13 pin and nothing else
-    #     (the pad leaves its net in the DSN); LC_REFP / LC_REFN side by side on F.Cu to U14's
-    #     REFP0 / REFN0, with C22 across them at U14 --------------------------------------------
-    for ref, net, pin in (("NT1", "+3V3", "1"), ("NT2", "GND", "2")):
-        c = grid_route(board, cop, net, ("pad", ref, "1"), ("pad", "J13", pin), w=0.3,
-                       tag=f"kelvin-{ref}", margin=1.0)
-        hide(c, board, "J13", pin)
-        add(c)
-        removed.append((net, ref, "1"))
-    # the pair ends on C22's pads, and C22's pads go on to U14's pins
-    add(grid_route(board, cop, "LC_REFP", ("pad", "NT1", "2"), ("pad", "C22", "1"), w=SIG_W,
-                   tag="lc-refp", margin=6.0, pitch=0.1))
-    add(grid_route(board, cop, "LC_REFN", ("pad", "NT2", "2"), ("pad", "C22", "2"), w=SIG_W,
-                   tag="lc-refn", margin=6.0, pitch=0.1, follow_tag="lc-refp"))
-    add(grid_route(board, cop, "LC_REFN", ("pad", "C22", "2"), ("pad", "U14", "8"), w=SIG_W,
-                   tag="lc-refn-u14", margin=2.0, pitch=0.025))
-    add(grid_route(board, cop, "LC_REFP", ("pad", "C22", "1"), ("pad", "U14", "9"), w=SIG_W,
-                   tag="lc-refp-u14", margin=2.0, pitch=0.025))
+    # --- the two USB pairs, whole, before anything else can stand in their way (rule C) -------
+    for tag, conn, esd, dp, dm in USB_PAIRS:
+        add(usb_stubs(board, cop, tag, conn, esd, dp, dm, removed))
+    add(usb_main_pair(board, cop))
+    add(usb_stat_pair(board, cop))
 
     # --- ADC_CLK: F.Cu, no via, short (s5) ---------------------------------------------------
     add(grid_route(board, cop, "ADC_CLK", ("pad", "X1", "3"), ("pad", "U13", "17"), w=SIG_W,
@@ -724,109 +710,6 @@ def special(board) -> tuple[Copper, list[tuple[str, str, str]], list]:
         add(grid_route(board, cop, "PD_TIA", ("pad", "U8", "1"), ("pad", ref, num), w=SIG_W,
                        layers=("F.Cu", "B.Cu"), tag="pd-tia", margin=3.0, pitch=0.05))
 
-    # --- ADC_MISO (K11, R31): one net, I10 to U13.15, then on to U14.15, with no stub. The
-    #     U13-to-U14 leg is routed here and U14.15 leaves the net in the DSN, so Freerouting
-    #     can only join I10 to U13.15 (and not branch to U14 from anywhere else) -------------
-    c = grid_route(board, cop, "ADC_MISO", ("pad", "U14", "15"), ("pad", "U13", "15"), w=SIG_W,
-                   layers=("F.Cu", "B.Cu"), tag="adc-miso", margin=4.0, pitch=0.1)
-    hide(c, board, "U13", "15")
-    add(c)
-    removed.append(("ADC_MISO", "U14", "15"))
-
-    # --- ADC_MOSI (Task 7 fix round 1): U13.16 on to U14.16 here too, on F.Cu beside MISO's
-    #     leg, left in the DSN for Freerouting to join U1's G9 to anywhere. U13.16 stands between
-    #     ADC_CLK's and ADC_MISO's special tracks, with one way out, under U13's body; the
-    #     fibre revision's searches took that way with other nets and left ADC_MOSI open on
-    #     five of eight item-order seeds, and wl-pcbr found it hard-blocked ------------------
-    add(grid_route(board, cop, "ADC_MOSI", ("pad", "U14", "16"), ("pad", "U13", "16"), w=SIG_W,
-                   layers=("F.Cu",), tag="adc-mosi", margin=4.0, pitch=0.05))
-
-    # --- USB (R46, K2): each of J2's data pads to U2's IO pad first; J2's pads leave the nets
-    #     in the DSN, and Freerouting takes U2 on to U1 -------------------------------------------
-    # J2's CC1 pad is walled in: the receptacle's other pads on either side, and since R84 its
-    # Rd (R19) stands right of the data pads, across the stubs' way to U2. Freerouting left it
-    # open on the first board (the 40-pass run). It is searched first, before the stubs, and so is
-    add(grid_route(board, cop, "USB_CC1", ("pad", "J2", "A5"), ("pad", "R19", "1"), w=0.2,
-                   layers=("F.Cu", "B.Cu"), tag="usb-cc1", margin=3.0, pitch=0.025, via_cost=1.0))
-    # its CC2 pad, walled in since R84: R19's GND pad stands over it, VBUS's A9 at its right, the
-    # stubs at its left. Freerouting and wl-pcbr both left it open on the fibre revision's
-    # first search (Task 7). It goes round R19's right end: F.Cu under R19 and between its pads
-    # is DP's way from A6 to U2, so it is shut to CC2. R19's GND pad takes its fanout via
-    # first, out to the right: round that end, CC2 walled it in, and the pad and its scrap of
-    # the outer pour stood apart from GND
-    r19 = fp_of(board, "R19").GetPosition()
-    v = gnd_via(board, cop, "R19", "2", required=False, away=(mm(r19.x), mm(r19.y)))
-    assert v is not None, "no room for R19.2's GND via"
-    add(v)
-    r19a, r19b, r20a = (pad_of(board, r, n).GetBoundingBox() for r, n in (("R19", "1"), ("R19", "2"),
-                                                                      ("R20", "1")))
-    way = pcbnew.SHAPE_POLY_SET()
-    way.NewOutline()
-    for x, y in ((r19a.GetLeft(), r20a.GetBottom()), (r19b.GetLeft() - nm(0.05), r20a.GetBottom()),
-                 (r19b.GetLeft() - nm(0.05), pad_of(board, "J2", "B5").GetBoundingBox().GetTop()),
-                 (r19a.GetLeft(), pad_of(board, "J2", "B5").GetBoundingBox().GetTop())):
-        way.Append(int(x), int(y))
-    add(grid_route(board, cop, "USB_CC2", ("pad", "J2", "B5"), ("pad", "R20", "1"), w=0.2,
-                   layers=("F.Cu", "B.Cu"), tag="usb-cc2", margin=3.0, pitch=0.025, via_cost=1.0,
-                   extra=[(way, ("F.Cu",))]))
-    for j2, net, u2, join in USB_STUBS:
-        if j2 == "A7":
-            # U2's GND pad, before DM claims the room: its via goes to the right, clear of
-            # the strip between U2 and J2 that the stubs need
-            add(gnd_via(board, cop, "U2", "4", toward=off_origin(board, "U2", 2.25, 4.37)))
-        c = grid_route(board, cop, net, ("pad", "J2", j2), ("pad", "U2", u2), w=0.2,
-                       layers=("F.Cu",) if j2 == "A6" else ("F.Cu", "B.Cu"), tag=f"usb-{j2}",
-                       margin=2.5, pitch=0.025, via_cost=1.0,
-                       join=[f"usb-{join}"] if join else ())
-        hide(c, board, "U2", u2)
-        add(c)
-        removed.append((net, "J2", j2))
-
-    # --- the status USB-C (R79): each data pad to its TPD2E2U06 first, as J2's to U2. The
-    #     TPD2E2U06 sits left of the receptacle, level with its pads, so the data stubs leave on
-    #     F.Cu over the pad row and under it. Its VBUS pads (no-connects, but one net: the
-    #     symbol's four VBUS pins) and its CC1 pad lie between the stubs' ways out, so each goes
-    #     first and takes a via just above its pad, and VBUS crosses on B.Cu under the row. (On
-    #     F.Cu, VBUS walled B7 in, over the row or under it.) F.Cu is shut to these two but for
-    #     a 0.9 mm band above the pad row -----------------------------------------------------
-    a4, a9 = (pad_of(board, JUSB_STAT, n).GetBoundingBox() for n in ("A4", "A9"))
-
-    def shut(*boxes, layers=("F.Cu",)):
-        out = []
-        for x0, y0, x1, y1 in boxes:
-            ps = pcbnew.SHAPE_POLY_SET()
-            ps.NewOutline()
-            for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
-                ps.Append(int(x), int(y))
-            out.append((ps, layers))
-        return out
-    top, bot, band = a4.GetTop(), a4.GetBottom(), nm(0.9)
-    left, right = a4.GetLeft() - nm(0.6), a9.GetLeft() - nm(0.05)
-    under = (left, top, right, bot + nm(3.0))                  # the row and under it, A4 to A9
-    over = (a4.GetRight() + nm(0.05), top - nm(3.0), right, top)   # over the row, right of A4
-    above_a4 = (left, top - nm(3.0), a4.GetRight() + nm(0.05), top - band)
-    add(grid_route(board, cop, pad_of(board, JUSB_STAT, "A4").GetNetname(), ("pad", JUSB_STAT, "A4"),
-                   ("pad", JUSB_STAT, "A9"), w=0.2, layers=("F.Cu", "B.Cu"), tag="usbstat-vbus",
-                   margin=2.0, pitch=0.025, via_cost=0.5,
-                   extra=shut((left, top, a4.GetLeft() - nm(0.05), bot + nm(3.0)),
-                              (a4.GetLeft() - nm(0.05), bot, right, bot + nm(3.0)),
-                              over, above_a4)
-                   # and B.Cu over the row, so its crossing leaves CC1's via room there
-                   + shut((a4.GetRight() + nm(0.05), top - nm(3.0), right, top), layers=("B.Cu",))))
-    add(grid_route(board, cop, "USB_STAT_CC1", ("pad", JUSB_STAT, "A5"),
-                   ("pad", gen.FIB["JUSB_STAT_RD"], "1"), w=0.2, layers=("F.Cu", "B.Cu"),
-                   tag="usbstat-cc1", margin=3.5, pitch=0.025, via_cost=0.5,
-                   extra=shut(under, (left, top - nm(3.0), right, top - band))))
-    for jp, net, up, join in USB_STAT_STUBS:
-        if jp == "A7":
-            add(gnd_via(board, cop, USB_STAT_ESD, "4"))
-        c = grid_route(board, cop, net, ("pad", JUSB_STAT, jp), ("pad", USB_STAT_ESD, up), w=0.2,
-                       layers=("F.Cu",) if jp == "A6" else ("F.Cu", "B.Cu"),
-                       tag=f"usbstat-{jp}", margin=2.5, pitch=0.025, via_cost=1.0,
-                       join=[f"usbstat-{join}"] if join else ())
-        hide(c, board, USB_STAT_ESD, up)
-        add(c)
-        removed.append((net, JUSB_STAT, jp))
     # --- clamps (R46): pin -> clamp, then a GND via beside the clamp ------------------------
     for conn, pin, clamp, sig, gndpad in CLAMPS:
         net = pad_of(board, conn, pin).GetNetname()
@@ -846,13 +729,42 @@ def special(board) -> tuple[Copper, list[tuple[str, str, str]], list]:
     hide(c, board, "J2", "A9")
     add(c)
     c = grid_route(board, cop, "VBUS_HOST", ("pad", "J2", "A9"), ("pad", "D14", "1"), w=SIG_W,
-                   tag="clamp-D14", margin=3.0)
+                   tag="clamp-D14", margin=5.0)            # round H13's keep-out
     hide(c, board, "D14", "1")
     add(c)
     add(grid_route(board, cop, "VBUS_HOST", ("pad", "D14", "1"), ("pad", "R21", "1"), w=SIG_W,
                    tag="vbus-r21", margin=2.0))
     removed += [("VBUS_HOST", "J2", pin) for pin in ("A4", "B9", "A9", "B4")]
     add(gnd_via(board, cop, "D14", "2"))
+
+    # --- the status port's VBUS (revision 2): the receptacle's four pads to the clamp D16, the
+    #     clamp to the fuse F3, and nothing else on the pads (R46) ------------------------------
+    d16, f3 = gen.FIB["USB_STAT_TVS"], gen.FIB["USB_STAT_FUSE"]
+    c = grid_route(board, cop, "USB_STAT_VBUS", ("pad", JUSB_STAT, "A4"), ("pad", JUSB_STAT, "A9"),
+                   w=0.3, tag="vbus-j14", margin=2.5, pitch=0.025)
+    hide(c, board, JUSB_STAT, "A9")
+    add(c)
+    c = grid_route(board, cop, "USB_STAT_VBUS", ("pad", JUSB_STAT, "A9"), ("pad", d16, "1"),
+                   w=VBUS_STAT_W, tag=f"clamp-{d16}", margin=3.0, pitch=0.025)
+    hide(c, board, d16, "1")
+    add(c)
+    add(grid_route(board, cop, "USB_STAT_VBUS", ("pad", d16, "1"), ("pad", f3, "1"), w=POWER_W,
+                   layers=("F.Cu", "B.Cu"), tag="vbus-f3", margin=4.0, pitch=0.05))
+    removed += [("USB_STAT_VBUS", JUSB_STAT, pin) for pin in ("A4", "B9", "A9", "B4")]
+    add(gnd_via(board, cop, d16, "2"))
+
+    # --- the receptacles' CC pads, walled in by the data pairs: each to its Rd, on either layer.
+    #     After the VBUS pads' joins under the rows, which they leave room for
+    for net, conn, pad, rd in (("USB_CC1", "J2", "A5", "R19"), ("USB_CC2", "J2", "B5", "R20"),
+                               ("USB_STAT_CC1", JUSB_STAT, "A5", gen.FIB["JUSB_STAT_RD"]),
+                               ("USB_STAT_CC2", JUSB_STAT, "B5", gen.FIB["JUSB_STAT_RD_CC2"])):
+        add(grid_route(board, cop, net, ("pad", conn, pad), ("pad", rd, "1"), w=0.2,
+                       layers=("F.Cu", "B.Cu"), tag=net.lower().replace("_", "-"), margin=4.0,
+                       pitch=0.025, via_cost=1.0, extra=under_shell(board, conn)))
+    #     (the Rds' GND vias after them; the two in the corner clear of J14's label there)
+    for ref, at in (("R19", None), ("R20", None), (gen.FIB["JUSB_STAT_RD"], (0.3, 1.6)),
+                    (gen.FIB["JUSB_STAT_RD_CC2"], (0.0, -1.5))):
+        add(gnd_via(board, cop, ref, "2", toward=off_origin(board, ref, *at) if at else None))
 
     # --- the fibre parts (Task 7) ---------------------------------------------------------
     add(fibre(board, cop))
@@ -869,6 +781,201 @@ def special(board) -> tuple[Copper, list[tuple[str, str, str]], list]:
     fo, _missed = fanout(board, cop)
     add(fo)
     return cop, removed, keepouts
+
+
+# =============================================================================================
+# The USB pairs (revision 2)
+# =============================================================================================
+PAIR_W = 0.2                    # each line of a pair, PAIR_GAP apart
+VBUS_STAT_W = 0.3               # J14's VBUS past H6's keep-out and J14's shell (0.4 mm of room)
+
+
+def offset(pts, d) -> list[tuple[float, float]]:
+    """The polyline `pts` moved `d` mm to its left (its heading's left hand on the board seen from
+    the top; to the right if negative), its corners mitred."""
+    def left(a, b):
+        L = math.dist(a, b)
+        return (b[1] - a[1]) / L, -(b[0] - a[0]) / L
+    n = [left(a, b) for a, b in zip(pts, pts[1:])]
+    out = []
+    for i, p in enumerate(pts):
+        a, b = n[max(i - 1, 0)], n[min(i, len(n) - 1)]
+        k = d / (1 + a[0] * b[0] + a[1] * b[1])         # the mitre: d / (2 cos^2(half the turn))
+        out.append((p[0] + k * (a[0] + b[0]), p[1] + k * (a[1] + b[1])))
+    return out
+
+
+def pair_run(board, cop: Copper, left, right, start, end, layer, tag, margin=10.0, pitch=0.1):
+    """A pair of lines side by side on one layer from `start` to `end` (points in free space):
+    one track as wide as the pair is searched, and the two lines are drawn on either side of its
+    middle. Returns (copper, the left line's two ends, the right line's)."""
+    lane = 2 * PAIR_W + PAIR_GAP + 0.1          # 0.1: a mitred corner stands out a little
+    win = (max(min(start[0], end[0]) - margin, EDGE[0]), max(min(start[1], end[1]) - margin, EDGE[1]),
+           min(max(start[0], end[0]) + margin, EDGE[2]), min(max(start[1], end[1]) + margin, EDGE[3]))
+    g = Grid(board, left, win, lane, layers=(layer,), pitch=pitch, vias=False,
+             avoid=[p for p in board.GetPads() if p.GetNetname() == left])
+    path = g.route({(*g.ij(*start), layer)}, {(*g.ij(*end), layer)}, bend=1.0)
+    assert path, f"no way for the pair {left}/{right} from {start} to {end}"
+    mid = Copper()
+    g.to_copper(path, start, end, mid, left, lane)
+    pts = [mid.tracks[0]["a"]] + [t["b"] for t in mid.tracks]
+    # the ends are drawn to off-grid points: no kink from there to the first cell
+    pts = [pts[0]] + [p for p in pts[1:-1] if min(math.dist(p, pts[0]), math.dist(p, pts[-1])) > 1.2
+                      ] + [pts[-1]]
+    c, d = Copper(), (PAIR_W + PAIR_GAP) / 2
+    a, b = offset(pts, d), offset(pts, -d)
+    c.polyline(left, layer, a, PAIR_W, tag=tag)
+    c.polyline(right, layer, b, PAIR_W, tag=tag)
+    c.add_to(board)
+    return c, (a[0], a[-1]), (b[0], b[-1])
+
+
+def usb_stubs(board, cop: Copper, tag, conn, esd, dp, dm, removed) -> Copper:
+    """A receptacle's four data pads to its TPD2E2U06, D+ to pin 3 and D- to pin 5, on F.Cu with
+    no via. The pads stand B7 A6 A7 B6 (D- D+ D- D+): D- joins its two under A6, on the
+    receptacle's side, and D+ its two over A7, so each leaves the row with nothing to cross."""
+    out = Copper()
+
+    def add(c):
+        out.tracks += c.tracks
+        out.vias += c.vias
+    row = pad_of(board, conn, "A6").GetBoundingBox()
+    x0, x1 = (pad_of(board, conn, n).GetPosition().x for n in ("A4", "A9"))
+
+    def shut(y0, y1):
+        ps = pcbnew.SHAPE_POLY_SET()
+        ps.NewOutline()
+        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            ps.Append(int(x), int(y))
+        return [(ps, ("F.Cu",))]
+    # a D- that leaves the row to the left keeps 1.2 mm off it: the CC1 pad beside it needs a via there
+    cc1 = pad_of(board, conn, "A5").GetBoundingBox()
+    ps = pcbnew.SHAPE_POLY_SET()
+    ps.NewOutline()
+    x2 = cc1.GetRight() + nm(0.22)
+    for x, y in ((x0, row.GetTop() - nm(1.2)), (x2, row.GetTop() - nm(1.2)),
+                 (x2, row.GetTop()), (x0, row.GetTop())):
+        ps.Append(int(x), int(y))
+    cc_room = [(ps, ("F.Cu",))] if pad_of(board, esd, "5").GetPosition().x < x0 - nm(2) else []
+    above, below = shut(row.GetTop() - nm(4), row.GetTop()), shut(row.GetBottom(), row.GetBottom() + nm(4))
+    # the TPD2E2U06's GND pad gets its via before the lines close round it
+    add(gnd_via(board, cop, esd, "4", away=pad_xy(board, esd, "2")))
+    for net, a, b, extra in ((dm, "B7", "A7", above), (dp, "A6", "B6", below)):
+        c = grid_route(board, cop, net, ("pad", conn, a), ("pad", conn, b), w=PAIR_W, tag=f"{tag}-{a}{b}",
+                       margin=1.5, pitch=0.025, extra=extra)
+        hide(c, board, conn, b)
+        c.tracks[-1]["trim"] = 0.0
+        add(c)
+    # the inner line of the bend first: D- where the pair turns left, D+ past H13's keep-out
+    ways = [(dm, "B7", "5"), (dp, "A6", "3")]
+    for net, a, pin in ways if cc_room else ways[::-1]:
+        c = grid_route(board, cop, net, ("pad", conn, a), ("pad", esd, pin), w=PAIR_W,
+                       tag=f"{tag}-{a}", margin=2.5, pitch=0.025, extra=below + cc_room)
+        hide(c, board, esd, pin)
+        add(c)
+    removed += [(n, conn, p) for n, p in ((dp, "A6"), (dp, "B6"), (dm, "A7"), (dm, "B7"))]
+    return out
+
+
+def under_shell(board, conn) -> list:
+    """F.Cu under a receptacle's shell, shut to the CC lines: only the mask would part them from
+    the shell."""
+    row, sh = pad_of(board, conn, "A6").GetBoundingBox(), fp_of(board, conn).GetBoundingBox(False)
+    ps = pcbnew.SHAPE_POLY_SET()
+    ps.NewOutline()
+    y0, y1 = row.GetBottom() + nm(0.95), nm(EDGE[3])
+    for x, y in ((sh.GetLeft(), y0), (sh.GetRight(), y0), (sh.GetRight(), y1), (sh.GetLeft(), y1)):
+        ps.Append(int(x), int(y))
+    return [(ps, ("F.Cu",))]
+
+
+def usb_main_pair(board, cop: Copper) -> Copper:
+    """USB_DP/USB_DM from U2 to the RP2350 module's A6 and A7: a via each above U2, side by side
+    on B.Cu up the board, one either side of the pin H1/H2 (a pair does not fit between two pins),
+    side by side again in U1's empty middle, and out through the B column: D+ between B7 and B6
+    into A6, D- between B6 and B5, round A6's outside, into A7. Nothing crosses."""
+    out = Copper()
+    dp, dm = "USB_DP", "USB_DM"
+    (ux, uy) = off_origin(board, "U2", 0.0, 0.0)
+    y = round(uy - 2.55, 4)
+    v = Copper()
+    v.via(dm, (ux - 0.4, y), tag="usb-pair")
+    v.via(dp, (ux + 0.4, y), tag="usb-pair")
+    v.add_to(board)
+    out.vias += v.vias
+    for net, pin, x in ((dm, "5", ux - 0.4), (dp, "3", ux + 0.4)):
+        c = grid_route(board, cop, net, ("pad", "U2", pin), ("pt", x, y, "F.Cu"), w=PAIR_W,
+                       tag="usb-pair", margin=2.0, pitch=0.025)
+        out.tracks += c.tracks
+    px = {c: pad_xy(board, "U1", f"{c}1")[0] for c in "ABGHI"}
+    py = {k: pad_xy(board, "U1", f"A{k}")[1] for k in (1, 2, 5, 6, 7, 8)}
+    mx, my = px["H"], py[6]                     # the pair's middle, up through U1 and across it
+    foot = py[1] + 2.2
+    c, lo, hi = pair_run(board, cop, dm, dp, (ux, y - 0.7), (mx, foot), "B.Cu", "usb-pair")
+    d = (PAIR_W + PAIR_GAP) / 2
+    for net, end, x, s in ((dm, lo, ux - 0.4, 1), (dp, hi, ux + 0.4, -1)):
+        c.track(net, "B.Cu", (x, y), end[0], PAIR_W, tag="usb-pair")
+        # up through the pin rows, a line either side of H1 and H2, then together
+        gap = (px["G"] + px["H"]) / 2 if s == 1 else (px["H"] + px["I"]) / 2
+        in_y = py[2] - 1.0
+        up = [end[1], (gap, foot - 1.0), (gap, in_y), (mx - s * d, in_y - 1.1)]
+        turn = offset([(mx, in_y - 1.1), (mx, my + 1.0), (mx - 1.0, my), (px["B"] + 2.3, my)], s * d)
+        # out through the B column, and to the pin
+        if s == 1:
+            row = (py[5] + py[6]) / 2
+            tail = [(px["B"] + 1.3, row), (px["A"] - 0.5, row), (px["A"] - 1.41, row - 0.91),
+                    (px["A"] - 1.41, py[7] + 0.7), (px["A"] - 0.71, py[7]), (px["A"], py[7])]
+        else:
+            row = (py[6] + py[7]) / 2
+            tail = [(px["B"] + 1.3, row), (px["A"] + 0.8, row), (px["A"], row + 0.8),
+                    (px["A"], py[6])]
+        c.polyline(net, "B.Cu", up + turn[1:] + tail, PAIR_W, tag="usb-pair")
+    _add_missing(board, c)
+    out.tracks += c.tracks
+    return out
+
+
+def _add_missing(board, c: Copper):
+    """Put on the board those tracks of `c` it does not hold yet (pair_run lays its own)."""
+    have = {(t.GetNetname(), t.GetStart().x, t.GetStart().y, t.GetEnd().x, t.GetEnd().y)
+            for t in board.GetTracks()}
+    new = Copper()
+    new.tracks = [t for t in c.tracks if (t["net"], nm(t["a"][0]), nm(t["a"][1]), nm(t["b"][0]),
+                                          nm(t["b"][1])) not in have]
+    new.add_to(board)
+
+
+def usb_stat_pair(board, cop: Copper) -> Copper:
+    """USB_STAT_DP/USB_STAT_DM from the status port's TPD2E2U06 to U19's pins 3 and 4: a via each
+    beside the TPD2E2U06, side by side on B.Cu, a via each under U19 and straight up into the
+    pins."""
+    out = Copper()
+    dp, dm = "USB_STAT_DP", "USB_STAT_DM"
+    u = gen.FIB["USBSER"]
+    ex, ey = off_origin(board, USB_STAT_ESD, 0.0, 0.0)
+    a, b = pad_xy(board, u, "3"), pad_xy(board, u, "4")
+    mx, vy = (a[0] + b[0]) / 2, a[1] + 2.05
+    v = Copper()
+    at = {(dp, 0): (ex - 0.5, ey - 1.9), (dm, 0): (ex + 1.25, ey + 1.75),
+          (dp, 1): (mx - 0.4, vy), (dm, 1): (mx + 0.4, vy)}
+    for (net, _), p in at.items():
+        v.via(net, p, tag="usbstat-pair")
+    v.add_to(board)
+    out.vias += v.vias
+    for net, ref, pin, k in ((dp, USB_STAT_ESD, "3", 0), (dm, USB_STAT_ESD, "5", 0), (dp, u, "3", 1),
+                             (dm, u, "4", 1)):
+        c = grid_route(board, cop, net, ("pad", ref, pin), ("pt", *at[net, k], "F.Cu"), w=PAIR_W,
+                       tag="usbstat-pair", margin=1.5, pitch=0.025)
+        out.tracks += c.tracks
+    c, left, right = pair_run(board, cop, dp, dm, (ex + 1.35, ey - 2.3), (mx, vy + 0.8), "B.Cu",
+                              "usbstat-pair", margin=22.0)
+    out.tracks += c.tracks
+    for net, ends in ((dp, left), (dm, right)):
+        for k in (0, 1):
+            j = grid_route(board, cop, net, ("pt", *at[net, k], "B.Cu"), ("pt", *ends[k], "B.Cu"),
+                           w=PAIR_W, layers=("B.Cu",), tag="usbstat-pair", margin=1.5, pitch=0.025)
+            out.tracks += j.tracks
+    return out
 
 
 FIB_W = POWER_W                 # the fibre supply and the LED loop: the power class
@@ -920,25 +1027,63 @@ def fibre(board, cop: Copper) -> Copper:
         for net, rpin, cpin in (("+5V_FIB", "2", "1"), ("GND", "3", "2")):
             add(grid_route(board, cop, net, ("pad", F[cap], cpin), ("pad", F[rx], rpin),
                            w=FIB_W, tag=f"bypass-{F[rx]}-{net}", margin=3.0, pitch=0.05))
-    # the MCP2221A's two capacitors (the final review): each +3V3 pad by its own track to its
-    # pin, the 470 nF to VUSB (11) and the 100 nF to VDD (1), so neither reaches its pin
-    # through the In2 pour; each GND pad its own via to In1
+    # the CP2105 (revision 2): VDD (6) and VIO (5) together into its three capacitors, the 100 nF
+    # first; its supply through R75 into C36 and REGIN (7) and VBUS (8); its exposed pad to GND (2)
     u = F["USBSER"]
-    for cap, upin in (("USBSER_C", "11"), ("USBSER_C_VDD", "1")):   # [mcp2221a].pins_sl
-        add(grid_route(board, cop, "+3V3", ("pad", F[cap], "1"), ("pad", u, upin), w=FIB_W,
-                       layers=("F.Cu",), tag=f"bypass-{u}-{upin}", margin=2.0, pitch=0.025))
-        add(gnd_via(board, cop, F[cap], "2"))
+    c = Copper()
+    p5, p6, ep, p2 = (pad_xy(board, u, n) for n in ("5", "6", "25", "2"))
+    c.track("+3V45_USB", "F.Cu", p5, p6, SIG_W, tag=f"bypass-{u}-5")
+    c.track("GND", "F.Cu", (p2[0], ep[1] + 1.0), p2, SIG_W, tag=f"ep-{u}")
+    p7, p8 = pad_xy(board, u, "7"), pad_xy(board, u, "8")
+    c.track("USBSER_5V", "F.Cu", p7, p8, SIG_W, tag=f"bypass-{u}-8")
+    c.add_to(board)
+    add(c)
+    hf, bulk = F["USBSER_C_VDD"], F["USBSER_C_BULK"]
+    add(grid_route(board, cop, "+3V45_USB", ("pad", hf, "1"), ("pad", u, "6"), w=SIG_W,
+                   tag=f"bypass-{u}-6", margin=2.0, pitch=0.025))
+    for a, b in ((hf, bulk[0]), (bulk[0], bulk[1])):
+        add(grid_route(board, cop, "+3V45_USB", ("pad", a, "1"), ("pad", b, "1"), w=FIB_W,
+                       tag=f"bypass-{u}-bulk", margin=2.0, pitch=0.05))
+    add(grid_route(board, cop, "USBSER_5V", ("pad", F["USBSER_C_REGIN"], "1"), ("pad", u, "7"),
+                   w=SIG_W, tag=f"bypass-{u}-7", margin=2.0, pitch=0.025))
+    add(grid_route(board, cop, "USBSER_5V", ("pad", F["USBSER_R"], "2"),
+                   ("pad", F["USBSER_C_REGIN"], "1"), w=FIB_W, tag="usbser-5v", margin=2.0))
+    for cap in (hf, *bulk, F["USBSER_C_REGIN"]):
+        add(gnd_via(board, cop, cap, "2"))
+    # the stop light's gate first (nothing long may hang on it), then the gates' own capacitors,
+    # each to its gate's supply pin, then what makes the gate
+    gate, q5 = F["STOP_AND"], F["STOP_Q"]
+
+    def short(net, src, dst):
+        add(grid_route(board, cop, net, ("pad", *src), ("pad", *dst), w=SIG_W, layers=("F.Cu", "B.Cu"),
+                       tag=net.lower().replace("_", "-"), margin=3.0, pitch=0.05))
+    short("STOP_GATE", (gate, "4"), (F["STOP_GATE_PD"], "1"))
+    short("STOP_GATE", (F["STOP_GATE_PD"], "1"), (q5, "1"))
+    for cap, ic in (("STOP_AND_C", "STOP_AND"), ("STAT_BUF_C", "STAT_BUF")):
+        add(grid_route(board, cop, "+3V45_USB", ("pad", F[cap], "1"), ("pad", F[ic], "5"),
+                       w=SIG_W, tag=f"bypass-{F[ic]}", margin=2.0, pitch=0.05))
+    short("STOP_AWAKE", (gate, "1"), (F["STOP_AWAKE_PD"], "1"))
+    short("STOP_AWAKE", (F["STOP_AWAKE_PD"], "1"), (u, "17"))
+    short("STOP_TXD", (u, "13"), (F["STOP_TXD_PU"], "2"))
+    short("STOP_TXD", (F["STOP_TXD_PU"], "2"), (gate, "6"))
     # the LED loop: C_HF and C_BULK to the resistor, the resistor to the anode, the anode pins
     # together, the cathode to the switch
-    tx, res, q = F["TX"], F["TX_R"], F["TX_Q"]
-    for net, src, dst in (("+5V_FIB", ("pad", F["TX_C_HF"], "1"), ("pad", res, "1")),
-                          ("+5V_FIB", ("pad", F["TX_C_BULK"], "1"), ("pad", res, "1")),
-                          ("FIB_LED_A", ("pad", res, "2"), ("pad", tx, "2")),
-                          ("FIB_LED_A", ("pad", tx, "2"), ("pad", tx, "7")),
-                          ("FIB_LED_A", ("pad", tx, "7"), ("pad", tx, "6")),
-                          ("FIB_LED_K", ("pad", tx, "3"), ("pad", q, "3"))):
-        add(grid_route(board, cop, net, src, dst, w=FIB_W, tag=f"led-{net}", margin=2.5,
-                       pitch=0.05))
+    # (the stop light's loop the same, on the PC's 5 V: revision 2)
+    for supply, led, tx, res, q, hf, bulk in (
+            ("+5V_FIB", "FIB_LED", F["TX"], F["TX_R"], F["TX_Q"], F["TX_C_HF"], F["TX_C_BULK"]),
+            ("+5V_USB", "STOP_LED", F["STOP_TX"], F["STOP_R"], F["STOP_Q"], F["STOP_C_HF"],
+             F["STOP_C_BULK"])):
+        for net, src, dst in ((supply, ("pad", hf, "1"), ("pad", res, "1")),
+                              (supply, ("pad", bulk, "1"), ("pad", res, "1")),
+                              (f"{led}_A", ("pad", res, "2"), ("pad", tx, "2")),
+                              (f"{led}_A", ("pad", tx, "2"), ("pad", tx, "7")),
+                              (f"{led}_A", ("pad", tx, "7"), ("pad", tx, "6")),
+                              (f"{led}_K", ("pad", tx, "3"), ("pad", q, "3"))):
+            add(grid_route(board, cop, net, src, dst, w=FIB_W, tag=f"led-{net}", margin=2.5,
+                           pitch=0.05))
+    # U19's GND pin, and through it the exposed pad, to the light's 100 nF and its via
+    add(grid_route(board, cop, "GND", ("pad", u, "2"), ("pad", F["STOP_C_HF"], "2"), w=SIG_W,
+                   tag=f"ep-{u}", margin=2.0, pitch=0.025))
     # +12V to the regulator's input capacitor, from the 12 V entry's bulk capacitor (C1, in the
     # +12V pour): +12V is a plane net, which finish() leaves to its pours, and the In2 +12V pour
     # covers only the entry; Freerouting left this run open on the first try
@@ -1051,7 +1196,7 @@ def fanout(board, cop: Copper) -> tuple[Copper, list[str]]:
     a0, b0, a1, b1 = R12V
     for fp in sorted(board.GetFootprints(), key=lambda f: f.GetReference()):
         ref = fp.GetReference()
-        if ref in has or ref.startswith(("SG", "NT")):
+        if ref in has or ref.startswith("SG"):
             continue
         centre = (mm(fp.GetPosition().x), mm(fp.GetPosition().y))
         for pad in sorted(fp.Pads(), key=lambda p: p.GetNumber()):
@@ -1119,18 +1264,6 @@ def camera_area(board, cop: Copper, inflate: float) -> "pcbnew.SHAPE_POLY_SET":
         if t["net"] in CAMERA:
             polys.append(poly_of(track_obj(board, t), LAYERS[t["layer"]], inflate))
     return union(polys)
-
-
-def kelvin_area(board, cop: Copper) -> "pcbnew.SHAPE_POLY_SET":
-    """NT1, NT2 and their stubs to J13, grown by 0.5 mm, less J13's own pins: no pour there
-    on F.Cu, so that the net ties' supply pads join their nets only through the stubs (K3)."""
-    polys = [poly_of(p, pcbnew.F_Cu, 0.5) for r in ("NT1", "NT2") for p in fp_of(board, r).Pads()]
-    polys += [poly_of(track_obj(board, t), pcbnew.F_Cu, 0.5) for t in cop.tracks
-              if t["tag"].startswith("kelvin-")]
-    ps = union(polys)
-    ps.BooleanSubtract(union([poly_of(p, pcbnew.F_Cu, CLR) for p in fp_of(board, "J13").Pads()]))
-    ps.Simplify()
-    return ps
 
 
 END_APRON = 0.5                 # dsn_keepouts: the opening round a stub's end pad
@@ -1257,14 +1390,18 @@ def pts_text(pts) -> str:
     return " ".join(f"(xy {fmt(x)} {fmt(y)})" for x, y in pts)
 
 
-def zone_text(net, code, layers, name, pts, priority=0, connect="thru_hole_only") -> str:
+def zone_text(net, code, layers, name, pts, priority=0, connect="thru_hole_only",
+              gap=0.5, spoke=0.5) -> str:
+    """A pour. `connect` is how it meets its net's pads; the outer pours meet them solid, but for the
+    0603 pads, which rule "relief_0603" (gen_carrier_pcb.rules_text) gives thermal reliefs of `gap`
+    and `spoke`."""
     lay = " ".join(f'"{l}"' for l in layers)
     conn = f"(connect_pads {connect} (clearance {CLR:g}))"
     return (f'\t(zone\n\t\t(net {code})\n\t\t(net_name "{net}")\n\t\t(layers {lay})\n'
             f'\t\t(uuid "{kicad_pcb.uid()}")\n\t\t(name "{name}")\n\t\t(hatch edge 0.5)\n'
             f'\t\t(priority {priority})\n\t\t{conn}\n\t\t(min_thickness 0.25)\n'
             f'\t\t(filled_areas_thickness no)\n'
-            f'\t\t(fill yes (thermal_gap 0.5) (thermal_bridge_width 0.5) (island_removal_mode 0))\n'
+            f'\t\t(fill yes (thermal_gap {gap:g}) (thermal_bridge_width {spoke:g}) (island_removal_mode 0))\n'
             f'\t\t(polygon\n\t\t\t(pts\n\t\t\t\t{pts_text(pts)}\n\t\t\t)\n\t\t)\n\t)')
 
 
@@ -2396,7 +2533,6 @@ def stitch_points(board, cop: Copper) -> list[tuple[float, float]]:
     """GND vias along every edge and around every connector, each where nothing of another
     net is within clearance on any layer, and no pad of any net. `board` holds all copper."""
     cam = camera_area(board, cop, CAM_CLR + 0.5)
-    kel = kelvin_area(board, cop)
     vr = VIA[0] / 2
     items = []
     for fp in board.GetFootprints():
@@ -2417,7 +2553,7 @@ def stitch_points(board, cop: Copper) -> list[tuple[float, float]]:
 
     def free(x, y) -> bool:
         pt = pcbnew.VECTOR2I(nm(x), nm(y))
-        if cam.Contains(pt) or kel.Contains(pt) or any(q.Contains(pt) for q in keep):
+        if cam.Contains(pt) or any(q.Contains(pt) for q in keep):
             return False
         r = nm(vr + 1.0)
         for it, bb in bbs:
@@ -2727,12 +2863,10 @@ def build(out_dir: Path = ROUTED, pcbr: bool = True, rip: tuple = ()) -> Path:
     items.append(zone_text("+3V3", codes["+3V3"], ["In2.Cu"], "In2 +3V3", v3v3_pts()))
     items.append(zone_text("+12V", codes["+12V"], ["In2.Cu"], "In2 +12V (12 V entry)", r12_pts()))
     items.append(zone_text("GND", codes["GND"], ["F.Cu", "B.Cu"], "outer GND pours", outline_pts(),
-                           connect="yes"))
+                           connect="yes", gap=0.25, spoke=0.3))
     for o in outlines(camera_area(board, cop, CAM_CLR)):
         items.append(rule_area_text("camera LED side (R26, R50): no pour on any layer",
                                     ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"], o, pour=False))
-    for o in outlines(kelvin_area(board, cop)):
-        items.append(rule_area_text("Kelvin stubs (K3): no pour", ["F.Cu"], o, pour=False))
     for x, y in doc["stitch"]:
         items.append(via_text({"net": "GND", "at": (x, y)}, codes, False))
     kicad_pcb.seed_uuids(None)

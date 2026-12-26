@@ -11,34 +11,19 @@
    "2"
   ],
   [
-   "+3V3",
-   "NT1",
-   "1"
-  ],
-  [
-   "GND",
-   "NT2",
-   "1"
-  ],
-  [
-   "ADC_MISO",
-   "U14",
-   "15"
-  ],
-  [
    "USB_DP",
    "J2",
    "A6"
   ],
   [
-   "USB_DM",
-   "J2",
-   "A7"
-  ],
-  [
    "USB_DP",
    "J2",
    "B6"
+  ],
+  [
+   "USB_DM",
+   "J2",
+   "A7"
   ],
   [
    "USB_DM",
@@ -51,14 +36,14 @@
    "A6"
   ],
   [
-   "USB_STAT_DM",
-   "J14",
-   "A7"
-  ],
-  [
    "USB_STAT_DP",
    "J14",
    "B6"
+  ],
+  [
+   "USB_STAT_DM",
+   "J14",
+   "A7"
   ],
   [
    "USB_STAT_DM",
@@ -96,6 +81,11 @@
    "3"
   ],
   [
+   "LICK_MOD",
+   "J10",
+   "4"
+  ],
+  [
    "VBUS_HOST",
    "J2",
    "A4"
@@ -114,12 +104,32 @@
    "VBUS_HOST",
    "J2",
    "B4"
+  ],
+  [
+   "USB_STAT_VBUS",
+   "J14",
+   "A4"
+  ],
+  [
+   "USB_STAT_VBUS",
+   "J14",
+   "B9"
+  ],
+  [
+   "USB_STAT_VBUS",
+   "J14",
+   "A9"
+  ],
+  [
+   "USB_STAT_VBUS",
+   "J14",
+   "B4"
   ]
  ],
  "stamp": {
-  "code_sha256": "230a593d832779d26da6c6b02ccf437fcb91a7134486bf832e9742b6002f89d0",
-  "placement_less_labels_and_notes_sha256": "b2e179d75c116616c09f3fd272450c5ff4b1714f01ecc577af6ed5d37fa0a448",
-  "rules_sha256": "a3087efb57d8e0dea8748fc0ddf9d276c93cb7a9db423f1fd051907f6cb12090"
+  "code_sha256": "16c4385751012ba3763a5816db6d220116836ee7b0480aab4be745b4da39ef95",
+  "placement_less_labels_and_notes_sha256": "6a0e07bdb2813d7c5f54abb036bb54e83607d0d60d888b3c3484f815686ea97d",
+  "rules_sha256": "db8e5959b6e73e7a78670f50a5c23711a8fdd12c2fb0c8158525fc0d302d85b9"
  },
  "tracks": [
   {
@@ -604,435 +614,1795 @@
   },
   {
    "a": [
-    88.1,
-    102.0
+    97.1,
+    189.4875
    ],
    "b": [
-    87.9,
-    101.9
+    97.4,
+    188.6875
    ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "kelvin-NT1",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    87.9,
-    101.9
-   ],
-   "b": [
-    86.25,
-    101.9
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "kelvin-NT1",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    86.25,
-    101.9
-   ],
-   "b": [
-    84.5,
-    102.0
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "kelvin-NT1",
-   "trim": 2.112461179749811,
-   "w": 0.3
-  },
-  {
-   "a": [
-    88.1,
-    105.81
-   ],
-   "b": [
-    87.9,
-    105.71
-   ],
-   "hidden": true,
+   "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "kelvin-NT2",
+   "tag": "gndvia-U2",
    "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
-    87.9,
-    105.71
+    98.31,
+    198.72
    ],
    "b": [
-    86.25,
-    105.71
+    98.335,
+    199.27
    ],
    "hidden": true,
    "layer": "F.Cu",
-   "net": "GND",
-   "tag": "kelvin-NT2",
+   "net": "USB_DM",
+   "tag": "usb-B7A7",
    "trim": 0.0,
-   "w": 0.3
+   "w": 0.2
   },
   {
    "a": [
-    86.25,
-    105.71
+    98.335,
+    199.27
    ],
    "b": [
-    84.5,
-    105.81
+    98.385,
+    199.62
    ],
    "hidden": true,
    "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-B7A7",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.385,
+    199.62
+   ],
+   "b": [
+    99.285,
+    199.62
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-B7A7",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    99.285,
+    199.62
+   ],
+   "b": [
+    99.285,
+    199.27
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-B7A7",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    99.285,
+    199.27
+   ],
+   "b": [
+    99.31,
+    198.72
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-B7A7",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.81,
+    198.72
+   ],
+   "b": [
+    98.835,
+    198.17
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-A6B6",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.835,
+    198.17
+   ],
+   "b": [
+    98.885,
+    197.82
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-A6B6",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.885,
+    197.82
+   ],
+   "b": [
+    99.785,
+    197.82
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-A6B6",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    99.785,
+    197.82
+   ],
+   "b": [
+    99.785,
+    198.17
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-A6B6",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    99.785,
+    198.17
+   ],
+   "b": [
+    99.81,
+    198.72
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-A6B6",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.81,
+    198.72
+   ],
+   "b": [
+    98.775,
+    198.1875
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-A6",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.775,
+    198.1875
+   ],
+   "b": [
+    98.35,
+    195.2875
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-A6",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.35,
+    195.2875
+   ],
+   "b": [
+    97.25,
+    194.1875
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-A6",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.25,
+    194.1875
+   ],
+   "b": [
+    97.225,
+    191.2125
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-A6",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.225,
+    191.2125
+   ],
+   "b": [
+    97.1,
+    190.9125
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-A6",
+   "trim": 0.48017265814363874,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.31,
+    198.72
+   ],
+   "b": [
+    98.275,
+    198.1875
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-B7",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.275,
+    198.1875
+   ],
+   "b": [
+    98.25,
+    197.9625
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-B7",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.25,
+    197.9625
+   ],
+   "b": [
+    95.6,
+    191.2375
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-B7",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    95.6,
+    191.2375
+   ],
+   "b": [
+    95.6,
+    190.1625
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-B7",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    95.6,
+    190.1625
+   ],
+   "b": [
+    95.975,
+    189.7875
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-B7",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    95.975,
+    189.7875
+   ],
+   "b": [
+    96.1,
+    189.4875
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-B7",
+   "trim": 0.48017265814363874,
+   "w": 0.2
+  },
+  {
+   "a": [
+    79.15,
+    199.9125
+   ],
+   "b": [
+    79.05,
+    200.7625
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
    "net": "GND",
-   "tag": "kelvin-NT2",
-   "trim": 2.112461179749811,
+   "tag": "gndvia-U20",
+   "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
-    89.1,
-    102.0
+    85.45,
+    198.72
    ],
    "b": [
-    89.3,
-    102.0
+    85.475,
+    199.27
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7A7",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    89.3,
-    102.0
+    85.475,
+    199.27
    ],
    "b": [
-    90.6,
-    103.3
+    85.525,
+    199.62
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7A7",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    90.6,
-    103.3
+    85.525,
+    199.62
    ],
    "b": [
-    95.7,
-    103.3
+    86.425,
+    199.62
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7A7",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    95.7,
-    103.3
+    86.425,
+    199.62
    ],
    "b": [
-    97.7,
-    105.3
+    86.425,
+    199.27
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7A7",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    97.7,
-    105.3
+    86.425,
+    199.27
    ],
    "b": [
-    105.6,
-    108.2
+    86.45,
+    198.72
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7A7",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    105.6,
-    108.2
+    85.95,
+    198.72
    ],
    "b": [
-    108.2,
-    111.1
+    85.975,
+    198.17
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-A6B6",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    108.2,
-    111.1
+    85.975,
+    198.17
    ],
    "b": [
-    108.2,
-    114.5
+    86.025,
+    197.82
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-A6B6",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    108.2,
-    114.5
+    86.025,
+    197.82
    ],
    "b": [
-    108.475,
-    114.9
+    86.925,
+    197.82
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-A6B6",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    89.1,
-    105.81
+    86.925,
+    197.82
    ],
    "b": [
-    89.2,
-    106.01
+    86.925,
+    198.17
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFN",
-   "tag": "lc-refn",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-A6B6",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    89.2,
-    106.01
+    86.925,
+    198.17
    ],
    "b": [
-    89.5,
-    107.21
+    86.95,
+    198.72
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFN",
-   "tag": "lc-refn",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-A6B6",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    89.5,
-    107.21
+    85.45,
+    198.72
    ],
    "b": [
-    94.5,
-    112.11
+    85.425,
+    198.17
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFN",
-   "tag": "lc-refn",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    94.5,
-    112.11
+    85.425,
+    198.17
    ],
    "b": [
-    102.7,
-    112.11
+    85.325,
+    196.945
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFN",
-   "tag": "lc-refn",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    102.7,
-    112.11
+    85.325,
+    196.945
    ],
    "b": [
-    105.2,
-    114.61
+    82.525,
+    196.945
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFN",
-   "tag": "lc-refn",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    105.2,
-    114.61
+    82.525,
+    196.945
    ],
    "b": [
-    106.5,
-    114.61
+    81.025,
+    198.445
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFN",
-   "tag": "lc-refn",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    106.5,
-    114.61
+    81.025,
+    198.445
    ],
    "b": [
-    106.925,
-    114.9
+    80.275,
+    199.62
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFN",
-   "tag": "lc-refn",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    106.925,
-    114.9
+    80.275,
+    199.62
    ],
    "b": [
-    106.5125,
-    114.575
+    80.15,
+    199.9125
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFN",
-   "tag": "lc-refn-u14",
-   "trim": 0.0,
-   "w": 0.25
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-B7",
+   "trim": 0.48017265814363874,
+   "w": 0.2
   },
   {
    "a": [
-    106.5125,
-    114.575
+    85.95,
+    198.72
    ],
    "b": [
-    105.3375,
-    113.4
+    85.925,
+    198.1875
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFN",
-   "tag": "lc-refn-u14",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-A6",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    105.3375,
-    113.4
+    85.925,
+    198.1875
    ],
    "b": [
-    104.6375,
-    113.275
+    85.7,
+    196.5125
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFN",
-   "tag": "lc-refn-u14",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-A6",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    108.475,
-    114.9
+    85.7,
+    196.5125
    ],
    "b": [
-    108.725,
-    114.45
+    80.725,
+    196.5125
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp-u14",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-A6",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    108.725,
-    114.45
+    80.725,
+    196.5125
    ],
    "b": [
-    109.725,
-    113.45
+    79.05,
+    198.1875
    ],
-   "hidden": false,
+   "hidden": true,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp-u14",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-A6",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
   },
   {
    "a": [
-    109.725,
-    113.45
+    79.05,
+    198.1875
    ],
    "b": [
-    110.3625,
-    113.275
+    79.15,
+    198.4875
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-A6",
+   "trim": 0.48017265814363874,
+   "w": 0.2
+  },
+  {
+   "a": [
+    96.1,
+    189.4875
+   ],
+   "b": [
+    96.2,
+    189.175
    ],
    "hidden": false,
    "layer": "F.Cu",
-   "net": "LC_REFP",
-   "tag": "lc-refp-u14",
+   "net": "USB_DM",
+   "tag": "usb-pair",
    "trim": 0.0,
-   "w": 0.25
+   "w": 0.2
+  },
+  {
+   "a": [
+    96.2,
+    189.175
+   ],
+   "b": [
+    96.2,
+    187.65
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.1,
+    190.9125
+   ],
+   "b": [
+    97.2,
+    190.6
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.2,
+    190.6
+   ],
+   "b": [
+    98.025,
+    189.05
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.025,
+    189.05
+   ],
+   "b": [
+    98.025,
+    188.425
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.025,
+    188.425
+   ],
+   "b": [
+    97.25,
+    187.65
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.25,
+    187.65
+   ],
+   "b": [
+    97.0,
+    187.65
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    96.4,
+    186.9464
+   ],
+   "b": [
+    96.75,
+    167.5298
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    96.75,
+    167.5298
+   ],
+   "b": [
+    95.65,
+    98.6332
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    96.8,
+    186.9536
+   ],
+   "b": [
+    97.15,
+    167.5302
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.15,
+    167.5302
+   ],
+   "b": [
+    96.05,
+    98.6268
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    96.2,
+    187.65
+   ],
+   "b": [
+    96.4,
+    186.9464
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    95.65,
+    98.6332
+   ],
+   "b": [
+    94.58,
+    97.63
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    94.58,
+    97.63
+   ],
+   "b": [
+    94.58,
+    92.89
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    94.58,
+    92.89
+   ],
+   "b": [
+    95.65,
+    91.79
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    95.65,
+    91.79
+   ],
+   "b": [
+    95.65,
+    84.8128
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    95.65,
+    84.8128
+   ],
+   "b": [
+    94.7672,
+    83.93
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    94.7672,
+    83.93
+   ],
+   "b": [
+    82.91,
+    83.93
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    82.91,
+    83.93
+   ],
+   "b": [
+    81.91,
+    85.0
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    81.91,
+    85.0
+   ],
+   "b": [
+    77.57,
+    85.0
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    77.57,
+    85.0
+   ],
+   "b": [
+    76.66,
+    84.09
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    76.66,
+    84.09
+   ],
+   "b": [
+    76.66,
+    81.89
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    76.66,
+    81.89
+   ],
+   "b": [
+    77.36,
+    81.19
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    77.36,
+    81.19
+   ],
+   "b": [
+    78.07,
+    81.19
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DM",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.0,
+    187.65
+   ],
+   "b": [
+    96.8,
+    186.9536
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    96.05,
+    98.6268
+   ],
+   "b": [
+    97.12,
+    97.63
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.12,
+    97.63
+   ],
+   "b": [
+    97.12,
+    92.89
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.12,
+    92.89
+   ],
+   "b": [
+    96.05,
+    91.79
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    96.05,
+    91.79
+   ],
+   "b": [
+    96.05,
+    84.6472
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    96.05,
+    84.6472
+   ],
+   "b": [
+    94.9328,
+    83.53
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    94.9328,
+    83.53
+   ],
+   "b": [
+    82.91,
+    83.53
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    82.91,
+    83.53
+   ],
+   "b": [
+    81.91,
+    82.46
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    81.91,
+    82.46
+   ],
+   "b": [
+    78.87,
+    82.46
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    78.87,
+    82.46
+   ],
+   "b": [
+    78.07,
+    83.26
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    78.07,
+    83.26
+   ],
+   "b": [
+    78.07,
+    83.73
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_DP",
+   "tag": "usb-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    79.15,
+    198.4875
+   ],
+   "b": [
+    79.15,
+    198.175
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    79.15,
+    198.175
+   ],
+   "b": [
+    79.15,
+    197.3
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    80.15,
+    199.9125
+   ],
+   "b": [
+    80.175,
+    200.2125
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    80.175,
+    200.2125
+   ],
+   "b": [
+    80.9,
+    200.9375
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    80.9,
+    200.9375
+   ],
+   "b": [
+    80.9,
+    200.95
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.25,
+    116.3625
+   ],
+   "b": [
+    101.2,
+    116.7375
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.2,
+    116.7375
+   ],
+   "b": [
+    101.1,
+    118.4125
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.75,
+    116.3625
+   ],
+   "b": [
+    101.8,
+    116.7375
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.8,
+    116.7375
+   ],
+   "b": [
+    101.9,
+    118.4125
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    80.9605,
+    196.7039
+   ],
+   "b": [
+    86.2852,
+    195.6316
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    86.2852,
+    195.6316
+   ],
+   "b": [
+    88.8482,
+    192.1815
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    88.8482,
+    192.1815
+   ],
+   "b": [
+    91.5159,
+    189.5137
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    91.5159,
+    189.5137
+   ],
+   "b": [
+    98.1088,
+    189.4153
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.1088,
+    189.4153
+   ],
+   "b": [
+    101.3002,
+    119.2034
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    81.0395,
+    197.0961
+   ],
+   "b": [
+    86.5148,
+    195.9934
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    86.5148,
+    195.9934
+   ],
+   "b": [
+    89.1518,
+    192.4435
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    89.1518,
+    192.4435
+   ],
+   "b": [
+    91.6841,
+    189.9113
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    91.6841,
+    189.9113
+   ],
+   "b": [
+    98.4912,
+    189.8097
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    98.4912,
+    189.8097
+   ],
+   "b": [
+    101.6998,
+    119.2216
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    79.15,
+    197.3
+   ],
+   "b": [
+    79.15,
+    197.3039
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    79.15,
+    197.3039
+   ],
+   "b": [
+    80.925,
+    196.6789
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    80.925,
+    196.6789
+   ],
+   "b": [
+    80.95,
+    196.7039
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    80.95,
+    196.7039
+   ],
+   "b": [
+    80.9605,
+    196.7039
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.1,
+    118.4125
+   ],
+   "b": [
+    101.275,
+    119.1875
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.275,
+    119.1875
+   ],
+   "b": [
+    101.3,
+    119.2125
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.3,
+    119.2125
+   ],
+   "b": [
+    101.3002,
+    119.2034
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    80.9,
+    200.95
+   ],
+   "b": [
+    80.9,
+    200.9461
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    80.9,
+    200.9461
+   ],
+   "b": [
+    81.05,
+    197.0961
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    81.05,
+    197.0961
+   ],
+   "b": [
+    81.0395,
+    197.0961
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.9,
+    118.4125
+   ],
+   "b": [
+    101.8998,
+    118.4125
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.8998,
+    118.4125
+   ],
+   "b": [
+    101.7248,
+    119.1875
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.7248,
+    119.1875
+   ],
+   "b": [
+    101.6998,
+    119.2125
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.6998,
+    119.2125
+   ],
+   "b": [
+    101.6998,
+    119.2216
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair",
+   "trim": 0.0,
+   "w": 0.2
   },
   {
    "a": [
@@ -1516,1174 +2886,6 @@
   },
   {
    "a": [
-    110.3625,
-    109.375
-   ],
-   "b": [
-    111.0625,
-    109.425
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "ADC_MISO",
-   "tag": "adc-miso",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    111.0625,
-    109.425
-   ],
-   "b": [
-    114.7625,
-    105.725
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "ADC_MISO",
-   "tag": "adc-miso",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    114.7625,
-    105.725
-   ],
-   "b": [
-    114.8625,
-    95.025
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "ADC_MISO",
-   "tag": "adc-miso",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    114.8625,
-    95.025
-   ],
-   "b": [
-    118.0625,
-    91.825
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "ADC_MISO",
-   "tag": "adc-miso",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    118.0625,
-    91.825
-   ],
-   "b": [
-    118.1625,
-    91.825
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "ADC_MISO",
-   "tag": "adc-miso",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    118.1625,
-    91.825
-   ],
-   "b": [
-    118.8625,
-    91.825
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "ADC_MISO",
-   "tag": "adc-miso",
-   "trim": 0.8641375857788963,
-   "w": 0.25
-  },
-  {
-   "a": [
-    110.3625,
-    108.725
-   ],
-   "b": [
-    111.0625,
-    108.575
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "ADC_MOSI",
-   "tag": "adc-mosi",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    111.0625,
-    108.575
-   ],
-   "b": [
-    112.1125,
-    105.025
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "ADC_MOSI",
-   "tag": "adc-mosi",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    112.1125,
-    105.025
-   ],
-   "b": [
-    112.4625,
-    96.725
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "ADC_MOSI",
-   "tag": "adc-mosi",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    112.4625,
-    96.725
-   ],
-   "b": [
-    117.8625,
-    91.325
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "ADC_MOSI",
-   "tag": "adc-mosi",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    117.8625,
-    91.325
-   ],
-   "b": [
-    118.1625,
-    91.275
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "ADC_MOSI",
-   "tag": "adc-mosi",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    118.1625,
-    91.275
-   ],
-   "b": [
-    118.8625,
-    91.175
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "ADC_MOSI",
-   "tag": "adc-mosi",
-   "trim": 0.0,
-   "w": 0.25
-  },
-  {
-   "a": [
-    97.81,
-    198.72
-   ],
-   "b": [
-    97.835,
-    198.17
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_CC1",
-   "tag": "usb-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    97.835,
-    198.17
-   ],
-   "b": [
-    97.985,
-    197.47
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_CC1",
-   "tag": "usb-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    97.985,
-    197.47
-   ],
-   "b": [
-    98.31,
-    197.145
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_CC1",
-   "tag": "usb-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    98.31,
-    197.145
-   ],
-   "b": [
-    98.605,
-    196.72
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_CC1",
-   "tag": "usb-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    100.255,
-    196.72
-   ],
-   "b": [
-    100.955,
-    195.92
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-R19.2@100.25,196.72",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    100.81,
-    198.72
-   ],
-   "b": [
-    100.86,
-    198.17
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_CC2",
-   "tag": "usb-cc2",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    100.86,
-    198.17
-   ],
-   "b": [
-    100.96,
-    197.695
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_CC2",
-   "tag": "usb-cc2",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    100.96,
-    197.695
-   ],
-   "b": [
-    101.485,
-    197.17
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_CC2",
-   "tag": "usb-cc2",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    101.485,
-    197.17
-   ],
-   "b": [
-    101.715,
-    196.72
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_CC2",
-   "tag": "usb-cc2",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    98.81,
-    198.72
-   ],
-   "b": [
-    98.825,
-    198.1875
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DP",
-   "tag": "usb-A6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    98.825,
-    198.1875
-   ],
-   "b": [
-    98.875,
-    198.0125
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DP",
-   "tag": "usb-A6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    98.875,
-    198.0125
-   ],
-   "b": [
-    99.325,
-    197.1375
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DP",
-   "tag": "usb-A6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    99.325,
-    197.1375
-   ],
-   "b": [
-    99.325,
-    195.9625
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DP",
-   "tag": "usb-A6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    99.325,
-    195.9625
-   ],
-   "b": [
-    96.975,
-    193.6125
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DP",
-   "tag": "usb-A6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    96.975,
-    193.6125
-   ],
-   "b": [
-    96.85,
-    193.3125
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DP",
-   "tag": "usb-A6",
-   "trim": 0.48017265814363874,
-   "w": 0.2
-  },
-  {
-   "a": [
-    96.85,
-    191.8875
-   ],
-   "b": [
-    97.7,
-    193.2375
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "gndvia-U2",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    99.31,
-    198.72
-   ],
-   "b": [
-    99.275,
-    199.2625
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DM",
-   "tag": "usb-A7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    99.275,
-    199.2625
-   ],
-   "b": [
-    99.275,
-    199.8125
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DM",
-   "tag": "usb-A7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    99.275,
-    199.8125
-   ],
-   "b": [
-    95.375,
-    192.5875
-   ],
-   "hidden": true,
-   "layer": "B.Cu",
-   "net": "USB_DM",
-   "tag": "usb-A7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    95.375,
-    192.5875
-   ],
-   "b": [
-    95.775,
-    192.1875
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DM",
-   "tag": "usb-A7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    95.775,
-    192.1875
-   ],
-   "b": [
-    95.85,
-    191.8875
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DM",
-   "tag": "usb-A7",
-   "trim": 0.48017265814363874,
-   "w": 0.2
-  },
-  {
-   "a": [
-    99.81,
-    198.72
-   ],
-   "b": [
-    99.775,
-    198.1875
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DP",
-   "tag": "usb-B6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    99.775,
-    198.1875
-   ],
-   "b": [
-    99.775,
-    198.0625
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DP",
-   "tag": "usb-B6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    99.775,
-    198.0625
-   ],
-   "b": [
-    99.175,
-    197.4625
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DP",
-   "tag": "usb-B6",
-   "trim": 0.48017265814363874,
-   "w": 0.2
-  },
-  {
-   "a": [
-    98.31,
-    198.72
-   ],
-   "b": [
-    98.35,
-    199.2625
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DM",
-   "tag": "usb-B7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    98.35,
-    199.2625
-   ],
-   "b": [
-    98.4,
-    199.6125
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DM",
-   "tag": "usb-B7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    98.4,
-    199.6125
-   ],
-   "b": [
-    99.275,
-    199.6125
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_DM",
-   "tag": "usb-B7",
-   "trim": 0.48017265814363874,
-   "w": 0.2
-  },
-  {
-   "a": [
-    83.8,
-    198.72
-   ],
-   "b": [
-    83.975,
-    198.17
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "unconnected-(J14-VBUS-PadA4)",
-   "tag": "usbstat-vbus",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    83.975,
-    198.17
-   ],
-   "b": [
-    83.975,
-    197.645
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "unconnected-(J14-VBUS-PadA4)",
-   "tag": "usbstat-vbus",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    83.975,
-    197.645
-   ],
-   "b": [
-    84.125,
-    198.17
-   ],
-   "hidden": false,
-   "layer": "B.Cu",
-   "net": "unconnected-(J14-VBUS-PadA4)",
-   "tag": "usbstat-vbus",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    84.125,
-    198.17
-   ],
-   "b": [
-    88.25,
-    198.17
-   ],
-   "hidden": false,
-   "layer": "B.Cu",
-   "net": "unconnected-(J14-VBUS-PadA4)",
-   "tag": "usbstat-vbus",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    88.25,
-    198.17
-   ],
-   "b": [
-    88.25,
-    197.67
-   ],
-   "hidden": false,
-   "layer": "B.Cu",
-   "net": "unconnected-(J14-VBUS-PadA4)",
-   "tag": "usbstat-vbus",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    88.25,
-    197.67
-   ],
-   "b": [
-    88.75,
-    198.17
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "unconnected-(J14-VBUS-PadA4)",
-   "tag": "usbstat-vbus",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    88.75,
-    198.17
-   ],
-   "b": [
-    88.6,
-    198.72
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "unconnected-(J14-VBUS-PadA4)",
-   "tag": "usbstat-vbus",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    84.95,
-    198.72
-   ],
-   "b": [
-    84.925,
-    198.17
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_STAT_CC1",
-   "tag": "usbstat-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    84.925,
-    198.17
-   ],
-   "b": [
-    84.925,
-    197.545
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_STAT_CC1",
-   "tag": "usbstat-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    84.925,
-    197.545
-   ],
-   "b": [
-    84.175,
-    197.02
-   ],
-   "hidden": false,
-   "layer": "B.Cu",
-   "net": "USB_STAT_CC1",
-   "tag": "usbstat-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    84.175,
-    197.02
-   ],
-   "b": [
-    82.05,
-    197.095
-   ],
-   "hidden": false,
-   "layer": "B.Cu",
-   "net": "USB_STAT_CC1",
-   "tag": "usbstat-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    82.05,
-    197.095
-   ],
-   "b": [
-    78.65,
-    200.495
-   ],
-   "hidden": false,
-   "layer": "B.Cu",
-   "net": "USB_STAT_CC1",
-   "tag": "usbstat-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    78.65,
-    200.495
-   ],
-   "b": [
-    78.65,
-    201.045
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_STAT_CC1",
-   "tag": "usbstat-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    78.65,
-    201.045
-   ],
-   "b": [
-    78.375,
-    201.47
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "USB_STAT_CC1",
-   "tag": "usbstat-cc1",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    85.95,
-    198.72
-   ],
-   "b": [
-    85.925,
-    199.27
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DP",
-   "tag": "usbstat-A6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    85.925,
-    199.27
-   ],
-   "b": [
-    85.9,
-    199.395
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DP",
-   "tag": "usbstat-A6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    85.9,
-    199.395
-   ],
-   "b": [
-    84.625,
-    200.67
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DP",
-   "tag": "usbstat-A6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    84.625,
-    200.67
-   ],
-   "b": [
-    80.9,
-    200.67
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DP",
-   "tag": "usbstat-A6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    80.9,
-    200.67
-   ],
-   "b": [
-    80.4,
-    200.17
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DP",
-   "tag": "usbstat-A6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    80.4,
-    200.17
-   ],
-   "b": [
-    80.25,
-    199.9125
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DP",
-   "tag": "usbstat-A6",
-   "trim": 0.48017265814363874,
-   "w": 0.2
-  },
-  {
-   "a": [
-    80.25,
-    198.4875
-   ],
-   "b": [
-    80.25,
-    197.6375
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "gndvia-U20",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    86.45,
-    198.72
-   ],
-   "b": [
-    86.425,
-    198.1875
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DM",
-   "tag": "usbstat-A7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    86.425,
-    198.1875
-   ],
-   "b": [
-    86.4,
-    198.0375
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DM",
-   "tag": "usbstat-A7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    86.4,
-    198.0375
-   ],
-   "b": [
-    85.275,
-    196.9125
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DM",
-   "tag": "usbstat-A7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    85.275,
-    196.9125
-   ],
-   "b": [
-    80.0,
-    197.0125
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DM",
-   "tag": "usbstat-A7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    80.0,
-    197.0125
-   ],
-   "b": [
-    79.375,
-    197.6375
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DM",
-   "tag": "usbstat-A7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    79.375,
-    197.6375
-   ],
-   "b": [
-    79.375,
-    198.1875
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DM",
-   "tag": "usbstat-A7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    79.375,
-    198.1875
-   ],
-   "b": [
-    79.25,
-    198.4875
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DM",
-   "tag": "usbstat-A7",
-   "trim": 0.48017265814363874,
-   "w": 0.2
-  },
-  {
-   "a": [
-    86.95,
-    198.72
-   ],
-   "b": [
-    86.925,
-    199.27
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DP",
-   "tag": "usbstat-B6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    86.925,
-    199.27
-   ],
-   "b": [
-    86.875,
-    199.62
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DP",
-   "tag": "usbstat-B6",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    86.875,
-    199.62
-   ],
-   "b": [
-    85.7,
-    199.62
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DP",
-   "tag": "usbstat-B6",
-   "trim": 0.48017265814363874,
-   "w": 0.2
-  },
-  {
-   "a": [
-    85.45,
-    198.72
-   ],
-   "b": [
-    85.475,
-    198.1875
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DM",
-   "tag": "usbstat-B7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    85.475,
-    198.1875
-   ],
-   "b": [
-    85.5,
-    198.0375
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DM",
-   "tag": "usbstat-B7",
-   "trim": 0.0,
-   "w": 0.2
-  },
-  {
-   "a": [
-    85.5,
-    198.0375
-   ],
-   "b": [
-    85.95,
-    197.5875
-   ],
-   "hidden": true,
-   "layer": "F.Cu",
-   "net": "USB_STAT_DM",
-   "tag": "usbstat-B7",
-   "trim": 0.48017265814363874,
-   "w": 0.2
-  },
-  {
-   "a": [
     121.0,
     81.5
    ],
@@ -3068,6 +3270,70 @@
   },
   {
    "a": [
+    119.19,
+    197.0
+   ],
+   "b": [
+    119.74,
+    195.45
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "LICK_MOD",
+   "tag": "clamp-D15",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    119.74,
+    195.45
+   ],
+   "b": [
+    119.74,
+    192.5
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "LICK_MOD",
+   "tag": "clamp-D15",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    119.74,
+    192.5
+   ],
+   "b": [
+    119.94,
+    192.3
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "LICK_MOD",
+   "tag": "clamp-D15",
+   "trim": 0.475,
+   "w": 0.25
+  },
+  {
+   "a": [
+    119.94,
+    190.2
+   ],
+   "b": [
+    119.19,
+    190.2
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "gndvia-D15",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
     96.66,
     198.72
    ],
@@ -3088,8 +3354,8 @@
     199.27
    ],
    "b": [
-    97.86,
-    200.47
+    97.46,
+    200.07
    ],
    "hidden": true,
    "layer": "F.Cu",
@@ -3100,12 +3366,12 @@
   },
   {
    "a": [
-    97.86,
-    200.47
+    97.46,
+    200.07
    ],
    "b": [
-    100.26,
-    200.47
+    100.66,
+    200.07
    ],
    "hidden": true,
    "layer": "F.Cu",
@@ -3116,8 +3382,8 @@
   },
   {
    "a": [
-    100.26,
-    200.47
+    100.66,
+    200.07
    ],
    "b": [
     101.46,
@@ -3152,7 +3418,7 @@
     198.72
    ],
    "b": [
-    101.45,
+    101.46,
     198.2
    ],
    "hidden": true,
@@ -3164,11 +3430,11 @@
   },
   {
    "a": [
-    101.45,
+    101.46,
     198.2
    ],
    "b": [
-    102.15,
+    102.16,
     197.5
    ],
    "hidden": true,
@@ -3180,11 +3446,11 @@
   },
   {
    "a": [
-    102.15,
+    102.16,
     197.5
    ],
    "b": [
-    102.5,
+    102.46,
     197.4
    ],
    "hidden": true,
@@ -3196,12 +3462,12 @@
   },
   {
    "a": [
-    102.5,
+    102.46,
     197.4
    ],
    "b": [
-    102.35,
-    190.6
+    102.61,
+    196.2
    ],
    "hidden": true,
    "layer": "F.Cu",
@@ -3212,12 +3478,12 @@
   },
   {
    "a": [
-    102.35,
-    190.6
+    102.61,
+    196.2
    ],
    "b": [
-    100.75,
-    189.0
+    104.91,
+    193.9
    ],
    "hidden": true,
    "layer": "F.Cu",
@@ -3228,12 +3494,12 @@
   },
   {
    "a": [
-    100.75,
-    189.0
+    104.91,
+    193.9
    ],
    "b": [
-    100.55,
-    188.8
+    105.1,
+    193.95
    ],
    "hidden": true,
    "layer": "F.Cu",
@@ -3244,12 +3510,12 @@
   },
   {
    "a": [
-    100.55,
-    188.8
+    105.1,
+    193.95
    ],
    "b": [
-    100.275,
-    188.7
+    104.925,
+    193.7
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -3260,12 +3526,12 @@
   },
   {
    "a": [
-    100.275,
-    188.7
+    104.925,
+    193.7
    ],
    "b": [
-    99.475,
-    188.7
+    104.525,
+    192.15
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -3276,12 +3542,12 @@
   },
   {
    "a": [
-    99.475,
-    188.7
+    104.525,
+    192.15
    ],
    "b": [
-    99.125,
-    188.8
+    104.375,
+    190.5
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -3292,17 +3558,897 @@
   },
   {
    "a": [
-    102.65,
-    188.8
+    104.375,
+    190.5
    ],
    "b": [
-    102.65,
-    188.05
+    102.625,
+    188.75
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "VBUS_HOST",
+   "tag": "vbus-r21",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    102.625,
+    188.75
+   ],
+   "b": [
+    102.425,
+    188.3
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "VBUS_HOST",
+   "tag": "vbus-r21",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    105.1,
+    191.85
+   ],
+   "b": [
+    105.85,
+    191.85
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
    "tag": "gndvia-D14",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    83.8,
+    198.72
+   ],
+   "b": [
+    83.925,
+    199.27
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-j14",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    83.925,
+    199.27
+   ],
+   "b": [
+    83.95,
+    199.42
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-j14",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    83.95,
+    199.42
+   ],
+   "b": [
+    84.6,
+    200.07
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-j14",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    84.6,
+    200.07
+   ],
+   "b": [
+    86.225,
+    200.095
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-j14",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    86.225,
+    200.095
+   ],
+   "b": [
+    87.825,
+    200.045
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-j14",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    87.825,
+    200.045
+   ],
+   "b": [
+    88.475,
+    199.395
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-j14",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    88.475,
+    199.395
+   ],
+   "b": [
+    88.475,
+    199.27
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-j14",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    88.475,
+    199.27
+   ],
+   "b": [
+    88.6,
+    198.72
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-j14",
+   "trim": 0.7485560885536423,
+   "w": 0.3
+  },
+  {
+   "a": [
+    88.6,
+    198.72
+   ],
+   "b": [
+    88.625,
+    198.17
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "clamp-D16",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    88.625,
+    198.17
+   ],
+   "b": [
+    89.375,
+    197.42
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "clamp-D16",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    89.375,
+    197.42
+   ],
+   "b": [
+    91.125,
+    198.02
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "clamp-D16",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    91.125,
+    198.02
+   ],
+   "b": [
+    92.45,
+    199.345
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "clamp-D16",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    92.45,
+    199.345
+   ],
+   "b": [
+    92.65,
+    199.55
+   ],
+   "hidden": true,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "clamp-D16",
+   "trim": 0.475,
+   "w": 0.3
+  },
+  {
+   "a": [
+    92.65,
+    199.55
+   ],
+   "b": [
+    92.8125,
+    199.3
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-f3",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    92.8125,
+    199.3
+   ],
+   "b": [
+    94.6125,
+    197.5
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-f3",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    94.6125,
+    197.5
+   ],
+   "b": [
+    94.6625,
+    197.5
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-f3",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    94.6625,
+    197.5
+   ],
+   "b": [
+    96.1125,
+    196.05
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-f3",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    96.1125,
+    196.05
+   ],
+   "b": [
+    96.1125,
+    192.9
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-f3",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    96.1125,
+    192.9
+   ],
+   "b": [
+    95.2125,
+    192.0
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-f3",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    95.2125,
+    192.0
+   ],
+   "b": [
+    91.8625,
+    186.55
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-f3",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    91.8625,
+    186.55
+   ],
+   "b": [
+    91.4625,
+    184.9
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-f3",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    92.65,
+    201.65
+   ],
+   "b": [
+    91.9,
+    201.65
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "gndvia-D16",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    97.81,
+    198.72
+   ],
+   "b": [
+    97.78,
+    198.17
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_CC1",
+   "tag": "usb-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.78,
+    198.17
+   ],
+   "b": [
+    97.73,
+    197.92
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_CC1",
+   "tag": "usb-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.73,
+    197.92
+   ],
+   "b": [
+    97.43,
+    197.62
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_CC1",
+   "tag": "usb-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    97.43,
+    197.62
+   ],
+   "b": [
+    96.805,
+    200.145
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_CC1",
+   "tag": "usb-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    96.805,
+    200.145
+   ],
+   "b": [
+    94.905,
+    202.045
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_CC1",
+   "tag": "usb-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    94.905,
+    202.045
+   ],
+   "b": [
+    93.705,
+    202.045
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_CC1",
+   "tag": "usb-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    93.705,
+    202.045
+   ],
+   "b": [
+    93.08,
+    202.67
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_CC1",
+   "tag": "usb-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    93.08,
+    202.67
+   ],
+   "b": [
+    92.63,
+    202.895
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_CC1",
+   "tag": "usb-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    100.81,
+    198.72
+   ],
+   "b": [
+    100.86,
+    198.17
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_CC2",
+   "tag": "usb-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    100.86,
+    198.17
+   ],
+   "b": [
+    100.96,
+    197.695
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_CC2",
+   "tag": "usb-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    100.96,
+    197.695
+   ],
+   "b": [
+    101.485,
+    197.17
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_CC2",
+   "tag": "usb-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    101.485,
+    197.17
+   ],
+   "b": [
+    101.715,
+    196.72
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_CC2",
+   "tag": "usb-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    84.95,
+    198.72
+   ],
+   "b": [
+    84.925,
+    198.17
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_CC1",
+   "tag": "usb-stat-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    84.925,
+    198.17
+   ],
+   "b": [
+    84.875,
+    197.87
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_CC1",
+   "tag": "usb-stat-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    84.875,
+    197.87
+   ],
+   "b": [
+    84.65,
+    197.645
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_CC1",
+   "tag": "usb-stat-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    84.65,
+    197.645
+   ],
+   "b": [
+    83.95,
+    200.145
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_CC1",
+   "tag": "usb-stat-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    83.95,
+    200.145
+   ],
+   "b": [
+    81.85,
+    202.195
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_CC1",
+   "tag": "usb-stat-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    81.85,
+    202.195
+   ],
+   "b": [
+    80.85,
+    202.195
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_CC1",
+   "tag": "usb-stat-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    80.85,
+    202.195
+   ],
+   "b": [
+    80.4,
+    201.745
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_CC1",
+   "tag": "usb-stat-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    80.4,
+    201.745
+   ],
+   "b": [
+    80.025,
+    201.6
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_CC1",
+   "tag": "usb-stat-cc1",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    87.95,
+    198.72
+   ],
+   "b": [
+    87.925,
+    198.17
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_CC2",
+   "tag": "usb-stat-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    87.925,
+    198.17
+   ],
+   "b": [
+    87.925,
+    197.645
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_CC2",
+   "tag": "usb-stat-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    87.925,
+    197.645
+   ],
+   "b": [
+    82.525,
+    204.395
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_CC2",
+   "tag": "usb-stat-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    82.525,
+    204.395
+   ],
+   "b": [
+    82.225,
+    204.695
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_CC2",
+   "tag": "usb-stat-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    82.225,
+    204.695
+   ],
+   "b": [
+    79.625,
+    204.695
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "USB_STAT_CC2",
+   "tag": "usb-stat-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    79.625,
+    204.695
+   ],
+   "b": [
+    79.1,
+    204.695
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_CC2",
+   "tag": "usb-stat-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    79.1,
+    204.695
+   ],
+   "b": [
+    78.725,
+    204.5
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USB_STAT_CC2",
+   "tag": "usb-stat-cc2",
+   "trim": 0.0,
+   "w": 0.2
+  },
+  {
+   "a": [
+    92.63,
+    204.545
+   ],
+   "b": [
+    91.63,
+    204.545
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "gndvia-R19",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    103.365,
+    196.72
+   ],
+   "b": [
+    104.265,
+    196.72
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "gndvia-R20",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    78.375,
+    201.6
+   ],
+   "b": [
+    79.225,
+    202.95
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "gndvia-R66",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    77.075,
+    204.5
+   ],
+   "b": [
+    77.825,
+    203.1
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "gndvia-R67",
    "trim": 0.0,
    "w": 0.3
   },
@@ -3612,124 +4758,300 @@
   },
   {
    "a": [
-    108.725,
-    183.775
+    102.25,
+    116.3625
    ],
    "b": [
-    108.275,
-    183.675
+    102.75,
+    116.3625
    ],
    "hidden": false,
    "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "bypass-U19-11",
+   "net": "+3V45_USB",
+   "tag": "bypass-U19-5",
    "trim": 0.0,
-   "w": 0.5
-  },
-  {
-   "a": [
-    108.275,
-    183.675
-   ],
-   "b": [
-    107.425,
-    182.825
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "bypass-U19-11",
-   "trim": 0.0,
-   "w": 0.5
-  },
-  {
-   "a": [
-    107.425,
-    182.825
-   ],
-   "b": [
-    106.475,
-    183.0
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "bypass-U19-11",
-   "trim": 0.0,
-   "w": 0.5
-  },
-  {
-   "a": [
-    108.725,
-    182.225
-   ],
-   "b": [
-    109.725,
-    182.225
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "gndvia-C33",
-   "trim": 0.0,
-   "w": 0.3
+   "w": 0.25
   },
   {
    "a": [
     100.75,
-    177.44
+    115.4
    ],
    "b": [
-    100.675,
-    177.89
+    100.75,
+    116.3625
    ],
    "hidden": false,
    "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "bypass-U19-1",
+   "net": "GND",
+   "tag": "ep-U19",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    103.4625,
+    115.65
+   ],
+   "b": [
+    103.4625,
+    115.15
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USBSER_5V",
+   "tag": "bypass-U19-8",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    103.3,
+    117.875
+   ],
+   "b": [
+    102.85,
+    117.6125
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U19-6",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    102.85,
+    117.6125
+   ],
+   "b": [
+    102.85,
+    116.7125
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U19-6",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    102.85,
+    116.7125
+   ],
+   "b": [
+    102.75,
+    116.3625
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U19-6",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    103.3,
+    117.875
+   ],
+   "b": [
+    103.75,
+    117.625
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U19-bulk",
    "trim": 0.0,
    "w": 0.5
   },
   {
    "a": [
-    100.675,
-    177.89
+    103.75,
+    117.625
    ],
    "b": [
-    100.675,
-    178.915
+    104.5,
+    117.625
    ],
    "hidden": false,
    "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "bypass-U19-1",
+   "net": "+3V45_USB",
+   "tag": "bypass-U19-bulk",
    "trim": 0.0,
    "w": 0.5
   },
   {
    "a": [
-    100.675,
-    178.915
+    104.5,
+    117.625
    ],
    "b": [
-    101.525,
-    179.19
+    104.95,
+    117.875
    ],
    "hidden": false,
    "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "bypass-U19-1",
+   "net": "+3V45_USB",
+   "tag": "bypass-U19-bulk",
    "trim": 0.0,
    "w": 0.5
   },
   {
    "a": [
-    102.3,
-    177.44
+    104.95,
+    117.875
    ],
    "b": [
-    103.25,
-    177.44
+    105.4,
+    117.625
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U19-bulk",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    105.4,
+    117.625
+   ],
+   "b": [
+    106.15,
+    117.625
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U19-bulk",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    106.15,
+    117.625
+   ],
+   "b": [
+    106.6,
+    117.875
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U19-bulk",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    105.225,
+    115.75
+   ],
+   "b": [
+    104.8125,
+    115.575
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USBSER_5V",
+   "tag": "bypass-U19-7",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    104.8125,
+    115.575
+   ],
+   "b": [
+    103.8375,
+    115.575
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USBSER_5V",
+   "tag": "bypass-U19-7",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    103.8375,
+    115.575
+   ],
+   "b": [
+    103.4625,
+    115.65
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USBSER_5V",
+   "tag": "bypass-U19-7",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    105.175,
+    114.2
+   ],
+   "b": [
+    104.975,
+    114.65
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USBSER_5V",
+   "tag": "usbser-5v",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    104.975,
+    114.65
+   ],
+   "b": [
+    104.975,
+    115.3
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USBSER_5V",
+   "tag": "usbser-5v",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    104.975,
+    115.3
+   ],
+   "b": [
+    105.225,
+    115.75
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "USBSER_5V",
+   "tag": "usbser-5v",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    103.3,
+    119.425
+   ],
+   "b": [
+    103.3,
+    120.375
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -3740,12 +5062,508 @@
   },
   {
    "a": [
-    95.088,
-    161.5
+    104.95,
+    119.425
    ],
    "b": [
-    95.338,
-    161.05
+    104.95,
+    120.375
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "gndvia-C37",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    106.6,
+    119.425
+   ],
+   "b": [
+    106.6,
+    120.375
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "gndvia-C38",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    106.775,
+    115.75
+   ],
+   "b": [
+    107.725,
+    115.75
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "gndvia-C36",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    96.8625,
+    105.85
+   ],
+   "b": [
+    96.25,
+    105.875
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_GATE",
+   "tag": "stop-gate",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    96.25,
+    105.875
+   ],
+   "b": [
+    95.2,
+    104.825
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_GATE",
+   "tag": "stop-gate",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    95.2,
+    104.825
+   ],
+   "b": [
+    94.75,
+    105.025
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_GATE",
+   "tag": "stop-gate",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    94.75,
+    105.025
+   ],
+   "b": [
+    94.3375,
+    104.925
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_GATE",
+   "tag": "stop-gate",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    94.3375,
+    104.925
+   ],
+   "b": [
+    93.0375,
+    106.225
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_GATE",
+   "tag": "stop-gate",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    93.0375,
+    106.225
+   ],
+   "b": [
+    92.3375,
+    106.05
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_GATE",
+   "tag": "stop-gate",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    97.885,
+    104.05
+   ],
+   "b": [
+    97.9125,
+    104.5
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U21",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    97.9125,
+    104.5
+   ],
+   "b": [
+    97.9125,
+    106.2
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U21",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    97.9125,
+    106.2
+   ],
+   "b": [
+    97.4625,
+    106.65
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U21",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    97.4625,
+    106.65
+   ],
+   "b": [
+    96.8625,
+    106.8
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U21",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    89.538,
+    182.79
+   ],
+   "b": [
+    89.1875,
+    182.415
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U23",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    89.1875,
+    182.415
+   ],
+   "b": [
+    88.0375,
+    181.265
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U23",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    88.0375,
+    181.265
+   ],
+   "b": [
+    87.5375,
+    181.015
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+3V45_USB",
+   "tag": "bypass-U23",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    99.1375,
+    107.75
+   ],
+   "b": [
+    98.563,
+    108.0
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_AWAKE",
+   "tag": "stop-awake",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    98.563,
+    108.0
+   ],
+   "b": [
+    98.563,
+    109.05
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_AWAKE",
+   "tag": "stop-awake",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    98.563,
+    109.05
+   ],
+   "b": [
+    98.563,
+    109.5
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_AWAKE",
+   "tag": "stop-awake",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    98.563,
+    109.5
+   ],
+   "b": [
+    98.763,
+    109.95
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_AWAKE",
+   "tag": "stop-awake",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    98.763,
+    109.95
+   ],
+   "b": [
+    100.763,
+    111.95
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_AWAKE",
+   "tag": "stop-awake",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    100.763,
+    111.95
+   ],
+   "b": [
+    100.763,
+    112.05
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_AWAKE",
+   "tag": "stop-awake",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    100.763,
+    112.05
+   ],
+   "b": [
+    100.75,
+    112.4375
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_AWAKE",
+   "tag": "stop-awake",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    102.75,
+    112.4375
+   ],
+   "b": [
+    102.737,
+    112.05
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_TXD",
+   "tag": "stop-txd",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    102.737,
+    112.05
+   ],
+   "b": [
+    102.737,
+    108.2
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_TXD",
+   "tag": "stop-txd",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    102.737,
+    108.2
+   ],
+   "b": [
+    102.687,
+    107.75
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_TXD",
+   "tag": "stop-txd",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    102.687,
+    107.75
+   ],
+   "b": [
+    102.3125,
+    107.95
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_TXD",
+   "tag": "stop-txd",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    102.3125,
+    107.95
+   ],
+   "b": [
+    101.8625,
+    108.4
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_TXD",
+   "tag": "stop-txd",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    101.8625,
+    108.4
+   ],
+   "b": [
+    97.9125,
+    108.4
+   ],
+   "hidden": false,
+   "layer": "B.Cu",
+   "net": "STOP_TXD",
+   "tag": "stop-txd",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    97.9125,
+    108.4
+   ],
+   "b": [
+    97.4625,
+    107.95
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_TXD",
+   "tag": "stop-txd",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    97.4625,
+    107.95
+   ],
+   "b": [
+    96.8625,
+    107.75
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_TXD",
+   "tag": "stop-txd",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    97.375,
+    161.25
+   ],
+   "b": [
+    97.1125,
+    160.8
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -3756,12 +5574,12 @@
   },
   {
    "a": [
-    95.338,
-    161.05
+    97.1125,
+    160.8
    ],
    "b": [
-    96.238,
-    160.15
+    97.1125,
+    160.1
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -3772,12 +5590,12 @@
   },
   {
    "a": [
-    96.238,
-    160.15
+    97.1125,
+    160.1
    ],
    "b": [
-    96.3625,
-    158.5
+    96.5625,
+    158.55
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -3788,12 +5606,12 @@
   },
   {
    "a": [
-    99.113,
-    159.975
+    99.312,
+    159.525
    ],
    "b": [
-    97.8125,
-    159.55
+    98.0125,
+    159.1
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -3804,12 +5622,12 @@
   },
   {
    "a": [
-    97.8125,
-    159.55
+    98.0125,
+    159.1
    ],
    "b": [
-    96.9125,
-    159.55
+    97.1125,
+    159.1
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -3820,12 +5638,12 @@
   },
   {
    "a": [
-    96.9125,
-    159.55
+    97.1125,
+    159.1
    ],
    "b": [
-    96.3625,
-    158.5
+    96.5625,
+    158.55
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -3836,11 +5654,11 @@
   },
   {
    "a": [
-    90.4375,
-    158.5
+    90.6375,
+    158.55
    ],
    "b": [
-    89.89,
+    90.09,
     157.1
    ],
    "hidden": false,
@@ -3852,7 +5670,7 @@
   },
   {
    "a": [
-    89.89,
+    90.09,
     157.1
    ],
    "b": [
@@ -4017,7 +5835,7 @@
    ],
    "b": [
     90.4625,
-    154.6
+    154.35
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -4025,6 +5843,358 @@
    "tag": "led-FIB_LED_K",
    "trim": 0.0,
    "w": 0.5
+  },
+  {
+   "a": [
+    98.088,
+    117.95
+   ],
+   "b": [
+    97.6625,
+    117.7
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+5V_USB",
+   "tag": "led-+5V_USB",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    97.6625,
+    117.7
+   ],
+   "b": [
+    96.9125,
+    116.95
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+5V_USB",
+   "tag": "led-+5V_USB",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    96.9125,
+    116.95
+   ],
+   "b": [
+    96.3625,
+    115.7
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+5V_USB",
+   "tag": "led-+5V_USB",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    96.613,
+    112.65
+   ],
+   "b": [
+    96.0625,
+    113.1
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+5V_USB",
+   "tag": "led-+5V_USB",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    96.0625,
+    113.1
+   ],
+   "b": [
+    96.0625,
+    114.05
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+5V_USB",
+   "tag": "led-+5V_USB",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    96.0625,
+    114.05
+   ],
+   "b": [
+    96.3625,
+    115.7
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+5V_USB",
+   "tag": "led-+5V_USB",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    90.4375,
+    115.7
+   ],
+   "b": [
+    89.89,
+    114.17
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_A",
+   "tag": "led-STOP_LED_A",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    89.89,
+    114.17
+   ],
+   "b": [
+    85.69,
+    111.82
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_A",
+   "tag": "led-STOP_LED_A",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    85.69,
+    111.82
+   ],
+   "b": [
+    84.89,
+    111.47
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_A",
+   "tag": "led-STOP_LED_A",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    84.89,
+    111.47
+   ],
+   "b": [
+    84.05,
+    111.27
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_A",
+   "tag": "led-STOP_LED_A",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    84.05,
+    111.27
+   ],
+   "b": [
+    83.2,
+    111.27
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_A",
+   "tag": "led-STOP_LED_A",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    83.2,
+    111.27
+   ],
+   "b": [
+    82.35,
+    111.47
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_A",
+   "tag": "led-STOP_LED_A",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    82.35,
+    111.47
+   ],
+   "b": [
+    82.15,
+    110.63
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_A",
+   "tag": "led-STOP_LED_A",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    82.15,
+    110.63
+   ],
+   "b": [
+    82.15,
+    109.78
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_A",
+   "tag": "led-STOP_LED_A",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    82.15,
+    109.78
+   ],
+   "b": [
+    82.35,
+    108.93
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_A",
+   "tag": "led-STOP_LED_A",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    84.89,
+    108.93
+   ],
+   "b": [
+    85.74,
+    108.95
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_K",
+   "tag": "led-STOP_LED_K",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    85.74,
+    108.95
+   ],
+   "b": [
+    89.79,
+    104.9
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_K",
+   "tag": "led-STOP_LED_K",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    89.79,
+    104.9
+   ],
+   "b": [
+    90.4625,
+    105.1
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "STOP_LED_K",
+   "tag": "led-STOP_LED_K",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    100.75,
+    116.3625
+   ],
+   "b": [
+    100.713,
+    116.7375
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "ep-U19",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    100.713,
+    116.7375
+   ],
+   "b": [
+    100.713,
+    116.8875
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "ep-U19",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    100.713,
+    116.8875
+   ],
+   "b": [
+    100.013,
+    117.5875
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "ep-U19",
+   "trim": 0.0,
+   "w": 0.25
+  },
+  {
+   "a": [
+    100.013,
+    117.5875
+   ],
+   "b": [
+    99.638,
+    117.95
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "ep-U19",
+   "trim": 0.0,
+   "w": 0.25
   },
   {
    "a": [
@@ -4064,8 +6234,8 @@
     136.775
    ],
    "b": [
-    101.05,
-    145.875
+    96.35,
+    141.075
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -4076,12 +6246,12 @@
   },
   {
    "a": [
-    101.05,
-    145.875
+    96.35,
+    141.075
    ],
    "b": [
-    102.25,
-    160.575
+    100.15,
+    154.875
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -4092,8 +6262,24 @@
   },
   {
    "a": [
-    102.25,
-    160.575
+    100.15,
+    154.875
+   ],
+   "b": [
+    102.55,
+    157.275
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "+12V",
+   "tag": "reg-feed",
+   "trim": 0.0,
+   "w": 0.5
+  },
+  {
+   "a": [
+    102.55,
+    157.275
    ],
    "b": [
     105.65,
@@ -4188,17 +6374,17 @@
   },
   {
    "a": [
-    152.397,
-    172.925
+    154.422,
+    171.2
    ],
    "b": [
-    152.347,
-    171.975
+    155.372,
+    171.15
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-C12.2@152.40,172.93",
+   "tag": "fanout-C12.2@154.42,171.20",
    "trim": 0.0,
    "w": 0.3
   },
@@ -4396,102 +6582,6 @@
   },
   {
    "a": [
-    112.825,
-    113.8
-   ],
-   "b": [
-    111.875,
-    113.8
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-C20.1@112.83,113.80",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    114.375,
-    113.8
-   ],
-   "b": [
-    115.325,
-    113.8
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-C20.2@114.38,113.80",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    112.825,
-    112.0
-   ],
-   "b": [
-    111.875,
-    112.0
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-C21.1@112.83,112.00",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    114.375,
-    112.0
-   ],
-   "b": [
-    115.325,
-    112.0
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-C21.2@114.38,112.00",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    102.975,
-    116.3
-   ],
-   "b": [
-    104.075,
-    116.25
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-C25.2@102.97,116.30",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    101.475,
-    110.8
-   ],
-   "b": [
-    102.575,
-    110.75
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-C26.2@101.47,110.80",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
     106.9,
     161.525
    ],
@@ -4524,17 +6614,17 @@
   },
   {
    "a": [
-    99.113,
-    157.025
+    99.312,
+    156.575
    ],
    "b": [
-    99.113,
-    155.925
+    99.012,
+    155.475
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-C29.2@99.11,157.03",
+   "tag": "fanout-C29.2@99.31,156.57",
    "trim": 0.0,
    "w": 0.3
   },
@@ -4572,17 +6662,17 @@
   },
   {
    "a": [
-    96.638,
-    161.5
+    95.825,
+    161.25
    ],
    "b": [
-    97.588,
-    161.5
+    94.875,
+    161.25
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-C30.2@96.64,161.50",
+   "tag": "fanout-C30.2@95.83,161.25",
    "trim": 0.0,
    "w": 0.3
   },
@@ -4620,17 +6710,97 @@
   },
   {
    "a": [
-    129.912,
-    86.3
+    77.525,
+    102.35
    ],
    "b": [
-    130.862,
-    86.25
+    76.625,
+    101.8
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-C4.2@129.91,86.30",
+   "tag": "fanout-C35.2@77.53,102.35",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    96.613,
+    110.75
+   ],
+   "b": [
+    96.863,
+    109.75
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-C39.2@96.61,110.75",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    130.675,
+    85.6
+   ],
+   "b": [
+    131.625,
+    85.55
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-C4.2@130.68,85.60",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    99.638,
+    117.95
+   ],
+   "b": [
+    100.538,
+    117.4
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-C40.2@99.64,117.95",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    96.335,
+    104.05
+   ],
+   "b": [
+    96.785,
+    103.1
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-C41.2@96.33,104.05",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    89.538,
+    181.24
+   ],
+   "b": [
+    89.488,
+    180.29
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-C42.2@89.54,181.24",
    "trim": 0.0,
    "w": 0.3
   },
@@ -4736,7 +6906,7 @@
     190.475
    ],
    "b": [
-    162.63,
+    164.03,
     189.675
    ],
    "hidden": false,
@@ -4816,8 +6986,8 @@
     198.72
    ],
    "b": [
-    82.4,
-    197.82
+    82.75,
+    197.62
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -4828,28 +6998,12 @@
   },
   {
    "a": [
-    89.4,
-    198.72
-   ],
-   "b": [
-    90.0,
-    197.82
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-J14.A12@89.40,198.72",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
     95.86,
     198.72
    ],
    "b": [
-    95.26,
-    197.82
+    95.66,
+    197.62
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -4864,8 +7018,8 @@
     198.72
    ],
    "b": [
-    103.06,
-    197.77
+    102.96,
+    197.82
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -4893,16 +7047,16 @@
   {
    "a": [
     89.7,
-    145.6175
+    145.3675
    ],
    "b": [
     90.5,
-    145.8175
+    145.5675
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-Q2.2@89.70,145.62",
+   "tag": "fanout-Q2.2@89.70,145.37",
    "trim": 0.0,
    "w": 0.3
   },
@@ -4925,16 +7079,32 @@
   {
    "a": [
     92.3375,
-    153.65
+    153.4
    ],
    "b": [
-    92.5375,
-    152.85
+    93.5875,
+    153.1
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-Q4.2@92.34,153.65",
+   "tag": "fanout-Q4.2@92.34,153.40",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    92.3375,
+    104.15
+   ],
+   "b": [
+    92.5375,
+    103.35
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-Q5.2@92.34,104.15",
    "trim": 0.0,
    "w": 0.3
   },
@@ -4944,8 +7114,8 @@
     100.23
    ],
    "b": [
-    153.175,
-    99.58
+    153.275,
+    100.23
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -4956,33 +7126,17 @@
   },
   {
    "a": [
-    103.365,
-    196.72
-   ],
-   "b": [
-    104.265,
-    196.72
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-R20.2@103.36,196.72",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
     103.64,
-    81.155
+    77.905
    ],
    "b": [
     103.19,
-    80.255
+    77.005
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-R22.2@103.64,81.16",
+   "tag": "fanout-R22.2@103.64,77.91",
    "trim": 0.0,
    "w": 0.3
   },
@@ -5005,16 +7159,16 @@
   {
    "a": [
     93.125,
-    145.618
+    145.368
    ],
    "b": [
     94.025,
-    145.618
+    145.368
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-R26.2@93.12,145.62",
+   "tag": "fanout-R26.2@93.12,145.37",
    "trim": 0.0,
    "w": 0.3
   },
@@ -5036,65 +7190,65 @@
   },
   {
    "a": [
-    106.505,
-    98.89
+    105.43,
+    93.315
    ],
    "b": [
-    107.405,
-    98.89
+    105.43,
+    92.415
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-R29.2@106.50,98.89",
+   "tag": "fanout-R29.2@105.43,93.31",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    107.505,
+    96.6
+   ],
+   "b": [
+    108.405,
+    96.6
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-R30.2@107.50,96.60",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    96.225,
+    153.3
+   ],
+   "b": [
+    97.575,
+    153.25
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-R32.2@96.22,153.30",
    "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
     107.18,
-    93.275
+    93.235
    ],
    "b": [
     107.18,
-    92.375
+    92.335
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-R30.2@107.18,93.28",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    95.825,
-    155.55
-   ],
-   "b": [
-    96.725,
-    155.55
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-R32.2@95.83,155.55",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    107.005,
-    82.81
-   ],
-   "b": [
-    107.905,
-    82.81
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-R35.2@107.00,82.81",
+   "tag": "fanout-R35.2@107.18,93.23",
    "trim": 0.0,
    "w": 0.3
   },
@@ -5104,8 +7258,8 @@
     188.85
    ],
    "b": [
-    164.03,
-    189.65
+    164.33,
+    188.9
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -5132,49 +7286,49 @@
   },
   {
    "a": [
-    156.222,
-    168.725
+    152.547,
+    164.3
    ],
    "b": [
-    155.422,
-    168.075
+    151.647,
+    164.3
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "+3V3",
-   "tag": "fanout-R43.1@156.22,168.72",
+   "tag": "fanout-R43.1@152.55,164.30",
    "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
-    154.572,
-    168.725
+    151.122,
+    167.025
    ],
    "b": [
-    155.372,
-    169.375
+    151.122,
+    166.125
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-R44.2@154.57,168.72",
+   "tag": "fanout-R44.2@151.12,167.03",
    "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
-    121.125,
-    191.5
+    121.875,
+    189.75
    ],
    "b": [
-    120.225,
-    191.5
+    120.975,
+    189.75
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "+3V3",
-   "tag": "fanout-R45.1@121.12,191.50",
+   "tag": "fanout-R45.1@121.88,189.75",
    "trim": 0.0,
    "w": 0.3
   },
@@ -5196,49 +7350,33 @@
   },
   {
    "a": [
-    107.005,
-    81.02
+    106.93,
+    81.195
    ],
    "b": [
-    107.905,
-    81.02
+    106.93,
+    80.295
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-R50.2@107.00,81.02",
+   "tag": "fanout-R50.2@106.93,81.19",
    "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
     105.6,
-    76.935
+    76.185
    ],
    "b": [
-    105.6,
-    77.835
+    106.15,
+    77.035
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "+3V3",
-   "tag": "fanout-R51.1@105.60,76.94",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    108.64,
-    87.095
-   ],
-   "b": [
-    108.24,
-    87.995
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-R52.1@108.64,87.09",
+   "tag": "fanout-R51.1@105.60,76.19",
    "trim": 0.0,
    "w": 0.3
   },
@@ -5265,7 +7403,7 @@
    ],
    "b": [
     108.163,
-    88.85
+    88.65
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -5292,161 +7430,129 @@
   },
   {
    "a": [
-    81.525,
-    182.84
+    123.515,
+    191.5
    ],
    "b": [
-    80.625,
-    182.84
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-R62.1@81.53,182.84",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    99.275,
-    183.825
-   ],
-   "b": [
-    99.275,
-    184.725
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-R63.1@99.28,183.82",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    108.725,
-    187.115
-   ],
-   "b": [
-    108.725,
-    188.015
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-R64.1@108.72,187.12",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    108.65,
-    180.52
-   ],
-   "b": [
-    107.8,
-    181.07
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-R65.1@108.65,180.52",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    80.025,
-    201.47
-   ],
-   "b": [
-    80.925,
-    201.47
+    124.415,
+    191.5
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-R66.2@80.03,201.47",
+   "tag": "fanout-R70.2@123.52,191.50",
    "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
-    77.075,
-    204.5
+    94.75,
+    103.375
    ],
    "b": [
-    76.625,
-    203.55
+    94.75,
+    102.475
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-R67.2@77.08,204.50",
+   "tag": "fanout-R73.2@94.75,103.38",
    "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
-    106.02,
-    122.25
+    100.213,
+    109.5
    ],
    "b": [
-    104.72,
-    122.55
+    101.113,
+    109.5
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-SW1.2@106.02,122.25",
+   "tag": "fanout-R76.2@100.21,109.50",
    "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
-    113.98,
-    122.25
+    112.02,
+    123.25
    ],
    "b": [
-    115.28,
-    122.55
+    110.72,
+    123.55
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-SW1.2@113.98,122.25",
+   "tag": "fanout-SW1.2@112.02,123.25",
    "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
-    106.02,
-    131.25
+    119.98,
+    123.25
    ],
    "b": [
-    104.72,
-    131.55
+    121.28,
+    123.55
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-SW2.2@106.02,131.25",
+   "tag": "fanout-SW1.2@119.98,123.25",
    "trim": 0.0,
    "w": 0.3
   },
   {
    "a": [
-    113.98,
-    131.25
+    112.02,
+    132.25
    ],
    "b": [
-    115.28,
-    131.55
+    110.72,
+    132.55
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-SW2.2@113.98,131.25",
+   "tag": "fanout-SW2.2@112.02,132.25",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    119.98,
+    132.25
+   ],
+   "b": [
+    121.28,
+    132.55
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-SW2.2@119.98,132.25",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    139.863,
+    92.2
+   ],
+   "b": [
+    139.813,
+    90.95
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-TP4.1@139.86,92.20",
    "trim": 0.0,
    "w": 0.3
   },
@@ -5628,86 +7734,6 @@
   },
   {
    "a": [
-    110.3625,
-    111.325
-   ],
-   "b": [
-    111.6125,
-    111.375
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-U14.12@110.36,111.33",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    110.3625,
-    110.675
-   ],
-   "b": [
-    111.6125,
-    110.625
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-U14.13@110.36,110.67",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    104.6375,
-    110.025
-   ],
-   "b": [
-    103.3875,
-    109.925
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-U14.3@104.64,110.03",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    104.6375,
-    110.675
-   ],
-   "b": [
-    103.3875,
-    110.625
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-U14.4@104.64,110.67",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    104.6375,
-    111.325
-   ],
-   "b": [
-    103.3875,
-    111.375
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "GND",
-   "tag": "fanout-U14.5@104.64,111.33",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
     109.1125,
     163.65
    ],
@@ -5740,49 +7766,49 @@
   },
   {
    "a": [
-    101.525,
-    179.19
+    99.1375,
+    106.8
    ],
    "b": [
-    101.325,
-    178.39
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-U19.1@101.53,179.19",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    106.475,
-    183.0
-   ],
-   "b": [
-    105.175,
-    182.4
-   ],
-   "hidden": false,
-   "layer": "F.Cu",
-   "net": "+3V3",
-   "tag": "fanout-U19.11@106.47,183.00",
-   "trim": 0.0,
-   "w": 0.3
-  },
-  {
-   "a": [
-    106.475,
-    179.19
-   ],
-   "b": [
-    106.675,
-    178.39
+    100.3375,
+    106.8
    ],
    "hidden": false,
    "layer": "F.Cu",
    "net": "GND",
-   "tag": "fanout-U19.14@106.47,179.19",
+   "tag": "fanout-U21.2@99.14,106.80",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    99.1375,
+    105.85
+   ],
+   "b": [
+    99.3875,
+    105.05
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-U21.3@99.14,105.85",
+   "trim": 0.0,
+   "w": 0.3
+  },
+  {
+   "a": [
+    85.2625,
+    182.915
+   ],
+   "b": [
+    84.9625,
+    183.765
+   ],
+   "hidden": false,
+   "layer": "F.Cu",
+   "net": "GND",
+   "tag": "fanout-U23.3@85.26,182.91",
    "trim": 0.0,
    "w": 0.3
   },
@@ -5808,8 +7834,8 @@
     131.05
    ],
    "b": [
-    96.7875,
-    130.25
+    97.1875,
+    130.5
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -5872,8 +7898,8 @@
     89.95
    ],
    "b": [
-    139.5625,
-    90.8
+    139.2625,
+    90.75
    ],
    "hidden": false,
    "layer": "F.Cu",
@@ -6032,6 +8058,70 @@
   },
   {
    "at": [
+    97.4,
+    188.6875
+   ],
+   "net": "GND",
+   "tag": "gndvia-U2"
+  },
+  {
+   "at": [
+    79.05,
+    200.7625
+   ],
+   "net": "GND",
+   "tag": "gndvia-U20"
+  },
+  {
+   "at": [
+    96.2,
+    187.65
+   ],
+   "net": "USB_DM",
+   "tag": "usb-pair"
+  },
+  {
+   "at": [
+    97.0,
+    187.65
+   ],
+   "net": "USB_DP",
+   "tag": "usb-pair"
+  },
+  {
+   "at": [
+    79.15,
+    197.3
+   ],
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair"
+  },
+  {
+   "at": [
+    80.9,
+    200.95
+   ],
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair"
+  },
+  {
+   "at": [
+    101.1,
+    118.4125
+   ],
+   "net": "USB_STAT_DP",
+   "tag": "usbstat-pair"
+  },
+  {
+   "at": [
+    101.9,
+    118.4125
+   ],
+   "net": "USB_STAT_DM",
+   "tag": "usbstat-pair"
+  },
+  {
+   "at": [
     158.3975,
     178.3
    ],
@@ -6077,80 +8167,6 @@
    ],
    "net": "PD_TIA",
    "tag": "pd-tia"
-  },
-  {
-   "at": [
-    100.955,
-    195.92
-   ],
-   "net": "GND",
-   "tag": "fanout-R19.2@100.25,196.72"
-  },
-  {
-   "at": [
-    97.7,
-    193.2375
-   ],
-   "net": "GND",
-   "tag": "gndvia-U2"
-  },
-  {
-   "at": [
-    99.275,
-    199.8125
-   ],
-   "hidden": true,
-   "net": "USB_DM",
-   "tag": "usb-A7"
-  },
-  {
-   "at": [
-    95.375,
-    192.5875
-   ],
-   "hidden": true,
-   "net": "USB_DM",
-   "tag": "usb-A7"
-  },
-  {
-   "at": [
-    83.975,
-    197.645
-   ],
-   "net": "unconnected-(J14-VBUS-PadA4)",
-   "tag": "usbstat-vbus"
-  },
-  {
-   "at": [
-    88.25,
-    197.67
-   ],
-   "net": "unconnected-(J14-VBUS-PadA4)",
-   "tag": "usbstat-vbus"
-  },
-  {
-   "at": [
-    84.925,
-    197.545
-   ],
-   "net": "USB_STAT_CC1",
-   "tag": "usbstat-cc1"
-  },
-  {
-   "at": [
-    78.65,
-    200.495
-   ],
-   "net": "USB_STAT_CC1",
-   "tag": "usbstat-cc1"
-  },
-  {
-   "at": [
-    80.25,
-    197.6375
-   ],
-   "net": "GND",
-   "tag": "gndvia-U20"
   },
   {
    "at": [
@@ -6202,27 +8218,171 @@
   },
   {
    "at": [
-    102.65,
-    188.05
+    119.19,
+    190.2
+   ],
+   "net": "GND",
+   "tag": "gndvia-D15"
+  },
+  {
+   "at": [
+    105.85,
+    191.85
    ],
    "net": "GND",
    "tag": "gndvia-D14"
   },
   {
    "at": [
-    109.725,
-    182.225
+    94.6625,
+    197.5
    ],
-   "net": "GND",
-   "tag": "gndvia-C33"
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-f3"
   },
   {
    "at": [
-    103.25,
-    177.44
+    95.2125,
+    192.0
+   ],
+   "net": "USB_STAT_VBUS",
+   "tag": "vbus-f3"
+  },
+  {
+   "at": [
+    91.9,
+    201.65
+   ],
+   "net": "GND",
+   "tag": "gndvia-D16"
+  },
+  {
+   "at": [
+    97.43,
+    197.62
+   ],
+   "net": "USB_CC1",
+   "tag": "usb-cc1"
+  },
+  {
+   "at": [
+    93.705,
+    202.045
+   ],
+   "net": "USB_CC1",
+   "tag": "usb-cc1"
+  },
+  {
+   "at": [
+    84.65,
+    197.645
+   ],
+   "net": "USB_STAT_CC1",
+   "tag": "usb-stat-cc1"
+  },
+  {
+   "at": [
+    80.85,
+    202.195
+   ],
+   "net": "USB_STAT_CC1",
+   "tag": "usb-stat-cc1"
+  },
+  {
+   "at": [
+    87.925,
+    197.645
+   ],
+   "net": "USB_STAT_CC2",
+   "tag": "usb-stat-cc2"
+  },
+  {
+   "at": [
+    79.625,
+    204.695
+   ],
+   "net": "USB_STAT_CC2",
+   "tag": "usb-stat-cc2"
+  },
+  {
+   "at": [
+    91.63,
+    204.545
+   ],
+   "net": "GND",
+   "tag": "gndvia-R19"
+  },
+  {
+   "at": [
+    104.265,
+    196.72
+   ],
+   "net": "GND",
+   "tag": "gndvia-R20"
+  },
+  {
+   "at": [
+    79.225,
+    202.95
+   ],
+   "net": "GND",
+   "tag": "gndvia-R66"
+  },
+  {
+   "at": [
+    77.825,
+    203.1
+   ],
+   "net": "GND",
+   "tag": "gndvia-R67"
+  },
+  {
+   "at": [
+    103.3,
+    120.375
    ],
    "net": "GND",
    "tag": "gndvia-C34"
+  },
+  {
+   "at": [
+    104.95,
+    120.375
+   ],
+   "net": "GND",
+   "tag": "gndvia-C37"
+  },
+  {
+   "at": [
+    106.6,
+    120.375
+   ],
+   "net": "GND",
+   "tag": "gndvia-C38"
+  },
+  {
+   "at": [
+    107.725,
+    115.75
+   ],
+   "net": "GND",
+   "tag": "gndvia-C36"
+  },
+  {
+   "at": [
+    101.8625,
+    108.4
+   ],
+   "net": "STOP_TXD",
+   "tag": "stop-txd"
+  },
+  {
+   "at": [
+    97.9125,
+    108.4
+   ],
+   "net": "STOP_TXD",
+   "tag": "stop-txd"
   },
   {
    "at": [
@@ -6338,11 +8498,11 @@
   },
   {
    "at": [
-    152.347,
-    171.975
+    155.372,
+    171.15
    ],
    "net": "GND",
-   "tag": "fanout-C12.2@152.40,172.93"
+   "tag": "fanout-C12.2@154.42,171.20"
   },
   {
    "at": [
@@ -6442,54 +8602,6 @@
   },
   {
    "at": [
-    111.875,
-    113.8
-   ],
-   "net": "+3V3",
-   "tag": "fanout-C20.1@112.83,113.80"
-  },
-  {
-   "at": [
-    115.325,
-    113.8
-   ],
-   "net": "GND",
-   "tag": "fanout-C20.2@114.38,113.80"
-  },
-  {
-   "at": [
-    111.875,
-    112.0
-   ],
-   "net": "+3V3",
-   "tag": "fanout-C21.1@112.83,112.00"
-  },
-  {
-   "at": [
-    115.325,
-    112.0
-   ],
-   "net": "GND",
-   "tag": "fanout-C21.2@114.38,112.00"
-  },
-  {
-   "at": [
-    104.075,
-    116.25
-   ],
-   "net": "GND",
-   "tag": "fanout-C25.2@102.97,116.30"
-  },
-  {
-   "at": [
-    102.575,
-    110.75
-   ],
-   "net": "GND",
-   "tag": "fanout-C26.2@101.47,110.80"
-  },
-  {
-   "at": [
     106.9,
     160.425
    ],
@@ -6506,11 +8618,11 @@
   },
   {
    "at": [
-    99.113,
-    155.925
+    99.012,
+    155.475
    ],
    "net": "GND",
-   "tag": "fanout-C29.2@99.11,157.03"
+   "tag": "fanout-C29.2@99.31,156.57"
   },
   {
    "at": [
@@ -6530,11 +8642,11 @@
   },
   {
    "at": [
-    97.588,
-    161.5
+    94.875,
+    161.25
    ],
    "net": "GND",
-   "tag": "fanout-C30.2@96.64,161.50"
+   "tag": "fanout-C30.2@95.83,161.25"
   },
   {
    "at": [
@@ -6554,11 +8666,51 @@
   },
   {
    "at": [
-    130.862,
-    86.25
+    76.625,
+    101.8
    ],
    "net": "GND",
-   "tag": "fanout-C4.2@129.91,86.30"
+   "tag": "fanout-C35.2@77.53,102.35"
+  },
+  {
+   "at": [
+    96.863,
+    109.75
+   ],
+   "net": "GND",
+   "tag": "fanout-C39.2@96.61,110.75"
+  },
+  {
+   "at": [
+    131.625,
+    85.55
+   ],
+   "net": "GND",
+   "tag": "fanout-C4.2@130.68,85.60"
+  },
+  {
+   "at": [
+    100.538,
+    117.4
+   ],
+   "net": "GND",
+   "tag": "fanout-C40.2@99.64,117.95"
+  },
+  {
+   "at": [
+    96.785,
+    103.1
+   ],
+   "net": "GND",
+   "tag": "fanout-C41.2@96.33,104.05"
+  },
+  {
+   "at": [
+    89.488,
+    180.29
+   ],
+   "net": "GND",
+   "tag": "fanout-C42.2@89.54,181.24"
   },
   {
    "at": [
@@ -6610,7 +8762,7 @@
   },
   {
    "at": [
-    162.63,
+    164.03,
     189.675
    ],
    "net": "GND",
@@ -6650,32 +8802,24 @@
   },
   {
    "at": [
-    82.4,
-    197.82
+    82.75,
+    197.62
    ],
    "net": "GND",
    "tag": "fanout-J14.A1@83.00,198.72"
   },
   {
    "at": [
-    90.0,
-    197.82
-   ],
-   "net": "GND",
-   "tag": "fanout-J14.A12@89.40,198.72"
-  },
-  {
-   "at": [
-    95.26,
-    197.82
+    95.66,
+    197.62
    ],
    "net": "GND",
    "tag": "fanout-J2.A1@95.86,198.72"
   },
   {
    "at": [
-    103.06,
-    197.77
+    102.96,
+    197.82
    ],
    "net": "GND",
    "tag": "fanout-J2.A12@102.26,198.72"
@@ -6691,10 +8835,10 @@
   {
    "at": [
     90.5,
-    145.8175
+    145.5675
    ],
    "net": "GND",
-   "tag": "fanout-Q2.2@89.70,145.62"
+   "tag": "fanout-Q2.2@89.70,145.37"
   },
   {
    "at": [
@@ -6706,35 +8850,35 @@
   },
   {
    "at": [
-    92.5375,
-    152.85
+    93.5875,
+    153.1
    ],
    "net": "GND",
-   "tag": "fanout-Q4.2@92.34,153.65"
+   "tag": "fanout-Q4.2@92.34,153.40"
   },
   {
    "at": [
-    153.175,
-    99.58
+    92.5375,
+    103.35
+   ],
+   "net": "GND",
+   "tag": "fanout-Q5.2@92.34,104.15"
+  },
+  {
+   "at": [
+    153.275,
+    100.23
    ],
    "net": "GND",
    "tag": "fanout-R18.2@152.38,100.23"
   },
   {
    "at": [
-    104.265,
-    196.72
-   ],
-   "net": "GND",
-   "tag": "fanout-R20.2@103.36,196.72"
-  },
-  {
-   "at": [
     103.19,
-    80.255
+    77.005
    ],
    "net": "GND",
-   "tag": "fanout-R22.2@103.64,81.16"
+   "tag": "fanout-R22.2@103.64,77.91"
   },
   {
    "at": [
@@ -6747,10 +8891,10 @@
   {
    "at": [
     94.025,
-    145.618
+    145.368
    ],
    "net": "GND",
-   "tag": "fanout-R26.2@93.12,145.62"
+   "tag": "fanout-R26.2@93.12,145.37"
   },
   {
    "at": [
@@ -6762,40 +8906,40 @@
   },
   {
    "at": [
-    107.405,
-    98.89
+    105.43,
+    92.415
    ],
    "net": "GND",
-   "tag": "fanout-R29.2@106.50,98.89"
+   "tag": "fanout-R29.2@105.43,93.31"
+  },
+  {
+   "at": [
+    108.405,
+    96.6
+   ],
+   "net": "GND",
+   "tag": "fanout-R30.2@107.50,96.60"
+  },
+  {
+   "at": [
+    97.575,
+    153.25
+   ],
+   "net": "GND",
+   "tag": "fanout-R32.2@96.22,153.30"
   },
   {
    "at": [
     107.18,
-    92.375
+    92.335
    ],
    "net": "GND",
-   "tag": "fanout-R30.2@107.18,93.28"
+   "tag": "fanout-R35.2@107.18,93.23"
   },
   {
    "at": [
-    96.725,
-    155.55
-   ],
-   "net": "GND",
-   "tag": "fanout-R32.2@95.83,155.55"
-  },
-  {
-   "at": [
-    107.905,
-    82.81
-   ],
-   "net": "GND",
-   "tag": "fanout-R35.2@107.00,82.81"
-  },
-  {
-   "at": [
-    164.03,
-    189.65
+    164.33,
+    188.9
    ],
    "net": "+3V3",
    "tag": "fanout-R37.1@163.33,188.85"
@@ -6810,27 +8954,27 @@
   },
   {
    "at": [
-    155.422,
-    168.075
+    151.647,
+    164.3
    ],
    "net": "+3V3",
-   "tag": "fanout-R43.1@156.22,168.72"
+   "tag": "fanout-R43.1@152.55,164.30"
   },
   {
    "at": [
-    155.372,
-    169.375
+    151.122,
+    166.125
    ],
    "net": "GND",
-   "tag": "fanout-R44.2@154.57,168.72"
+   "tag": "fanout-R44.2@151.12,167.03"
   },
   {
    "at": [
-    120.225,
-    191.5
+    120.975,
+    189.75
    ],
    "net": "+3V3",
-   "tag": "fanout-R45.1@121.12,191.50"
+   "tag": "fanout-R45.1@121.88,189.75"
   },
   {
    "at": [
@@ -6842,27 +8986,19 @@
   },
   {
    "at": [
-    107.905,
-    81.02
+    106.93,
+    80.295
    ],
    "net": "GND",
-   "tag": "fanout-R50.2@107.00,81.02"
+   "tag": "fanout-R50.2@106.93,81.19"
   },
   {
    "at": [
-    105.6,
-    77.835
+    106.15,
+    77.035
    ],
    "net": "+3V3",
-   "tag": "fanout-R51.1@105.60,76.94"
-  },
-  {
-   "at": [
-    108.24,
-    87.995
-   ],
-   "net": "+3V3",
-   "tag": "fanout-R52.1@108.64,87.09"
+   "tag": "fanout-R51.1@105.60,76.19"
   },
   {
    "at": [
@@ -6875,7 +9011,7 @@
   {
    "at": [
     108.163,
-    88.85
+    88.65
    ],
    "net": "GND",
    "tag": "fanout-R57.1@109.06,88.65"
@@ -6890,83 +9026,67 @@
   },
   {
    "at": [
-    80.625,
-    182.84
-   ],
-   "net": "+3V3",
-   "tag": "fanout-R62.1@81.53,182.84"
-  },
-  {
-   "at": [
-    99.275,
-    184.725
-   ],
-   "net": "+3V3",
-   "tag": "fanout-R63.1@99.28,183.82"
-  },
-  {
-   "at": [
-    108.725,
-    188.015
-   ],
-   "net": "+3V3",
-   "tag": "fanout-R64.1@108.72,187.12"
-  },
-  {
-   "at": [
-    107.8,
-    181.07
-   ],
-   "net": "+3V3",
-   "tag": "fanout-R65.1@108.65,180.52"
-  },
-  {
-   "at": [
-    80.925,
-    201.47
+    124.415,
+    191.5
    ],
    "net": "GND",
-   "tag": "fanout-R66.2@80.03,201.47"
+   "tag": "fanout-R70.2@123.52,191.50"
   },
   {
    "at": [
-    76.625,
-    203.55
+    94.75,
+    102.475
    ],
    "net": "GND",
-   "tag": "fanout-R67.2@77.08,204.50"
+   "tag": "fanout-R73.2@94.75,103.38"
   },
   {
    "at": [
-    104.72,
-    122.55
+    101.113,
+    109.5
    ],
    "net": "GND",
-   "tag": "fanout-SW1.2@106.02,122.25"
+   "tag": "fanout-R76.2@100.21,109.50"
   },
   {
    "at": [
-    115.28,
-    122.55
+    110.72,
+    123.55
    ],
    "net": "GND",
-   "tag": "fanout-SW1.2@113.98,122.25"
+   "tag": "fanout-SW1.2@112.02,123.25"
   },
   {
    "at": [
-    104.72,
-    131.55
+    121.28,
+    123.55
    ],
    "net": "GND",
-   "tag": "fanout-SW2.2@106.02,131.25"
+   "tag": "fanout-SW1.2@119.98,123.25"
   },
   {
    "at": [
-    115.28,
-    131.55
+    110.72,
+    132.55
    ],
    "net": "GND",
-   "tag": "fanout-SW2.2@113.98,131.25"
+   "tag": "fanout-SW2.2@112.02,132.25"
+  },
+  {
+   "at": [
+    121.28,
+    132.55
+   ],
+   "net": "GND",
+   "tag": "fanout-SW2.2@119.98,132.25"
+  },
+  {
+   "at": [
+    139.813,
+    90.95
+   ],
+   "net": "GND",
+   "tag": "fanout-TP4.1@139.86,92.20"
   },
   {
    "at": [
@@ -7058,46 +9178,6 @@
   },
   {
    "at": [
-    111.6125,
-    111.375
-   ],
-   "net": "+3V3",
-   "tag": "fanout-U14.12@110.36,111.33"
-  },
-  {
-   "at": [
-    111.6125,
-    110.625
-   ],
-   "net": "+3V3",
-   "tag": "fanout-U14.13@110.36,110.67"
-  },
-  {
-   "at": [
-    103.3875,
-    109.925
-   ],
-   "net": "GND",
-   "tag": "fanout-U14.3@104.64,110.03"
-  },
-  {
-   "at": [
-    103.3875,
-    110.625
-   ],
-   "net": "GND",
-   "tag": "fanout-U14.4@104.64,110.67"
-  },
-  {
-   "at": [
-    103.3875,
-    111.375
-   ],
-   "net": "GND",
-   "tag": "fanout-U14.5@104.64,111.33"
-  },
-  {
-   "at": [
     108.8125,
     164.9
    ],
@@ -7114,27 +9194,27 @@
   },
   {
    "at": [
-    101.325,
-    178.39
-   ],
-   "net": "+3V3",
-   "tag": "fanout-U19.1@101.53,179.19"
-  },
-  {
-   "at": [
-    105.175,
-    182.4
-   ],
-   "net": "+3V3",
-   "tag": "fanout-U19.11@106.47,183.00"
-  },
-  {
-   "at": [
-    106.675,
-    178.39
+    100.3375,
+    106.8
    ],
    "net": "GND",
-   "tag": "fanout-U19.14@106.47,179.19"
+   "tag": "fanout-U21.2@99.14,106.80"
+  },
+  {
+   "at": [
+    99.3875,
+    105.05
+   ],
+   "net": "GND",
+   "tag": "fanout-U21.3@99.14,105.85"
+  },
+  {
+   "at": [
+    84.9625,
+    183.765
+   ],
+   "net": "GND",
+   "tag": "fanout-U23.3@85.26,182.91"
   },
   {
    "at": [
@@ -7146,8 +9226,8 @@
   },
   {
    "at": [
-    96.7875,
-    130.25
+    97.1875,
+    130.5
    ],
    "net": "+3V3",
    "tag": "fanout-U3.5@96.14,131.05"
@@ -7178,8 +9258,8 @@
   },
   {
    "at": [
-    139.5625,
-    90.8
+    139.2625,
+    90.75
    ],
    "net": "GND",
    "tag": "fanout-U6.3@139.86,89.95"
