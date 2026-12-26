@@ -42,6 +42,20 @@
 
 **Done when:** DRC 0 / 0 / 0 on the routed board; every test passes; `fab/` made anew; `floorplan.md`, `review.md` §9, `bringup.md`, `bench-day.md` tell of this board.
 
+**The lab's board protocol holds** (wl-pcbr `docs/board-protocol.md` at `3265280`):
+
+- **Check B, a trial routing before the placement is approved:** all nets together, power included, on a copy, with the real clearances, layers and keep-outs. Parts move until nothing fails.
+- **Rules C and D:** supply pins and the USB pairs get their way out first. One list of every relaxed rule (where, from what to what, why, who) in `floorplan.md`. A blocked wire is reported with the pad, what shuts it in,
+  the distance, and whether that can move.
+- **Check E, limits declared now [call]:** copper at most 20 °C warmer than its surroundings, at 66 °C and all loads together; each load's pin at or above its data sheet's minimum from the lowest input
+  (12 V: 11.4 V; the recorder's 5 V: 4.75 V at the header; USB: 4.4 V), counting copper, vias, fuses, diodes and the ground's way back; 5 V from a short's current until F1, F3 or the recorder's supply opens: the copper stays whole.
+  At every neck that carries more than 50 mA. One result checked by hand. Its control: a neck cut into a plane.
+- **Gate 7, the files read back with another tool than the exporter:** four copper layers there, drills on pads, side, rotation and pin 1 of every part; the box's holes against a STEP export, and its mirror image must not fit
+  (when the box is drawn). DRC with a planted fault that shows that our rules are loaded.
+- **Check A** by the controller, for every order code, now and on the day of the order.
+
+A check without shared code is written so that others can use it, and declared under `tools:` in `wl.yaml`.
+
 ## Task 3: reviews
 
 A fresh reviewer for the circuit after Task 1, one for the layout after Task 2. Serious findings are fixed before the merge.
