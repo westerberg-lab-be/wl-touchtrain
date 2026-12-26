@@ -8,9 +8,10 @@ symbol properties"). A part with no row fails the generator: nothing reaches the
 without a buying decision.
 
 Every MPN was looked up in the DigiKey Product Information API v4 on 2026-12-07 and was an
-exact match there, with the status given; hardware/carrier/procurement-check.md records the
-lookup row by row. An MPN of "" would be a line with no orderable part; procurement-check.md
-would list it as a blocker. Since ruling R56 there is none.
+exact match there, with the status given; the parts of board revision 2 on 2026-12-25.
+hardware/carrier/procurement-check.md records the lookup row by row. An MPN of "" is copper
+only (test pads); on any other part it would be a line with no orderable part, and
+procurement-check.md would list it as a blocker. Since ruling R56 there is none.
 """
 from __future__ import annotations
 
@@ -32,9 +33,9 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
                                    "1210, 50 V X7R. Murata GRM32ER71H106KA12L is discontinued"),
     ("Device:C", "1uF X7R"): ("CL10B105KA8NNNC", "Samsung Electro-Mechanics", "0603, 25 V"),
     ("Device:C", "100nF X7R"): ("CL10B104KB8NNNC", "Samsung Electro-Mechanics", "0603, 50 V"),
-    ("Device:C", "470nF X7R"): ("CL10B474KO8NNNC", "Samsung Electro-Mechanics",
-                                "0603, 16 V: the MCP2221A's VUSB bypass, 0.22-0.47 uF (DS20005565C p.17); "
-                                "the top of the range keeps 0.22 uF after X7R derating"),
+    ("Device:C", "4.7uF 25V X7R"): ("CL21B475KAFNNNE", "Samsung Electro-Mechanics",
+                                    "0805, 25 V: the stop light's bulk. Do not fit 10 uF: USB allows "
+                                    "10 uF in all on J14's 5 V (ruling R125)"),
     ("Device:C", "220nF X7R"): ("CL10B224KO8NNNC", "Samsung Electro-Mechanics", "0603, 16 V"),
     ("Device:C", "22pF C0G 1%"): ("CC0603FRNPO9BN220", "YAGEO",
                                   "TIA Cf: C0G and 1 % are the design, do not substitute X7R"),
@@ -47,8 +48,8 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
                        ("100k", "100K"), ("200k", "200K"), ("220k", "220K")]},
     # The witness receiver's pull-up (contract s2.2, part-selection s17.3): its Value carries the
     # contract's 1 %, as the plan names it. The same 1 % RC0603 as every plain value above.
-    # The status receiver's pull-up to the MCP2221A's URx (spec s2.3, part-selection s17.4).
-    ("Device:R", "1.8k 1%"): ("RC0603FR-071K8L", "YAGEO", "0603, 1 %"),
+    # The status receiver's pull-up to U19's own 3.45 V (ruling R124).
+    ("Device:R", "1.5k 1%"): ("RC0603FR-071K5L", "YAGEO", "0603, 1 %"),
     ("Device:R", "680 1%"): ("RC0603FR-07680RL", "YAGEO", "0603, 1 %"),
     ("Device:R", "100 0.1%"): ("RT0603BRD07100RL", "YAGEO", "0603 thin film, 0.1 %"),
     ("Device:R", "10k 0.1%"): ("RT0603BRB0710KL", "YAGEO",
@@ -60,7 +61,7 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
                                "2512, 1 W: the camera LED's series resistor dissipates 0.53 W"),
     ("Device:R", "43 1% 1W"): ("RC2512FK-0743RL", "YAGEO",
                                "2512, 1 W standard power ('07' code; '7W' is the 2 W part): the HFBR-1414TZ "
-                               "LED resistor, 0.31 W lit (R82). Do not substitute a 1/4 W part"),
+                               "LED resistors, 0.31 W lit on +5V_FIB (R82) and 0.38 W on USB (R125). Do not substitute a 1/4 W part"),
     ("Device:R_Potentiometer_Trim", "10k"): ("3314J-1-103E", "Bourns Inc.",
                                              "photodiode threshold trimmer"),
     # -- diodes, fuses, FETs --------------------------------------------------------------
@@ -94,9 +95,10 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
         "HFBR-2412TZ", "Broadcom Limited",
         "5 MBd TTL receiver, threaded ST, plastic T option. Open-collector DATA, no internal "
         "pull-up (contract s2.2)"),
-    ("Interface_USB:MCP2221AxSL", "MCP2221A-I/SL"): (
-        "MCP2221A-I/SL", "Microchip Technology",
-        "14-SOIC USB-UART for wl-xreward's status (R79); self-powered, VDD and VUSB on +3V3"),
+    ("wl-xarcade:CP2105", "CP2105-F01-GM"): (
+        "CP2105-F01-GM", "Silicon Laboratories Inc.",
+        "QFN-24 4x4: the pump's stop light and status on the kiosk PC's USB (R124). Not the CP2102N "
+        "or CP2108: other pins. Fit as delivered, not programmed"),
     ("wl-xarcade:TPS7B8150DRV", "TPS7B8150QDRVRQ1"): (
         "TPS7B8150QDRVRQ1", "Texas Instruments",
         "+12V to +5V_FIB LDO, WSON-6 2x2 with thermal pad (R82). Solder the pad to GND copper; "
@@ -108,6 +110,10 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR"): ("SN74LVC1G17DBVR", "Texas Instruments",
                                               "TI only: DigiKey also lists a UMW part under "
                                               "this number"),
+    ("74xGxx:74LVC1G14", "SN74LVC1G14DBVR"): ("SN74LVC1G14DBVR", "Texas Instruments",
+                                              "the INVERTING one, at U21; U23 beside it is the 1G17. "
+                                              "Swapped, the stop light is lit at rest. TI only: "
+                                              "DigiKey also lists a UMW part under this number"),
     ("Amplifier_Operational:OPA376xxDBV", "OPA376AIDBVR"): ("OPA376AIDBVR", "Texas Instruments", ""),
     ("wl-xarcade:TLV3201", "TLV3201AIDBVR"): ("TLV3201AIDBVR", "Texas Instruments", ""),
     ("Isolator:TLP291", "TLP291(GB-TP,SE"): ("TLP291(GB-TP,SE", "Toshiba",
@@ -143,6 +149,10 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
        ("60312002114503", "Würth Elektronik",
         "SMA jack, 50 Ohm, vertical THT (ruling R76). Cinch 142-0701-201 fits the same holes")
        for line in ("DOSE OUT", "WITNESS IN", "BARCODE OUT", "MASS IN")},
+    # -- copper only, not in the BOM (ruling R130; carrier_sheet.COPPER_ONLY). The three
+    #    fiducials have no symbol: the layout places them, as it does the spark gaps.
+    **{("Connector:TestPoint", v): ("", "", "test pad, copper only")
+       for v in ("DOSE_5V", "+5V_FIB", "WITNESS_IN", "PD_TIA", "GND")},
     ("Switch:SW_Push", "BOOTSEL"): ("PTS645SM43SMTR92 LFS", "C&K", ""),
     ("Switch:SW_Push", "RUN"): ("PTS645SM43SMTR92 LFS", "C&K", ""),
 }

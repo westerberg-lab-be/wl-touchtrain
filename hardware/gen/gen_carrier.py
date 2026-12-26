@@ -44,7 +44,7 @@ def sym_lib_table() -> str:
     rows.append(
         '\t(lib (name "wl-xarcade") (type "KiCad") '
         '(uri "${KIPRJMOD}/../lib/wl-xarcade.kicad_sym") (options "") '
-        '(descr "wl-xarcade custom symbols: PGA2350, ADS131M02, TLV3201, CDC6C, AO3400A"))'
+        '(descr "wl-xarcade custom symbols: PGA2350, ADS131M02, TLV3201, CDC6C, AO3400A, CP2105"))'
     )
     return "(sym_lib_table\n\t(version 7)\n" + "\n".join(rows) + "\n)\n"
 
@@ -57,7 +57,7 @@ FOOTPRINT_LIBS = [
     "Connector_USB", "Connector_PinSocket_2.54mm", "Connector_PinHeader_2.54mm",
     "Connector_Phoenix_MC", "Button_Switch_SMD", "Connector_Coaxial",
     "Package_SO", "Potentiometer_SMD", "Connector_Phoenix_MSTB", "NetTie", "MountingHole",
-    "Package_SON",
+    "Package_SON", "Package_DFN_QFN", "TestPoint", "Fiducial",
 ]
 
 

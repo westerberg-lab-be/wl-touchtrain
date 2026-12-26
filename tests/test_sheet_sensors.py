@@ -268,8 +268,9 @@ def test_comparator_is_the_tlv3201_noninverting_with_external_hysteresis(nl, ref
     assert value_si(nl.comps[r1][0]) == D["pd_hys_in_kohm"] * 1e3
     assert value_si(nl.comps[r2][0]) == D["pd_hys_fb_kohm"] * 1e3
     assert {r for r, _ in nl.nets["PD_HYS"]} == {u, r1, r2}
-    # PD_TIA: the TIA output, Rf, Cf and R1.
-    assert len({r for r, _ in nl.nets["PD_TIA"]}) == 4
+    # PD_TIA: the TIA output, Rf, Cf, R1 and the bench's test pad (R130).
+    assert len({r for r, _ in nl.nets["PD_TIA"]}) == 5
+    assert ("TP5", "1") in nl.nets["PD_TIA"]
 
 
 def test_threshold_is_a_trimmer_between_two_fixed_resistors(nl, refs):

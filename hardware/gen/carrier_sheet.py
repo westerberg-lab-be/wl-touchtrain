@@ -69,8 +69,12 @@ LATE_REFS = {
     "R70": "sensors: LICK_MOD's pull-down (ruling R129)",
     "R71": "reward: WITNESS's pull-up (ruling R127)",
     "D15": "sensors: LICK_MOD's clamp at J10 (ruling R129)",
+    "TP5": "sensors: the photodiode amplifier's test pad (ruling R130), after the fibre sheet's TP4",
 }
 
+
+# Symbols that are copper on the board and nothing to buy: out of the BOM.
+COPPER_ONLY = {"TestPoint"}
 
 # The last numbers retire()d at the end of a sheet. No part after them shows them in the sheet's
 # text, so the sheets that seed past it are told here; otherwise they would use them again.
@@ -169,7 +173,7 @@ class Sheet:
         # carries its buying decision, or the generator stops here.
         pins = self.sch.place(lib, sym, ref, value, GRID(x), GRID(y), footprint=footprint,
                               extra_props=part_props(lib, sym, value))
-        if sym == "NetTie_2":   # copper, not a part: out of the BOM, as the library symbol is
+        if sym in COPPER_ONLY:   # copper, not a part: out of the BOM
             self.sch.body[-1] = self.sch.body[-1].replace("(in_bom yes)", "(in_bom no)", 1)
         self.unwired |= {(ref, n) for n in pins}
         return ref, pins

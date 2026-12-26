@@ -20,6 +20,10 @@ WHICH PARTS, AND WHY (checked against the installed libraries, KiCad 10.0.5):
   all passive), so a power_in on it is an ERC error, and the house allows no PWR_FLAG
   (tests/test_netlist.py::test_no_power_flags_or_power_symbols_anywhere). Pins, names,
   graphics and the default footprint are KiCad's; tests/test_custom_lib.py compares them.
+- CP2105 (QFN-24, ruling R124): absent; stock Interface_USB stops at the CP2102N and CP2108.
+  VDD is typed power_out, because with REGIN fed it is the regulator's output, and VIO
+  power_in. REGIN and VBUS are passive for TPS7B8150DRV's reason: VBUS enters through a
+  connector and a fuse.
 - AO3400A: present in Transistor_FET but it is a derived symbol, and the vendored
   kicad_sch.extract_symbol() refuses it (it cannot flatten a child that overrides
   ki_fp_filters). Sch.place() therefore cannot place the stock one. The pin order is the
@@ -28,7 +32,7 @@ WHICH PARTS, AND WHY (checked against the installed libraries, KiCad 10.0.5):
 
 PARTS THAT ARE STOCK AND USED AS THEY ARE (pin numbers checked against the toml in
 tests/test_custom_lib.py): SN74AHCT1G126
-(74xGxx:74AHCT1G126), SN74LVC1G17 (74xGxx:74LVC1G17), OPA376 (Amplifier_Operational:
+(74xGxx:74AHCT1G126), SN74LVC1G17 (74xGxx:74LVC1G17), SN74LVC1G14 (74xGxx:74LVC1G14), OPA376 (Amplifier_Operational:
 OPA376xxDBV), BPW34, TLP291, BAT54S. The Pi header is Connector:Raspberry_Pi_4, whose
 40-pin header is the Pi 5's. Front-module (M12 8-pos), camera (2-pos) and 12 V connectors
 are Connector_Generic / Screw_Terminal symbols: their pin allocation is a Task 11 [call].
@@ -357,6 +361,39 @@ def sym_tps7b8150drv(p: dict) -> tuple[str, list[Pin], list[Pin]]:
     return block, left, []
 
 
+# ---------------------------------------------------------------------------
+# 8. CP2105-F01-GM, QFN-24, from datasheet_params.cp2105.pins_qfn24 (Table 7, Figure 2).
+# ---------------------------------------------------------------------------
+_CP2105_TYPES = {
+    "GND": "power_in", "EP": "power_in", "VIO": "power_in", "VDD": "power_out",
+    "REGIN": "passive", "VBUS": "passive", "RST": "bidirectional", "D_P": "bidirectional",
+    "D_N": "bidirectional", "TXD_ECI": "output", "RTS_ECI": "output", "TXD_SCI": "output",
+    "RTS_SCI": "output", "RXD_ECI": "input", "CTS_ECI": "input", "RXD_SCI": "input",
+    "CTS_SCI": "input", "SUSPEND_SCI": "bidirectional", "SUSPEND_ECI": "bidirectional",
+    "NC_VPP": "passive", **{f"GPIO{i}_SCI": "bidirectional" for i in range(3)},
+    **{f"GPIO{i}_ECI": "bidirectional" for i in range(2)},
+}
+
+
+def sym_cp2105(p: dict) -> tuple[str, list[Pin], list[Pin]]:
+    g = p["cp2105"]
+    n = {name: str(num) for name, num in g["pins_qfn24"].items()}
+    assert set(n) == set(_CP2105_TYPES) and sorted(map(int, n.values())) == list(range(1, 26))
+    pin = lambda name: (n[name], name, _CP2105_TYPES[name])  # noqa: E731
+    left = [pin(k) for k in ("REGIN", "VBUS", "VDD", "VIO", "RST", "D_P", "D_N", "SUSPEND_SCI",
+                             "SUSPEND_ECI", "NC_VPP", "GND", "EP")]
+    right = [pin(k) for k in ("TXD_ECI", "RXD_ECI", "RTS_ECI", "CTS_ECI", "GPIO0_ECI", "GPIO1_ECI",
+                              "TXD_SCI", "RXD_SCI", "RTS_SCI", "CTS_SCI", "GPIO0_SCI", "GPIO1_SCI",
+                              "GPIO2_SCI")]
+    sym = build_ic(
+        "CP2105", "U", "CP2105-F01-GM",
+        "Silicon Labs CP2105 USB to two UARTs, QFN-24 4 x 4 mm (data sheet Rev. 1.2, Table 7). "
+        "ECI is the Enhanced interface (holds a line break), SCI the Standard. EP is the centre pad.",
+        "USB UART bridge CP2105", g["url"], left, right, half_w=12.7,
+    )
+    return sym, left, right
+
+
 _BUILDERS = {
     "PGA2350": sym_pga2350,
     "ADS131M02": sym_ads131m02,
@@ -366,6 +403,7 @@ _BUILDERS = {
     "HFBR-1414TZ": sym_hfbr_1414tz,
     "HFBR-2412TZ": sym_hfbr_2412tz,
     "TPS7B8150DRV": sym_tps7b8150drv,
+    "CP2105": sym_cp2105,
 }
 _SYMBOL_NAMES = list(_BUILDERS)
 
@@ -377,7 +415,7 @@ def build_all() -> dict[str, tuple[str, list[Pin], list[Pin]]]:
 
 # Pin count each symbol must carry.
 _EXPECTED_PIN_COUNTS = {"PGA2350": 64, "ADS131M02": 20, "TLV3201": 5, "CDC6CE008192": 4, "AO3400A": 3,
-                        "HFBR-1414TZ": 8, "HFBR-2412TZ": 8, "TPS7B8150DRV": 7}
+                        "HFBR-1414TZ": 8, "HFBR-2412TZ": 8, "TPS7B8150DRV": 7, "CP2105": 25}
 
 
 def self_check(built: dict | None = None) -> None:

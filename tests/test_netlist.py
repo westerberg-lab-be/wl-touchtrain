@@ -122,12 +122,23 @@ _REG_PIN = {k: str(v) for k, v in chk.PARAMS["tps7b8150"]["pins_drv"].items()
 @pytest.fixture(scope="module")
 def dose(nl):
     buf = one(nl, "74xGxx:74AHCT1G126")
-    tx = one(nl, "wl-xarcade:HFBR-1414TZ")
+    leds = {nl.net_of(t, p) for t in nl.refs("wl-xarcade:HFBR-1414TZ") for p in _TX["cathode"]}
+    assert leds == {"FIB_LED_K", "STOP_LED_K"}               # the reward light, the stop light (R125)
     pins = {k: str(v) for k, v in chk.PARAMS["sn74ahct1g126"]["pins_dbv"].items()}
-    (cathode,) = _TX["cathode"]
-    led = nl.net_of(tx, cathode)
-    assert led == "FIB_LED_K"
-    return buf, pins, led
+    return buf, pins, "FIB_LED_K"
+
+
+def test_no_part_of_the_board_can_light_the_stop_light(nl, mcu_nets):
+    """R125: only the kiosk PC's chip can. Neither an MCU pin nor a Pi pin reaches the LED's
+    switched node or its FET's gate, and the walk back from the gate finds U19 alone."""
+    pi = {n for n in chk.pi_map(nl).values()}
+    for mode in ("signal", "passive"):
+        seen, trace = chk.reachable(nl, {*mcu_nets, *pi}, cuts=RAILS, mode=mode)
+        assert not seen & {"STOP_LED_K", "STOP_GATE", "STOP_TXD"}, chk.format_path(trace, "STOP_LED_K")
+    seen, _ = chk.reachable(nl, ["STOP_TXD"], cuts=RAILS | {"+3V45_USB", "+5V_USB"}, mode="signal")
+    assert seen == {"STOP_TXD", "STOP_GATE", "STOP_LED_K", "STOP_LED_A"}
+    drivers = {n for n in nl.nets["STOP_TXD"] if chk.base_type(nl.pintype[n]) in chk.DRIVER_TYPES}
+    assert drivers == {(one(nl, "wl-xarcade:CP2105"), str(chk.PARAMS["cp2105"]["pins_qfn24"]["TXD_ECI"]))}
 
 
 def test_no_path_from_mcu_to_the_reward_led_bypassing_buffer(nl, mcu_nets, dose):
@@ -181,7 +192,8 @@ DOSE_NETS = {
     "DOSE_5V": [("74xGxx:74AHCT1G126", "SN74AHCT1G126DBVR", "4"),        # Y
                 ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2"),            # RWD_CMD tap, A
                 ("Device:R", "4.7k", "*"),                               # R32, the gate pull-down (R126)
-                (*_Q, _FET_PIN["G"])],                                   # the reward LED's FET
+                (*_Q, _FET_PIN["G"]),                                    # the reward LED's FET
+                ("Connector:TestPoint", "DOSE_5V", "1")],                # the bench's pad (R130)
     "FIB_LED_K": [*[(*_TX_PART, n) for n in _TX["cathode"]], (*_Q, _FET_PIN["D"])],
     "FIB_LED_A": [*[(*_TX_PART, n) for n in _TX["anode"]], ("Device:R", "43 1% 1W", "*")],
 }
@@ -239,6 +251,9 @@ PULLS = {
     "WITNESS": ([], ["100k"]),          # U6's output: an open joint reads HIGH, a fault (R127)
     "MCU_RUN": ([], ["10k"]),           # to the module's own 3.3 V (R128)
     "WITNESS_IN": ([], ["680 1%"]),     # the witness receiver's pull-up (contract s2.2)
+    "STOP_GATE": (["4.7k"], []),        # the stop light's gate, as R32 (R125)
+    "STOP_TXD": ([], ["10k"]),          # U19's TXD floats in reset: HIGH, dark (R125)
+    "STATUS_RX": ([], ["1.5k 1%"]),     # the status receiver's pull-up, to U19's own supply (R124)
 }
 
 _MCU_PAD = {int(g): p for g, p in chk.PARAMS["pga2350"]["gpio_pads"].items()}
@@ -282,7 +297,15 @@ PULLED_NODES = {
                             ("Switch:SW_Push", "RUN", "1"), _R("10k"), ("Device:C", "100nF X7R", "*")]},
     "WITNESS_IN": {"WITNESS_IN": [
         ("wl-xarcade:HFBR-2412TZ", "HFBR-2412TZ", str(chk.PARAMS["hfbr_2412tz"]["pins"]["data"])),
-        _R("680 1%"), ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2")]},
+        _R("680 1%"), ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2"),
+        ("Connector:TestPoint", "WITNESS_IN", "1")]},
+    "STOP_GATE": {"STOP_GATE": [("74xGxx:74LVC1G14", "SN74LVC1G14DBVR", "4"), _R("4.7k"), _GATE]},
+    "STOP_TXD": {"STOP_TXD": [("74xGxx:74LVC1G14", "SN74LVC1G14DBVR", "2"), _R("10k"),
+                              ("wl-xarcade:CP2105", "CP2105-F01-GM",
+                               str(chk.PARAMS["cp2105"]["pins_qfn24"]["TXD_ECI"]))]},
+    "STATUS_RX": {"STATUS_RX": [
+        ("wl-xarcade:HFBR-2412TZ", "HFBR-2412TZ", str(chk.PARAMS["hfbr_2412tz"]["pins"]["data"])),
+        _R("1.5k 1%"), ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2")]},
 }
 assert set(PULLED_NODES) == set(PULLS)
 
@@ -433,12 +456,12 @@ def test_no_power_flags_or_power_symbols_anywhere():
         assert '(lib_id "power:' not in sheet.read_text(), sheet.name
 
 
-def test_every_power_out_on_the_board_is_one_of_those_three(nl):
+def test_every_power_out_on_the_board_is_one_of_these(nl):
     """No other rail has a driver: +12V comes from a connector (passive), and the Pi's own
     3V3 output is left open. The module's feeds the RUN pull-up alone (R128). The fibre revision adds +5V_FIB (R82), whose
-    one driver is its regulator."""
+    one driver is its regulator, and board revision 2 +3V45_USB, which U19 makes for itself (R124)."""
     driven = {n for n in nl.nets if power_outs(nl, n) and not chk.unconnected(n)}
-    assert driven == {"+5V", "GND", "+3V3", "+5V_FIB"}
+    assert driven == {"+5V", "GND", "+3V3", "+5V_FIB", "+3V45_USB"}
     assert {nl.comps[r][1] for r, _ in nl.nets["MCU_3V3"]} == {"wl-xarcade:PGA2350", "Device:R"}
     assert len(nl.nets["MCU_3V3"]) == 2
     ((ref, _),) = power_outs(nl, "+5V_FIB")

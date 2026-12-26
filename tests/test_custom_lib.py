@@ -268,6 +268,54 @@ def test_hfbr_silk_stops_short_of_the_housing_face(modname):
         assert max(float(x0), float(x1)) + float(w) / 2 <= P10_HOUSING_FACE_X - 0.3 + 1e-9, (x0, x1, w)
 
 
+# --- CP2105 (R124) ---------------------------------------------------------------------------
+
+# Figure 2 of the data sheet (Rev. 1.2, p.9), read off the rendered page, counter-clockwise from pin 1.
+CP2105_FIGURE_2 = ["SUSPEND_SCI", "GND", "D_P", "D_N", "VIO", "VDD",
+                   "REGIN", "VBUS", "RST", "CTS_ECI", "RTS_ECI", "RXD_ECI",
+                   "TXD_ECI", "GPIO1_ECI", "GPIO0_ECI", "NC_VPP", "SUSPEND_ECI", "CTS_SCI",
+                   "RTS_SCI", "RXD_SCI", "TXD_SCI", "GPIO2_SCI", "GPIO1_SCI", "GPIO0_SCI", "EP"]
+
+
+def test_cp2105_pins_are_the_data_sheets():
+    pins = custom("CP2105")
+    assert {int(n): p.name for n, p in pins.items()} == dict(enumerate(CP2105_FIGURE_2, 1))
+    assert {k: v for k, v in P["cp2105"]["pins_qfn24"].items()} == {
+        n: i for i, n in enumerate(CP2105_FIGURE_2, 1)}
+    by = {p.name: p.etype for p in pins.values()}
+    assert (by["TXD_ECI"], by["TXD_SCI"], by["RXD_SCI"], by["VDD"], by["VIO"]) == (
+        "output", "output", "input", "power_out", "power_in")
+
+
+def test_kicads_qfn24_covers_the_cp2105s_land_pattern():
+    """Table 9 against the stock footprint: the centre pad exact, each lead pad over the drawn one
+    and at most 0.1 mm longer at either end."""
+    land = P["cp2105"]["land"]
+    pads = _qfn24_pads()
+    x, y, w, h = pads["1"]
+    assert y == pytest.approx(-2.5 * land["pitch"]) and h == pytest.approx(land["x1"])
+    inner, outer = abs(x) - w / 2, abs(x) + w / 2
+    assert 0 <= (land["c"] - land["y1"]) / 2 - inner <= 0.1 and 0 <= outer - (land["c"] + land["y1"]) / 2 <= 0.1
+    assert pads["25"] == pytest.approx((0, 0, land["ep"], land["ep"]))
+
+
+def _qfn24_pads():
+    text = (Path("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints/Package_DFN_QFN.pretty")
+            / "QFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm.kicad_mod").read_text()
+    return {m[0]: tuple(map(float, m[1:])) for m in re.findall(
+        r'\(pad "(\d+)" smd \w+\s*\(at ([-\d.]+) ([-\d.]+)(?: [-\d.]+)?\)\s*\(size ([\d.]+) ([\d.]+)\)', text)}
+
+
+def test_stock_inverter_pins_match_the_toml():
+    """The 1G14 and the 1G17 share a package and a pin table, so only the symbol's inverted output
+    and the value tell them apart."""
+    d = P["sn74lvc1g14"]["pins_dbv"]
+    s = stock("74xGxx", "74LVC1G14")
+    assert {n: s[str(d[n])].etype for n in ("A", "GND", "Y", "VCC")} == {
+        "A": "input", "GND": "power_in", "Y": "output", "VCC": "power_in"}
+    assert d == P["sn74lvc1g17"]["pins_dbv"]
+
+
 # --- TPS7B8150DRV: a local copy of the stock symbol (ruling R83) ---------------------------
 
 def _prop(block: str, name: str) -> str:

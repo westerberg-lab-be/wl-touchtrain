@@ -1,7 +1,7 @@
 """Generator for hardware/carrier/sheets/fibre.kicad_sch (carrier-fibre Task 3): wl-xreward's
 links on fibre (rulings R77, R81, R82; carrier-fibre spec s2.1, s2.2, s2.4; wl-xreward's contract,
-docs/fiber-interface-draft.md at 9e935a2), and the status path (R79, spec s2.3): an HFBR-2412TZ,
-its pull-up, an MCP2221A and the MCP2221A's own USB-C.
+docs/fiber-interface-draft.md at 9e935a2), the pump's status (R79) and the light that stops and
+unlocks the pump, both on the kiosk PC's own USB (R124, R125).
 
 House idiom (carrier_sheet.py; wl-xreward's gen_juicer_interface.py): a global label at every
 pin, no wires. The sheet is generated last, after scales, and seeds its reference numbers past
@@ -34,29 +34,44 @@ COMMON (3, 7) on GND. DATA (6) is open-collector: 680 Ohm 1 % to +3V3
 WITNESS_IN, the reward sheet's SN74LVC1G17 (U6) -> WITNESS. Dark, unpowered or pulled reads
 HIGH, a fault.
 
-THE STATUS PATH (spec s2.3; contract s2.2, s10.5). A second HFBR-2412TZ, wired as the witness
-receiver is (VCC on +5V_FIB with 100 nF, COMMON on GND). DATA is 1.8 kOhm 1 % to +3V3
-(design.fib_status_pullup_ohm; part-selection s17.4) straight into URx of an MCP2221A: no
-inverter, because mark (idle) is dark (contract s10.5). URx is a Schmitt input with VIH = 0.8 x
-VDD (DS20005565C p.58, D041), and the pull-up and VDD share +3V3. The chip runs self-powered at
-3.3 V (s1.6.2.3, p.18, Figure 1-5): VDD (1) and VUSB (11) both on +3V3, VSS on GND. VUSB has its
-own 0.47 uF ceramic, placed at pin 11 (the VUSB bypass is "between 0.22 and 0.47 uF", s1.6.2.1,
-p.17; the top of the range keeps 0.22 uF after X7R derating), and VDD a 100 nF X7R at pin 1 ("locally
-bypassed with a high-quality ceramic capacitor", s1.6, p.16, which gives no value: the board's
-100 nF part, [call]). Until the final review one 0.47 uF sat at VDD and served both. Pins,
-DS20005565C Table 1-1 (p.3):
-  - URx (5) STATUS_RX; D+ (13) and D- (12) USB_STAT_DP and USB_STAT_DM.
-  - ~RST (4): 10 kOhm to +3V3 (s1.11.2, p.21: "tie the RST pin to VDD through a resistor
-    (1 - 10 k)").
-  - SDA (9) and SCL (10): 10 kOhm to +3V3 each; the I2C bus goes nowhere and a floating open-drain
-    pin is the one risk (the chip is a master and may sense the idle bus).
-  - UTx (6): an output, unused: no-connect.
-  - GP0-GP3 (2, 3, 7, 8): the factory default is an output on every one (GPSETTING0-3, Registers
-    1-12 to 1-15, pp.12-15: GPIODIR = 0; designations LED_URX, LED_UTX, USBCFG, LED_I2C), so none
-    needs a pull-down, and all four are no-connects. [mcp2221a].gp_factory_default_dir records it.
-The USB-C is J2's (gen_carrier_pi_mcu.SYM_USB, FP_USB) with the same Rd 5.1 kOhm on each CC and
-J2's ESD part (SYM_ESD, FP_ESD_USB) on D+ and D-. Self-powered, so every receptacle VBUS pin
-is a no-connect: the host's 5 V reaches nothing (contract s10.5; wl-sync's arrangement).
+THE USB PORT TO THE KIOSK PC, J14 (board revision 2: rulings R124, R125). One chip, U19, a Silicon
+Labs CP2105 (data sheet Rev. 1.2), gives the PC two serial ports:
+
+  - the ENHANCED port (ECI) SENDS the stop and unlock light: TXD_ECI -> STOP_TXD. It is the one
+    port that Linux's cp210x driver can hold in a line break, and light held for 3 s is the stop;
+  - the STANDARD port (SCI) READS the pump's status: STATUS_RXD -> RXD_SCI.
+
+  RXD_ECI is tied to VIO, the idle level, so the sending port hears nothing. TXD_SCI and every
+  other modem and GPIO pin is open ("Pins can be left unconnected when not used", Table 7).
+
+Its power is the PC's, never the board's. J14's four VBUS pads (USB_STAT_VBUS, with the clamp J2's
+VBUS has, R75) -> a resettable fuse F3 (MF-MSMF050/24X, J4's part) -> +5V_USB: REGIN (1 uF), VBUS and
+the light. The chip's regulator makes 3.45 V from it, +3V45_USB = VDD = VIO: 2 x 1 uF + 100 nF at the
+chip (Figure 8: 1 to 5 uF and 0.1 uF), and the supply of the two buffers and the status pull-up. No
+other net of the board reaches the chip, and none of its supplies reaches the board: with the PC off
+everything here is dead and dark, and with the board off the port still answers. RST has 4.7 kOhm to
+VIO (Figure 8, note 2). The USB-C is J2's (gen_carrier_pi_mcu.SYM_USB, FP_USB) with the same Rd
+5.1 kOhm on each CC and J2's ESD part (SYM_ESD, FP_ESD_USB) on D+ and D-.
+
+THE STOP LIGHT (R125; the pump's contract: 9600 8N1, dark at rest, light = 0 bit, light >= 3 s =
+stop). The reward sender again: HFBR-1414TZ, 43 Ohm 1 % 1 W, AO3400A, gate held down by 4.7 kOhm. TXD
+rests HIGH, so an SN74LVC1G14 inverter (U21) stands between it and the gate; its input is pulled up
+by 10 kOhm. Dark therefore holds, each by its own cause:
+  - chip in reset: TXD floats, the pull-up holds HIGH, the gate is driven LOW;
+  - chip dead or missing: there is no 3.45 V, the inverter lets go, 4.7 kOhm holds the gate;
+  - no VBUS: the LED has no supply.
+51 to 94 mA over VBUS 4.4 to 5.5 V. The bulk at the resistor is 4.7 uF, not the reward sender's 10:
+USB lets a device put 10 uF on VBUS when it is plugged in, and all of it here is 8.1 uF.
+
+THE STATUS RECEIVER. A second HFBR-2412TZ, wired as the witness receiver is (VCC on +5V_FIB with
+100 nF: it is characterised only from 4.75 V, which USB does not promise). DATA is open-collector:
+1.5 kOhm 1 % to +3V45_USB (design.fib_status_pullup_ohm), then an SN74LVC1G17 (U23) on the same
+supply, as the witness has U6, because U19 reads LOW only up to 0.6 V and the receiver's LOW may be
+0.5 V. No inversion: mark (idle) is dark (contract s10.5).
+
+TEST PADS (R130). Bare copper: DOSE_5V, +5V_FIB, WITNESS_IN and GND here, PD_TIA on the sensors
+sheet. The three fiducials are board-only footprints, as the spark gaps are (R50): the layout
+places Fiducial:Fiducial_1mm_Mask2mm, and no symbol stands for them.
 
 The HFBR parts' pins 1, 4, 5 and 8 are the data sheet's NC pins (connected to each other inside
 the part): no-connect flags. The footprints are gen_xarcade_footprints.build_hfbr_st's.
@@ -87,15 +102,18 @@ PARAMS = tomllib.load(open(Path(__file__).resolve().parents[1] / "datasheet-para
 # with the transmitter's gate and the receiver's DATA here.
 CONTRACT_NETS = {"+5V_FIB"}
 CONSUMED_NETS = {"+12V", "+3V3", "GND", "DOSE_5V", "WITNESS_IN"}
-LOCAL_NETS = {"FIB_LED_A", "FIB_LED_K", "STATUS_RX", "USB_STAT_DP", "USB_STAT_DM",
-              "USB_STAT_CC1", "USB_STAT_CC2", "USBSER_RST", "USBSER_SDA", "USBSER_SCL"}
+LOCAL_NETS = {"FIB_LED_A", "FIB_LED_K", "STATUS_RX", "STATUS_RXD", "USB_STAT_DP", "USB_STAT_DM",
+              "USB_STAT_CC1", "USB_STAT_CC2", "USB_STAT_VBUS", "+5V_USB", "+3V45_USB", "USBSER_RST",
+              "STOP_TXD", "STOP_GATE", "STOP_LED_A", "STOP_LED_K"}
 
 D = PARAMS["design"]
 REG = PARAMS["tps7b8150"]
 TX_PINS = PARAMS["hfbr_1414tz"]["pins"]
 RX_PINS = PARAMS["hfbr_2412tz"]["pins"]
-MCP = PARAMS["mcp2221a"]
-MP = {k: str(v) for k, v in MCP["pins_sl"].items()}
+CP = PARAMS["cp2105"]
+UP = {k: str(v) for k, v in CP["pins_qfn24"].items()}
+INV = {k: str(v) for k, v in PARAMS["sn74lvc1g14"]["pins_dbv"].items()}
+BUF = {k: str(v) for k, v in PARAMS["sn74lvc1g17"]["pins_dbv"].items()}
 TP = {k: str(v) for k, v in PARAMS["tpd2e2u06"]["pins_drl"].items()}
 QP = {k: str(v) for k, v in PARAMS["ao3400a"]["pins"].items()}
 
@@ -112,10 +130,14 @@ def ohm(v: float) -> str:
 R_LED = f'{ohm(D["fib_led_ohm"])} {D["fib_led_r_tol_pct"]:g}% 1W'            # "43 1% 1W"
 R_WIT_PU = f'{ohm(D["fib_witness_pullup_ohm"])} 1%'                           # "680 1%"
 R_STAT_PU = f'{ohm(D["fib_status_pullup_ohm"])} 1%'                          # "1.8k 1%"
-R_10K = "10k"
-C_USBSER = "470nF X7R"                                                        # VUSB bypass, 0.22-0.47 uF
-C_USBSER_VDD = "100nF X7R"                                  # VDD's local bypass (s1.6, p.16), [call]
-assert MCP["vusb_bypass_uf_min"] <= 0.47 <= MCP["vusb_bypass_uf_max"]
+R_STOP_LED = f'{ohm(D["stop_led_ohm"])} {D["fib_led_r_tol_pct"]:g}% 1W'       # the reward sender's part
+R_STOP_PD = ohm(D["stop_gate_pulldown_kohm"] * 1e3)
+R_STOP_PU = ohm(D["stop_txd_pullup_kohm"] * 1e3)
+R_RST = ohm(CP["rst_pullup_kohm"] * 1e3)
+C_1U = f'{CP["regin_cap_uf"]:g}uF X7R'                         # REGIN's, and VDD's two
+C_100N = f'{CP["vdd_cap_hf_uf"] * 1e3:g}nF X7R'
+C_STOP_BULK = f'{D["stop_bulk_uf"]:g}uF 25V X7R'
+assert PARAMS["sn74lvc1g14"]["bypass_uf"] == CP["vdd_cap_hf_uf"] == 0.1
 C_BULK_50V = "{:g}uF 50V X7R"                                                 # the 1210 part
 C_HF = f'{D["fib_rx_bypass_nf"]:g}nF X7R'                     # the receivers' bypass
 C_TX_HF = f'{D["fib_tx_hf_nf"]:g}nF X7R'                       # the 100 nF at the LED resistor
@@ -127,7 +149,12 @@ FP_C = "Capacitor_SMD:C_0603_1608Metric"
 FP_C10U = "Capacitor_SMD:C_1210_3225Metric"       # CL32B106KBJNNNE, as power_light's +12V bulk
 FP_REG = "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm"   # the symbol's (and KiCad's) default
 FP_SOT23 = "Package_TO_SOT_SMD:SOT-23"
-FP_SOIC14 = "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
+FP_SOT23_5 = "Package_TO_SOT_SMD:SOT-23-5"
+FP_QFN = "Package_DFN_QFN:QFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm"
+FP_C0805 = "Capacitor_SMD:C_0805_2012Metric"
+FP_FUSE = "Fuse:Fuse_1812_4532Metric"
+FP_SOD323 = "Diode_SMD:D_SOD-323"
+FP_TP = "TestPoint:TestPoint_Pad_D1.5mm"
 FP_TX = "wl-xarcade:HFBR_ST_Tx"
 FP_RX = "wl-xarcade:HFBR_ST_Rx"
 
@@ -135,6 +162,8 @@ Y_REG, Y_TX, Y_RX = 63.5, 139.7, 228.6
 Y_STAT = 330.2
 X_U, Y_U = 200.66, 304.8
 X_USB, Y_USB = 330.2, 330.2
+X_STOP, Y_STOP = 325.12, 180.34
+Y_TP = 251.46
 X_NOTE, Y_NOTE = 254.0, 30.48
 
 
@@ -146,6 +175,17 @@ def hfbr(s: Sheet, sym: str, x: float, y: float, fp: str, nets: dict[str, str]) 
     for group, net in nets.items():
         wiring.update({n: net for n in pins(table[group])})
     assert set(wiring) == set(p), (sym, sorted(set(p) ^ set(wiring)))
+    s.wire(ref, x, y, p, wiring)
+    return ref
+
+
+def gate(s: Sheet, sym: str, value: str, table: dict[str, str], x: float, y: float,
+         a: str, out: str) -> str:
+    """A single gate in SOT-23-5 on +3V45_USB."""
+    ref, p = s.place("74xGxx", sym, "U", value, x, y, FP_SOT23_5)
+    wiring = {table["NC"]: None, table["A"]: a, table["GND"]: "GND", table["Y"]: out,
+              table["VCC"]: "+3V45_USB"}
+    assert set(wiring) == set(p)
     s.wire(ref, x, y, p, wiring)
     return ref
 
@@ -191,41 +231,39 @@ def build() -> tuple[Sheet, dict]:
     refs["WIT_RX_PU"] = s.two_pin("Device", "R", "R", R_WIT_PU, 76.2, Y_RX + 20.32,
                                   "+3V3", "WITNESS_IN", FP_R)
 
-    # -- the status path: receiver -> 1.8k -> URx; MCP2221A self-powered at 3.3 V -----------
+    # -- the status receiver: DATA -> 1.5k to U19's own 3.45 V -> U23 (below) ------------------
     refs["STAT_RX"] = hfbr(s, "HFBR-2412TZ", 116.84, Y_STAT, FP_RX,
                            {"vcc": "+5V_FIB", "common": "GND", "data": "STATUS_RX"})
     refs["STAT_RX_C"] = s.two_pin("Device", "C", "C", C_HF, 76.2, Y_STAT - 20.32,
                                   "+5V_FIB", "GND", FP_C)
     refs["STAT_RX_PU"] = s.two_pin("Device", "R", "R", R_STAT_PU, 76.2, Y_STAT + 20.32,
-                                   "+3V3", "STATUS_RX", FP_R)
-    u, p = s.place("Interface_USB", "MCP2221AxSL", "U", "MCP2221A-I/SL", X_U, Y_U, FP_SOIC14)
-    gp_dir = MCP["gp_factory_default_dir"]
-    assert set(gp_dir.values()) == {"output"}        # an input default would need 10k to GND
-    wiring = {MP["VDD"]: "+3V3", MP["VUSB"]: "+3V3", MP["VSS"]: "GND",
-              MP["URX"]: "STATUS_RX", MP["UTX"]: None, MP["RST"]: "USBSER_RST",
-              MP["SDA"]: "USBSER_SDA", MP["SCL"]: "USBSER_SCL",
-              MP["D_P"]: "USB_STAT_DP", MP["D_N"]: "USB_STAT_DM",
-              **{MP[g]: None for g in gp_dir}}
-    assert set(wiring) == set(p) and len(p) == 14
+                                   "+3V45_USB", "STATUS_RX", FP_R)
+
+    # -- U19, the CP2105, powered by J14 alone (R124) --------------------------------------------
+    u, p = s.place("wl-xarcade", "CP2105", "U", "CP2105-F01-GM", X_U, Y_U, FP_QFN)
+    wiring = {UP[k]: None for k in CP["nc_ok"]}
+    wiring.update({UP["REGIN"]: "+5V_USB", UP["VBUS"]: "+5V_USB", UP["VDD"]: "+3V45_USB",
+                   UP["VIO"]: "+3V45_USB", UP["GND"]: "GND", UP["EP"]: "GND", UP["RST"]: "USBSER_RST",
+                   UP["D_P"]: "USB_STAT_DP", UP["D_N"]: "USB_STAT_DM",
+                   UP["TXD_ECI"]: "STOP_TXD", UP["RXD_ECI"]: "+3V45_USB",
+                   UP["RXD_SCI"]: "STATUS_RXD"})
+    assert set(wiring) == set(p) and len(p) == 25
     s.wire(u, X_U, Y_U, p, wiring)
     refs["USBSER"] = u
     x_pu = X_U + 25.4
-    refs["USBSER_C"] = s.two_pin("Device", "C", "C", C_USBSER, x_pu, Y_STAT - 12.7, "+3V3", "GND", FP_C)
-    # the final review: VDD's own 100 nF (placed at pin 1; the 470 nF at VUSB, pin 11)
-    refs["USBSER_C_VDD"] = s.two_pin("Device", "C", "C", C_USBSER_VDD, x_pu + 60.96, Y_STAT - 12.7,
-                                     "+3V3", "GND", FP_C)
-    refs["USBSER_RST_PU"] = s.two_pin("Device", "R", "R", R_10K, x_pu + 15.24, Y_STAT - 12.7,
-                                      "+3V3", "USBSER_RST", FP_R)
-    refs["USBSER_I2C_PU"] = s.two_pin("Device", "R", "R", R_10K, x_pu + 30.48, Y_STAT - 12.7,
-                                      "+3V3", "USBSER_SDA", FP_R)
-    refs["USBSER_SCL_PU"] = s.two_pin("Device", "R", "R", R_10K, x_pu + 45.72, Y_STAT - 12.7,
-                                      "+3V3", "USBSER_SCL", FP_R)
+    s.retire("C33")                                    # the MCP2221A's 470 nF
+    refs["USBSER_C_VDD"] = s.two_pin("Device", "C", "C", C_100N, x_pu + 60.96, Y_STAT - 12.7,
+                                     "+3V45_USB", "GND", FP_C)
+    refs["USBSER_RST_PU"] = s.two_pin("Device", "R", "R", R_RST, x_pu + 15.24, Y_STAT - 12.7,
+                                      "+3V45_USB", "USBSER_RST", FP_R)
+    s.retire("R64")                                    # the MCP2221A's SDA and SCL pull-ups
+    s.retire("R65")
 
-    # -- its USB-C, as J2 has: Rd on each CC, ESD on D+/D-, VBUS to nothing -------------------
+    # -- J14: Rd on each CC, ESD on D+/D-, VBUS clamped and fused --------------------------------
     j, p = s.place(SYM_USB[0], SYM_USB[1], "J", SYM_USB[2], X_USB, Y_USB, FP_USB)
     refs["JUSB_STAT"] = j
     s.wire(j, X_USB, Y_USB, p, {
-        "A4": None, "A9": None, "B4": None, "B9": None,
+        **{n: "USB_STAT_VBUS" for n in ("A4", "A9", "B4", "B9")},
         "A5": "USB_STAT_CC1", "B5": "USB_STAT_CC2",
         "A6": "USB_STAT_DP", "B6": "USB_STAT_DP", "A7": "USB_STAT_DM", "B7": "USB_STAT_DM",
         "A8": None, "B8": None,
@@ -239,6 +277,47 @@ def build() -> tuple[Sheet, dict]:
                                      "USB_STAT_CC1", "GND", FP_R)
     refs["JUSB_STAT_RD_CC2"] = s.two_pin("Device", "R", "R", R_RD, X_USB + 91.44, Y_USB,
                                          "USB_STAT_CC2", "GND", FP_R)
+    refs["USB_STAT_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", X_USB, Y_USB + 45.72,
+                                     "USB_STAT_VBUS", "GND", FP_SOD323)
+    refs["USB_STAT_FUSE"] = s.two_pin("Device", "Polyfuse", "F", "MF-MSMF050/24X", X_USB + 15.24,
+                                      Y_USB + 45.72, "USB_STAT_VBUS", "+5V_USB", FP_FUSE)
+    refs["USBSER_C_REGIN"] = s.two_pin("Device", "C", "C", C_1U, X_USB + 30.48, Y_USB + 45.72,
+                                       "+5V_USB", "GND", FP_C)
+    refs["USBSER_C_BULK"] = [s.two_pin("Device", "C", "C", C_1U, X_USB + dx, Y_USB + 45.72,
+                                       "+3V45_USB", "GND", FP_C) for dx in (45.72, 60.96)]
+
+    # -- the stop light: TXD_ECI -> inverter -> gate; LED from J14's 5 V (R125) -------------------
+    refs["STOP_R"] = s.two_pin("Device", "R", "R", R_STOP_LED, X_STOP, Y_STOP - 25.4,
+                               "+5V_USB", "STOP_LED_A", FP_R2512)
+    refs["STOP_C_BULK"] = s.two_pin("Device", "C", "C", C_STOP_BULK, X_STOP - 35.56, Y_STOP - 25.4,
+                                    "+5V_USB", "GND", FP_C0805)
+    refs["STOP_C_HF"] = s.two_pin("Device", "C", "C", C_TX_HF, X_STOP - 20.32, Y_STOP - 25.4,
+                                  "+5V_USB", "GND", FP_C)
+    refs["STOP_INV"] = gate(s, "74LVC1G14", "SN74LVC1G14DBVR", INV, X_STOP - 50.8, Y_STOP + 25.4,
+                            "STOP_TXD", "STOP_GATE")
+    refs["STOP_TX"] = hfbr(s, "HFBR-1414TZ", X_STOP + 40.64, Y_STOP, FP_TX,
+                           {"anode": "STOP_LED_A", "cathode": "STOP_LED_K"})
+    q, p = s.place("wl-xarcade", "AO3400A", "Q", "AO3400A", X_STOP, Y_STOP + 25.4, FP_SOT23)
+    s.wire(q, X_STOP, Y_STOP + 25.4, p, {QP["G"]: "STOP_GATE", QP["D"]: "STOP_LED_K", QP["S"]: "GND"})
+    refs["STOP_Q"] = q
+    refs["STOP_GATE_PD"] = s.two_pin("Device", "R", "R", R_STOP_PD, X_STOP - 20.32, Y_STOP + 25.4,
+                                     "STOP_GATE", "GND", FP_R)
+    refs["STOP_TXD_PU"] = s.two_pin("Device", "R", "R", R_STOP_PU, X_STOP - 81.28, Y_STOP + 25.4,
+                                    "+3V45_USB", "STOP_TXD", FP_R)
+    refs["STOP_INV_C"] = s.two_pin("Device", "C", "C", C_100N, X_STOP - 96.52, Y_STOP + 25.4,
+                                   "+3V45_USB", "GND", FP_C)
+
+    # -- the status buffer, on U19's supply (R124) -------------------------------------------------
+    refs["STAT_BUF"] = gate(s, "74LVC1G17", "SN74LVC1G17DBVR", BUF, 76.2, Y_STAT + 50.8,
+                            "STATUS_RX", "STATUS_RXD")
+    refs["STAT_BUF_C"] = s.two_pin("Device", "C", "C", C_100N, 111.76, Y_STAT + 50.8,
+                                   "+3V45_USB", "GND", FP_C)
+
+    # -- test pads (R130) --------------------------------------------------------------
+    for i, net in enumerate(("DOSE_5V", "+5V_FIB", "WITNESS_IN", "GND")):
+        t, p = s.place("Connector", "TestPoint", "TP", net, X_STOP + 15.24 * i, Y_TP, FP_TP)
+        s.wire(t, X_STOP + 15.24 * i, Y_TP, p, {"1": net})
+        refs[f"TP_{net}"] = t
 
     s.check_all_wired()
     note_block(s.sch, [
@@ -248,9 +327,11 @@ def build() -> tuple[Sheet, dict]:
         "Gate = DOSE_5V: the reward sheet's AHCT buffer (U4), R32 4.7k down (R126), the RWD_CMD tap (U5). Lit = command.",
         "Witness Rx: HFBR-2412TZ on +5V_FIB, 100 nF pin 2 to pin 3 (leads <= 20 mm); DATA 680R 1 % to +3V3 -> WITNESS_IN -> U6.",
         "Dark, unpowered or pulled reads HIGH at WITNESS: a fault. No 12 V: LED dark, receiver off (HIGH).",
-        "Status (R79): HFBR-2412TZ DATA -> 1.8k 1 % to +3V3 -> MCP2221A URx, no inverter (mark = dark).",
-        "MCP2221A self-powered at 3.3 V: VDD and VUSB on +3V3, 0.47 uF at VUSB, 100 nF at VDD; RST, SDA, SCL 10k to +3V3; UTx, GP0-3 no-connect.",
-        "Its USB-C is J2's: Rd 5.1k on CC1, CC2, TPD2E2U06 on D+/D-, VBUS pins no-connect (DS20005565C s1.6.2.3).",
+        "Status (R79, R124): HFBR-2412TZ DATA -> 1.5k 1 % to +3V45_USB -> SN74LVC1G17 (U23) -> CP2105 RXD_SCI, the Standard port; mark = dark.",
+        "Stop and unlock (R125): CP2105 TXD_ECI, the Enhanced port -> SN74LVC1G14 inverter (U21) -> AO3400A gate, 4.7k down -> HFBR-1414TZ. Dark at rest.",
+        "Both live on J14, the kiosk PC's USB: VBUS -> PTC -> +5V_USB; +3V45_USB is the CP2105's own regulator. Neither joins a rail of the board.",
+        "Capacitance on J14's 5 V: 8.1 uF in all, USB allows 10. Do not raise the 4.7 uF.",
+        "TP1-TP4: test pads (R130), copper only.",
     ], X_NOTE, Y_NOTE)
     return s, refs
 

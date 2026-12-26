@@ -1,7 +1,8 @@
 """The carrier's fibre links, budgeted from datasheet-params.toml alone (rulings R77, R79, R81, R82).
 
 Every number is computed from the TOML. The contract is wl-xreward's docs/fiber-interface-draft.md at
-9e935a2 (s2.1 transmitter, s2.2 receiver and pull-up rule); part-selection s17 carries the prose.
+9e935a2 (s2.1 transmitter, s2.2 receiver and pull-up rule); part-selection s17 carries the prose. The
+status pull-up and the stop light are in test_stop_budget.py (R124, R125).
 """
 import tomllib
 from pathlib import Path
@@ -11,7 +12,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
 D = P["design"]
-TX, RX, MCP, REG, RES = P["hfbr_1414tz"], P["hfbr_2412tz"], P["mcp2221a"], P["tps7b8150"], P["rc2512"]
+TX, RX, REG, RES = P["hfbr_1414tz"], P["hfbr_2412tz"], P["tps7b8150"], P["rc2512"]
 FET = P["ao3400a"]
 LDO3 = P["ap2112k_3v3"]
 
@@ -55,20 +56,6 @@ def test_witness_pullup_meets_the_contract_rule_with_our_leakage():
     r = D["fib_witness_pullup_ohm"]
     assert 418 < r_min < 420 and 1380 <= r_max < 1390     # 419 ohm and 1.38 kOhm
     assert r_min <= r * 0.99 and r * 1.01 <= r_max
-
-
-def test_status_pullup_meets_the_rule_at_urx():
-    # VDD and the pull-up share +3V3: R <= (V - 0.8 V - guard) / (IOH + iil_max)
-    r_max = (V33_LOW * (1 - MCP["vih_urx_frac_vdd"]) - GUARD_V) / (
-        (RX["ioh_max_ua"] + MCP["iil_max_ua"]) * 1e-6)
-    r = D["fib_status_pullup_ohm"]
-    assert 1.98e3 <= r_max <= 2.0e3                                # ~1.99 kOhm
-    assert R_MIN_LIT(V33_HIGH) <= r * 0.99 and r * 1.01 <= r_max
-
-
-def test_status_lit_still_reads_low_at_urx():
-    # lit: VOL (max, at 8 mA; the actual current is lower) must sit under VIL = 0.2 VDD less the guard
-    assert RX["vol_max_v"] <= MCP["vil_urx_frac_vdd"] * V33_LOW - GUARD_V
 
 
 def test_gate_stays_off_with_the_buffer_released():
@@ -158,10 +145,10 @@ def test_the_input_ptc_holds_the_light_and_the_fibre_load_at_66_c():
 
 
 def test_the_part_sections_are_complete():
-    for key in ("hfbr_1414tz", "hfbr_2412tz", "mcp2221a", "tps7b8150", "rc2512", "ck_472706201"):
+    for key in ("hfbr_1414tz", "hfbr_2412tz", "cp2105", "sn74lvc1g14", "tps7b8150", "rc2512", "ck_472706201"):
         s = P[key]
         for field in ("document", "retrieved", "url", "sha256", "feeds"):
             assert s.get(field), f"[{key}] has no {field}"
         assert len(s["sha256"]) == 64
-    assert MCP["pins_sl"]["URX"] == 5 and len(MCP["pins_sl"]) == 14
+    assert P["cp2105"]["pins_qfn24"]["RXD_SCI"] == 20 and len(P["cp2105"]["pins_qfn24"]) == 25
     assert REG["pins_drv"]["OUT"] == 6

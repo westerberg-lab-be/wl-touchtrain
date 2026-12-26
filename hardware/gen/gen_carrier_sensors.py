@@ -200,6 +200,7 @@ FP_PTC = "Fuse:Fuse_1812_4532Metric"           # Bourns MF-MSMF, 1812
 # Task 13 (review K6): 5.08 mm MSTBA, so the 3.81 mm 12 V plug cannot mate it (phoenix-1757019.pdf)
 FP_CAM = "Connector_Phoenix_MSTB:PhoenixContact_MSTBA_2,5_2-G-5,08_1x02_P5.08mm_Horizontal"
 FP_SOD323 = "Diode_SMD:D_SOD-323"              # Bourns CDSOD323-T08LC, -T24LC
+FP_TP = "TestPoint:TestPoint_Pad_D1.5mm"
 FP_SOD523 = "Diode_SMD:D_SOD-523"              # TI ESD321DYAR (DYA)
 ESD321 = {k: str(v) for k, v in PARAMS["esd321"]["pins_dya"].items()}
 
@@ -268,6 +269,9 @@ def build() -> tuple[Sheet, dict]:
     s.wire(u, x, y, pins, {OPA["INN"]: "PD_INN", OPA["INP"]: "PD_BIAS", OPA["OUT"]: "PD_TIA",
                            OPA["VPLUS"]: "+3V3", OPA["VMINUS"]: "GND"})
     refs["TIA"] = u
+    t, pins = s.place("Connector", "TestPoint", "TP", "PD_TIA", 139.7, Y_PD - 15.24, FP_TP, ref="TP5")
+    s.wire(t, 139.7, Y_PD - 15.24, pins, {"1": "PD_TIA"})      # bench test pad (R130)
+    refs["TP_PD_TIA"] = t
     refs["BYPASS"]["TIA"] = bypass(s, 101.6, Y_PD + 38.1, "+3V3")
     refs["PD_RF"] = s.two_pin("Device", "R", "R", ohm(D["pd_rf_kohm"] * 1e3),
                               101.6, Y_PD - 30.48, "PD_TIA", "PD_INN", FP_R)
