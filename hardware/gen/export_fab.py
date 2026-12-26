@@ -77,6 +77,8 @@ FAB = CARRIER / "fab"
 KICAD_FOOTPRINTS = Path(os.environ.get("KICAD10_FOOTPRINT_DIR",
                                        "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints"))
 
+KICAD_PY = os.environ.get("WL_KICAD_PYTHON", "/Applications/KiCad/KiCad.app/Contents/Frameworks/"
+                          "Python.framework/Versions/Current/bin/python3")
 KICAD_CLI = shutil.which("kicad-cli") or "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
 BOM_FIELDS = "Reference,Value,Footprint,MPN,Manufacturer,${QUANTITY},BOM Comments"
 BOM_LABELS = "Reference,Value,Footprint,MPN,Manufacturer,Qty,BOM Comments"
@@ -161,6 +163,11 @@ def check_job_layers(job: Path, copper: list[str]) -> None:
 
 def run(*args: str) -> None:
     subprocess.run([KICAD_CLI, *args], check=True, capture_output=True, text=True)
+
+
+def run_kicad(script: Path, *args: str) -> str:
+    """One of our scripts under KiCad's own Python, which has pcbnew."""
+    return subprocess.run([KICAD_PY, str(script), *args], check=True, capture_output=True, text=True).stdout
 
 
 def export_bom(out: Path = BOM) -> Path:
@@ -291,10 +298,11 @@ def one_name(text: str) -> str:
 
 
 def write_drawings(pcb: Path, out: Path) -> None:
-    """The assembly drawings: every part's body and name, from above and from below."""
+    """The assembly drawings: every part's body and name, from above and from below, no name on a hole or on another (fab_names.py)."""
     with tempfile.TemporaryDirectory() as tmp:
         copy = Path(tmp) / pcb.name
         copy.write_text(one_name(pcb.read_text()))
+        run_kicad(HERE / "fab_names.py", str(copy))
         for name, (layers, more) in DRAWINGS.items():
             run("pcb", "export", "pdf", "--mode-single", "--layers", layers, "--black-and-white",
                 "--scale", "0", "--no-property-popups", *more, "-o", str(out / name), str(copy))

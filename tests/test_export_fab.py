@@ -202,3 +202,14 @@ def test_a_layer_list_shorter_than_kicads_count_is_refused(tmp_path, monkeypatch
     with pytest.raises(ef.FabError, match="KiCad counts 6"):
         ef.fab(force=True, pcb=pcb, out=old.parent)
     assert not old.exists()
+
+
+def test_no_name_on_the_assembly_drawing_lies_on_a_hole_or_on_another(tmp_path):
+    """The control is the board before fab_names.py: U17's name lies on R61's, and H9's on its own hole."""
+    copy = tmp_path / "b.kicad_pcb"
+    copy.write_text(ef.one_name(ef.ROUTED_PCB.read_text()))
+    script = ef.HERE / "fab_names.py"
+    before = json.loads(ef.run_kicad(script, str(copy), "--check"))
+    assert "name R61" in before["U17"] and before["H9"] == ["hole H9"]
+    ef.run_kicad(script, str(copy))
+    assert json.loads(ef.run_kicad(script, str(copy), "--check")) == {}
