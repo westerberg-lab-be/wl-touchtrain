@@ -358,7 +358,7 @@ def test_a_series_never_writes_over_a_file(tmp_path, capsys):
 @pytest.mark.parametrize("args, change, says", [
     (("dose", "60", "--stop-after", "0.4"), lambda r: {"confirmed": r.confirmed - 1}, "ended STOPPED: sent"),
     (("heartbeat-off", "--dose", "15"), lambda r: {"confirmed": r.confirmed - 1}, "ended NO_HEARTBEAT: sent"),
-    (("heartbeat-off", "--dose", "15"), lambda r: {"sent": 10, "confirmed": 10}, "ended NO_HEARTBEAT: sent 10 (at most 9)"),
+    (("heartbeat-off", "--dose", "15"), lambda r: {"sent": 10, "confirmed": 10}, "ended NO_HEARTBEAT: sent 10 (at most "),
 ], ids=["a stopped reward with a dose missing", "a loss with a dose missing", "a pulse after the loss"])
 def test_a_result_that_is_not_right_fails_the_run(monkeypatch, capsys, args, change, says):
     real = bench._result
@@ -366,6 +366,19 @@ def test_a_result_that_is_not_right_fails_the_run(monkeypatch, capsys, args, cha
     with FakeBridge() as fake:
         assert run(fake, *args) == bench.EXIT_FAULT
     assert says in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("late", [0.0, 0.05])
+def test_a_pulse_after_the_loss_is_found_also_when_the_request_went_out_late(late, monkeypatch, capsys):
+    """How many fit depends on when the request really went: 9 at 0.5 s, 8 from 0.52 s on. A busy computer sends it late."""
+    real = bench._result
+    monkeypatch.setattr(bench, "_result", lambda *a: dataclasses.replace(real(*a), sent=10, confirmed=10))
+    with FakeBridge() as fake:
+        assert run(fake, "heartbeat-off", "--dose", "15", "--dose-after", str(0.5 + late)) == bench.EXIT_FAULT
+    out = capsys.readouterr().out
+    after = int(re.search(r"asked for (\d+) ms after", out).group(1)) / 1000
+    said = int(re.search(r"sent 10 \(at most (\d+)\)", out).group(1))
+    assert after >= 0.5 + late and said in (bench._pulses_before(15, after - 0.0006), bench._pulses_before(15, after + 0.0006)) and said < 10
 
 
 def test_a_dark_light_times_out_before_any_dose_is_sent_and_still_closes(capsys):
