@@ -178,34 +178,51 @@ def by_hand(cu, net, one, two, amps) -> float:
 
 
 def test_a_track_of_the_board_by_a_sum_of_its_pieces(cu):
-    """One result by another way: the front module's 40 mA from F2 to J10."""
+    """One result by another way: the front module's 40 mA from F2 to J10. That track is only 7 mm long since revision 2, so what the sum
+    leaves out counts: the way the current takes in a pad, about one square of copper for each of the three (F2, D9, J10)."""
     fall = _alone(cu, "FM_5V", limits={"rail": {"FM_5V": {k: v for k, v in cu.limits["rail"]["FM_5V"].items() if k != "feed"}}}).drops[0]["fall"]
+    square = cu.stack.rho / (cu.limits["copper"]["outer_um"] * 1e-3) * 0.040 * 1000
     assert fall > 0.5
-    assert fall == pytest.approx(by_hand(cu, "FM_5V", "F2.2", "J10.3", 0.040), rel=0.07)
+    assert fall == pytest.approx(by_hand(cu, "FM_5V", "F2.2", "J10.3", 0.040) + 3 * square, rel=0.07)
+
+
+def test_a_long_track_of_the_board_by_a_sum_of_its_pieces(cu):
+    """The same without that allowance on a long track with a via: ADC_SCLK, 45 mm, as if it carried 40 mA."""
+    mesh = cu.mesh("U13.14")
+    push = np.zeros(mesh.n)
+    cu.put(mesh, push, ["U13.14"], 0.040)
+    cu.put(mesh, push, ["U1.H10"], -0.040)
+    v = mesh.solve(push)
+    fall = (np.mean(cu.volts(mesh, v, "U13.14")) - np.mean(cu.volts(mesh, v, "U1.H10"))) * 1000
+    assert fall == pytest.approx(by_hand(cu, "ADC_SCLK", "U13.14", "U1.H10", 0.040), rel=0.05)
 
 
 def test_a_neck_cut_into_a_plane_is_found():
-    """The control: +12V's pour on In2, cut all round the vias under D1 but for a neck of 0.12 mm. All of the board's 12 V
-    passes there: by IPC-2221 a neck that wide is over the limit, and the whole pour is far under it."""
+    """The control: +3V3's plane on In2, cut all round the two vias at U3 but for a neck of 0.12 mm. All of the board's 3.3 V passes there.
+    With its loads raised to 330 mA together (+12V's plane was cut here before revision 2, with its 288 mA; that current is on F.Cu now), a neck
+    that wide is over the limit by IPC-2221, and the whole plane is far under it."""
     whole = pm.Copper()
-    res = _alone(whole, "VIN_12V_RAW", "VIN_12V_FUSED", "+12V")
-    assert res.faults == [] and res.tops["+12V"] < 10
+    rail = whole.limits["rail"]["+3V3"]
+    more = 330.0 / sum(x["ma"] for x in rail["loads"])
+    raised = {**whole.limits, "rail": {"+3V3": {**rail, "loads": [{**x, "ma": x["ma"] * more, "gnd": []} for x in rail["loads"]]}}}
+    res = _alone(whole, "+3V3", limits=raised)
+    assert res.tops["+3V3"] < 10 and not any("copper" in f for f in res.faults), res.faults
     files = rb.unzip((rb.FAB / "carrier-gerber.zip").read_bytes())
     name = "carrier-In2_Cu.g2"
-    d1 = whole.pads["D1.1"][0]
-    vias = [h for h in whole.holes if h.d < 0.35 and whole.pieces[2][whole.grid.cell(h.x + 0.25, h.y)] == whole.piece_at("D1.1")]
-    under = [h for h in vias if math.hypot(h.x - d1.x, h.y - d1.y) < 6]
-    assert under, "no via under D1"
+    u3 = whole.pads["U3.5"][0]
+    vias = [h for h in whole.holes if h.d < 0.35 and whole.pieces[2][whole.grid.cell(h.x + 0.25, h.y)] == whole.piece_at("U3.5")]
+    under = [h for h in vias if math.hypot(h.x - u3.x, h.y - u3.y) < 3]
+    assert len(under) == 2, under
     x0, x1 = min(h.x for h in under) - 0.6, max(h.x for h in under) + 0.6
     y0, y1 = min(h.y for h in under) - 0.6, max(h.y for h in under) + 0.6
     at = (y0 + y1) / 2
     path = [(x1, at - 0.16), (x1, y0), (x0, y0), (x0, y1), (x1, y1), (x1, at + 0.16)]  # a 0.2 mm slot, its ends round
     draw = "".join(f"X{round(x * 1e6)}Y{round(y * 1e6)}D0{1 if i else 2}*\n" for i, (x, y) in enumerate(path))
     cut = pm.Copper(files | {name: files[name].replace("M02*", f"%LPC*%\n%ADD99C,0.2*%\nD99*\n{draw}M02*")})
-    res = _alone(cut, "VIN_12V_RAW", "VIN_12V_FUSED", "+12V")
-    n = max((n for n in res.necks if n["net"] == "+12V"), key=lambda n: n["rise"])
+    res = _alone(cut, "+3V3", limits=raised)
+    n = max((n for n in res.necks if n["net"] == "+3V3"), key=lambda n: n["rise"])
     assert n["layer"] == "In2.Cu" and math.hypot(n["x"] - x1, n["y"] - at) < 0.4, n
-    assert res.tops["+12V"] > whole.limits["limits"]["rise_c"] and any(f.startswith("+12V: copper") for f in res.faults)
+    assert res.tops["+3V3"] > whole.limits["limits"]["rise_c"] and any(f.startswith("+3V3: copper") for f in res.faults)
 
 
 def test_the_board_passes_check_e():

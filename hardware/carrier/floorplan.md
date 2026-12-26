@@ -840,7 +840,7 @@ The brief preferred the top edge, where J6 and J7 stood. Three ports need 2 × 1
 ## 9. The supplies, computed (check E)
 
 `hardware/gen/power_mesh.py` computes the copper of the routed board from the limits in `hardware/power_limits.toml`: least copper thickness, 66 °C round the board,
-every load at once. `tests/test_power_mesh.py` holds it, checks one track by hand and finds a neck cut into a plane.
+every load at once. `tests/test_power_mesh.py` holds it, checks two tracks by hand and finds a neck cut into a plane.
 
 | Load, from the lowest input | Least it needs | It gets |
 |---|---|---|
