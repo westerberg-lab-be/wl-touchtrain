@@ -62,7 +62,10 @@ checked was `9e935a2`). Every § below is that draft's, and every figure is cite
 
 - **Transmitter: a second HFBR-1414TZ** (U22) with the reward sender's 43 Ω, AO3400A and 4.7 kΩ, but powered by the **kiosk PC's
   USB**: it works with our board off or our bridge hung. A simplex cord of its own.
-- **LED current: 51 to 94 mA** over VBUS 4.4 to 5.5 V. The low end is about 0.7 dB under your 60 mA; the reward link had 2.7 dB to spare.
+- **LED current: 51 to 94 mA** over VBUS 4.4 to 5.5 V. The low end is about 0.7 dB under your 60 mA: by your calculation
+  -20.5 dBm at the worst, 2.0 dB above your install pass of -22.5 dBm, and the cord and its joints have to fit into that. With your figures (0.75 dB a
+  mated pair, 3.5 dB/km): one unbroken cord of 3 m leaves 2.0 dB, one coupling 1.2, two 0.5; three don't fit. **So one unbroken cord for the stop;** if a wall
+  makes a coupling necessary, one, and never more than two.
 - **9600 baud, 8N1, dark at rest, light is a 0 bit; light for 3 s or more is the stop.** Your messages (your `docs/fast-interface.md` §8.6) go out on the same port.
 - **The cord is marked at both ends** with a sleeve in the lab's magenta, `#C9187B`, and the word STOP (the owner, 2026-12-26).
 - **Dark** in reset, with the PC asleep (R132: the light needs the chip awake), with the chip dead or missing, and without USB.
