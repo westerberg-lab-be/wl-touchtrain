@@ -1,4 +1,4 @@
-ERC report (2026-12-07T00:27:01, Encoding UTF8)
+ERC report (2026-12-25T22:27:56, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
@@ -12,6 +12,8 @@ Report includes: Errors, Warnings, Exclusions
 ***** Sheet /scales/
 
 ***** Sheet /power_light/
+
+***** Sheet /fibre/
 
  ** ERC messages: 0  Errors 0  Warnings 0
 
