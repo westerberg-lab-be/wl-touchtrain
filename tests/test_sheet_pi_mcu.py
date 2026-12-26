@@ -44,7 +44,9 @@ PLAN_NETS = ({"+12V", "+5V", "+3V3", "GND"} | {f"CODE{n}" for n in range(16)} | 
              | {"WITNESS_IN", "+5V_FIB"}
              # Board revision 2 (R123, R129): the load cell's two nets are gone, the lick
              # sensor's flicker has come.
-             | {"LICK_MOD"})
+             | {"LICK_MOD"}
+             # R134: the module's own 3.3 V holds WITNESS up on the reward sheet.
+             | {"MCU_3V3"})
 
 
 @pytest.fixture(scope="module")
@@ -170,13 +172,14 @@ def test_power_the_module_from_the_pi_5v_and_never_tie_the_pi_3v3(nl, u, pi):
     for p in P["rpi_header"]["pins_gnd"]:
         assert nl.net_of(pi, str(p)) == "GND"
     # The Pi's 3V3 and the module's own 3V3 output are regulators: neither joins +3V3. The
-    # module's feeds its own RUN pull-up and nothing else (R128).
+    # module's feeds two pull-ups and nothing else: RUN's here, WITNESS's on the reward sheet (R128, R134).
     for p in P["rpi_header"]["pins_3v3"]:
         assert nl.net_of(pi, str(p)).startswith("unconnected-")
     v3 = nl.net_of(u, P["pga2350"]["pads"]["3V3"])
-    ((r, p),) = nl.nets[v3] - {(u, P["pga2350"]["pads"]["3V3"])}
-    assert v3 == "MCU_3V3" and nl.comps[r] == ("10k", "Device:R")
-    assert nl.net_of(r, "2" if p == "1" else "1") == "MCU_RUN"
+    others = {(nl.comps[r], nl.net_of(r, "2" if p == "1" else "1"))
+              for r, p in nl.nets[v3] - {(u, P["pga2350"]["pads"]["3V3"])}}
+    assert v3 == "MCU_3V3" and len(nl.nets[v3]) == 3
+    assert others == {(("10k", "Device:R"), "MCU_RUN"), (("47k", "Device:R"), "WITNESS")}
 
 
 def test_run_is_held_up_and_its_button_still_resets(nl, u):
@@ -303,7 +306,7 @@ def test_vbus_sense_divider_meets_r34_with_1_percent_parts():
 # --- the sheet's nets ------------------------------------------------------
 
 def test_contract_nets_are_the_code_bus_and_usb():
-    assert g.CONTRACT_NETS == {f"CODE{n}" for n in range(16)} | {"STROBE", "USB_DP", "USB_DM",
+    assert g.CONTRACT_NETS == {f"CODE{n}" for n in range(16)} | {"STROBE", "MCU_3V3", "USB_DP", "USB_DM",
                                                                 "VBUS_HOST", "VBUS_SENSE", "LICK_MOD"}
 
 

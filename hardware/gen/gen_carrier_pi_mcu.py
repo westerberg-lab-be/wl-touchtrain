@@ -64,7 +64,7 @@ The module has no button, so this sheet adds a BOOTSEL button and a RUN (reset) 
 to GND, and a 3-pin SWD header (SWCLK, GND, SWDIO) [call]. RUN's on-chip pull-up is
 ~50 kOhm (RP2350 datasheet, pin description), which a spike on the button's trace can beat: a
 reset in the middle of a session. So RUN has 10 kOhm to the module's own 3.3 V (pad 3V3, net
-MCU_3V3, which feeds nothing else and never meets +3V3) and 100 nF to GND, both at the module
+MCU_3V3, which feeds only that and WITNESS's pull-up (R134) and never meets +3V3) and 100 nF to GND, both at the module
 (design.run_pullup_kohm, run_cap_nf; ruling R128). The button still pulls it to GND.
 
 Run: `python3 hardware/gen/gen_carrier_pi_mcu.py`. Needs hardware/carrier/carrier.kicad_sch.
@@ -129,13 +129,13 @@ SERIES_NETS = {n: (f"{MCU_GPIO_NETS[n]}_MCU", MCU_GPIO_NETS[n]) for n in SERIES_
 # LOCAL_NETS: this sheet's own, named nowhere else.
 # ---------------------------------------------------------------------------
 CONTRACT_NETS = ({f"CODE{n}" for n in range(16)}
-                 | {"STROBE", "USB_DP", "USB_DM", "VBUS_HOST", "VBUS_SENSE", "LICK_MOD"})
+                 | {"STROBE", "USB_DP", "USB_DM", "VBUS_HOST", "VBUS_SENSE", "LICK_MOD", "MCU_3V3"})
 CONSUMED_NETS = ({MCU_GPIO_NETS[n] for n in MCU_GPIO_NETS if n > 16} - CONTRACT_NETS
                  | {PI_GPIO_NETS[n] for n in PI_GPIO_NETS if n > 16}
                  | {"+5V", "GND"})
 LOCAL_NETS = ({mcu for mcu, _ in SERIES_NETS.values()}
-              | {"USB_CC1", "USB_CC2", "MCU_BOOTSEL", "MCU_RUN", "MCU_3V3", "MCU_SWCLK", "MCU_SWDIO"})
-assert len(CONTRACT_NETS) == 22 and not (CONTRACT_NETS & CONSUMED_NETS)
+              | {"USB_CC1", "USB_CC2", "MCU_BOOTSEL", "MCU_RUN", "MCU_SWCLK", "MCU_SWDIO"})
+assert len(CONTRACT_NETS) == 23 and not (CONTRACT_NETS & CONSUMED_NETS)
 
 D = PARAMS["design"]
 R_CODE = f'{D["code_series_ohm"]:g}'                   # "33"
@@ -263,7 +263,7 @@ def build() -> tuple[Sheet, dict]:
         "STROBE: 10k pull-down at the Pi side of its 33R (ruling R30), so a resetting MCU cannot strobe a code.",
         "LICK_MOD (R129): GPIO23 -> 330R -> J10 pin 4 (sensors), for a lick sensor that hears only 38 kHz. The firmware leaves it an input.",
         "Pi header numbering: Raspberry Pi docs, GPIO-Pinout-Diagram-2 (datasheet-params.toml [rpi_header]).",
-        "Module powered from the Pi's +5V on VB. Pi 3V3 left open; the module's 3V3 feeds RUN's 10k alone (R128).",
+        "Module powered from the Pi's +5V on VB. Pi 3V3 left open; the module's 3V3 feeds RUN's 10k and WITNESS's 47k alone (R128, R134).",
         "USB: module pads straight to USB-C (27.4R series is on the module). Rd 5.1k on CC1, CC2 (Type-C Table 4-25).",
         "VBUS_HOST: receptacle and the 47k/68k VBUS_SENSE divider to GPIO25 (R34) only; never +5V, no back-feed.",
         "USB ESD (R46): TPD2E2U06 on USB_DP, USB_DM at the receptacle (1.5 pF, +-25 kV contact).",

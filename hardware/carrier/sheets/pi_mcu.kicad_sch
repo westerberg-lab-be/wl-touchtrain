@@ -6749,7 +6749,7 @@
 		(effects (font (size 1.27 1.27)))
 		(uuid "65f097fe-9072-4b0d-a523-ed8469bcf949")
 	)
-	(text "Module powered from the Pi's +5V on VB. Pi 3V3 left open; the module's 3V3 feeds RUN's 10k alone (R128)."
+	(text "Module powered from the Pi's +5V on VB. Pi 3V3 left open; the module's 3V3 feeds RUN's 10k and WITNESS's 47k alone (R128, R134)."
 		(at 330.2 55.879999999999995 0)
 		(effects (font (size 1.27 1.27)))
 		(uuid "8dc05530-fdc2-44b9-b912-e00e9dc38021")

@@ -32,7 +32,7 @@ WHICH PARTS, AND WHY (checked against the installed libraries, KiCad 10.0.5):
 
 PARTS THAT ARE STOCK AND USED AS THEY ARE (pin numbers checked against the toml in
 tests/test_custom_lib.py): SN74AHCT1G126
-(74xGxx:74AHCT1G126), SN74LVC1G17 (74xGxx:74LVC1G17), SN74LVC1G14 (74xGxx:74LVC1G14), OPA376 (Amplifier_Operational:
+(74xGxx:74AHCT1G126), SN74LVC1G17 (74xGxx:74LVC1G17), SN74LVC1G97 (74xGxx:74LVC1G97), OPA376 (Amplifier_Operational:
 OPA376xxDBV), BPW34, TLP291, BAT54S. The Pi header is Connector:Raspberry_Pi_4, whose
 40-pin header is the Pi 5's. Front-module (M12 8-pos), camera (2-pos) and 12 V connectors
 are Connector_Generic / Screw_Terminal symbols: their pin allocation is a Task 11 [call].

@@ -31,7 +31,7 @@ def test_every_line_for_config_txt_is_explained():
 
 
 def test_the_recorders_pull_on_the_witness_is_off():
-    """R127: the board's 100 kOhm makes a WITNESS whose buffer let go read HIGH, a fault. RP1 resets
+    """R127: the board's 47 kOhm (R134) makes a WITNESS whose buffer let go read HIGH, a fault. RP1 resets
     GPIO23 with its pull-down on, which would win, so config.txt takes it off; so does the MCU's code."""
     assert "gpio=23=ip,pn" in (HERE / "config.txt").read_text().splitlines()
     main = (ROOT / "firmware" / "target" / "main.c").read_text()

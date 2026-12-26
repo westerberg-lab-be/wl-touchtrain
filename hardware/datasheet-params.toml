@@ -356,7 +356,7 @@ vol_max_v_3v_4ma = 0.45          # s6.5, VCC 3 V, IOL 4 mA, -40 to 85 C
 ta_max_c = 85                    # s6.3
 
 [sn74lvc1g14]
-part = "SN74LVC1G14DBVR, Schmitt INVERTER: between U19's TXD and the stop light's FET since board revision 2 (R125); ruled out for the witness (R72)"
+part = "SN74LVC1G14, Schmitt INVERTER: considered for the witness (R72) and ruled out. It stood at U21 until R132"
 document = "TI SCES218AA"
 revised = "2025-10"
 retrieved = "2026-12-07"
@@ -364,17 +364,29 @@ url = "https://www.ti.com/lit/ds/symlink/sn74lvc1g14.pdf"
 sha256 = "744dfc4231654ba6c29f3e9a1d581f967067208c818f7987049d4601232e4a22"
 vt_pos_max_v_3v = 1.87           # s5.5, VCC 3 V, -40 to 85 C and to 125 C
 vt_pos_max_v_4v5 = 2.74          # s5.5, VCC 4.5 V: the same bound as the 1G17 at our rail
-vt_neg_min_v_3v = 0.84           # s5.5, VCC 3 V
 inverting = true                 # s1: "performs the Boolean function Y = A" (A-bar)
-pins_dbv = { NC = 1, A = 2, GND = 3, Y = 4, VCC = 5 }   # Table 4-1 and the rendered Figure 4-1
+
+[sn74lvc1g97]
+part = "SN74LVC1G97DBVR, configurable gate with Schmitt inputs, SOT-23-6: U21, the stop light's gate, lit only with TXD LOW and the chip awake (R132)"
+document = "TI SCES416O"
+revised = "2026-11"
+retrieved = "2026-12-25"
+url = "https://www.ti.com/lit/ds/symlink/sn74lvc1g97.pdf"
+sha256 = "e329ed48af78c08ebbb3be8954a1a44fc44741718c26281891e5ed0e5a17a943"
+lifecycle = "Active (DigiKey, 2026-12-25: 57 925 in stock)"
+pins_dbv = { B = 1, GND = 2, A = 3, Y = 4, VCC = 5, C = 6 }   # Table 4-1 and the rendered Figure 4-1
+truth_cba = { LLL = "L", LLH = "L", LHL = "H", LHH = "H", HLL = "L", HLH = "H", HHL = "L", HHH = "H" }   # Table 7-1, inputs in the order C B A: C LOW gives B, C HIGH gives A
 vcc_max_v = 5.5                  # s5.3
+vt_pos_max_v_3v = 1.87           # s5.5, VCC 3 V
+vt_pos_max_v_4v5 = 2.74          # s5.5, VCC 4.5 V (upper bound at our 3.3 to 3.6 V)
+vt_neg_min_v_3v = 0.84           # s5.5, VCC 3 V
 voh_drop_max_v_100ua = 0.1       # s5.5: VOH >= VCC - 0.1 V at -100 uA
 voh_min_v_3v_16ma = 2.4          # s5.5
 vol_max_v_100ua = 0.1            # s5.5
-ii_max_ua = 5.0                  # s5.5, A input
+ii_max_ua = 5.0                  # s5.5
 ioff_max_ua = 10.0               # s5.5, VCC = 0 V, VI or VO = 5.5 V
-bypass_uf = 0.1                  # s7.3
-feeds = ["fibre sheet: U21", "tests/test_stop_budget.py", "R125"]
+bypass_uf = 0.1                  # s8.3
+feeds = ["fibre sheet: U21", "tests/test_stop_budget.py", "R132"]
 
 # ---------------------------------------------------------------------------
 # Discretes
@@ -1145,7 +1157,7 @@ lifecycle = "Active (DigiKey, 2026-12-25: 2 198 in stock)"
 # Table 7 (pp.7-8), checked against the rendered Figure 2 (p.9). ECI is the Enhanced interface, the
 # one that holds a line break as long as asked (s6); SCI the Standard. The centre pad is GND, optional.
 pins_qfn24 = { SUSPEND_SCI = 1, GND = 2, D_P = 3, D_N = 4, VIO = 5, VDD = 6, REGIN = 7, VBUS = 8, RST = 9, CTS_ECI = 10, RTS_ECI = 11, RXD_ECI = 12, TXD_ECI = 13, GPIO1_ECI = 14, GPIO0_ECI = 15, NC_VPP = 16, SUSPEND_ECI = 17, CTS_SCI = 18, RTS_SCI = 19, RXD_SCI = 20, TXD_SCI = 21, GPIO2_SCI = 22, GPIO1_SCI = 23, GPIO0_SCI = 24, EP = 25 }
-nc_ok = ["SUSPEND_SCI", "CTS_ECI", "RTS_ECI", "GPIO1_ECI", "GPIO0_ECI", "NC_VPP", "SUSPEND_ECI", "CTS_SCI", "RTS_SCI", "TXD_SCI", "GPIO2_SCI", "GPIO1_SCI", "GPIO0_SCI"]   # Table 7's note: "Pins can be left unconnected when not used"; TXD_SCI is an output, unused
+nc_ok = ["SUSPEND_SCI", "CTS_ECI", "RTS_ECI", "GPIO1_ECI", "GPIO0_ECI", "NC_VPP", "CTS_SCI", "RTS_SCI", "TXD_SCI", "GPIO2_SCI", "GPIO1_SCI", "GPIO0_SCI"]   # Table 7's note: "Pins can be left unconnected when not used"; TXD_SCI is an output, unused
 regin_min_v = 3.0                # Table 5, Input Voltage Range
 regin_max_v = 5.25               # Table 5: a USB-A port gives no more; a Type-C one may give 5.5 V
 vbus_abs_max_v = 5.8             # Table 1
@@ -1159,6 +1171,11 @@ isuspend_max_ua = 220.0          # Table 2
 vih_frac_vio = 0.7               # Table 3
 vil_max_v = 0.6                  # Table 3
 iil_max_ua = 1.0                 # Table 3, weak pull-up off
+weak_pullup_max_ua = 50.0        # Table 3: at VIO = 0 V; SUSPEND has it during a reset (s5)
+voh_drop_max_v_3ma = 0.2         # Table 3: VOH >= VIO - 0.2 V at 3 mA
+vol_max_v_8ma5 = 0.4             # Table 3
+suspend_default = "push-pull, active-low"   # Table 14, with "GPIO mode" (Table 13): LOW in suspend, and after a reset until the PC has set the chip up (s5)
+vbus_detect_v = 2.5              # Table 5
 regin_cap_uf = 1.0               # Figure 8
 vdd_cap_min_uf = 1.0             # Figure 8: 1 to 5 uF and 0.1 uF at VDD
 vdd_cap_max_uf = 5.0
@@ -1168,7 +1185,7 @@ default_max_power_ma = 100.0     # Table 13: the MaxPower the chip declares as d
 land = { c = 3.95, pitch = 0.50, x1 = 0.25, y1 = 0.70, ep = 2.70, mask = 0.06, paste = 1.10, paste_pitch = 1.30 }   # Table 9 (C1, C2 3.90-4.00; X1 0.20-0.30; Y1 0.65-0.75; X2, Y2 2.70-2.80) and its notes 3 and 7
 body_mm = 4.0                    # Table 8
 feeds = ["fibre sheet: U19", "tests/test_stop_budget.py", "R124"]
-note = "What TXD_ECI does in USB suspend is set in the chip's PROM (AN721), and the data sheet does not say how it is delivered: bench check (R125)"
+note = "What TXD_ECI does in USB suspend the data sheet does not say; since R132 it does not matter"
 
 [tps7b8150]
 part = "TI TPS7B8150QDRVRQ1, 5.0 V 150 mA 40 V LDO, WSON-6 (DRV), +12V -> +5V_FIB (R82)"
@@ -1279,6 +1296,10 @@ fib_status_pullup_ohm = 1500.0     # R124: 1 %, to U19's own 3.45 V, at the stat
 stop_led_ohm = 43.0                # R125: the reward sender's own part, from J14's fused VBUS
 stop_gate_pulldown_kohm = 4.7      # R125: the stop light's FET, as R32 (R126)
 stop_txd_pullup_kohm = 10.0        # R125: TXD_ECI to U19's own 3.45 V, so a floating TXD is dark
+stop_awake_pulldown_kohm = 10.0    # R132: SUSPEND_ECI to GND, the data sheet's own "strong pulldown (10 k)" (s5)
+usb_chip_series_ohm = 15.0         # R133: +5V_USB to U19's REGIN and VBUS, against the ringing at plug-in: 4.7 Ohm is too little, 10 fails with a very stiff port
+usb_cable_uh = 0.8                 # R133 [call]: cable and loop inductance, the reviewer's
+usb_loop_min_ohm = 0.3             # R133 [call]: cable, contacts and F3 at their lowest (F3 alone 0.15)
 stop_bulk_uf = 4.7                 # R125: at the LED resistor; 10 uF would put more than USB's 10 uF on VBUS
 stop_hf_nf = 100.0                 # R125
 stop_switch_drop_v = 0.1           # the spec's allowance for what stands between VBUS and the LED besides the 43 Ohm: fuse and FET
@@ -1293,7 +1314,8 @@ fib_rx_bypass_nf = 100.0           # contract s2.2: pin 2 to pin 3, leads <= 20 
 fib_tx_bulk_uf = 10.0              # contract s2.1: 10 uF + 100 nF at the LED resistor
 fib_tx_hf_nf = 100.0               # contract s2.1: "10 uF + 100 nF at the resistor", the 100 nF
 witness_series_ohm = 100.0         # retired by R77 with R33 and the BAT54S D4. spec s6.3 front end: 100 Ohm -> BAT54S -> buffer
-witness_open_pullup_kohm = 100.0   # R127: WITNESS to +3V3, so an open U6 output reads HIGH, a fault
+witness_open_pullup_kohm = 47.0    # R134: WITNESS to MCU_3V3, so an open U6 or a dead +3V3 reads HIGH, a fault (100 kOhm to +3V3 at R127)
+mcu_3v3_tol_pct = 3.0              # [call]: the module's own regulator; no figure on Pimoroni's page
 run_pullup_kohm = 10.0             # R128: MCU_RUN to the module's own 3.3 V
 run_cap_nf = 100.0                 # R128: MCU_RUN to GND, 1 ms with the 10 kOhm
 barcode_series_ohm = 100.0         # Task 10 [call]: the house panel series value

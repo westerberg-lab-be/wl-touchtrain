@@ -53,8 +53,9 @@ def test_contract_union_is_exactly_the_table(nl):
     # The fibre revision (carrier-fibre plan Task 3): WITNESS_IN (reward's, now shared with the
     # fibre sheet's receiver) and +5V_FIB (the fibre sheet's). The 2026-12-06 plan's table is a
     # record of that plan, so the two are added here rather than to it.
-    # Board revision 2: the load cell's nets are gone (R123), LICK_MOD has come (R129).
-    table = (table | {"WITNESS_IN", "+5V_FIB", "LICK_MOD"}) - {"LC_CS_N", "LC_DRDY"}
+    # Board revision 2: the load cell's nets are gone (R123), LICK_MOD has come (R129), and
+    # the module's own 3.3 V reaches the reward sheet (R134).
+    table = (table | {"WITNESS_IN", "+5V_FIB", "LICK_MOD", "MCU_3V3"}) - {"LC_CS_N", "LC_DRDY"}
     owned = chk.contract_nets_by_sheet()
     assert sorted(owned) == ["fibre", "pi_mcu", "power_light", "reward", "scales", "sensors"]
     union: set[str] = set()

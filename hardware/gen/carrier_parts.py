@@ -42,7 +42,7 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("Device:C", "10nF C0G"): ("GRM1885C1H103JA01D", "Murata Electronics", "0603 C0G, 50 V"),
     # -- resistors ------------------------------------------------------------------------
     **{("Device:R", v): (YAGEO_RC.format(code), "YAGEO", "0603, 1 %")
-       for v, code in [("33", "33R"), ("100", "100R"), ("330", "330R"), ("1k", "1K"), ("3.3k", "3K3"),
+       for v, code in [("15", "15R"), ("33", "33R"), ("100", "100R"), ("330", "330R"), ("1k", "1K"), ("3.3k", "3K3"),
                        ("4.7k", "4K7"), ("5.1k", "5K1"), ("7.5k", "7K5"), ("1.8k", "1K8"), ("8.2k", "8K2"),
                        ("10k", "10K"), ("22k", "22K"), ("47k", "47K"), ("68k", "68K"),
                        ("100k", "100K"), ("200k", "200K"), ("220k", "220K")]},
@@ -110,10 +110,10 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR"): ("SN74LVC1G17DBVR", "Texas Instruments",
                                               "TI only: DigiKey also lists a UMW part under "
                                               "this number"),
-    ("74xGxx:74LVC1G14", "SN74LVC1G14DBVR"): ("SN74LVC1G14DBVR", "Texas Instruments",
-                                              "the INVERTING one, at U21; U23 beside it is the 1G17. "
-                                              "Swapped, the stop light is lit at rest. TI only: "
-                                              "DigiKey also lists a UMW part under this number"),
+    ("74xGxx:74LVC1G97", "SN74LVC1G97DBVR"): ("SN74LVC1G97DBVR", "Texas Instruments",
+                                              "the stop light's gate (ruling R132). Never the 1G57, 1G58 or "
+                                              "1G98: same package and pins, and with a 1G98 the stop light is "
+                                              "lit at rest"),
     ("Amplifier_Operational:OPA376xxDBV", "OPA376AIDBVR"): ("OPA376AIDBVR", "Texas Instruments", ""),
     ("wl-xarcade:TLV3201", "TLV3201AIDBVR"): ("TLV3201AIDBVR", "Texas Instruments", ""),
     ("Isolator:TLP291", "TLP291(GB-TP,SE"): ("TLP291(GB-TP,SE", "Toshiba",

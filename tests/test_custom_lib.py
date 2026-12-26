@@ -306,14 +306,16 @@ def _qfn24_pads():
         r'\(pad "(\d+)" smd \w+\s*\(at ([-\d.]+) ([-\d.]+)(?: [-\d.]+)?\)\s*\(size ([\d.]+) ([\d.]+)\)', text)}
 
 
-def test_stock_inverter_pins_match_the_toml():
-    """The 1G14 and the 1G17 share a package and a pin table, so only the symbol's inverted output
-    and the value tell them apart."""
-    d = P["sn74lvc1g14"]["pins_dbv"]
-    s = stock("74xGxx", "74LVC1G14")
-    assert {n: s[str(d[n])].etype for n in ("A", "GND", "Y", "VCC")} == {
-        "A": "input", "GND": "power_in", "Y": "output", "VCC": "power_in"}
-    assert d == P["sn74lvc1g17"]["pins_dbv"]
+def test_stock_1g97_pins_match_the_toml():
+    """KiCad names the inputs In0 to In2, TI A to C: A is In0, B In1, C In2."""
+    d = P["sn74lvc1g97"]["pins_dbv"]
+    s = stock("74xGxx", "74LVC1G97")
+    assert {n: (s[str(d[n])].name, s[str(d[n])].etype) for n in d} == {
+        "A": ("IN0", "input"), "B": ("IN1", "input"), "C": ("IN2", "input"), "Y": ("Y", "output"),
+        "GND": ("GND", "power_in"), "VCC": ("VCC", "power_in")}
+    # Table 7-1 is a 2-to-1 selector: C LOW gives B, C HIGH gives A.
+    assert P["sn74lvc1g97"]["truth_cba"] == {
+        c + b + a: (b if c == "L" else a) for c in "LH" for b in "LH" for a in "LH"}
 
 
 # --- TPS7B8150DRV: a local copy of the stock symbol (ruling R83) ---------------------------

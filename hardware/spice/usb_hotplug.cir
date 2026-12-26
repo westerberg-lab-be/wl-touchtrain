@@ -1,0 +1,33 @@
+* usb_hotplug.cir -- plugging J14 into a live USB port (ruling R133)
+*
+* The port's 5.25 V meets the board's empty capacitors through the cable's inductance and the loop's
+* resistance (cable, contacts, fuse F3). The bulk capacitor rings above 5.25 V. U19's REGIN and VBUS
+* pins, 5.8 V at most, stand behind `rs` (R75) with their own capacitor (C36).
+*
+* Left out, each on the safe side: U19's own load; the clamp D16 (it acts at 13.4 V); the port's
+* own output resistance and capacitors.
+*
+* tests/test_spice_usb_hotplug.py sets every value; the defaults are the worst nominal case.
+* Output: wrdata usb_hotplug.txt -- time, v(bulk), v(chip).
+
+.param v5=5.25
+.param lcable=0.8e-06
+.param rloop=0.3
+.param cbulk=4.8e-06
+.param rs=15
+.param cchip=1e-06
+
+VPORT PORT 0 PWL(0 0 10n {v5})
+LCABLE PORT A {lcable}
+RLOOP A BULK {rloop}
+CBULK BULK 0 {cbulk}
+RS BULK CHIP {rs}
+CCHIP CHIP 0 {cchip}
+RGND CHIP 0 1e9
+
+.control
+set wr_singlescale
+tran 10n 150u 0 10n uic
+wrdata usb_hotplug.txt v(bulk) v(chip)
+.endc
+.end

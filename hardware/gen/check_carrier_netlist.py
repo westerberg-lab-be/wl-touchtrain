@@ -314,7 +314,7 @@ PULL_DOWN_RAILS = frozenset({"GND"})
 # host's VBUS (present whenever a host is plugged in), the module's own 3.3 V, and the kiosk PC's
 # 5 V at J14 with what U19 makes of it.
 PULL_UP_RAILS = frozenset({"+3V3", "+5V", "FM_5V", "VBUS_HOST", "MCU_3V3", "USB_STAT_VBUS", "+5V_USB",
-                           "+3V45_USB"})
+                           "USBSER_5V", "+3V45_USB"})
 SERIES_MAX_OHM = 100.0
 
 

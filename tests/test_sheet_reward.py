@@ -167,9 +167,10 @@ def test_witness_schmitt_reads_witness_in_on_3v3(nl, refs):
 
 
 def test_witness_is_fanned_to_pi_gpio23_and_mcu_gpio19(nl, refs, mcu, pi):
-    """And 100 kOhm to +3V3 (R127), so that WITNESS reads HIGH, a fault, if U6's output opens."""
+    """And 47 kOhm to the module's own 3.3 V (R127, R134), so that WITNESS reads HIGH, a fault, if U6's output
+    opens or +3V3 dies."""
     u = refs["WITNESS_BUF"]
-    (rpu,) = resistor_to(nl, "WITNESS", "+3V3")
+    (rpu,) = resistor_to(nl, "WITNESS", "MCU_3V3")
     assert rpu == refs["WITNESS_PU"] and ohms(nl.comps[rpu][0]) == D["witness_open_pullup_kohm"] * 1e3
     assert {(u, LVC["Y"]), (pi, phys(23)), (mcu, pad(19))} <= nl.nets["WITNESS"]
     assert {r for r, _ in nl.nets["WITNESS"]} == {u, pi, mcu, rpu}

@@ -81,32 +81,58 @@ def test_the_dose_buffer_still_lifts_the_gate():
     assert ahct["voh_min_v_vcc4v5_ioh8ma"] > P["sn74lvc1g17"]["vt_pos_max_v_4v5"] + 1.0
 
 
-def witness_with_u6_gone(extra_leak_ua: float, pulldown_kohm: float | None) -> float:
-    r = D["witness_open_pullup_kohm"]
-    v, z = V33_LOW - extra_leak_ua * 1e-6 * r * 1e3, pulldown_kohm
-    return v if z is None else v * z / (z + r)
+MCU33_LOW = 3.3 * (1 - D["mcu_3v3_tol_pct"] / 100)
+MCU33_HIGH = 3.3 * (1 + D["mcu_3v3_tol_pct"] / 100)
+R_WITNESS = D["witness_open_pullup_kohm"] * 1e3
+
+
+def witness_with_u6_gone(leak_ua: float, pulldown_kohm: float | None) -> float:
+    """WITNESS on its pull-up to the module's own 3.3 V alone."""
+    r = R_WITNESS * 1.01
+    v = MCU33_LOW - leak_ua * 1e-6 * r
+    return v if pulldown_kohm is None else MCU33_HIGH * pulldown_kohm * 1e3 / (pulldown_kohm * 1e3 + R_WITNESS)
 
 
 def test_a_witness_buffer_that_let_go_reads_high_a_fault():
     """R127: with U6's output open (a cracked joint) WITNESS used to float at the last level it had,
-    which can be LOW, "armed and idle". 100 kOhm to +3V3 makes it HIGH, dark, a fault, at both
-    computers (VIH 2.0 V at the RP2350, Table 1683, and at the CM5's RP1)."""
+    which can be LOW, "armed and idle". The pull-up makes it HIGH, dark, a fault, at both computers
+    (VIH 2.0 V at the RP2350, Table 1683, and at the CM5's RP1)."""
     mcu = P["rp2350"]
-    assert D["witness_open_pullup_kohm"] == 100.0
     v = witness_with_u6_gone(mcu["iin_max_ua"], None)
     assert v >= mcu["vih_min_v"] + 1.0                             # 3.15 V
     # what the CM5's pad and the board may leak besides before HIGH is lost: more than 10 uA
-    assert (v - mcu["vih_min_v"]) / D["witness_open_pullup_kohm"] * 1e3 > 10
+    assert (v - mcu["vih_min_v"]) / D["witness_open_pullup_kohm"] * 1e3 > 20
     # It holds only while both computers' own pull-downs are off. With either on it reads LOW or
     # nothing defined:
     assert witness_with_u6_gone(0, mcu["pulldown_min_kohm"]) < mcu["vih_min_v"]
     assert witness_with_u6_gone(0, P["rpi_header"]["rp1_pull_min_kohm"]) < mcu["vih_min_v"]
 
 
+def test_a_dead_3v3_rail_reads_not_ready():
+    """R134. +3V3 shorted to GND, or open and drained by its loads: U6 has no supply, and all it can do is
+    leak its Ioff. The pull-up is the module's, so WITNESS reads HIGH. On +3V3 it would have read LOW."""
+    lvc, mcu = P["sn74lvc1g17"], P["rp2350"]
+    leak = lvc["ioff_max_ua"] + mcu["iin_max_ua"]
+    v = witness_with_u6_gone(leak, None)
+    assert v >= mcu["vih_min_v"] + 0.5                             # 2.68 V
+    # 100 kOhm, R127's value, would leave under 0.1 V for the CM5's own leak
+    assert MCU33_LOW - leak * 1e-6 * 101e3 < mcu["vih_min_v"] + 0.1
+
+
+def test_the_witness_pull_up_harms_no_pin_with_one_side_unpowered():
+    """R134: 47 kOhm joins the module's supply to a net of the recorder's, and passes 74 uA at most. The
+    module's pins stand 3.63 V without their supply; the pull-up never brings more than 3.4."""
+    assert MCU33_HIGH / (R_WITNESS * 0.99) <= 75e-6
+    assert MCU33_HIGH < P["rp2350"]["vpin_ft_max_v_iovdd_0v"]
+    assert V33_HIGH < P["rp2350"]["vpin_ft_max_v_iovdd_0v"]        # module dead, U6 drives its pin
+    # the other way: +3V3 through U6 into a dead module's rail lifts nothing but microamperes
+    assert V33_HIGH / (R_WITNESS * 0.99) <= 75e-6
+
+
 def test_u6_still_drives_witness_low_against_the_pull_up():
-    i_ua = V33_HIGH / (D["witness_open_pullup_kohm"] * 0.99) * 1e3
+    i_ua = MCU33_HIGH / (D["witness_open_pullup_kohm"] * 0.99) * 1e3
     lvc = P["sn74lvc1g17"]
-    assert i_ua < 100 and lvc["vol_max_v_100ua"] == 0.1            # 34 uA: VOL <= 0.1 V
+    assert i_ua < 100 and lvc["vol_max_v_100ua"] == 0.1            # 73 uA: VOL <= 0.1 V
     assert lvc["vol_max_v_100ua"] <= P["rp2350"]["vil_max_v"] - 0.5
 
 
@@ -145,7 +171,7 @@ def test_the_input_ptc_holds_the_light_and_the_fibre_load_at_66_c():
 
 
 def test_the_part_sections_are_complete():
-    for key in ("hfbr_1414tz", "hfbr_2412tz", "cp2105", "sn74lvc1g14", "tps7b8150", "rc2512", "ck_472706201"):
+    for key in ("hfbr_1414tz", "hfbr_2412tz", "cp2105", "sn74lvc1g97", "tps7b8150", "rc2512", "ck_472706201"):
         s = P[key]
         for field in ("document", "retrieved", "url", "sha256", "feeds"):
             assert s.get(field), f"[{key}] has no {field}"

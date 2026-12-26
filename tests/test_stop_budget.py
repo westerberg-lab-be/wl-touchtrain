@@ -5,6 +5,8 @@ THE RULE ABOVE ALL: this light must be dark whenever nobody asked for it. Light 
 run of characters is an unlock, so a light that comes on by itself stops a pump in mid-session, and one
 that flickers may confuse it. Each way the chip can be absent, dead or not yet awake has its test here;
 tests/test_sheet_fibre.py holds the parts and nets these sums rest on.
+
+Since R132 the light needs two things at once: TXD LOW, and the chip awake (SUSPEND HIGH).
 """
 import re
 import sys
@@ -20,7 +22,7 @@ sys.path.insert(0, str(REPO / "tests"))
 from carrier_netlist import netlist  # noqa: E402
 
 P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
-D, U19, INV, BUF, FET = P["design"], P["cp2105"], P["sn74lvc1g14"], P["sn74lvc1g17"], P["ao3400a"]
+D, U19, GATE, BUF, FET = P["design"], P["cp2105"], P["sn74lvc1g97"], P["sn74lvc1g17"], P["ao3400a"]
 TX, RX, PTC, RES = P["hfbr_1414tz"], P["hfbr_2412tz"], P["mf_msmf050_24x"], P["rc2512"]
 
 R_LO, R_HI = (D["stop_led_ohm"] * (1 + s * D["fib_led_r_tol_pct"] / 100) for s in (-1, 1))
@@ -28,7 +30,7 @@ R_GATE, R_TXD = D["stop_gate_pulldown_kohm"] * 1e3, D["stop_txd_pullup_kohm"] * 
 VIO_MIN, VIO_MAX = U19["vdd_reg_min_v"], U19["vdd_reg_max_v"]
 I_MIN = (D["stop_vbus_min_v"] - TX["vf_max_v"] - D["stop_switch_drop_v"]) / R_HI
 I_MAX = (D["stop_vbus_max_v"] - TX["vf_min_v"]) / R_LO
-VT_NEG, VT_POS = INV["vt_neg_min_v_3v"], INV["vt_pos_max_v_4v5"]
+VT_NEG, VT_POS = GATE["vt_neg_min_v_3v"], GATE["vt_pos_max_v_4v5"]
 
 
 # --- the light's current ----------------------------------------------------------------------
@@ -47,10 +49,10 @@ def test_the_fuse_and_the_fet_stay_inside_the_0_1_v_the_budget_gives_them():
     assert drop <= D["stop_switch_drop_v"]
 
 
-def test_the_inverter_turns_the_fet_fully_on():
+def test_the_gate_turns_the_fet_fully_on():
     """Its VOH at the gate's 0.77 mA, on the line between the data sheet's rows at 0.1 and 16 mA."""
     i_ma = VIO_MAX / R_GATE * 1e3 / 0.99
-    drop = INV["voh_drop_max_v_100ua"] + (3.0 - INV["voh_min_v_3v_16ma"]) * i_ma / 16
+    drop = GATE["voh_drop_max_v_100ua"] + (3.0 - GATE["voh_min_v_3v_16ma"]) * i_ma / 16
     assert i_ma < 1.0
     assert VIO_MIN - drop >= 2.5 + 0.5              # the FET's RDS(on) is given at 2.5 V
 
@@ -61,31 +63,55 @@ def gate_v(leak_ua: float) -> float:
     return (leak_ua + FET["igss_max_na"] / 1e3) * 1e-6 * R_GATE
 
 
-def test_dark_while_the_chip_is_in_reset_or_not_yet_set_up():
-    """TXD_ECI floats: 10 kOhm to the chip's own 3.45 V holds the inverter's input HIGH against both
-    leakages, so its output is LOW."""
-    v = VIO_MIN - (U19["iil_max_ua"] + INV["ii_max_ua"]) * 1e-6 * R_TXD
+def light(txd: str, awake: str) -> str:
+    """U21's output from its data sheet's truth table and the nets on its pins."""
+    nl = netlist()
+    level = {"GND": "L", "+3V45_USB": "H", "STOP_TXD": txd, "STOP_AWAKE": awake}
+    key = "".join(level[nl.net_of("U21", str(GATE["pins_dbv"][n]))] for n in "CBA")
+    assert nl.net_of("U21", str(GATE["pins_dbv"]["Y"])) == "STOP_GATE"
+    return GATE["truth_cba"][key]
+
+
+def test_lit_only_with_txd_low_and_the_chip_awake():
+    assert {(t, a): light(t, a) for t in "LH" for a in "LH"} == {
+        ("L", "H"): "H", ("L", "L"): "L", ("H", "H"): "L", ("H", "L"): "L"}
+
+
+def test_asleep_in_reset_or_not_yet_set_up_the_chip_reads_as_not_awake():
+    """SUSPEND is LOW in suspend and until the PC has set the chip up (data sheet s5). During the reset
+    itself it floats with a weak pull-up, and with its joint open only 10 kOhm is left."""
+    r = D["stop_awake_pulldown_kohm"] * 1e3
+    assert U19["suspend_default"] == "push-pull, active-low"
+    assert (U19["weak_pullup_max_ua"] + GATE["ii_max_ua"]) * 1e-6 * r * 1.01 <= VT_NEG - 0.25
+    # and awake it drives the 10 kOhm well over the threshold
+    assert VIO_MAX / r * 1e3 < 3.0 and VIO_MIN - U19["voh_drop_max_v_3ma"] >= VT_POS + 0.3
+
+
+def test_dark_while_the_chip_is_in_reset_even_if_it_read_as_awake():
+    """The second barrier. TXD_ECI floats: 10 kOhm to the chip's own 3.45 V holds U21's C HIGH against
+    both leakages."""
+    v = VIO_MIN - (U19["iil_max_ua"] + GATE["ii_max_ua"]) * 1e-6 * R_TXD
     assert v >= VT_POS + 0.4
-    assert INV["inverting"]
-    assert INV["vol_max_v_100ua"] < FET["vgs_th_min_v"] - 0.5
+    assert light("H", "H") == "L"
+    assert GATE["vol_max_v_100ua"] < FET["vgs_th_min_v"] - 0.5
 
 
 def test_dark_with_the_chip_missing_or_dead():
-    """The 3.45 V is the chip's own, so without the chip the inverter has no supply and its output lets
+    """The 3.45 V is the chip's own, so without the chip U21 has no supply and its output lets
     go (Ioff). The gate's 4.7 kOhm holds it at 47 mV."""
-    assert gate_v(INV["ioff_max_ua"]) <= FET["vgs_th_min_v"] / 10
+    assert gate_v(GATE["ioff_max_ua"]) <= FET["vgs_th_min_v"] / 10
 
 
 def test_dark_while_txd_idles_and_a_break_can_light_it():
     assert VIO_MIN - 0.2 >= VT_POS                 # Table 3: VOH >= VIO - 0.2 V at 3 mA
     sink_ma = VIO_MAX / R_TXD * 1e3
-    assert sink_ma < 8.5 and 0.4 < INV["vt_neg_min_v_3v"] - 0.4       # VOL <= 0.4 V at 8.5 mA
+    assert sink_ma < 8.5 and 0.4 < GATE["vt_neg_min_v_3v"] - 0.4       # VOL <= 0.4 V at 8.5 mA
 
 
 def test_the_stop_gate_stands_the_same_film_as_the_dose_gate():
     """R126's sum with this node's leakage: about 35 kOhm from 5.5 V."""
     v, th = D["stop_vbus_max_v"], FET["vgs_th_min_v"]
-    film = (v - th) / (th / R_GATE - (INV["ioff_max_ua"] + FET["igss_max_na"] / 1e3) * 1e-6)
+    film = (v - th) / (th / R_GATE - (GATE["ioff_max_ua"] + FET["igss_max_na"] / 1e3) * 1e-6)
     assert 33e3 < film < 40e3
 
 
@@ -93,7 +119,7 @@ def test_the_stop_gate_stands_the_same_film_as_the_dose_gate():
 
 def test_the_port_draws_far_less_than_500_ma():
     total = (I_MAX * 1e3 + U19["idd_max_ma"] + U19["ipu_max_ma"] + VIO_MAX / D["fib_status_pullup_ohm"] * 1e3
-             + VIO_MAX / R_GATE * 1e3 + VIO_MAX / (U19["rst_pullup_kohm"] * 1e3) * 1e3)
+             + VIO_MAX / R_GATE * 1e3 + VIO_MAX / D["stop_awake_pulldown_kohm"] + VIO_MAX / (U19["rst_pullup_kohm"] * 1e3) * 1e3)
     assert 115 < total < 120
     assert total < D["usb_max_ma"] / 4
     assert total / 1e3 < PTC["ihold_a_60c"] / 3    # and the fuse never opens for it
@@ -108,7 +134,7 @@ def test_no_more_than_10_uf_meets_vbus_at_plug_in():
     """USB 2.0 s7.2.4.1. Counted from the netlist: every capacitor on the port's supplies, at its
     nominal value and 10 % over. The part behind the regulator counts too."""
     nl = netlist()
-    caps = {r for net in ("USB_STAT_VBUS", "+5V_USB", "+3V45_USB") for r, _ in nl.nets[net]
+    caps = {r for net in ("USB_STAT_VBUS", "+5V_USB", "USBSER_5V", "+3V45_USB") for r, _ in nl.nets[net]
             if nl.comps[r][1] == "Device:C"}
     total = sum(farads(nl.comps[r][0]) for r in caps) * 1e6
     assert total == pytest.approx(8.1, abs=0.01)

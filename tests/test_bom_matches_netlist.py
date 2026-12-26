@@ -372,10 +372,10 @@ def test_the_swd_header_is_lead_free_solderable_on_its_unchanged_footprint(bom_p
         assert not row.get("MPN", row.get("Order Code", "")).startswith("TSW-"), row
 
 
-def test_the_inverter_and_the_buffer_are_two_lines(bom_parts):
-    """R125: U21 (inverting) and U23 (not) share a package and a pin table. One MPN for both would
-    light the stop light at rest, so the words that tell them apart stand on the line PCBWay reads."""
+def test_the_stop_lights_gate_is_the_1g97_and_no_other(bom_parts):
+    """R132: the 1G57, 1G58, 1G97 and 1G98 share a package and pins, and the 1G98 is this gate inverted: it
+    would light the stop light at rest. The words stand on the line PCBWay reads."""
     order = _by_ref([r for r in _rows(ORDER_BOM) if r["Reference"] != "--"], "Reference", "Value")
-    assert order["U21"]["Order Code"] == "SN74LVC1G14DBVR" and order["U23"]["Order Code"] == "SN74LVC1G17DBVR"
+    assert order["U21"]["Order Code"] == "SN74LVC1G97DBVR" and order["U23"]["Order Code"] == "SN74LVC1G17DBVR"
     (line,) = [r for r in _rows(PCBWAY_BOM) if r["Designator"] == "U21"]
-    assert "INVERTING" in line["Description"] and "U23" in line["Description"]
+    assert "1G98" in line["Description"] and "lit at rest" in line["Description"]

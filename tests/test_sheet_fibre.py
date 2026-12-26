@@ -231,7 +231,7 @@ def test_the_witness_receiver_feeds_u6_through_680_ohm_to_3v3(nl, refs, built, r
 
 CP = P["cp2105"]
 UP = {k: str(v) for k, v in CP["pins_qfn24"].items()}
-INV = {k: str(v) for k, v in P["sn74lvc1g14"]["pins_dbv"].items()}
+G97 = {k: str(v) for k, v in P["sn74lvc1g97"]["pins_dbv"].items()}
 TPD = {k: str(v) for k, v in P["tpd2e2u06"]["pins_drl"].items()}
 
 
@@ -247,10 +247,11 @@ def on(nl, net):
 def test_the_new_parts_take_numbers_no_part_ever_had(refs):
     """R123: C33, R64 and R65 left with the MCP2221A and stay burnt; U19 is the CP2105."""
     assert refs["USBSER"] == "U19" and refs["USB_STAT_ESD"] == "U20" and refs["JUSB_STAT"] == "J14"
-    assert (refs["STOP_INV"], refs["STOP_TX"], refs["STAT_BUF"]) == ("U21", "U22", "U23")
+    assert (refs["STOP_AND"], refs["STOP_TX"], refs["STAT_BUF"]) == ("U21", "U22", "U23")
     assert (refs["USBSER_C_VDD"], refs["USBSER_RST_PU"]) == ("C34", "R63")
     assert (refs["STOP_R"], refs["STOP_Q"], refs["USB_STAT_FUSE"], refs["USB_STAT_TVS"]) == (
         "R72", "Q5", "F3", "D16")
+    assert (refs["USBSER_R"], refs["STOP_AWAKE_PD"]) == ("R75", "R76")
 
 
 def test_the_mcp2221a_and_its_parts_are_gone(nl):
@@ -272,7 +273,7 @@ def test_the_enhanced_port_sends_and_the_standard_port_reads(nl, refs):
 
 def test_the_chips_power_is_the_pcs_and_never_the_boards(nl, refs, built):
     u, j = refs["USBSER"], refs["JUSB_STAT"]
-    for name, net in (("REGIN", "+5V_USB"), ("VBUS", "+5V_USB"), ("VDD", "+3V45_USB"),
+    for name, net in (("REGIN", "USBSER_5V"), ("VBUS", "USBSER_5V"), ("VDD", "+3V45_USB"),
                       ("VIO", "+3V45_USB"), ("GND", "GND"), ("EP", "GND")):
         assert nl.net_of(u, UP[name]) == net, name
     for p in ("A4", "A9", "B4", "B9"):
@@ -285,11 +286,14 @@ def test_the_chips_power_is_the_pcs_and_never_the_boards(nl, refs, built):
     assert on(nl, "USB_STAT_VBUS") == {j, f, d}
     # The one driver of +3V45_USB is the chip; its supplies hold these parts and no others.
     assert [n for n in nl.nets["+3V45_USB"] if nl.pintype[n].startswith("power_out")] == [(u, UP["VDD"])]
-    caps = {refs["USBSER_C_VDD"], *refs["USBSER_C_BULK"], refs["STOP_INV_C"], refs["STAT_BUF_C"]}
+    caps = {refs["USBSER_C_VDD"], *refs["USBSER_C_BULK"], refs["STOP_AND_C"], refs["STAT_BUF_C"]}
     assert on(nl, "+3V45_USB") == {u, refs["USBSER_RST_PU"], refs["STAT_RX_PU"], refs["STOP_TXD_PU"],
-                                   refs["STOP_INV"], refs["STAT_BUF"], *caps}
-    assert on(nl, "+5V_USB") == {u, f, refs["USBSER_C_REGIN"], refs["STOP_R"], refs["STOP_C_BULK"],
-                                 refs["STOP_C_HF"]}
+                                   refs["STOP_AND"], refs["STAT_BUF"], *caps}
+    assert on(nl, "+5V_USB") == {f, refs["USBSER_R"], refs["STOP_R"], refs["STOP_C_BULK"], refs["STOP_C_HF"]}
+    # R133: the chip behind 15 Ohm with its own capacitor
+    assert on(nl, "USBSER_5V") == {u, refs["USBSER_R"], refs["USBSER_C_REGIN"]}
+    assert across(nl, refs["USBSER_R"]) == {"+5V_USB", "USBSER_5V"}
+    assert nl.comps[refs["USBSER_R"]] == (f'{D["usb_chip_series_ohm"]:g}', "Device:R")
     for c in (*caps, refs["USBSER_C_REGIN"], refs["STOP_C_BULK"], refs["STOP_C_HF"]):
         assert "GND" in across(nl, c), c
     assert built[0].sch.footprints[u] == "Package_DFN_QFN:QFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm"
@@ -314,12 +318,17 @@ def test_no_part_joins_the_pcs_supplies_to_the_boards(nl):
     assert nl.pintype[("U18", str(RX_PINS["data"]))] == "open_collector"
 
 
-def test_the_stop_light_is_dark_unless_txd_is_low(nl, refs, built):
-    """TXD_ECI -> an INVERTER on the chip's own supply -> gate, 4.7 k down; its input pulled up."""
-    u, inv, q, tx = refs["USBSER"], refs["STOP_INV"], refs["STOP_Q"], refs["STOP_TX"]
-    assert nl.comps[inv] == ("SN74LVC1G14DBVR", "74xGxx:74LVC1G14")
-    assert nl.net_of(inv, INV["A"]) == "STOP_TXD" and nl.net_of(inv, INV["Y"]) == "STOP_GATE"
-    assert nl.net_of(inv, INV["VCC"]) == "+3V45_USB" and nl.net_of(inv, INV["GND"]) == "GND"
+def test_the_stop_light_is_dark_unless_txd_is_low_and_the_chip_awake(nl, refs, built):
+    """TXD_ECI and SUSPEND_ECI -> a gate on the chip's own supply -> FET, 4.7 k down (R132). Which levels light
+    it: tests/test_stop_budget.py, from the data sheet's truth table."""
+    u, inv, q, tx = refs["USBSER"], refs["STOP_AND"], refs["STOP_Q"], refs["STOP_TX"]
+    assert nl.comps[inv] == ("SN74LVC1G97DBVR", "74xGxx:74LVC1G97")
+    assert built[0].sch.footprints[inv] == "Package_TO_SOT_SMD:SOT-23-6"
+    assert {n: nl.net_of(inv, G97[n]) for n in G97} == {
+        "A": "GND", "B": "STOP_AWAKE", "C": "STOP_TXD", "Y": "STOP_GATE", "VCC": "+3V45_USB", "GND": "GND"}
+    awake = refs["STOP_AWAKE_PD"]
+    assert nl.net_of(u, UP["SUSPEND_ECI"]) == "STOP_AWAKE" and on(nl, "STOP_AWAKE") == {u, inv, awake}
+    assert nl.comps[awake][0] == f'{D["stop_awake_pulldown_kohm"]:g}k' and across(nl, awake) == {"STOP_AWAKE", "GND"}
     pu, pd = refs["STOP_TXD_PU"], refs["STOP_GATE_PD"]
     assert nl.comps[pu][0] == f'{D["stop_txd_pullup_kohm"]:g}k' and across(nl, pu) == {"+3V45_USB", "STOP_TXD"}
     assert nl.comps[pd][0] == f'{D["stop_gate_pulldown_kohm"]:g}k' and across(nl, pd) == {"STOP_GATE", "GND"}
@@ -350,8 +359,8 @@ def test_the_stop_light_and_the_reward_light_share_no_net_but_ground(nl, refs):
     def nets(*parts):
         return {n for r in parts for n in pin_nets(nl, r).values() if not n.startswith("unconnected-")}
     reward = nets(refs["TX"], refs["TX_Q"], refs["TX_R"], "U4", "R32")
-    stop = nets(refs["STOP_TX"], refs["STOP_Q"], refs["STOP_R"], refs["STOP_INV"], refs["STOP_GATE_PD"],
-                refs["STOP_TXD_PU"])
+    stop = nets(refs["STOP_TX"], refs["STOP_Q"], refs["STOP_R"], refs["STOP_AND"], refs["STOP_GATE_PD"],
+                refs["STOP_TXD_PU"], refs["STOP_AWAKE_PD"])
     assert reward & stop == {"GND"}
 
 
@@ -424,7 +433,7 @@ def test_label_set_is_exactly_contract_plus_consumed_plus_local():
     assert g.LOCAL_NETS == {"FIB_LED_A", "FIB_LED_K", "STATUS_RX", "STATUS_RXD", "USB_STAT_DP",
                             "USB_STAT_DM", "USB_STAT_CC1", "USB_STAT_CC2", "USB_STAT_VBUS",
                             "+5V_USB", "+3V45_USB", "USBSER_RST", "STOP_TXD", "STOP_GATE",
-                            "STOP_LED_A", "STOP_LED_K"}
+                            "STOP_LED_A", "STOP_LED_K", "STOP_AWAKE", "USBSER_5V"}
     assert not (g.CONTRACT_NETS & g.CONSUMED_NETS)
     assert not ((g.CONTRACT_NETS | g.CONSUMED_NETS) & g.LOCAL_NETS)
     assert label_names(g.render()) == g.CONTRACT_NETS | g.CONSUMED_NETS | g.LOCAL_NETS

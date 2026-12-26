@@ -134,7 +134,7 @@ def test_no_part_of_the_board_can_light_the_stop_light(nl, mcu_nets):
     pi = {n for n in chk.pi_map(nl).values()}
     for mode in ("signal", "passive"):
         seen, trace = chk.reachable(nl, {*mcu_nets, *pi}, cuts=RAILS, mode=mode)
-        assert not seen & {"STOP_LED_K", "STOP_GATE", "STOP_TXD"}, chk.format_path(trace, "STOP_LED_K")
+        assert not seen & {"STOP_LED_K", "STOP_GATE", "STOP_TXD", "STOP_AWAKE"}, chk.format_path(trace, "STOP_LED_K")
     seen, _ = chk.reachable(nl, ["STOP_TXD"], cuts=RAILS | {"+3V45_USB", "+5V_USB"}, mode="signal")
     assert seen == {"STOP_TXD", "STOP_GATE", "STOP_LED_K", "STOP_LED_A"}
     drivers = {n for n in nl.nets["STOP_TXD"] if chk.base_type(nl.pintype[n]) in chk.DRIVER_TYPES}
@@ -248,10 +248,11 @@ PULLS = {
     "LIGHT_A_GATE": (["10k"], []),
     "VBUS_SENSE": (["68k"], ["47k"]),   # the divider: 68k to GND, 47k to VBUS_HOST
     "DOSE_5V": (["4.7k"], []),          # R32, the reward LED's gate (R126)
-    "WITNESS": ([], ["100k"]),          # U6's output: an open joint reads HIGH, a fault (R127)
+    "WITNESS": ([], ["47k"]),          # U6's output: an open joint or a dead +3V3 reads HIGH (R127, R134)
     "MCU_RUN": ([], ["10k"]),           # to the module's own 3.3 V (R128)
     "WITNESS_IN": ([], ["680 1%"]),     # the witness receiver's pull-up (contract s2.2)
     "STOP_GATE": (["4.7k"], []),        # the stop light's gate, as R32 (R125)
+    "STOP_AWAKE": (["10k"], []),        # U19's SUSPEND: a dead, sleeping or open one is dark (R132)
     "STOP_TXD": ([], ["10k"]),          # U19's TXD floats in reset: HIGH, dark (R125)
     "STATUS_RX": ([], ["1.5k 1%"]),     # the status receiver's pull-up, to U19's own supply (R124)
 }
@@ -290,7 +291,7 @@ PULLED_NODES = {
                            f"LIGHT_{c}": [_R("100"), _mcu(f"LIGHT_{c}")]} for c in "RGA"},
     "VBUS_SENSE": {"VBUS_SENSE": [_R("47k"), _R("68k"), _mcu("VBUS_SENSE")]},
     "DOSE_5V": {"DOSE_5V": DOSE_NETS["DOSE_5V"]},
-    "WITNESS": {"WITNESS": [("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "4"), _R("100k"),
+    "WITNESS": {"WITNESS": [("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "4"), _R("47k"),
                             (*_PI, str(chk.PARAMS["rpi_header"]["gpio_pins"]["23"])),
                             _mcu("WITNESS")]},
     "MCU_RUN": {"MCU_RUN": [("wl-xarcade:PGA2350", "PGA2350", chk.PARAMS["pga2350"]["pads"]["RUN"]),
@@ -299,10 +300,13 @@ PULLED_NODES = {
         ("wl-xarcade:HFBR-2412TZ", "HFBR-2412TZ", str(chk.PARAMS["hfbr_2412tz"]["pins"]["data"])),
         _R("680 1%"), ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2"),
         ("Connector:TestPoint", "WITNESS_IN", "1")]},
-    "STOP_GATE": {"STOP_GATE": [("74xGxx:74LVC1G14", "SN74LVC1G14DBVR", "4"), _R("4.7k"), _GATE]},
-    "STOP_TXD": {"STOP_TXD": [("74xGxx:74LVC1G14", "SN74LVC1G14DBVR", "2"), _R("10k"),
+    "STOP_GATE": {"STOP_GATE": [("74xGxx:74LVC1G97", "SN74LVC1G97DBVR", "4"), _R("4.7k"), _GATE]},
+    "STOP_TXD": {"STOP_TXD": [("74xGxx:74LVC1G97", "SN74LVC1G97DBVR", "6"), _R("10k"),
                               ("wl-xarcade:CP2105", "CP2105-F01-GM",
                                str(chk.PARAMS["cp2105"]["pins_qfn24"]["TXD_ECI"]))]},
+    "STOP_AWAKE": {"STOP_AWAKE": [("74xGxx:74LVC1G97", "SN74LVC1G97DBVR", "1"), _R("10k"),
+                                  ("wl-xarcade:CP2105", "CP2105-F01-GM",
+                                   str(chk.PARAMS["cp2105"]["pins_qfn24"]["SUSPEND_ECI"]))]},
     "STATUS_RX": {"STATUS_RX": [
         ("wl-xarcade:HFBR-2412TZ", "HFBR-2412TZ", str(chk.PARAMS["hfbr_2412tz"]["pins"]["data"])),
         _R("1.5k 1%"), ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2")]},
@@ -458,12 +462,12 @@ def test_no_power_flags_or_power_symbols_anywhere():
 
 def test_every_power_out_on_the_board_is_one_of_these(nl):
     """No other rail has a driver: +12V comes from a connector (passive), and the Pi's own
-    3V3 output is left open. The module's feeds the RUN pull-up alone (R128). The fibre revision adds +5V_FIB (R82), whose
+    3V3 output is left open. The module's feeds two pull-ups, RUN's and WITNESS's (R128, R134). The fibre revision adds +5V_FIB (R82), whose
     one driver is its regulator, and board revision 2 +3V45_USB, which U19 makes for itself (R124)."""
     driven = {n for n in nl.nets if power_outs(nl, n) and not chk.unconnected(n)}
     assert driven == {"+5V", "GND", "+3V3", "+5V_FIB", "+3V45_USB"}
     assert {nl.comps[r][1] for r, _ in nl.nets["MCU_3V3"]} == {"wl-xarcade:PGA2350", "Device:R"}
-    assert len(nl.nets["MCU_3V3"]) == 2
+    assert len(nl.nets["MCU_3V3"]) == 3
     ((ref, _),) = power_outs(nl, "+5V_FIB")
     assert nl.comps[ref][1] == "wl-xarcade:TPS7B8150DRV"
 

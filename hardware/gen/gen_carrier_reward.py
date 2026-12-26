@@ -56,8 +56,9 @@ THE WITNESS (spec s6.3; carrier-fibre spec s2.2; R77). The fibre sheet's HFBR-24
 WITNESS_IN open-collector, with 680 Ohm 1 % to +3V3 there (design.fib_witness_pullup_ohm;
 part-selection s17.3: <= 1.38 kOhm for our Schmitt's VT+ 2.74 V with 260 uA of leakage,
 >= 419 Ohm for its 8 mA sink). Here WITNESS_IN goes into an SN74LVC1G17 (U6) on +3V3, whose
-output is WITNESS, which pi_mcu fans to Pi GPIO23 and MCU GPIO19. 100 kOhm from WITNESS to
-+3V3 (design.witness_open_pullup_kohm, ruling R127) makes an open joint at U6 read HIGH, a fault,
+output is WITNESS, which pi_mcu fans to Pi GPIO23 and MCU GPIO19. 47 kOhm from WITNESS to
+MCU_3V3, the module's own 3.3 V (design.witness_open_pullup_kohm; rulings R127, R134), makes an open
+joint at U6, or a dead +3V3, read HIGH, a fault,
 while both computers' own pull-downs are off (main.c input_init; deploy/recorder/config.txt). Lit reads LOW (armed and
 idle); dark, unpowered or pulled reads HIGH, a fault, as wl-xreward's decoder wants. The copper
 front end's analysis, which rested on wl-xreward's old opto (R34's 0.1 % part, rulings R36,
@@ -111,7 +112,7 @@ PARAMS = tomllib.load(open(Path(__file__).resolve().parents[1] / "datasheet-para
 
 # WITNESS_IN: U6's input here, the fibre sheet's receiver DATA and pull-up there (R77).
 CONTRACT_NETS = {"DOSE_MCU", "DOSE_OE", "DOSE_5V", "RWD_CMD", "WITNESS", "BARCODE", "WITNESS_IN"}
-CONSUMED_NETS = {"+5V", "+3V3", "GND"}
+CONSUMED_NETS = {"+5V", "+3V3", "GND", "MCU_3V3"}
 LOCAL_NETS = {"BARCODE_DRV", "BARCODE_BNC"}
 
 D = PARAMS["design"]
@@ -205,7 +206,7 @@ def build() -> tuple[Sheet, dict]:
         (119.38, Y_WIT + 25.4))
 
     refs["WITNESS_PU"] = s.two_pin("Device", "R", "R", ohm(D["witness_open_pullup_kohm"] * 1e3),
-                                   165.1, Y_WIT + 25.4, "+3V3", "WITNESS", FP_R, ref="R71")   # R127
+                                   165.1, Y_WIT + 25.4, "MCU_3V3", "WITNESS", FP_R, ref="R71")   # R127, R134
 
     # -- the barcode output ------------------------------------------------------------
     refs["BARCODE_PD"] = s.two_pin("Device", "R", "R", R_BAR_PD, 40.64, Y_BAR + 25.4,
@@ -227,7 +228,7 @@ def build() -> tuple[Sheet, dict]:
         "Dose: Y = DOSE_5V -> the AO3400A gate on the fibre sheet, R32 4.7k down (R126: moisture). Buffer released: gate <= 36 mV, LED dark.",
         "RWD_CMD: DOSE_5V -> SN74LVC1G17 (+3V3, 5 V-tolerant input) -> Pi GPIO22. A disabled enable reads LOW.",
         "Witness: HFBR-2412TZ DATA (fibre sheet, 680R 1 % to +3V3) = WITNESS_IN -> SN74LVC1G17 -> WITNESS (Pi GPIO23, MCU GPIO19).",
-        "WITNESS: 100k to +3V3 (R127), so an open U6 output reads HIGH, a fault. Both computers keep their own pulls off.",
+        "WITNESS: 47k to the module's MCU_3V3 (R127, R134), so an open U6 output or a dead +3V3 reads HIGH, a fault. Both computers keep their own pulls off.",
         "Barcode: Pi GPIO17 (BARCODE, 100k down; MCU GPIO20 on it) -> SN74LVC1G17 (+3V3) -> 100R -> BNC.",
         "Jack (R76): SMA, Wurth 60312002114503; a short cable takes it to a BNC on the box. 100 nF on every IC.",
         "ESD at the BNC (R46): ESD321 (VRWM 3.6 V, <= 50 nA). The barcode level is referenced to the jack's shell, our GND.",
