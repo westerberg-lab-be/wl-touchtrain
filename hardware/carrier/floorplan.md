@@ -11,7 +11,7 @@ unless `--force` is given (`test_the_generator_refuses_to_overwrite_a_routed_boa
 
 ## 0. Board revision 2
 
-This document describes board revision 2, laid out on 2026-12-26 (circuit: rulings R123 to R134; layout: R135 to R139; design:
+This document describes board revision 2, laid out on 2026-12-26 (circuit: rulings R123 to R134; layout: R135 to R141; design:
 `docs/superpowers/specs/2026-12-26-carrier-revision-2-design.md`). The outline and the places of the connectors are revision 1's, but for the stop
 port, which stands where the load cell's plug (J13) stood. Passages that tell how revision 1 was made are kept where they explain why a part
 stands where it does; they name parts that have left the board (J6, J7, J13, U14 and their small parts).
@@ -39,8 +39,21 @@ stands where it does; they name parts that have left the board (J6, J7, J13, U14
 | J14's pair | the same | 105.0 and 106.3 mm, 1.3 mm apart, 2 vias each; about 98 mm run side by side |
 | Ground vias along the edges | ≤ 10 mm apart | 8.9 mm at most |
 
-Under the solder mask two of these come closer: a covered via of `+5V` is 0.27 mm from U4's pin 4, and a covered track of `+12V` 1.07 mm from a covered via of `DOSE_5V`.
-The rule is about bare copper; the mask and the coating stand between these.
+Under the solder mask `+5V` and `+12V` come to 1.0 mm from `DOSE_5V`; the rule above is about bare copper. `STOP_GATE` is 0.35 mm from `+3V45_USB` inside U21 (pins 4 and 5, side by side), and
+that supply's tracks come to 0.24 mm from pin 4: one bridge there lights the stop light, and the pump stops: a nuisance, and the safe way to fail.
+
+**One bridge from the reward (R141).** At rest 4.7 kΩ holds `DOSE_5V` down, so whatever is or can be high keeps 1 mm from it: pours, tracks, vias and pads, on every layer. `FIB_LED_K` keeps 1 mm from
+everything that can be low. The places with less, all where `DOSE_5V` crosses the recorder's header (rules `reward_at_j1`, `reward_at_r71`):
+
+| Beside `DOSE_5V` | Gap | Why not 1 mm |
+|---|---|---|
+| J1's pins 17 (the recorder's 3.3 V), 18 (LICK), 19 (CODE10) | 0.32 mm | the pads leave 0.84 mm between their rows, and the line has to cross the header |
+| J1's pin 18, from the via above it | 0.56 mm | the via stands between pin 18 and STROBE's track |
+| STROBE's track, on the bottom | 0.51 mm | the same, and R71 on the other side |
+| R71's `MCU_3V3` track; its WITNESS pad | 0.51; 0.58 mm | the way down from TP1 between R71 and STROBE |
+| WITNESS's track; CODE11's via | 0.60; 0.90 mm | above and below the header's pads |
+
+Two pins of one part are left out: U4's 4 and 5 (1.3 mm), Q4's (0.65 mm), U16's (0.74 mm).
 
 **The trial routing** (check B) found that every net can be joined on four layers. Of the three seeds of the last search that ran to the end, one (seed 2) joined
 all; the other two each left one code line open.
@@ -55,6 +68,9 @@ pours as set per zone). All are in `carrier.kicad_dru` and nothing else is relax
 | Between the two points of one spark gap, SG1 or SG2 (`camera_spark_gap`) | 2.5 mm (`camera_barrier`) | 0.15 mm | the gap is 0.2 mm by design: a strike must fire there and nowhere else | R50, R59 |
 | Between the pads of U2, and of U20 (`sot553_pitch`) | 0.2 mm | 0.125 mm | the package's own 0.5 mm pitch; PCBWay's limit is 0.09 mm | R46 |
 | J2's and J14's shell pads to their own locating holes (`usb4105_shell`) | 0.25 mm | 0.19 mm | the maker's land pattern | R46, R79 |
+| `DOSE_5V` to other nets, between J1's pads and beside them (`reward_at_j1`, `reward_at_r71`) | 1 mm (`reward_gate`) | 0.3 and 0.5 mm | the table above | R141 |
+| The two ground vias in U19's centre pad (`via_clear_of_smd_pads`) | none in a pad | allowed there | its only ground; covered from below | R141 |
+| Mask openings at J2, J14, U15, U19, U2, U20 (`mask_*`) | 0.05 mm wider than the pad | 0.024 to 0.06 mm | a web of 4 mil between pads 0.15 to 0.25 mm apart | R140 |
 
 ## 1. Sources
 
@@ -459,10 +475,10 @@ about them. For the rest,
 **The labels.** The 12 V and light terminals are look-alike blocks and the four fibre ports are look-alike grey housings, so a hidden or doubtful label is a
 wrong-plug risk. Each label is clear by 0.2 mm of every part, pad, mask opening, hole and other silk, and clearly nearest to its own connector
 (`test_every_connector_label_can_be_read_on_the_assembled_board`). The ports read **STOP**, **REWARD**, **READY LIGHT** and **STATUS**; the two USB-Cs **PUMP** (J14)
-and **USB** (J2); the buttons **BOOTSEL** and **RUN**. A key in clear board gives the board's name, "REV 2", and the pins of the 12 V, light, front, camera and
-photodiode terminals by number (`test_the_pin_key_is_readable_and_says_what_the_netlist_says`).
+and **USB** (J2); the buttons **BOOTSEL** and **RUN**. A key in clear board gives the board's name, "REV 2", and the pins of the 12 V, light, front (its unused ones too), camera and
+photodiode terminals and the SWD header by number (`test_the_pin_key_is_readable_and_says_what_the_netlist_says`).
 
-**The parts' names.** 98 of the 165 names stand on the silkscreen, 0.8 mm high, each clear of everything and nearer to its own part than to any other;
+**The parts' names.** 99 of the 165 names stand on the silkscreen, 0.8 mm high, each clear of everything and nearer to its own part than to any other;
 `hardware/gen/fit_refs.py` finds the places on the routed board and writes `ref_silk.json`. The rest would have to stand on another part or be read as
 its neighbor's: they are only on the assembly drawings, `fab/carrier-assembly-top.pdf` and `fab/carrier-assembly-bottom.pdf`, which name every part. The route files
 are stamped with the placement less its labels and names (`route_carrier.without_silk_text`), so moving one makes no route stale.
@@ -504,7 +520,8 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
     between the pins. Each line pad's neck ends directly above its J11 pin (x 135 and
     140.08, y 154.5): route the line as a straight stub down to the pin, with no via.
   - Each GND pad's neck points outward, away from J11 and D11 (x 128.6 and 146.48). Route a
-    stub from 0.1 mm inside the neck end 1.5 mm outward, on the gap's axis, to a GND via.
+    stub from 0.1 mm inside the neck end 1.5 mm outward, on the gap's axis, to a GND via. SG2's via
+    stands aside of the axis since revision 2, at (152.2, 194.4), 2.4 mm from `PD_K`'s copper (R141).
   - The rule `camera_spark_gap` relaxes the barrier only between two items of the *same* gap
     footprint (fix round 1). The necks are in the footprint, so the rule covers them
     against the other point. A track joining a neck is outside it and is held to 2.5 mm,
@@ -856,6 +873,11 @@ every load at once. `tests/test_power_mesh.py` holds it, checks two tracks by ha
 
 - **Heat, steady:** the warmest copper is 2.2 °C over the board round it (`+5V`); the limit is 20 °C. The parts' own 1.87 W warm the board by at most 21 °C more. U15 is the warmest
   part: 97 °C, or 130 °C if the air round it stands still; its limit is 150 °C.
-- **A dead short:** the copper stays whole everywhere (it melts at 1083 °C). The hottest place reaches 352 °C, at U15's enable pin, with 8 A for 0.2 s; the check's own 260 °C is
-  passed at that pin only, and `power_limits.toml` names it. The supply named in R131 gives 2 A at most, so this short would need a stronger one. Everywhere else 238 °C or less.
+- **A dead short** of `+12V` or before it: at most 211 °C anywhere, by a bound that is too high (U15's input pin, 8 A for 0.2 s); the limit is 260 °C. At U15's enable pin, where the same bound says
+  352 °C, the heat computed in three dimensions gives 92 °C: the neck is 0.6 mm wide but so short that the pour beside it takes the heat. The same computation finds a planted neck of 0.2 mm, 3 mm long, at
+  over 260 °C. The supply named in R131 gives 2 A at most, so 8 A would need a stronger one.
+- **A lasting fault that F1 never opens** (1.0 A, just its trip current at 23 °C): the warmest copper is 87 °C, limit 170 °C. Nothing on the board ends it; the 12 V supply does, or a person. In a warm
+  box F1 opens sooner: from about 0.4 A in 66 °C air.
+- **F1 in normal use:** 170 mA (one tier of the light, and U15 with the reward light lit) against 265 mA that it holds at its own 82 °C in 66 °C air. With two tiers lit, which takes a FET
+  that has failed shorted, 236 of 261 mA. **With all three, two failed FETs, 288 of 257 mA: it may open.** F3: 117 of 287 mA.
 - **Not known:** how much current the recorder's 5 V and a USB port give into a short (`UNVERIFIED` in the file).

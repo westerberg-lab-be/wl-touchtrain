@@ -43,6 +43,7 @@ that it has none.
 
 | Line | Caveat |
 |---|---|
+| F1, F3, MF-MSMF050/24X | **Land pattern.** Bourns' (Rev. BE p.7, style 2): pads 1.68 × 2.95 mm, 3.1 mm apart. Ours is KiCad's `Fuse_1812_4532Metric`: 1.125 × 3.4 mm, 3.15 mm apart. The gap is the same, and our pads cover the part's width (3.07 to 3.41 mm); outward they reach 0.29 to 0.52 mm past its ends, where Bourns' reach 0.8 to 1.05. Kept: that is room enough for a fillet, and longer pads would come nearer to J4's and J14's 5 V and 12 V neighbors. |
 | F2, MF-MSMF014-2 | DigiKey: **Not For New Designs**, 82 773 in stock. Enough for this build. For a later build, find a 140 mA hold, 60 V, 1812 replacement. |
 | R49, RC0603FR-0722KL | Active but **only 349 in stock**. Any 22 kΩ 1 % 0603 thick-film part is equivalent (part-selection: not a precision position). |
 | U5–U7, U10, U12, U23, SN74LVC1G17DBVR; **U21, SN74LVC1G97DBVR** | **U21 must be the 1G97: 1G57, 1G58 and 1G98 have the same package and pins, and with a 1G98 the stop light is lit at rest (R132).** For U5 and the others, DigiKey's exact match is listed under **UMW**, a second-source maker using TI's number. Order **Texas Instruments** (the BOM comment says so). The TI listing is the one the datasheets cite. |
@@ -121,7 +122,7 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | NC3FD-LX-BAG | XLR 3-pole female panel receptacle | Active, 271. Do not fit its optional pin-1-to-shell link. |
 | NC3MXX | XLR 3-pole male cable plug | Active, 643. **Its shell must not be linked to pin 1** (review K7). Neutrik's datasheet (17.06.2025) gives a zinc die-cast shell and no shell contact, so nothing in the plug links them. The cable builder must not add one. |
 | 8761 06010000 | Belden 8761, cut to length | the photodiode cable (R44). It runs **≤ 25 m**, pigtail included (part-selection §16.4). 8 ft per kiosk at the assumed 2.3 m. The bare number 8761 is not a DigiKey MPN; this cut-to-length listing is (Active, 1 891 ft). |
-| GENERIC M2.5 × 16 mm standoff | 4 male-female standoffs with screws | IO Board to carrier (HAT+ ch.7) at the CM5 IO Board's four HAT holes, male end down through the IO Board, a nut below. H6 and H8–H14 (the fibre ports' and the bottom row's posts, R84 and revision 2) land on the back box's own posts. |
+| GENERIC M2.5 × 16 mm standoff | 4 male-female standoffs with screws | IO Board to carrier (HAT+ ch.7) at the CM5 IO Board's four HAT holes, male end down through the IO Board, a nut below. H6 and H8–H14 (the fibre ports' and the bottom row's posts, R84 and revision 2) land on the back box's own posts. Screwdriver, not a nut driver, at H6, H8, H9, H14: parts stand just outside the 3.5 mm circle. |
 | 970160155 × 2 | Würth M2.5 × 16 mm female-female hex standoff, polyamide, 5 mm across flats | **R67:** H5, on the IO Board's H7. **R66:** the jack row's compression support at the carrier's H7, bearing on the IO Board's solder mask over live HDMI0 traces: never substitute a conductive part (floorplan.md §3). DigiKey "HEX STANDOFF M2.5 POLYAMIDE 16MM", Active, 689 in stock (2026-12-07). |
 | 971100155 | Würth M2.5 male-female hex standoff, polyamide, 5 mm hex, 10 mm body, 8 mm stud | **R68:** the back box's floor standoff under the IO Board's H7; its stud goes up through H7 into H5's 970160155, clamping the IO Board. 10 mm is provisional: the back box sets it (8 and 15 mm are Active in the same family). DigiKey Active, 1 030 in stock (2026-12-07). |
 | 50M025045P005 | Essentra nylon 6/6 M2.5 × 5 mm pan-head screw | **R70:** H5's top screw: 3.4 mm into H5's standoff, against the floor stud's 6.4 mm from below, 9.8 of 16 mm: they cannot meet. DigiKey Active, 2 905 in stock (2026-12-07). **Confirmed 2026-12-07.** DigiKey API v4: "Thread Size M2.5x0.45", "Screw Head Type Pan Head", Phillips, "Length - Below Head 0.197" (5.00mm)", "Material Nylon", head Ø 5.00 mm. Essentra's own page (en-za and en-gb): "Screw M2.5 x 0.45 5.0 mm Nylon 6/6 Natural", thread length 5.0 mm, head height 2.1 mm. Essentra's catalog p.226, which is DigiKey's datasheet for this part (Micro Plastics, Section XIII; sha256 `55476ce3…f209`): "50M025045P005 M2.5 X .45 X 5MM Pan Phil", M2.5 pan head A 4.7–5.0, H 1.9–2.1, length ±0.3. |
@@ -192,7 +193,10 @@ Send these with the order, besides U1's and J1's notes in §2.
 - **U21 is the SN74LVC1G97** (six leads), never the 1G57, 1G58 or 1G98.
 - **No substitute for the SMA jacks** (J8, J12; Würth 60312002114503) except Cinch
   142-0701-201, which has the same hole pattern.
-- **Send a photo of U1, from above, before shipping**, with the silkscreen's corner mark in view.
+- **Send a photo of U1, from above, before shipping**, with the silkscreen's corner mark in view: U1's lower left corner, the one nearest the STOP port, with the board's name upright.
+- **Panel rails.** FID1 is 2.2 mm from the board's top edge, FID2 2.4 mm from its right edge and FID3 2.5 mm from its left one, too near for a machine that grips the board: add rails of 5 mm or more, with fiducials of your own if you need them. Two USB-C receptacles (J2, J14) stand 0.6 mm over the bottom edge, and the four fibre ports 14.6 mm over the left one, so cut those rails free there. Fit the ports after the panel is broken up.
+- **Solder mask, as drawn.** The openings in the files are already wider than the pads: 0.05 mm on each side; 0.045 mm at J2, J14 and U15; 0.06 mm at U19, but 0.038 mm at its centre pad; 0.024 mm at U2 and U20. **Don't widen them again.** Every web is then 0.10 mm (4 mil) or more. U2's and U20's pads are 0.15 mm apart, which is closer than your table gives for a 4 mil web: if you can't hold it there, tell us before you make the boards; don't remove the web unasked. The two spark gaps SG1 and SG2 are open on purpose.
+- **U19's centre pad has a tented ground via in it** (0.3 mm): it is covered from below. Don't fill it.
 
 ## 7. Before paying
 
@@ -200,7 +204,7 @@ Send these with the order, besides U1's and J1's notes in §2.
    1 of them assembled.
 2. The PGA2350's headers are on its underside, the short 2.54 mm tails pointing down, away from
    the module. Pad A1, the corner next to GP0/GP1/GP2, is marked on the module before it is sent.
-3. J1 is on the **bottom** in PCBWay's preview.
+3. J1 is on the **bottom** in PCBWay's preview, and its pin 1 (the square pad, at (108.37, 104.77)) is where the board has it: **look at J1's side and turn in their preview before paying.** KiCad's file gives a bottom part's turn as the board does. PCBWay's help page says positions are read from the top for both sides, but not which way a turn counts, how a part lies at 0 degrees or where its pin 1 is then, so the file alone doesn't settle it.
 4. D1, U11, the clamps and other diodes (D5–D16) and the ICs are turned as on the board in PCBWay's preview.
 5. Stock on the day: R49 (349 on 2026-12-07), J1 (165) and the SMA jacks (2 000 on 2026-12-13).
 6. The fibre parts (R77, R79, R125): U16, U22, U17 and U18 (HFBR-1414TZ ×2, HFBR-2412TZ ×2) are **through-hole**,

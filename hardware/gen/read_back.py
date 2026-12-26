@@ -16,9 +16,8 @@ reader) and compares them with the board file and with the schematic's netlist:
 Each returns a list of faults, empty when all is well. `tests/test_read_back.py` plants a fault for each.
 
 Forked from wl-xmultitap's tool of this name (wl.yaml, `tools:`). Changed here: one board, whose copper is in
-`carrier/routed/` and whose one position file is `carrier-cpl.csv`; the spark gaps are
-in no schematic; and a part underneath (J1) is set down as KiCad's position file means it (`set_down`), which the original
-mirrors.
+`carrier/routed/` and whose one position file is `carrier-cpl.csv`; and the spark gaps are
+in no schematic. A part underneath (J1) is set down as KiCad's position file means it (`set_down`); the original does the same since its e02ed36.
 """
 
 from __future__ import annotations

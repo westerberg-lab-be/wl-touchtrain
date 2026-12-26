@@ -454,6 +454,9 @@ front of the screen, and the side boards had screw holes that met no other board
   and a track went straight through it.
 - **Lay a pair of supply pins that stand beside each other first, and a supply's long way last.** With the recorder's 5 V laid first and wide, the bus of 16 lines it crosses lost several of them. Left to the
   router, the 5 V sometimes stayed open. Trial seeds show which of the two a board does; one seed shows nothing.
-- **A supply's own pour over its tracks widens every neck without a new search.** It fills only what the neighbors leave. With it, the copper at the worst dead short went from
-  1239 to 352 °C.
+- **A supply's own pour over its tracks widens every neck without a new search.** It fills only what the neighbors leave, down to the board's 0.2 mm: name the lines a supply must not come near, or it
+  wraps their pins. Ours came to 0.2 mm from the reward's gate.
+- **A short neck is not an endless track.** Onderdonk's formula lets no heat out and gave 352 °C at a neck 0.6 mm wide beside a pour; heat in three dimensions gives 92 °C, and still finds a neck of the same
+  sort that is 3 mm long. Compute the place. Don't raise its limit after the result.
+- **KiCad 10 has a rule for the mask's openings** (`solder_mask_expansion`): one part can have its own without touching its footprint, and the Gerbers follow it.
 - **A check of a short circuit needs the supply's own limit.** With "25 A, as a big supply might give", every 12 V track on the board failed. The named supply can't give more than 2 A.

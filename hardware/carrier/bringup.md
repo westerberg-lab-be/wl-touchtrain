@@ -45,7 +45,7 @@ Two more checks belong here because the order relied on them:
 
 - **U1's corner, before anything else.** The module fits four ways round, and three of them put
   +5V on a GPIO and destroy it. The module's corner next to **GP0, GP1 and GP2** (pad A1) must be
-  at U1's **square pad** and the corner mark on the silkscreen, the corner nearest the left edge's top. **If it is
+  at U1's **square pad** and the corner mark on the silkscreen: with the board's name upright, U1's **lower left** corner, the one nearest the STOP port. **If it is
   not, do not power the board.**
 - **U1 (PGA2350):** seated square on its four headers, with the insulators on the carrier and
   every one of its 64 pins soldered on the bottom. Nothing on the module's underside touches
@@ -69,7 +69,8 @@ Two more checks belong here because the order relied on them:
   (J14), USB (J2), FRONT MODULE (J10), CAMERA (J11), PHOTODIODE (J9). The buttons read BOOTSEL (SW1) and RUN (SW2), and the board's name line "REV 2". A part whose name
   had no room on the board is on the assembly drawing, `fab/carrier-assembly-top.pdf`.
 - **The fourteen screw holes** each have a bare ring, 7 mm across, on both sides: no copper shows in it, tracks included. A steel screw, washer or standoff up to
-  7 mm across touches nothing there.
+  7 mm across touches nothing there. Screwdriver, not a nut driver, at H6, H8, H9, H14.
+- **`DOSE_5V` at the header:** with a lens, no solder between J1's pins 17, 18 and 19 and the track that passes between them (0.32 mm, R141): a bridge there can light the reward's LED.
 
 ## 2. Continuity, unpowered
 
@@ -155,8 +156,8 @@ the module and the LDO run from it (part-selection §14.3, `:910`). The 12 V inp
 regulator, which makes `+5V_FIB` for the reward LED and the two receivers (the netlist;
 part-selection §14.4; R82). With no 12 V, `+5V_FIB` is off and the fibre ports are dark.
 
-0. Look at U1 again: its GP0/GP1/GP2 corner is at the square pad and the silkscreen's corner mark
-   (step 1). If not, stop: do not power the board.
+0. Look at U1 again: its GP0/GP1/GP2 corner is at the square pad and the silkscreen's corner mark,
+   lower left, nearest the STOP port (step 1). If not, stop: do not power the board.
 1. Set a bench supply to **5.0 V with a 150 mA current limit** **[composed]**. Wire it to J1
    pin 2 (`+5V`) and pin 6 (GND) with jumper wires into the socket. No USB cable, no 12 V, no
    cables on the SMA jacks.

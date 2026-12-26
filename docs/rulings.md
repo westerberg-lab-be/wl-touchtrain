@@ -1752,8 +1752,11 @@ The design's own decisions are not repeated here; these are what building it add
 
 ### R138 — Check E's limits, and what a dead short can draw
 - **Decided:** in `hardware/power_limits.toml`, before the board was computed: 20 °C steady rise at 66 °C, least supplies from the data sheets, 260 °C for copper while a fuse opens. **Changed after a trial on
-  revision 1's board:** a first figure of 25 A for the 12 V supply is gone; 8 A for 0.2 s stands, as F1's own table gives. **Changed after the result on this board:** U15's enable pin
-  reaches 352 °C in that short, and the file allows this one pin 400 °C. The plan asks that the copper stay whole, and it does.
+  revision 1's board:** a first figure of 25 A for the 12 V supply is gone; 8 A for 0.2 s stands, as F1's own table gives. For one review round the file
+  allowed U15's enable pin 400 °C, a limit raised after the result; that is gone. The first limit stands for every place, and a place over it by Onderdonk's formula (copper that
+  keeps all its heat) is computed in three dimensions, with the heat going into the pad, the pour and the laminate (`hardware/gen/neck_heat.py`). U15's enable pin is at 92 °C.
+- **The fuse:** F1 is judged as warm as its place on the board, 82 °C in 66 °C air, where its sheet lets it hold 265 mA. The firmware lights one tier of the light at a time
+  (`plat_light.c`) and a reset lights none, so the current is 170 mA.
 - **Why:** R131 names the supply, and it can't give more than 2 A. 25 A was the figure of a supply R131 forbids.
 - **Cost if wrong:** with a strong 12 V supply and a dead short beside the plug, a track could burn before F1 opens.
 - **Superseded by:** —
@@ -1763,4 +1766,22 @@ The design's own decisions are not repeated here; these are what building it add
   0.2 mm clear of everything and nearer to its own part than to another. All names are on the assembly drawings.
 - **Why:** a name that seems to belong to the neighbor is worse than none.
 - **Cost if wrong:** one looks at the drawing.
+- **Superseded by:** —
+
+### R140 — The solder mask's openings are drawn as they are to be made
+- **Decided:** 0.05 mm wider than the pads on each side; 0.045 mm at J2, J14 and U15; 0.06 mm at U19, 0.038 mm at its centre pad; 0.024 mm at U2 and U20. Every web is 0.10 mm or more
+  (0.102 mm at the narrowest). PCBWay is told not to widen them again, and to ask before it drops U2's or U20's web.
+- **Why:** drawn 1:1, the maker's own program widens them by a rule we don't see, and a web can vanish unasked. PCBWay's table: openings 2 mil wider in normal quality, 1.5 in medium, 1 in
+  high; webs of 4 mil. The CP2105's sheet asks 0.06 mm at least, the TPD2E2U06's 0.07 at most, the TPS7B81's 0.05 at most. U19's centre pad falls short of its sheet's 0.06 because it stands
+  0.2 mm from the others, and U2's pads stand 0.15 mm apart, closer than PCBWay's table goes.
+- **Cost if wrong:** a bridge under U2 or U20 (between the USB lines), found at the first USB test.
+- **Superseded by:** —
+
+### R141 — 1 mm round the reward's gate line, and two small ground repairs
+- **Decided:** 1 mm between `DOSE_5V` and any copper that is or can be high (pours, tracks, vias, pads), and between `FIB_LED_K` and any that can be low. It is in `carrier.kicad_dru` and in the
+  judge. `DOSE_5V` was laid again by hand after the search (`route_carrier.RELAID`), and `+5V`'s via at U4 moved. Less than 1 mm only where the line crosses the recorder's
+  header: 0.32 mm between its pads, 0.5 mm or more beside them (floorplan §0). GND may stay near `DOSE_5V`. U19's centre pad has two ground vias; SG2's ground via is 2.4 mm from `PD_K`'s
+  copper instead of 1.1.
+- **Why:** at rest only 4.7 kΩ holds the line down, so one bridge to any driven line would light the reward's LED. GND holds it dark. `DOSE_MCU` or `DOSE_OE` alone lights nothing: U4 needs both.
+- **Cost if wrong:** at the header, a bridge from LICK, CODE10 or the recorder's 3.3 V to the line gives a reward nobody asked for; the witness line reports it. Look there with a lens (`bringup.md` §1).
 - **Superseded by:** —

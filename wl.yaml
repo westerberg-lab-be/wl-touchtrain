@@ -428,8 +428,8 @@ tools:
       Reads the carrier's order files back without KiCad's exporter (its own Gerber
       and drill reader, fab_read.py, and board and netlist reader, board_read.py):
       layers, copper, nets, drills, outline, and each part's side, place, turn and pin 1.
-      Changed here: one board, and a bottom part's turn in the placement file is taken as
-      KiCad 10 writes it (the original mirrors it).
+      Changed here: one board. A bottom part's turn in the placement file is taken as KiCad 10
+      writes it, as the original does too since e02ed36.
     forked_from:
       package: wl-xmultitap
       at: hardware/gen/read_back.py
@@ -441,7 +441,8 @@ tools:
       Voltage drop, heat and shorts of the carrier's supply copper from the order files: a
       resistor mesh (copper_mesh.py) of every supply and its return, held to
       hardware/power_limits.toml. Changed here: a supply can be fed through a fuse, a diode or
-      a resistor, and names what its short lets through; no battery pack.
+      a resistor, and names what its short lets through; short necks by heat in three
+      dimensions (neck_heat.py); the resettable fuses' hold currents; no battery pack.
     forked_from:
       package: wl-xmultitap
       at: hardware/gen/power_mesh.py

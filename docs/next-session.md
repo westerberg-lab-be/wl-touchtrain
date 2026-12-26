@@ -27,7 +27,7 @@ How to fill a row:
 | 0 | B6: PCBWay's build sheet against the board file's stackup | | | | |
 | 0 | Storage (R60, closed by R65): the CM5 boots from the NVMe in the IO Board's M.2 (`findmnt`) | | | | |
 | 0 | R65: J6 open; CR2032 fitted | | | | |
-| 1 | Visual inspection; **U1's GP0/GP1/GP2 corner at the square pad, or do not power** | | | | |
+| 1 | Visual inspection; **U1's GP0/GP1/GP2 corner at the square pad (lower left, nearest the STOP port), or do not power** | | | | |
 | 2.1 | The six PGA2350 GND pads (A1, B2, A10, B9, J1, J10) to GND | | | | |
 | 2.2 | The rails are not shorted: `+5V`, `+3V3`, `+12V` and `+5V_FIB` to GND; `+5V` to `+3V3`; `+5V_FIB` to `+5V` | | | | |
 | 2.3 | `VBUS_HOST` is not `+5V` | | | | |
