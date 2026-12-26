@@ -860,15 +860,24 @@ MASK_OWN = [("J2", None, 0.045), (FIB["JUSB_STAT"], None, 0.045), ("U15", None, 
             (FIB["USB_STAT_ESD"], None, 0.024), ("U19", None, 0.06), ("U19", "25", 0.038)]
 
 
+class MaskedBoard(Board):
+    """The vendored Board with mask openings MASK_MM wider than their pads; a footprint's or a rule's own value outranks it (R140)."""
+
+    def render(self) -> str:
+        text = super().render()
+        assert text.count("(pad_to_mask_clearance 0)") == 1
+        return text.replace("(pad_to_mask_clearance 0)", f"(pad_to_mask_clearance {MASK_MM:g})")
+
+
 def build(net_path: Path = NET_PATH):
     seed_uuids("carrier")
     comps, pin_nets = load_netlist(net_path)
     pl = place_all(comps, pin_nets)
 
     x0, y0, x1, y1 = OUTLINE
-    b = Board(project="carrier", width=x1 - x0, height=y1 - y0,
-              sch_filename="carrier.kicad_sch", copper_layers=4, stackup=STACKUP,
-              silk_stroke_min=0.15, mask_expansion=MASK_MM)
+    b = MaskedBoard(project="carrier", width=x1 - x0, height=y1 - y0,
+                    sch_filename="carrier.kicad_sch", copper_layers=4, stackup=STACKUP,
+                    silk_stroke_min=0.15)
     b.edge_rect(x0, y0, x1, y1)
 
     def key(r):

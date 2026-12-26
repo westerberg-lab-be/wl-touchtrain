@@ -519,8 +519,6 @@ class Board:
     # mule's files were written; the breakout asks 0.15, its fab's minimum silkscreen line
     # width (hardware/breakout/fab/README.md).
     silk_stroke_min: float = 0.0
-    # How far a four-layer board's mask openings reach past their pads, mm; a footprint's or a rule's own value outranks it.
-    mask_expansion: float = 0.0
 
     def __post_init__(self):
         assert self.copper_layers in (2, 4), "only 2- and 4-layer boards are generated"
@@ -1140,7 +1138,7 @@ class Board:
 \t\t(33 "B.Fab" user)
 \t)
 \t(setup
-{stackup}\t\t(pad_to_mask_clearance {self.mask_expansion:g})
+{stackup}\t\t(pad_to_mask_clearance 0)
 \t\t(allow_soldermask_bridges_in_footprints no)
 \t\t(tenting front back)
 \t)
