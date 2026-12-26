@@ -1,7 +1,7 @@
 #!/bin/bash
 # The camera program's tests in Fedora 44, the kiosk's system, three builds at once: as it ships, with the address and undefined-
 # behavior sanitizers, and with the thread sanitizer. camera/linux/test.sh [pytest arguments]. Needs Docker; changes nothing here.
-# The builds are kept in Docker volumes, wl-kiosk-camera-*, so that a second run compiles only what changed.
+# The builds are kept in Docker volumes, wl-kiosk-camera-*, so that a second run compiles only what changed. BUILDS="plain memory" runs only those.
 # It runs as this computer does: on an ARM Mac that is not the kiosk's x86.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -17,8 +17,14 @@ one() { # name, CMake option, pytest arguments
         { echo "FAILED ($name)"; tail -60 "$out/$name"; return 1; }
 }
 out=$(mktemp -d); pids=()
-one plain "" "$@" & pids+=($!)
-one memory -DKIOSK_SANITIZE=ON "$@" & pids+=($!)
-one threads -DKIOSK_SANITIZE_THREADS=ON "$@" & pids+=($!)
+for build in ${BUILDS:-plain memory threads}; do
+    case $build in
+        plain) option="" ;;
+        memory) option=-DKIOSK_SANITIZE=ON ;;
+        threads) option=-DKIOSK_SANITIZE_THREADS=ON ;;
+        *) echo "BUILDS: no build is called $build"; exit 2 ;;
+    esac
+    one "$build" "$option" "$@" & pids+=($!)
+done
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 rm -r "$out"; exit $bad

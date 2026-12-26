@@ -1,0 +1,55 @@
+name: Tests
+
+# In the kiosk's own system, Fedora 44, with the same scripts as on a workstation. Not here: the circuit board's tests, which need
+# exactly the KiCad that made its files, and the mock-up's. tests/linux/run.sh lists them.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  all:
+    name: All but the board's
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/linux/run.sh
+
+  camera:
+    name: Camera program, checked for errors in ${{ matrix.build }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [memory, threads]
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash camera/linux/test.sh
+        env:
+          BUILDS: ${{ matrix.build }}
+
+  host:
+    name: The kiosk computer's setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash deploy/host/tests/run.sh
+
+  recorder:
+    name: The recorder's setup
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash deploy/recorder/tests/run.sh
