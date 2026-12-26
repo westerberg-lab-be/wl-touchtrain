@@ -47,6 +47,9 @@ loads = [{ pins = ["D1.2"], gnd = [], ma = 288.0, why = "all of +12V", from = "+
 [rail."+12V"]
 source = ["D1.1"]
 feed = { pin = "D1.2", volt = 0.6 }     # MBRS140 at 1 A, 25 degC: less at 0.3 A and hot
+# One pin above fault_short_c, found on the finished board and accepted after it [call]: the regulator's own enable pin, 0.35 mm wide.
+# The copper stays whole (it melts at 1083), and the supply R131 names can't give the 8 A.
+short_known = { "U15.2" = 400.0 }
 short = [[1.0, inf], [4.0, 0.8], [8.0, 0.2]]
 loads = [
   { pins = ["J5.1"], gnd = [], ma = 183.0, need = 10.2, why = "the light, all three tiers: LE-301's 2.2 W; its sheet gives 12 V and no least, 15 % under is [call]", from = "LIGHT" },

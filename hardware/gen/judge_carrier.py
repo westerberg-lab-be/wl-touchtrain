@@ -901,6 +901,8 @@ def _edited(path: Path, strip_in2: bool = False, add: str = "", fill: bool = Tru
         assert n == len(re.findall(r'\n\t\(segment\n(?:\t\t(?!\(layer).*\n)*\t\t\(layer "In2\.Cu"\)',
                                    path.read_text())), n
     if add:
+        if fill:        # else added copper that lies in an old fill is taken into that fill's net on loading
+            text = re.sub(r'\n\t\t\(filled_polygon\n(?:\t\t\t.*\n)*\t\t\)', "", text)
         i = text.rindex(")")
         text = text[:i] + add + text[i:]
     with tempfile.TemporaryDirectory(prefix="judge-in2-") as d:

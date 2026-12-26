@@ -25,21 +25,14 @@ status:
     to them (firmware/core/), the bridge firmware (firmware/target/: built for the
     RP2350, its platform C tested on the host and its code strobe in
     simulation) and the bench client (wl_xarcade/bench.py, against a fake
-    bridge). The carrier board is designed and placed in KiCad 10 in its
-    fibre revision (ruling R77: the links to wl-xreward are three threaded-ST
-    ports on its left edge, with a +5V_FIB regulator and an MCP2221A for the
-    status port on their own USB-C; the board is 89 x 135.5 mm after R84).
-    It is fully routed (hardware/gen/route_carrier.py: a grid router and
-    Freerouting 2.6.0, finished by wl-pcbr) at 0 DRC errors and 0 open
-    connections, meets floorplan.md's routing rules, and has been reviewed
-    (all of this is board revision 1; the circuit is at revision 2, with a
-    CP2105 for the MCP2221A, a fourth fibre that stops the pump and no load
-    cell, R123 to R134, and is not laid out yet),
-    with the final whole-branch review's fixes in: the status and recorder
-    USB-C receptacles at a 12.86 mm pitch so two plugs fit, with a new post
-    H13 (ruling R88), and the MCP2221A's VUSB and VDD each bypassed by its
-    own capacitor and track.
-    Its fabrication files are in hardware/carrier/fab/. It is not ordered or
+    bridge). The carrier board is designed and laid out in KiCad 10 as board
+    revision 2 (2026-12-26, rulings R123 on: the links to wl-xreward are four
+    threaded-ST ports on its left edge, one of which stops the pump, with a
+    +5V_FIB regulator and a CP2105 on its own USB-C to the kiosk's PC; no load
+    cell; 89 x 135.5 mm). It is fully routed (hardware/gen/route_carrier.py: a
+    grid router and Freerouting 2.6.0) at 0 DRC errors and 0 open connections
+    and meets floorplan.md's routing rules; revision 2's layout has not been
+    reviewed yet. Its fabrication files are in hardware/carrier/fab/. It is not ordered or
     built. It is a HAT+ on the recorder, which ruling R65 made a CM5 on the
     official CM5 IO Board (NVMe in the IO Board's M.2), placed against the IO
     Board's own KiCad files. The interface note for wl-xcon is at revision 21

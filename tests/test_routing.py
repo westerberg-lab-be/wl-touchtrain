@@ -255,7 +255,8 @@ def test_the_stamp_leaves_out_the_boards_labels_and_nothing_else():
     footprint's own silk does not."""
     text = PLACED.read_text()
     bare = _without_labels(text)
-    assert text.count('\t(gr_text "') - bare.count('\t(gr_text "') == len(LABELS) + len(KEY)
+    assert text.count('\t(gr_text "') - bare.count('\t(gr_text "') == (
+        len(LABELS) + len(KEY) + len(json.loads(REF_SILK.read_text())))
     assert len(re.findall(r'(?m)^\t\(gr_text ', bare)) == 2       # Cmts.User and Dwgs.User
     for old, new, same in (("(at 89.5 128.7 0)", "(at 89.6 128.7 0)", True),
                            ("(end 165.0 205.5)", "(end 165.1 205.5)", False),     # R84
@@ -383,6 +384,24 @@ def test_drc_finds_no_warning(drc):
     came from connector labels that lay on parts and pads, so nothing is allowed now."""
     assert drc["violations"] == [], [(v["type"], [i["description"] for i in v["items"]])
                                      for v in drc["violations"][:10]]
+
+
+def test_drc_has_our_own_rules_and_the_screws_keep_outs_loaded(tmp_path):
+    """Negative control for the two above: a 0.2 mm piece of +5V (rule power_width), a GND track 0.1 mm from the board's edge
+    (rule pcbway_edge) and one beside H8's hole (the keep-out in its footprint) are each found, by name."""
+    for name in ("carrier.kicad_dru", "carrier.kicad_pro", "fp-lib-table", "sym-lib-table"):
+        shutil.copy(ROUTED / name, tmp_path / name)
+    x, y = [float(v) for v in _footprints(PCB.read_text())["H8"][1].split()][:2]
+    text = PCB.read_text()
+    i = text.rindex(")")
+    planted = _seg("+5V", (130, 140), (133, 140), k=1) + _seg("GND", (76.2, 141), (76.2, 143), k=2) \
+        + _seg("GND", (x - 1, y - 2.6), (x + 1, y - 2.6), k=3)
+    (tmp_path / "carrier.kicad_pcb").write_text(text[:i] + planted + text[i:])
+    bad = _drc(tmp_path / "carrier.kicad_pcb", tmp_path / "drc.json")
+    said = [(v["type"], v["description"]) for v in bad["violations"]]
+    assert any("power_width" in d for _, d in said), said
+    assert any("pcbway_edge" in d for _, d in said), said
+    assert any(t == "items_not_allowed" for t, _ in said), said
 
 
 def test_schematic_parity_is_clean_and_would_see_a_difference(drc, tmp_path):
@@ -706,7 +725,7 @@ def test_the_wet_check_finds_an_open_via(tmp_path):
     """Negative control: an open +5V via and an open +12V one put near R32 (DOSE_5V); the same +5V
     via under the mask is no fault."""
     x, y = [float(v) for v in _footprints(PCB.read_text())["R32"][1].split()][:2]
-    bare = "\t\t(tenting none)\n"
+    bare = "\t\t(tenting\n\t\t\t(front no)\n\t\t\t(back no)\n\t\t)\n"      # KiCad 10 reads "(tenting none)" as covered
     d = _with(_via("+5V", x, y + 2.0, 1, bare) + _via("+12V", x, y + 5.0, 2, bare))
     assert {(n, k) for n, k, *_ in _wet_faults(d["wet"])} >= {("DOSE_5V", "5v"), ("DOSE_5V", "12v")}
     assert _wet_faults(_with(_via("+5V", x, y + 2.0))["wet"]) == []
@@ -859,7 +878,8 @@ def test_no_in2_run_cuts_a_feed_below_the_power_width(facts):
     # R65 and the regulator room's vias on the pour); 42 on the final route (seed 2 and wl-pcbr,
     # the final review): 41 vias and J13.1, against 42 and J13.1, one via fewer: C33's fanout,
     # which the final review replaced with a track to its own pin when C33 moved to VUSB (R88)
-    for net, n_items in (("+3V3", 42), ("+12V", 3)):
+    # Revision 2: 30 (U14, U19's old parts and J13 are gone); +12V: 2 (J5's pin and C1's via; the rest is on F.Cu)
+    for net, n_items in (("+3V3", 30), ("+12V", 2)):
         for which in ("feed_wide_without_in2_tracks", "feed_wide"):
             f = pl[which][net]
             assert f["width_mm"] == 0.5 and f["items"] == n_items and f["source_pieces"] >= 1, f
@@ -877,12 +897,13 @@ def test_no_in2_run_cuts_a_feed_below_the_power_width(facts):
 def test_the_feed_measure_catches_a_real_cut(x_end, regions, caught):
     """The negative check R74b asks for: a synthetic In2 track laid across the +3V3 feed at
     y 118, between U3 and the parts north of it, is caught, also where the pour stays
-    connected through a neck that is too thin; and a neck that is wide enough is not."""
+    connected through a neck that is too thin; and a neck that is wide enough is not. (Since revision 2, 14
+    of the 30 items lie north of it; of the 42 before, at least 20.)"""
     r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(PCB), "--cut", "76.0,118.0",
                         f"{x_end},118.0"], check=True, capture_output=True, text=True)
     d = json.loads(r.stdout[r.stdout.index("{"):])
     assert d["regions"] == regions, d
-    assert (len(d["wide"]["not_reached"]) >= 20) if caught else d["wide"]["not_reached"] == [], d
+    assert (len(d["wide"]["not_reached"]) >= 10) if caught else d["wide"]["not_reached"] == [], d
 
 
 def test_unbroken_in1_lies_over_every_in2_run(facts):
@@ -900,27 +921,20 @@ def test_the_in1_measure_catches_a_run_that_clips_a_neighbours_antipad():
     """The negative check for condition 3: an In2 run that leaves its own via and grazes a
     neighbour's antipad must fail, by an area under 1e-3 mm^2, the size of the real one the
     first board had (ADC_MOSI's exit from (110.85, 107.9) across the cusp beside CODE6's via,
-    about 4e-4 mm^2). That via went with the first board's search (Task 7 fix round 1: ADC_MOSI's
-    U13-to-U14 leg is special F.Cu copper now). Here a CODE9 run, 1.8006 mm long, starts in
-    CODE9's own via at (97.2882, 99.7922), so the own-via exemption takes the hole round it (the
-    run's raw uncovered area is ~0.12 mm^2), and passes 0.597 mm from CODE12_MCU's via at
-    (98.204, 101.149), on its right: its 0.1 mm half width reaches 0.003 mm into that via's
-    0.5 mm In1 antipad. CODE9 has no In2 run of its own, and its via no other hole within 2 mm
-    but that one. (Until the final review the run was ADC_MOSI's, from its via at
-    (104.28, 91.843) past CODE15's at (104.39, 93.248), the same length, gap and side; the final
-    route has no ADC_MOSI via, and no via pair at that offset, so the run was turned about the
-    new via, not moved.) The board's own In2 runs are covered."""
-    a, c = (97.2882, 99.7922), (97.682, 101.549)
+    about 4e-4 mm^2). Revision 2 has no run on In2, so one is planted: CAM_FRAME's, 2.3 mm long, starts in CAM_FRAME's own via,
+    so the own-via exemption takes the hole round it (the run's raw uncovered area is ~0.12 mm^2), and passes 0.597 mm from
+    VBUS_SENSE's via: its 0.1 mm half width reaches 0.003 mm into that via's 0.5 mm In1 antipad. No other hole is near. (Two
+    vias at a like offset are looked up again when the route changes, as before; gap and limits are the same.)"""
+    a, c = (125.0075, 149.2341), (123.236, 147.767)
     r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(PCB), "--in1-over",
-                        "CODE9", f"{a[0]},{a[1]}", f"{c[0]},{c[1]}"],
+                        "CAM_FRAME", f"{a[0]},{a[1]}", f"{c[0]},{c[1]}"],
                        check=True, capture_output=True, text=True)
     d = json.loads(r.stdout[r.stdout.index("{"):])
-    e = d["CODE9"]
+    assert sorted(d) == ["CAM_FRAME"], d        # the board has no run of its own
+    e = d["CAM_FRAME"]
     assert 0 < e["uncovered_mm2"] < 1e-3, e
     assert e["at"] == [[list(a), list(c)]], e
     assert e["own_via_radius_mm"] == [0.5] and e["raw_mm2"] > 0.1, e     # the exemption ran
-    assert d["LC_DRDY"]["uncovered_mm2"] == 0, d
-    assert d["ADC_MISO"]["uncovered_mm2"] == 0 and d["ADC_SCLK"]["uncovered_mm2"] == 0, d
 
 
 # --- The connector labels on the assembled board ---------------------------------------------
@@ -968,6 +982,44 @@ def test_every_connector_label_can_be_read_on_the_assembled_board():
     # every connector on the top side has one (J1, the recorder's socket, is underneath)
     assert len(d["labels"]) == len(d["connectors"]) and "J1" not in d["connectors"]
     assert _label_faults(d) == {}
+
+
+REF_SILK = CARRIER / "ref_silk.json"
+
+
+def _name_faults(refs: dict) -> dict:
+    """{part: why} for the parts' own names: clear of everything a label must be clear of, not under
+    PCBWay's smallest legend, and nearer to its own part than to any other."""
+    return {r: e for r, e in refs.items()
+            if e["hits"] or e["size_mm"] < 0.8 or e["line_mm"] < 0.15 or e["own"] > 1.6 or e["other"] < e["own"] + 0.25}
+
+
+def test_every_parts_name_on_the_board_is_readable_and_beside_its_part():
+    """Revision 2: the names fit_refs.py found room for, and at least half of the parts' (the
+    assembly drawing has them all: test_export_fab.py)."""
+    refs = _labels_of()["refs"]
+    assert refs.keys() == json.loads(REF_SILK.read_text()).keys()
+    assert len(refs) >= 83
+    assert _name_faults(refs) == {}
+
+
+def test_the_name_check_finds_one_on_a_part_and_one_beside_another(tmp_path):
+    """Negative controls: R42's name on R42 itself, and at another part."""
+    text = PCB.read_text()
+    at = {r: v for r, v in json.loads(REF_SILK.read_text()).items()}
+    def moved(ref, x, y):
+        m = re.search(rf'\t\(gr_text "{ref}"\n\t\t\(at [^)]*\)', text)
+        p = tmp_path / f"{ref}.kicad_pcb"
+        p.write_text(text[:m.start()] + f'\t(gr_text "{ref}"\n\t\t(at {x} {y} 0)' + text[m.end():])
+        r = subprocess.run([KICAD_PY, str(GEN / "judge_carrier.py"), str(p), "--labels"],
+                           check=True, capture_output=True, text=True)
+        return _name_faults(json.loads(r.stdout[r.stdout.index("{"):])["refs"])
+    blocks = _footprints(text)
+    x, y = map(float, blocks["U9"][1].split()[:2])
+    assert "U9" in at and "U8" in at
+    assert moved("U9", x, y)["U9"]["hits"]
+    ux, uy = at["U8"][:2]
+    assert "U9" in moved("U9", ux, uy)
 
 
 def test_the_pin_key_is_readable_and_says_what_the_netlist_says():

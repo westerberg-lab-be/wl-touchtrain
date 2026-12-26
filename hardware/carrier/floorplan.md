@@ -9,28 +9,52 @@ board file back and holds every geometric claim here. `hardware/gen/route_carrie
 Regenerating overwrites the board. The generator refuses to run over a board with tracks
 unless `--force` is given (`test_the_generator_refuses_to_overwrite_a_routed_board`).
 
-## 0. Board revision 2: what the layout must do
+## 0. Board revision 2
 
-**The circuit is at revision 2; this board is still revision 1's.** Below is what the new circuit asks of the layout, beyond the design
-(`docs/superpowers/specs/2026-12-26-carrier-revision-2-design.md`) and task 2 of its plan. The rest of this document describes revision 1.
+This document describes board revision 2, laid out on 2026-12-26 (circuit: rulings R123 to R134; layout: R135 to R139; design:
+`docs/superpowers/specs/2026-12-26-carrier-revision-2-design.md`). The outline and the places of the connectors are revision 1's, but for the stop
+port, which stands where the load cell's plug (J13) stood. Passages that tell how revision 1 was made are kept where they explain why a part
+stands where it does; they name parts that have left the board (J6, J7, J13, U14 and their small parts).
 
-- **Gone:** J13, U14, R52, R58, R59, C20 to C26, NT1, NT2 and C33, R64, R65, with the nets `LC_*`, `USBSER_SDA`, `USBSER_SCL`. The placement and routing
-  programs still name them. U19 is a QFN-24 now, with a centre pad on GND; U21 a SOT-23-6.
-- **New:** U21, U22, U23, Q5, F3, D15, D16, R68 to R76, C35 to C42, TP1 to TP5; and three board-only `Fiducial:Fiducial_1mm_Mask2mm` (R130).
-- **Beside U22 (the stop light's port):** R72 and Q5 at its anode and cathode pins, C39 and C40 at R72's `+5V_USB` end, R73 at Q5's gate.
-  `STOP_GATE` short.
-- **Moisture: `DOSE_5V`, TP1 and `STOP_GATE` against every supply.** Bare copper of theirs (pads, test pad, open vias) stays **at least 3 mm from bare copper of 5 V, and
-  8 mm from `+12V`** (`VIN_12V_*` and the light's sinks too). A film lights the LED at 35 to 38 kΩ from 5 V, and at only 91 kΩ from 12 V, so 12 V needs 2.6 times the way. Where 8 mm
-  don't fit, 3 mm with a strip of bare GND copper, 0.5 mm or wider, across the whole way. The fixed exception is U4 itself, whose pins 4 (`DOSE_5V`) and 5 (`+5V`) are neighbors.
-- **At U19:** R75 and C36 at REGIN and VBUS (pins 7 and 8, `USBSER_5V`): the light's current must not pass R75; R76 at U21's pin 1, the way from U19's pin 17 short; C34, C37, C38 at VDD (pin 6), with VIO (pin 5) on the same copper; R63 at RST (pin 9); R74 and U21 with C41 on the way to U22.
-  Pin 16 (VPP) stays open.
-- **At J14:** D16 at the VBUS pads, before F3; then `+5V_USB`. All of `+5V_USB` carries 0.12 A, and 1 A until F3 trips.
-- **At U18:** R62 and U23, with C42, near U19 or U18; `STATUS_RX` is the sensitive one of the two nets.
-- **Apart:** `+5V_USB`, `USBSER_5V`, `+3V45_USB` and `USB_STAT_VBUS` are the PC's, everything else is the board's. They share GND only.
-- **RUN:** R68 (to pad B4) and C35 at U1's RUN pad. **GPIO23:** R69 at U1's pad I5; R70 and D15 at J10 pin 4.
-- **Test pads:** TP1 (`DOSE_5V`) as the moisture rule above says, from TP2 (`+5V_FIB`) too, and coated after the bench. TP5 (`PD_TIA`) is on U8's
-  output, never on its input nodes `PD_K` and `PD_INN`; its track short.
-- **R71** (`WITNESS` to `MCU_3V3`, pad B4) anywhere on the net's track, best at the recorder's header, so that a cracked joint at U6 leaves it connected.
+**What the layout holds, and where each is measured:**
+
+- **Moisture.** Bare copper (pads, test pad, open vias) of `DOSE_5V`, TP1 and `STOP_GATE` stays at least 3 mm from bare copper of any 5 V, and 8 mm from 12 V
+  and the light's switched lines. A film lights the reward or stop LED at 35 to 38 kΩ from 5 V, and at only 91 kΩ from 12 V, so 12 V needs 2.6 times the way. The one exception
+  is inside U4's package, whose pins 4 (`DOSE_5V`) and 5 (`+5V`) are neighbors; the coating covers them. No bare GND strip was needed.
+- **Screws.** No copper of any net on any layer within 3.5 mm of the centre of any of the fourteen screw holes (§3).
+- **Two supplies.** `+5V_USB`, `USBSER_5V`, `+3V45_USB` and `USB_STAT_VBUS` are the kiosk PC's; everything else is the board's. They share GND only.
+- **The stop light:** R72 and Q5 at U22's anode and cathode pins, C39 and C40 at R72's supply end, R73 at Q5's gate.
+- **U19:** R75 and C36 at pins 7 and 8, so that the light's current does not pass R75; C34, C37 and C38 at pin 6; R76 at U21's pin 1.
+- **J14:** its 5 V meets the clamp D16 first, then the fuse F3.
+
+**Measured on the routed board** (`hardware/gen/judge_carrier.py`, `power_mesh.py`; DRC 0 violations, 0 unconnected, 0 parity):
+
+| What | Asked | On the board |
+|---|---|---|
+| Copper nearest a screw's centre, any net, any layer | ≥ 3.5 mm | 3.505 mm |
+| `DOSE_5V` and TP1, bare, to bare 5 V | ≥ 3 mm, but inside U4 | 1.3 mm between U4's own pins 4 and 5; nothing else under 3 mm |
+| `DOSE_5V` and TP1, bare, to bare 12 V | ≥ 8 mm | 10.1 mm (R32 to Q2's drain) |
+| `STOP_GATE`, bare, to bare 5 V / 12 V | ≥ 3 / 8 mm | 6.0 mm (U21 to C39) / 12.1 mm |
+| J2's pair | ≤ 5 mm apart in length, ≤ 4 vias a line | 134.4 and 137.8 mm, 3.5 mm apart, 1 via each; about 112 mm run side by side |
+| J14's pair | the same | 105.0 and 106.3 mm, 1.3 mm apart, 2 vias each; about 98 mm run side by side |
+| Ground vias along the edges | ≤ 10 mm apart | 8.9 mm at most |
+
+Under the solder mask two of these come closer: a covered via of `+5V` is 0.27 mm from U4's pin 4, and a covered track of `+12V` 1.07 mm from a covered via of `DOSE_5V`.
+The rule is about bare copper; the mask and the coating stand between these.
+
+**The trial routing** (check B) found that every net can be joined on four layers. Of the three seeds of the last search that ran to the end, one (seed 2) joined
+all; the other two each left one code line open.
+
+### Relaxed rules
+
+Every place where the board is allowed less than the general rule (0.2 mm between copper; 0.25 mm from copper to a hole; thermal reliefs or solid
+pours as set per zone). All are in `carrier.kicad_dru` and nothing else is relaxed: DRC runs with no exclusion, and with no check off but the five KiCad itself has off by default (`fab/drc.json` names them).
+
+| Where | From | To | Why | Who |
+|---|---|---|---|---|
+| Between the two points of one spark gap, SG1 or SG2 (`camera_spark_gap`) | 2.5 mm (`camera_barrier`) | 0.15 mm | the gap is 0.2 mm by design: a strike must fire there and nowhere else | R50, R59 |
+| Between the pads of U2, and of U20 (`sot553_pitch`) | 0.2 mm | 0.125 mm | the package's own 0.5 mm pitch; PCBWay's limit is 0.09 mm | R46 |
+| J2's and J14's shell pads to their own locating holes (`usb4105_shell`) | 0.25 mm | 0.19 mm | the maker's land pattern | R46, R79 |
 
 ## 1. Sources
 
@@ -240,14 +264,18 @@ The extension exists because the board's through-hole parts have to go somewhere
 
 - the PGA2350;
 - two SMA jacks (four, BNCs until ruling R76, until R77 retired J6 and J7);
-- six MC/MSTB headers;
+- five MC/MSTB headers;
 - two USB-Cs (J14, the status port's, since R79);
-- three fibre ports (R77, placed by R84, §8).
+- four fibre ports (R77, R84; the stop port with revision 2; §8).
 
 None of them may sit over `COOLER_ZONE`, and none within 1 mm, in plan, of an IO Board part
 (§2).
 
-There are thirteen holes, all NPTH:
+There are fourteen holes, all NPTH, and **no copper of any net on any layer within 3.5 mm of a hole's centre** (revision 2). A steel standoff or
+washer lies there, and solder mask is no insulation: revision 1 had tracks under some of them and allowed a nylon screw instead. The hole's own footprint
+(`wl-xarcade:MountingHole_2.7mm_M2.5_Clear3.5mm`) shuts the circle on all four layers, so no hole can lose it
+(`test_every_screw_keeps_copper_off_its_hardware_on_every_layer`; on the routed board `test_no_copper_lies_under_a_screw`). Steel or nylon may be used at
+every hole but H5 and H7, which stay nylon for the IO Board's sake (below). The holes:
 
 - the four HAT holes, on the IO Board's own HAT holes (`test_the_pi_mounting_holes_are_on_the_pi_5_grid`);
 - **H5 at (111, 79), which carries the jack row's left end**, on the IO Board's corner hole H7
@@ -256,10 +284,11 @@ There are thirteen holes, all NPTH:
   review gave J2 its own post, H13). Until R84 it was
   at (80, 164.5), the old bottom-left corner, where the reward port now stands. It is off the
   IO Board (x < 100, y > 156) and stands on a post from the back box's floor;
-- **H8 at (92.3, 149.78) and H9 at (93.0, 170.32), the reward and witness ports' posts** (R84,
+- **H14 at (92.3, 110.2), the stop port's post** (revision 2, §8), on a post from the back box's floor like H6;
+- **H8 at (92.3, 149.48) and H9 at (93.0, 170.32), the reward and witness ports' posts** (R84,
   §8), on posts from the back box's floor like H6;
-- **H10 at (106.5, 191.0), H11 at (136.76, 187.3), H12 at (159.26, 189.5) and H13 at
-  (100.4, 192.85), the bottom row's posts** (R84, fix round 1 and the final review; §8), on
+- **H10 at (109.5, 190.2), H11 at (136.76, 187.3), H12 at (159.26, 189.5) and H13 at
+  (100.9, 192.7), the bottom row's posts** (R84, fix round 1 and the final review; §8), on
   posts from the back box's floor like H6;
 - **H7 at (161.5, 91), the jack row's compression support** (ruling R66, below). It bears on
   bare IO Board PCB, not in a hole.
@@ -413,66 +442,35 @@ about them. For the rest,
 |---|---|
 | Top edge (y 81.5) | the two SMA jacks, J12 mass at x 121 and J8 barcode at x 158.8 (`test_the_bncs_are_on_one_edge`; J6 and J7, at 133.6 and 146.2, retired with R77); their clamps above them, and H5's post at (111, 79) left of J12 |
 | Bottom edge (pins at y 195–202, R84) | left to right: J14 status USB-C (x 86.2), J2 USB-C (x 99.06; 12.86 mm apart, USB Type-C r2.0 Figure 3-79's 12.85 mm), J10 front module (M12), J11 camera, J9 photodiode; above them their posts H6, H13, H10, H11, H12 (§8) (`test_bottom_row_plugs_mate_side_by_side`) (`test_the_front_module_connector_and_usb_c_are_on_the_opposite_edge`, `test_the_status_usb_c_is_on_the_bottom_edge_beside_j2`) |
-| Left edge (mating faces to −x) | J13 load cell, J4 12 V in, J5 light; below J5, the three fibre ports U16 (reward Tx), U17 (witness Rx), U18 (status Rx), noses through the box wall (§8) |
-| Right of the ports (x 89–100) | their posts H8, H9, H6; the LED's switch Q4 at the cathode, its resistor R60 at the anode, R32, C29, C30; the receivers' 100 nF C31, C32 |
-| Between the ports and the bottom row | U19 MCP2221A at (104, 183) and its parts; U20 (the status USB-C's TPD2E2U06) at (79.75, 199.2, 90), between J14 and the left edge; U15, the `+5V_FIB` regulator, at (110, 163) in its copper room with C27 and C28 |
-| Top left | U1 PGA2350 (rot 90: columns 1–2, the code bus, face down toward J1; rows G–I, columns 9–10, the SPI pads, face up and right) |
-| Between U1 and the jacks | J3 SWD, U13 ADS131M02 and X1, the reward buffers U4–U7 |
-| Left extension | the load cell's input filter (R58, R59, C23–C26), the code-bus 33 Ω resistors under U1, the 12 V entry and U3, the light FETs |
-| Under J1's west end | U14 ADS1220 at (107.5, 111.0), unturned; C22 across REFN0/REFP0 below it; its bypass caps C20/C21 east of it (moved at routing, below) |
-| Over the IO Board's HAT area (SMD only) | SW1/SW2 |
-| Above the bottom row, off the IO Board (R84) | moved down with their connectors: the photodiode front end (U8, U9, RV1), the lick buffer U10, the camera opto U11 and U12 |
+| Left edge (mating faces to −x) | U22, the stop port, with its post H14; J4 12 V in; J5 light; below J5, the three fibre ports U16 (reward Tx), U17 (witness Rx), U18 (status Rx), noses through the box wall (§8) |
+| Right of the stop port (x 89–107, y 99–118) | H14; above it Q5 at the cathode pin, R73, R74, U21 and C41; below it R72 at the anode pins, C39, C40; right of them U19 (CP2105, turned a quarter) at (101.5, 114.4) with C34, C36 to C38, R63, R75 and R76 |
+| Right of the other ports (x 89–100) | their posts H8, H9, H6; the reward LED's switch Q4 at the cathode, its resistor R60 at the anode, R32, C29, C30; the receivers' 100 nF C31, C32 |
+| Between the witness and the status port | U23, the status line's buffer, with R62 and C42; R61 (the witness receiver's pull-up) above the witness port's lead holes |
+| Between the ports and the bottom row | U20 (the status USB-C's TPD2E2U06) at (79.65, 199.2, 270), between J14 and the left edge; D16 right of J14 and F3 above H6; U15, the `+5V_FIB` regulator, at (110, 163) in its copper room with C27 and C28; TP2 beside C28 |
+| Top left | U1 PGA2350 (rot 90: columns 1–2, the code bus, face down toward J1; rows G–I, columns 9–10, the SPI pads, face up and right); under it one row with the code bus's 33 Ω resistors, then R68 and C35 (RUN) at the left edge |
+| Between U1 and the jacks | J3 SWD, U13 ADS131M02 and X1, the reward buffers U4–U7, TP1, TP3, TP4 |
+| Left extension | the 12 V entry (F1, D1, C1), U3, the light FETs |
+| Over the IO Board's HAT area (SMD only) | SW1 (BOOTSEL), SW2 (RUN) |
+| Above the bottom row, off the IO Board (R84) | the photodiode front end (U8, U9, RV1, TP5; **R42 beside U9**, 1.95 mm on copper from its pin 3), the lick buffer U10, the camera opto U11 and U12 |
+| Fiducials (R130) | FID1 (105.0, 72.2), FID2 (162.6, 161.0), FID3 (78.5, 164.68): 1 mm dots with 2 mm of mask opening, board-only |
 
-**U14 moved at routing (Task 13, 2026-12-07).** U14 was at (96, 112), unturned, beside J13.
-Routed there, its SCLK, MOSI and LC_DRDY found no way out to U1 and U13: the code bus's 33 Ω
-resistors sat above it, its input filter on its left, the Kelvin pair ran under its body to
-C22 below it, MISO left between pins 14 and 16, and NEAR had put C20/C21 beside pins 12–13,
-across DRDY/DOUT/DIN. Freerouting left them open in a 40-pass run (three other item-order
-seeds, stopped at passes 12–14, still had 13–17 connections open against that run's 16 at
-pass 10), and the grid router's finishing pass, with rip-up of nearby routed nets, found no
-way either: the walls were placed parts and the special nets, which nothing may rip up.
+**U14 and the Kelvin pair** are off the board. How they were placed and routed is in this document's history (until `e5b550f`), and rulings R74 to R74b.
 
-U14 now sits in the free strip between J1's west end and SW1, unturned: the Kelvin pair runs
-along J1's underside and down between U14's pin rows to C22 below it, which puts LC_REFN on
-the REFN0 (west) side without a crossing, as only this turn allows on one layer (NT1, on
-LC_REFP, is north of NT2). A first try turned U14 270° and put C22 at its west end; the
-special search then found no way into REFP0 and it was dropped. `gen_carrier_pcb.FIXED_U14`
-holds U14's parts so that the general pass cannot fill the lanes: the input filter west of it
-(R59 and C26 level with pin 7, C23 and C24 across the inputs, R58 and C25 below), C22 across
-REFN0 (pin 8) and REFP0 (pin 9) below the package, and C20/C21 east of the package below
-DRDY/DOUT/DIN's way out. C20/C21 reach AVDD and DVDD through the planes, about 6 mm away,
-not beside the pins. This replaces commit 1d75aa8's routing moves for C22, R58 and R59.
-U14's DOUT stays within 60 mm of U1's I10 (`test_the_adcs_sit_near_the_mcus_spi_pads`).
+**The labels.** The 12 V and light terminals are look-alike blocks and the four fibre ports are look-alike grey housings, so a hidden or doubtful label is a
+wrong-plug risk. Each label is clear by 0.2 mm of every part, pad, mask opening, hole and other silk, and clearly nearest to its own connector
+(`test_every_connector_label_can_be_read_on_the_assembled_board`). The ports read **STOP**, **REWARD**, **READY LIGHT** and **STATUS**; the two USB-Cs **PUMP** (J14)
+and **USB** (J2); the buttons **BOOTSEL** and **RUN**. A key in clear board gives the board's name, "REV 2", and the pins of the 12 V, light, front, camera and
+photodiode terminals by number (`test_the_pin_key_is_readable_and_says_what_the_netlist_says`).
 
-**How the corner closed (2026-12-12).** The move alone did not do it: every way from U14 to
-U13 and U1 crosses the code bus, which fans across the whole width from U1's columns 1-2 to J1
-on both outer layers. Ruling R74 opened In2 to the crossing nets, and wl-pcbr's negotiated
-rip-up (`hardware/gen/pcbr_finish.py`) joined what Freerouting left. The first complete board
-failed two of ruling R74a's three conditions (§5). One criterion was then changed (R74b) and the
-other was given to the search as a rule, and the search run again. DRC on the routed board now
-finds 0 errors, 0 unconnected items and parity 0, and all three conditions hold.
+**The parts' names.** 98 of the 165 names stand on the silkscreen, 0.8 mm high, each clear of everything and nearer to its own part than to any other;
+`hardware/gen/fit_refs.py` finds the places on the routed board and writes `ref_silk.json`. The rest would have to stand on another part or be read as
+its neighbor's: they are only on the assembly drawings, `fab/carrier-assembly-top.pdf` and `fab/carrier-assembly-bottom.pdf`, which name every part. The route files
+are stamped with the placement less its labels and names (`route_carrier.without_silk_text`), so moving one makes no route stale.
 
-**The connector labels (2026-12-12).** The 12 V, light and load-cell terminals are look-alike
-blocks side by side, so a hidden label is a wrong-plug risk. Parts covered seven of the twelve
-until then. Each label is now clear by 0.2 mm of every part, pad, mask opening, hole and other
-silk, and clearly nearest to its own connector
-(`test_every_connector_label_can_be_read_on_the_assembled_board`). No part and no copper moved:
-the route files are stamped with the placement less these labels
-(`route_carrier.without_silk_text`), and the routed board is otherwise the same to the byte.
-With the SMA jacks (2026-12-13) the labels MASS, DOSE, WITNESS and BARCODE moved nearer to their
-smaller jacks, and a key was added in clear board: the board's name and revision, and the pins
-of the 12 V, light and load-cell terminals by number
-(`test_the_pin_key_is_readable_and_says_what_the_netlist_says`).
 
-**The SMA jacks' copper (ruling R76, 2026-12-13).** No new search was needed. The route was carried
-to the new footprints (`route_carrier.py carry`, which refuses unless nothing else in the
-placement changed), and only copper at the jacks differs: the four clamp stubs, the four clamps'
-GND vias, and three runs that passed between the old pads, each moved 0.20 to 0.25 mm
-(ADC_SCLK at J12, LC_CS_N and ADC_CS_N at J6: `JACK_REDRAWS`). 27 of the board's 2 114 tracks and
-vias differ. DRC finds 0 violations, 0 unconnected items and parity 0, and the judge passes.
 
 Every clamp is within 10 mm of its connector pin:
-`test_every_esd_part_and_bat54s_is_within_10_mm_of_its_connector_pin` covers twelve parts.
+`test_every_esd_part_and_bat54s_is_within_10_mm_of_its_connector_pin` covers every clamp.
 The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 (`test_the_esd321_pad_1_is_gnd`).
 
@@ -480,51 +478,13 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 
 ### Stackup and planes
 
-- **4 layers:** F.Cu signal, In1.Cu a solid GND plane, In2.Cu power (+3V3, with +5V and
-  +12V as pours where they run), B.Cu signal. Pour GND on both outer layers in the free
-  areas. Stitch them to In1 at ≤ 10 mm intervals along every edge, and around every
-  connector. (EMC VS-001 asks for ≤ 48 mm; the connectors want more.)
-- **Do not split GND.** There is one GND: the camera side is not a ground domain, it is a
-  floating input (below).
-- **Signals on the inner layers (ruling R74).** Nothing is routed on In1. On In2, only the
-  nets that cross the code bus to U14 may run, and only to cross it: ADC_SCLK, ADC_MOSI,
-  LC_DRDY, and ADC_MISO on its leg from U1's I10 (its U13-to-U14 leg stays on the outer
-  layers). Each In2 run is at most 30 mm (**ruling R74a**, the controller, 2026-12-08:
-  R74 asked for a small plane cut, not a length; SPI at these rates does not care about
-  27 mm), lies inside the code-bus window x 95–122, y 88–112 (`IN2_AREA`) and directly under
-  unbroken In1. wl-pcbr's finish refuses a longer run (`pcbr_finish.IN2_RUN_CAP`); the grid
-  router keeps its own 20 mm (`route_carrier.IN2_MAX_RUN`). R74a's cap holds only while
-  `hardware/gen/judge_carrier.py` (`in2_planes`) finds all three of these, and
-  `tests/test_routing.py` pins them with the cap (`test_the_in2_run_cap_is_ruling_r74as`):
-  1. **No In2 plane island.** Filled with the runs and without them, every In2 plane region
-     reaches the same vias and pins, and none reaches nothing.
-  2. **No In2 cut across the +12V or +3V3 feed** between its source (D1's cathode, U3's
-     VOUT) and its loads. **Ruling R74b** (the controller, 2026-12-12) says what a cut is:
-     every via and drilled pad on the two pours must be reached from the source through
-     copper at least 0.5 mm wide, the `power_width` floor (the filled pour, eroded by
-     0.25 mm, still joins them). The board without the runs must pass the same measure. No
-     feed may get more than 10 mm longer.
-     *This criterion was changed after a board failed it.* The first measure was path length
-     alone, with 0.36 mm allowed. The first complete board failed that: the path from U3 to
-     R52's via grew by 5.03 mm (47.16 to 52.19 mm, 11 %), and those to C15 (two vias), R51
-     and C16 by 0.62 to 2.69 mm. All 37 feeds were still reached, and these five serve two
-     4.7 kΩ pull-ups and two bypass capacitors. On the final route (the final review) no +3V3
-     feed grows by more than 1.37 mm, to the via at (119.162, 87.875).
-  3. **Unbroken In1 directly above every In2 run**, over the track's full width: no antipad
-     and no thermal relief. The one exception is the hole In1 must have round a via the run
-     itself ends on, a disc of 0.5 mm radius (the via's 0.3 mm pad radius plus the pour's
-     0.2 mm clearance), measured exactly: no area at all may be left outside it.
-     `pcbr_finish.py` gives the search this rule: every opening in the filled base board's In1
-     is a keep-out for In2 tracks. One thing the search cannot see is the cusp In1 leaves open
-     between two via holes less than 1.25 mm apart. ADC_MOSI's exit from its via at (110.85,
-     107.9) clipped the one beside CODE6's via by 0.02 mm, so `pcbr_finish.IN2_EXITS` redraws
-     that exit. That via went with the first board's search. On the final route, ADC_SCLK's
-     run into its via at (120.0, 88.05) clipped the cusp beside X1.1's +3V3 fanout via, 0.84 mm
-     away, by 0.000361 mm². `IN2_EXITS` now redraws that run's last two legs 0.15 mm left (back to its old line by y 88.1, inside the window),
-     with the same ends and the same length (R74a's ADC_SCLK bullet).
-
-  The ADC_MISO limits below still hold. `tests/test_routing.py` pins the net list
-  (`test_the_in2_allowed_net_list_is_ruling_r74s`), so no other net can drift onto In2.
+- **4 layers:** F.Cu signal, In1.Cu a solid GND plane, In2.Cu power (+3V3, with a +12V pour at the 12 V entry and the light), B.Cu signal. GND is poured on both
+  outer layers in the free areas and stitched to In1 at ≤ 10 mm intervals along every edge, and around every connector. (EMC VS-001 asks for ≤ 48 mm; the connectors want more.)
+- **Do not split GND.** There is one GND: the camera side is not a ground domain, it is a floating input (below).
+- **No track on an inner layer.** Revision 1 let four nets cross the code bus on In2 (rulings R74, R74a, R74b), for the scale's converter U14. With U14 gone
+  nothing needs it: `route_carrier.IN2_NETS` is empty, and the judge finds no track on In1 or In2 (`test_nothing_is_routed_on_in1_and_only_the_r74_nets_on_in2`). The
+  measures behind R74a's three conditions still run, on the empty list and on planted faults.
+- **Every +12V via and drilled pad** is reached from D1 through copper at least 0.5 mm wide, and every +3V3 one from U3 (R74b's measure, `feed_wide`).
 
 ### The camera barrier (rulings R26, R50) — DRC
 
@@ -566,16 +526,7 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
   - **After routing:** check in the 3D viewer, or on the Gerbers, that the F.Mask opening
     spans both tips.
 
-### The Kelvin reference (K3)
 
-- LC_REFP and LC_REFN are their own nets. NT1 (+3V3 to LC_REFP) and NT2 (GND to LC_REFN)
-  sit on J13's EXC+ (pin 1) and EXC− (pin 2) pads
-  (`test_the_reference_net_ties_sit_on_the_load_cell_connectors_excitation_pins`).
-- Join each net tie's supply pad to its J13 pin with a stub and nothing else. Run LC_REFP
-  and LC_REFN as a pair, on F.Cu over the In1 plane, to U14's REFP0 (pin 9) and REFN0
-  (pin 8), with C22 at U14.
-- Feed the bridge's +3V3 and GND to J13 pins 1–2 from the planes. The ADC then reads the
-  excitation at the connector, not at the plane.
 
 ### The ADS131M02 MISO path (K11, ruling R31) — DRC
 
@@ -584,8 +535,7 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
   of U1's GP32 pad I10 (`test_the_adcs_sit_near_the_mcus_spi_pads`).
 - The rule `adc_miso_length` caps the routed ADC_MISO at **150 mm** (< 1.1 ns): a tenfold
   margin that still allows any reasonable route.
-- Route ADC_MISO as one net from I10 to U13 pin 15, then U14 pin 15, with no stub longer
-  than 10 mm.
+- Route ADC_MISO from I10 to U13 pin 15, with no stub longer than 10 mm.
 - SCLK, MOSI and the chip selects go with it, over unbroken In1.
 
 ### ADC_CLK — DRC
@@ -625,25 +575,30 @@ The ESD321s have pad 1 on GND, which is the ID-band pin in SLVSEN8C Table 4-2
 ### USB (J2)
 
 - USB_DP/USB_DM are a 90 Ω differential pair: full speed, so the length match is loose.
-  Route them through U2's pins, then to U1's A6/A7. U2 sits at (96.35, 192.6, 90°), 5.75 and
-  7.66 mm from J2's A6 and A7, between H6 and H13 on the way to U1, so neither line forks at J2.
+  Route them through U2's pins, then to U1's A6/A7. U2 sits at (96.6, 190.2, 90°), above the gap between H6's
+  and H13's bare circles, on the way to U1, so neither line forks at J2.
+- **Both USB pairs are laid first, each as a pair** (revision 2; revision 1's took two vias in one line and none in the other, and were 3.3 mm apart in length): 0.2 mm wide, 0.2 mm apart, at most 4 vias a line and 5 mm between the two
+  lengths (`test_both_usb_pairs_are_routed_as_pairs`). §0 has the lengths.
 - VBUS_HOST (ruling R75): J2's VBUS pads meet the clamp D14 (CDSOD323-T08LC) first, with no
   via, and D14's GND pad has its own via. Since the final review D14 sits above H13 at
-  (101.6, 188.8), its pad 1 9.96 mm from J2's A9. The divider's top R21 (47 kΩ) sits beside D14, so
+  (101.6, 188.8); since revision 2 it stands right of H13 at (105.1, 192.9), its pad 1 toward J2's A9. The divider's top R21 (47 kΩ) sits beside D14, so
   the long run to U1's GPIO25 pad is VBUS_SENSE, behind both.
 - Ground the shell pads to GND at the receptacle (the schematic ties SH to GND).
-- **J14, the status USB-C (R79, placed by R84):** USB_STAT_DP/USB_STAT_DM run J14 → U20 (the
-  TPD2E2U06, north-east of J14, past the status port's courtyard) → U19's D+/D− (pins 13, 12),
-  a full-speed pair like J2's. J14's VBUS pads are no-connects. Its Rd pair (R66, R67) sits at
-  its CC pins.
+- **J14, the pump's status USB-C (R79, placed by R84):** USB_STAT_DP/USB_STAT_DM run J14 → U20 (the TPD2E2U06, between J14 and the left edge) → U19's D+/D− (pins 3, 4),
+  a full-speed pair like J2's. Its VBUS pads feed `+5V_USB` since revision 2: D16 (clamp) first, then F3. Its Rd pair (R66, R67) sits at its CC pins.
 
 ### Power
 
-- +12V, VIN_12V_RAW, VIN_12V_FUSED, +5V and the three LIGHT sinks are ≥ 0.5 mm wide (rule
-  `power_width`; up to 0.5 A).
+- **Every supply and every light's loop is ≥ 0.5 mm wide** (rule `power_width`), but for what a pin itself is narrower than.
+- **The 12 V entry is laid before the signals and 1 mm wide**: J4 → F1 → D1 → C1 → J5, and the PC's 5 V from J14 → D16 → F3 with it (`route_carrier.supplies`). A dead short there can draw
+  8 A for 0.2 s before the fuse opens (F1, F3). After the search
+  each supply also gets a pour of its own over its tracks on the outer layers (`route_carrier.swell_zones`), which fills what room its neighbors leave, so that no neck stays
+  that need not. §9 has what that gives.
 - +5V comes from the recorder header's pins 2 and 4. Feed both. On the CM5 IO Board they are
   its USB-C input's VBUS, unswitched (RP-008099-DD-1's netlist: J11 VBUS, J8 pins 2 and 4 and
   the CM5's 5 V pins on one net, `/+5v`).
+- **0603 pads have thermal reliefs** in every pour (rule `relief_0603`), so that a small part neither stands up in the oven nor stays cold on one side. Bigger parts' pads are joined solid,
+  for their current and heat.
 
 ### PCBWay — DRC
 
@@ -706,7 +661,12 @@ quote.
 
 ## 8. Fibre ports and the box wall (ruling R84)
 
-**Where.** The three HFBR ports (R77) stand on the **left edge, below J5**, with their housing
+**The stop port (revision 2)** stands apart from the other three, in the load cell's old place **above J4**: U22 (HFBR-1414TZ), pin column (84.89, 110.2), rot 180, its axis at **y 110.2**,
+its housing face on the same edge, its post H14 at (92.3, 110.2), 7.41 mm away. Its nut (14.29 mm across the corners) and 3 mm round it for a finger end 1.35 mm above the plug in J4 and clear of U1
+(`test_the_stop_ports_nut_turns_between_the_module_and_the_12_v_plug`). **The wall needs a fourth keyed cut-out at y 110.2**, 5.1 mm above the carrier's top surface, like the three below, with the rebate and
+the wall's inner face carried up to it (y 103.4–117.0) and room for J4's and J5's plugs between; label it STOP. Its fibre goes to the pump.
+
+**Where.** The other three HFBR ports (R77) stand on the **left edge, below J5**, with their housing
 faces on the edge (`hfbr_housing_face_x()` = 8.89 mm from the pin column, at x 76.0) and their
 threaded noses pointing out (−x) through the back box's wall. The owner chose this edge and
 the outline growth on 2026-12-19 (R84). The brief preferred the top edge, but no edge of the
@@ -714,7 +674,7 @@ the outline growth on 2026-12-19 (R84). The brief preferred the top edge, but no
 
 | Port | Part | Pin column (footprint origin) | Port axis, in plan | Its post |
 |---|---|---|---|---|
-| reward transmitter | U16, HFBR-1414TZ | (84.89, 156.03), rot 180 | y 156.03 | H8 (92.3, 149.78), 9.69 mm |
+| reward transmitter | U16, HFBR-1414TZ | (84.89, 156.03), rot 180 | y 156.03 | H8 (92.3, 149.48), 9.89 mm |
 | witness receiver | U17, HFBR-2412TZ | (84.89, 173.32), rot 180 | y 173.32 | H9 (93.0, 170.32), 8.65 mm |
 | status receiver | U18, HFBR-2412TZ | (84.89, 190.61), rot 180 | y 190.61 | H6 (92.3, 194.5), 8.37 mm |
 
@@ -725,8 +685,7 @@ the outline growth on 2026-12-19 (R84). The brief preferred the top edge, but no
 
 - **The order, top to bottom: reward, witness, status.** The transmitter, the heaviest
   `+5V_FIB` load (up to 84 mA), is nearest the 12 V entry and the regulator. The status
-  receiver is nearest its MCP2221A and its USB-C at the bottom-left, so the status path stays
-  in one corner. `test_the_ports_run_reward_witness_status_from_the_top`.
+  receiver is nearest its USB-C at the bottom-left. (Its USB chip stood there too; since revision 2 the CP2105 stands by the stop port, whose light it switches.) `test_the_ports_run_stop_reward_witness_status_from_the_top`.
 - **The pitch** is 17.29 mm: the C&K 472706201 nut's 14.29 mm across its corners
   (`[ck_472706201]`) plus 3 mm, so a nut turns past its tightened neighbour with a finger
   between them (`test_the_st_ports_are_spaced_for_the_nut_and_a_finger`).
@@ -773,10 +732,9 @@ known" carries over):
 - **Wall thickness ≤ 2.81 mm** at the cut-outs, with the C&K 472706201 nut and no washer
   (5.1 mm of thread less the nut's 2.29 mm: `[ck_472706201].max_wall_mm`). With a washer the
   limit is 5.1 mm for wall + nut + washer (AV02-3593EN; contract §12).
-- **Label each cut-out on the box** (REWARD, WITNESS, STATUS). The wall covers the ports, so
-  the carrier carries no silk for them. A transmitter on a receiver's fibre, or the reverse,
+- **Label each cut-out on the box** as the board labels its port: STOP, REWARD, READY LIGHT, STATUS. A transmitter on a receiver's fibre, or the reverse,
   fails dark: no command, and the witness reads a fault.
-- **The rest of the left edge.** J13, J4 and J5 (y 98.8–149.0) face the same plane. Their plugs
+- **The rest of the left edge.** The stop port (above), J4 and J5 (y 118–149.0) face the same plane. Their plugs
   pass through the wall in cut-outs, or the wall steps out above y 149. That is the box's
   choice; only the ports need the wall on the edge.
 - **The bottom wall.** The bottom row's mating faces are at y 205.5, 37 mm lower than before
@@ -788,7 +746,7 @@ box floor, within 10 mm of its pin column (`test_every_st_port_is_near_a_support
 `test_every_bnc_is_near_a_support` counts supports). Each post stands just right of its port's
 courtyard, and all keep 4.1 mm or more off the IO Board
 (`test_every_post_needs_no_io_board_hole_it_does_not_have`):
-- H8, 6.25 mm above the reward port's axis (9.69 mm), leaving Q4 and R60 the space at U16's
+- H8, 6.55 mm above the reward port's axis (9.89 mm), leaving Q4 and R60 the space at U16's
   cathode and anode pins;
 - H9, 3 mm above the witness port's axis (8.65 mm);
 - H6, 3.89 mm below the status port's axis (8.37 mm), which also puts it 9.98 mm from J14
@@ -803,8 +761,8 @@ the box floor like H6, and clear of every courtyard:
 | Connector | Its post | Distance |
 |---|---|---|
 | J14 (86.2, 202.4) | H6 (92.3, 194.5) | 9.98 mm |
-| J2 (99.06, 202.4) | H13 (100.4, 192.85), between U2 and D14 | 9.64 mm |
-| J10 (107.76, 197) | H10 (106.5, 191.0), above its left end | 6.13 mm |
+| J2 (99.06, 202.4) | H13 (100.9, 192.7) | 9.87 mm |
+| J10 (107.76, 197) | H10 (109.5, 190.2) | 7.02 mm |
 | J11 (141.76, 195) | H11 (136.76, 187.3), left of R47, above SG1 | 9.18 mm |
 | J9 (154.26, 197) | H12 (159.26, 189.5), above D6 and D7 | 9.01 mm |
 
@@ -834,16 +792,15 @@ R40 and is 13.9 mm from J9. An NPTH has no copper, so the placer's 2.5 mm camera
 contract's limit is 20 mm of lead, which Task 7 checks on the tracks.
 
 **The transmitter's parts.** The switched loop, C30 → R60 → U16 → Q4 → GND, is kept small.
-- **Q4** (AO3400A) is fixed at (91.4, 154.6), rot 180, just right of the port's courtyard. Its
-  drain (pin 3) faces U16's cathode (pin 3), 5.57 mm away; the courtyard sets that minimum.
-- **R60**, the 43 Ω 2512, is fixed below Q4 at (93.4, 158.5), rot 180. Its `FIB_LED_A` pad
-  faces the anode pins, 5.68 mm away. C29 (10 µF) and C30 (100 nF) are at its `+5V_FIB` end.
-- **R32** (47 kΩ, R81) is fixed at Q4's gate, its `DOSE_5V` pad 1.84 mm from the gate pad. The gate node `DOSE_5V` comes from U4, which stays
-by the MCU at (128, 89), so that run is about 70 mm in a straight line. It is a buffered 5 V logic line held low
-by R32 at the gate, which is where R81 needs it.
+- **Q4** (AO3400A) is fixed at (91.4, 154.35), rot 180, just right of the port's courtyard, its
+  drain (pin 3) facing U16's cathode (pin 3).
+- **R60**, the 43 Ω 2512, is fixed below Q4 at (93.6, 158.55), rot 180. Its `FIB_LED_A` pad
+  faces the anode pins. C29 (10 µF) and C30 (100 nF) are at its `+5V_FIB` end.
+- **R32** (4.7 kΩ since revision 2) is fixed near Q4's gate, 3 mm from R60's `+5V_FIB` pad (moisture, §0). The gate net `DOSE_5V` comes from U4, which stays
+by the MCU at (128, 89), so that run is about 70 mm in a straight line: a buffered 5 V logic line held low by R32 at the gate.
 
-**The regulator (R82).** U15 sits at (110, 163), off the IO Board and 41 mm or more from
-every scale-ADC part (U13, U14, X1, C22–C26, R58, R59:
+**The regulator (R82).** U15 sits at (110, 163), off the IO Board and far from
+the mass input's converter (U13, X1:
 `test_the_regulator_has_its_copper_and_is_clear_of_the_scale_adcs`, ≥ 20 mm).
 - **Its copper room.** A 10 × 10 mm square about it holds only U15 and its two 10 µF
   capacitors, C27 (IN, +12V) and C28 (OUT). R82's 72.8 °C/W is TI's JEDEC high-K figure: the
@@ -859,12 +816,9 @@ every scale-ADC part (U13, U14, X1, C22–C26, R58, R59:
 - **Its feeds.** +12V comes down from the 12 V entry (F1, D1 at y 118–127, ≥ 0.5 mm wide,
   rule `power_width`). `+5V_FIB` runs to R60 and to the two receivers' VCC pins.
 
-**The status path.** U18's DATA has R62 (1.8 kΩ) beside it and runs to U19's URx (pin 5).
-U19 (MCP2221A) is at (104, 183). Its 470 nF (C33) is at VUSB (pin 11) and, since the final
-review, its own 100 nF (C34) at VDD (pin 1), each by its own track of at most 5 mm
-(`test_each_mcp2221a_capacitor_has_its_own_short_track_to_its_pin`); the three 10 kΩ pull-ups
-are at their pins. U20 clamps D+/D− 5.82 mm from J14's A6, from the strip between J14 and the left edge (H6
-holds the space north-east of J14), and J14 sits at the left of J2 in the bottom row.
+**The status path.** U18's DATA has R62 (1.5 kΩ) beside it and goes to U23, 8 mm away between the two ports; U23 drives `STATUS_RXD`'s long run up to U19 (CP2105), so
+the run carries a chip's output and not a receiver's open collector. U19's capacitors each have their own short track to its pin
+(`test_each_cp2105_capacitor_has_its_own_short_track_to_its_pin`). U20 clamps D+/D− from the strip between J14 and the left edge, and J14 sits at the left of J2 in the bottom row.
 
 ### Why not the top edge
 
@@ -883,3 +837,25 @@ The brief preferred the top edge, where J6 and J7 stood. Three ports need 2 × 1
 - **On the 98.5 mm board,** the left and bottom edges gave about 151 mm of usable edge. Their
   connectors and the ports need 179 mm.
 
+## 9. The supplies, computed (check E)
+
+`hardware/gen/power_mesh.py` computes the copper of the routed board from the limits in `hardware/power_limits.toml`: least copper thickness, 66 °C round the board,
+every load at once. `tests/test_power_mesh.py` holds it, checks one track by hand and finds a neck cut into a plane.
+
+| Load, from the lowest input | Least it needs | It gets |
+|---|---|---|
+| The light (J5), 12 V | 10.2 V [call] | 10.42 V |
+| U15, the fibre ports' regulator | 5.66 V | 10.42 V |
+| U1 (the Pico's module), 5 V | 3.7 V | 4.74 V |
+| U3, U4 | 3.55 V, 4.5 V | 4.74 V, 4.75 V |
+| The fibre receivers | 4.75 V | 4.92 V |
+| The reward port's LED (R60) | 4.045 V | 4.92 V |
+| The stop port's LED, from the PC's USB at 4.4 V | 4.045 V | 4.24 V |
+| U19 | 3.6 V | 3.90 V |
+| Any `+3V3` part | | 3.25 V |
+
+- **Heat, steady:** the warmest copper is 2.2 °C over the board round it (`+5V`); the limit is 20 °C. The parts' own 1.87 W warm the board by at most 21 °C more. U15 is the warmest
+  part: 97 °C, or 130 °C if the air round it stands still; its limit is 150 °C.
+- **A dead short:** the copper stays whole everywhere (it melts at 1083 °C). The hottest place reaches 352 °C, at U15's enable pin, with 8 A for 0.2 s; the check's own 260 °C is
+  passed at that pin only, and `power_limits.toml` names it. The supply named in R131 gives 2 A at most, so this short would need a stronger one. Everywhere else 238 °C or less.
+- **Not known:** how much current the recorder's 5 V and a USB port give into a short (`UNVERIFIED` in the file).

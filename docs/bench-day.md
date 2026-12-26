@@ -40,7 +40,8 @@ the like mean that line: use the box's BNC, or put the SM-BF50+ adapter (SMA mal
 the jack itself. With adapters, leave an empty jack between two BNC plugs: they are wider than the
 12.6 mm pitch. J6 and J7, the dose and witness jacks, are gone. The links to wl-xreward are three
 threaded-ST ports on the board's left edge (R84): **U16** the reward transmitter, **U17** the
-witness receiver and **U18** the status receiver, whose USB-C is **J14**. "The dose line" means the
+witness receiver and **U18** the status receiver, whose USB-C is **J14**. The board calls them REWARD, READY LIGHT and STATUS, and J14 PUMP; **U22**, the stop light's
+port, reads STOP and stands alone at the top of that edge. "The dose line" means the
 reward LED's gate, **`DOSE_5V`** (Q4's gate, R32's pad), and "the witness" means `WITNESS_IN` (U6
 pin 2), the node after U17's DATA and its 680 Ω pull-up (R61). The contract for the links is
 wl-xreward's `docs/fiber-interface-draft.md`, read at `origin/wl-juicer-build` `d0b9144`.
@@ -1282,6 +1283,9 @@ Remove the stacking header before the board goes back into its enclosure.
   receiver's current (`receiver_ma_5v_assumed`), the `+5V` minimum under load
   (`design.dose_vcc_min_v`), and the measured answer round trip (note §3, §6). Each goes back
   into `hardware/datasheet-params.toml` or the note, marked as measured, with the date.
+- **Cover the bare test spots before the board goes near water (R130).** When nothing is left to measure, clean the board and coat it (which coating: the enclosure's decision, not made
+  here); at the least cover TP1, `DOSE_5V`, at (124.3, 96.3), just left of U5. A wet film from a supply to it could open the valve. Mask the connectors, the buttons,
+  RV1 and the fibre ports first **[composed]**.
 - **`wl.yaml`.** Update `status` and `next`, and run `wl-check` (CLAUDE.md).
 - **The interface note's Status** says "Measured: nothing" (its last section).
   Revise it with what this day measured.

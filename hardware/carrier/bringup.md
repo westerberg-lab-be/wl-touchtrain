@@ -65,6 +65,11 @@ Two more checks belong here because the order relied on them:
 - **The SMA jacks (J8, J12), J3, SW1 and SW2** are fitted and square. The three ST ports (U16 reward
   transmitter, U17 witness receiver, U18 status receiver) and the stop light's (U22) stand flush with the left edge and each
   has its C&K nut; the second USB-C, J14, is fitted square.
+- **The labels.** From the top of the left edge: STOP (U22), 12V IN (J4), LIGHT (J5), REWARD (U16), READY LIGHT (U17), STATUS (U18). At the bottom: PUMP
+  (J14), USB (J2), FRONT MODULE (J10), CAMERA (J11), PHOTODIODE (J9). The buttons read BOOTSEL (SW1) and RUN (SW2), and the board's name line "REV 2". A part whose name
+  had no room on the board is on the assembly drawing, `fab/carrier-assembly-top.pdf`.
+- **The fourteen screw holes** each have a bare ring, 7 mm across, on both sides: no copper shows in it, tracks included. A steel screw, washer or standoff up to
+  7 mm across touches nothing there.
 
 ## 2. Continuity, unpowered
 
@@ -110,7 +115,7 @@ With a DMM, everything unpowered and the recorder not fitted:
    Check that the carrier sits on its standoffs, not on J1.
 6. **R65: tails over the IO Board's parts.** With the carrier seated, look between the boards
    from each side, with a light. Pass **[composed]**: no carrier tail touches an IO Board
-   part; the tightest are J11 over HDMI1, U1's right column over the CAM/DISP0 connector J5,
+   part; the tightest are U1's right column over the CAM/DISP0 connector J5
    and J8's shell legs over R8 (`floorplan.md` §2, the table). The SMA jacks' tails should
    reach about 2.3 mm below the carrier (3.94 mm by the maker's drawing).
 7. **R66, R69, R70: the jack row's support.** With the carrier on its four HAT standoffs and H5's

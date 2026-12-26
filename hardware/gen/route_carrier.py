@@ -1133,8 +1133,7 @@ def fibre(board, cop: Copper) -> Copper:
 EDGE_RESERVE_Y = (79.9, 87.54)
 
 
-A3_TURN = ("pt", 92.5, 104.4, "B.Cu")
-RAIL_W = 0.8                    # the recorder's 5 V: 6.5 A for 0.1 s needs 0.45 mm
+RAIL_W = 0.8
 SUPPLY_W = 1.0                  # 8 A for 0.2 s (F1, F3) needs 0.8 mm of the outer copper to stay under 260 degC
 
 
@@ -1143,9 +1142,8 @@ def supplies(board, cop: Copper) -> Copper:
     - 12 V: the plug, F1, D1, the bulk capacitor and the light's plug (the In2 +12V pour lies under them as well), and on to
       the regulator's input capacitor, which that pour does not reach;
     - the PC's 5 V, from F3 to the stop light's capacitors and resistor and to the CP2105's R75;
-    - the recorder's 5 V, from the header to the PGA2350's A3 (power_width: the strip between its pads and the edge holds no
-      more), to the 3.3 V regulator, to the dose buffer and to the front module's fuse. The first trial routing had every
-      signal through and only this net open."""
+    - the recorder's 5 V only where its parts stand side by side. Its long runs share the code bus's room under U1, and the
+      search has to weave both: with those runs laid first, two seeds each lost three or more of the lines."""
     out = Copper()
     F = gen.FIB
     for net, src, dst, w, layers in (
@@ -1153,22 +1151,15 @@ def supplies(board, cop: Copper) -> Copper:
             ("VIN_12V_FUSED", ("F1", "2"), ("D1", "2"), SUPPLY_W, ("F.Cu",)),
             ("+12V", ("J5", "1"), ("C1", "1"), SUPPLY_W, ("F.Cu",)),
             ("+12V", ("D1", "1"), ("C1", "1"), SUPPLY_W, ("F.Cu",)),
-            ("+12V", ("C1", "1"), (F["REG5_CIN"], "1"), SUPPLY_W, ("F.Cu",)),
-            ("+5V_USB", (F["USB_STAT_FUSE"], "2"), (F["STOP_R"], "1"), SUPPLY_W, ("F.Cu", "B.Cu")),
+            ("+12V", ("C1", "1"), (F["REG5_CIN"], "1"), RAIL_W, ("F.Cu",)),
+            ("+5V_USB", (F["USB_STAT_FUSE"], "2"), (F["STOP_R"], "1"), POWER_W, ("F.Cu", "B.Cu")),
             ("+5V_USB", (F["STOP_C_HF"], "1"), (F["USBSER_R"], "1"), POWER_W, ("F.Cu", "B.Cu")),
             ("+5V", ("J1", "2"), ("J1", "4"), RAIL_W, ("F.Cu",)),
-            # on B.Cu below U1's bottom row, whose pins go to the series resistors on F.Cu
-            ("+5V", ("U1", "A3"), A3_TURN, POWER_W, ("B.Cu",)),
-            ("+5V", A3_TURN, ("J1", "2"), POWER_W, ("F.Cu", "B.Cu")),
-            ("+5V", ("J1", "2"), ("C2", "1"), RAIL_W, ("F.Cu", "B.Cu")),
             ("+5V", ("C2", "1"), ("U3", "1"), POWER_W, ("F.Cu",)),
             ("+5V", ("U3", "1"), ("U3", "3"), POWER_W, ("F.Cu", "B.Cu")),
-            ("+5V", ("J1", "4"), ("C4", "1"), POWER_W, ("F.Cu", "B.Cu")),
-            ("+5V", ("C4", "1"), ("U4", "5"), POWER_W, ("F.Cu",)),
-            ("+5V", ("F2", "1"), ("C2", "1"), RAIL_W, ("F.Cu", "B.Cu"))):       # onto the trunk above
-        ends = [e if e == A3_TURN else ("pad", *e) for e in (src, dst)]
-        c = grid_route(board, out, net, *ends, w=w, layers=layers, tag=f"supply-{src[0]}-{dst[0]}",
-                       margin=6.0, pitch=0.1, join=("supply-J1-C2",) if src[0] == "F2" else ())
+            ("+5V", ("C4", "1"), ("U4", "5"), POWER_W, ("F.Cu",))):
+        c = grid_route(board, cop, net, ("pad", *src), ("pad", *dst), w=w, layers=layers, tag=f"supply-{src[0]}-{dst[0]}",
+                       margin=6.0, pitch=0.1)
         out.tracks += c.tracks
         out.vias += c.vias
         if w >= RAIL_W:
@@ -1480,6 +1471,41 @@ def zone_text(net, code, layers, name, pts, priority=0, connect="thru_hole_only"
             f'\t\t(filled_areas_thickness no)\n'
             f'\t\t(fill yes (thermal_gap {gap:g}) (thermal_bridge_width {spoke:g}) (island_removal_mode 0))\n'
             f'\t\t(polygon\n\t\t\t(pts\n\t\t\t\t{pts_text(pts)}\n\t\t\t)\n\t\t)\n\t)')
+
+
+# The supplies a dead short can load with more than a track's worth, until a fuse or the source gives up (power_limits.toml)
+SWELL_NETS = ("VIN_12V_RAW", "VIN_12V_FUSED", "+12V", "+5V", "+5V_USB", "USB_STAT_VBUS")
+SWELL_MM = 1.2
+
+
+def swell_zones(cop: Copper, loose: list, codes) -> list[str]:
+    """A pour of each supply's own over its tracks and vias on the outer layers, SWELL_MM wider on each side. It fills what room
+    the other nets leave there, so that no neck stays that need not, and no search has to know of it."""
+    out = []
+    for net in SWELL_NETS:
+        for layer in ("F.Cu", "B.Cu"):
+            own = [t for t in list(cop.tracks) + loose if t["net"] == net and t.get("layer") == layer]
+            vias = [v for v in list(cop.vias) + loose if v["net"] == net and "at" in v]
+            ps = pcbnew.SHAPE_POLY_SET()
+            for t in own:
+                (x1, y1), (x2, y2), r = t["a"], t["b"], t["w"] / 2 + SWELL_MM
+                ps.BooleanAdd(_capsule(x1, y1, x2, y2, r))
+            for v in vias:
+                ps.BooleanAdd(_capsule(*v["at"], *v["at"], VIA[0] / 2 + SWELL_MM))
+            if not (own or vias):
+                continue
+            ps.Simplify()
+            for k, o in enumerate(outlines(ps)):
+                out.append(zone_text(net, codes[net], [layer], f"{net} {layer} {k}", o, priority=2, connect="yes", gap=0.25,
+                                     spoke=0.5))
+    return out
+
+
+def _capsule(x1, y1, x2, y2, r) -> "pcbnew.SHAPE_POLY_SET":
+    s = pcbnew.SHAPE_SEGMENT(pcbnew.VECTOR2I(nm(x1), nm(y1)), pcbnew.VECTOR2I(nm(x2), nm(y2)), nm(2 * r))
+    ps = pcbnew.SHAPE_POLY_SET()
+    s.TransformToPolygon(ps, nm(0.005), pcbnew.ERROR_OUTSIDE)
+    return ps
 
 
 def rule_area_text(name, layers, pts, tracks=True, vias=True, pour=False) -> str:
@@ -1996,8 +2022,9 @@ def fix_vias(board, found: dict) -> list[dict]:
     no room (for a thermal spoke, it stays) is listed in found["unmoved_vias"] (DRC then
     reports it). Returns what moved."""
     vr = VIA[0] / 2
+    # through-hole pads too, since revision 2 (Freerouting set LIGHT_A's via 0.03 mm from U1's own F10)
     smd = [p for fp in board.GetFootprints() for p in fp.Pads()
-           if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD]
+           if p.GetAttribute() in (pcbnew.PAD_ATTRIB_SMD, pcbnew.PAD_ATTRIB_PTH)]
     spokes = thermal_spokes(board)
     labels = label_boxes(board, LABEL_GAP + VIA[1] / 2 + 0.01)
     objs = []
@@ -2039,9 +2066,12 @@ def fix_vias(board, found: dict) -> list[dict]:
                  + [(ps, ()) for _, ps in labels])
         g._ok = set()
         o_ij = g.ij(x, y)
+        near = [poly_of(p, pcbnew.F_Cu, CLR + vr) for p in smd
+                if math.dist((mm(p.GetPosition().x), mm(p.GetPosition().y)), (x, y)) < 6]
         cands = sorted((round(math.dist(g.xy(i, j), (x, y)), 4), i, j)
                        for j in range(g.ny) for i in range(g.nx)
-                       if not g.vblock[j * g.nx + i] and math.dist(g.xy(i, j), (x, y)) <= 3.0)
+                       if not g.vblock[j * g.nx + i] and math.dist(g.xy(i, j), (x, y)) <= 3.0
+                       and not any(ps.Contains(pcbnew.VECTOR2I(*map(nm, g.xy(i, j)))) for ps in near))
         done = None
         for k, (d, i, j) in enumerate(cands[:400]):
             links = Copper()
@@ -2571,9 +2601,11 @@ def route(jar: Path | None, passes: int, ses: Path | None = None, seed: int = 0)
     else:
         ses = run_freerouting(dsn, jar, passes, seed)
     found = read_ses(dsn.parent / "carrier.kicad_pcb", ses, cop)
+    marks = stamp(text, rules, special_body(cop, removed))      # of the special copper as it is in its file
+    board = move_special(text, cop)
     found["moved_vias"] = fix_vias(board, found)
     found["finished"] = finish(board, found, stub_keep_off(cop, removed), stub_blocks(board, cop))
-    found["stitch"] = [list(p) for p in stitch_points(board, cop)]
+    found["stitch"] = [list(p) for p in stitch_points(board, cop, beside=4.6)]
     ROUTES.mkdir(parents=True, exist_ok=True)
     if ses.resolve() != SES_FILE.resolve():
         shutil.copy(ses, SES_FILE)
@@ -2582,7 +2614,7 @@ def route(jar: Path | None, passes: int, ses: Path | None = None, seed: int = 0)
            "dsn_sha256": sha256(dsn.read_text()),
            "session": {"file": f"routes/{SES_FILE.name}", "sha256": sha256(SES_FILE.read_bytes()),
                        "dsn_body_sha256": sha256(dsn_body(dsn.read_text()))},
-           "stamp": stamp(text, rules, special_body(cop, removed)), **found}
+           "stamp": marks, **found}
     ROUTE_FILE.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
     print(f"route file: {len(found['tracks'])} tracks, {len(found['vias'])} vias -> {ROUTE_FILE}")
     if PCBR_FILE.exists():
@@ -2608,7 +2640,38 @@ STITCH_INSET_MIN = EDGE_CLR + VIA[0] / 2 + 0.05
 CONNECTOR_STITCH = 5.0          # around each connector's courtyard
 
 
-def stitch_points(board, cop: Copper) -> list[tuple[float, float]]:
+# The GND vias of J14's two CC resistors stood where PUMP is printed since R139. They are moved after the search, whose keep-outs they
+# are: each is a pad's own stub to the plane, on GND alone. (net, where it was): where it is. DRC and the label test judge the result.
+MOVED_SPECIAL = {("GND", (79.225, 202.95)): (77.4, 201.6), ("GND", (77.825, 203.1)): (76.6, 203.5)}
+
+
+def move_special(text: str, cop: Copper):
+    """`cop` with MOVED_SPECIAL's vias and their stubs' ends moved, and the placement loaded again with it."""
+    for (net, was), now in MOVED_SPECIAL.items():
+        ends = [(d, k) for d in cop.tracks for k in ("a", "b") if d["net"] == net and tuple(d[k]) == was]
+        ends += [(d, "at") for d in cop.vias if d["net"] == net and tuple(d["at"]) == was]
+        assert len(ends) == 2, (net, was, ends)
+        for d, k in ends:
+            d[k] = now
+    board = load(text, BUILD / "moved")
+    cop.add_to(board)
+    return board
+
+
+# Where PUMP stood when seed 2 was searched. The sites are the router's keep-outs, so with the label moved (R139) the
+# committed session would no longer be this board's. At the next search this can go.
+NO_STITCH = [(76.071439, 198.635333, 77.753151, 202.525713)]
+
+
+def _rect(x0, y0, x1, y1) -> "pcbnew.SHAPE_POLY_SET":
+    ps = pcbnew.SHAPE_POLY_SET()
+    ps.NewOutline()
+    for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        ps.Append(nm(x), nm(y))
+    return ps
+
+
+def stitch_points(board, cop: Copper, beside=0.0) -> list[tuple[float, float]]:
     """GND vias along every edge and around every connector, each where nothing of another
     net is within clearance on any layer, and no pad of any net. `board` holds all copper."""
     cam = camera_area(board, cop, CAM_CLR + 0.5)
@@ -2627,6 +2690,7 @@ def stitch_points(board, cop: Copper) -> list[tuple[float, float]]:
     # and no stitch under a connector label (the judge's label check, as fix_vias keeps
     # Freerouting's vias out): the final review's search put one under LIGHT
     keep += [q for _t, q in label_boxes(board, LABEL_GAP + VIA[1] / 2 + 0.01)]
+    keep += [_rect(*r) for r in NO_STITCH]
     bbs = [(it, it.GetBoundingBox()) for it in items]
     copper = (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu)
 
@@ -2641,11 +2705,12 @@ def stitch_points(board, cop: Copper) -> list[tuple[float, float]]:
                 continue
             net = it.GetNetname() if hasattr(it, "GetNetname") else ""
             is_pad = it.Type() == pcbnew.PCB_PAD_T
+            clr = max(CLR, mm((is_pad and it.GetLocalClearance()) or 0))        # a fiducial's own is 0.6 mm
             # GND copper may touch a stitch, but a GND via's hole still keeps HOLE_CLR from its
             # hole (two GND vias once came 0.19 mm apart, and one pair on top of each other)
             if not (net == "GND" and not is_pad):
                 for lay in copper:
-                    if it.IsOnLayer(lay) and poly_of(it, lay, CLR + vr).Contains(pt):
+                    if it.IsOnLayer(lay) and poly_of(it, lay, clr + vr).Contains(pt):
                         return False
             if is_pad and it.HasHole() or it.Type() == pcbnew.PCB_VIA_T:
                 d = math.hypot(it.GetPosition().x - pt.x, it.GetPosition().y - pt.y)
@@ -2656,48 +2721,56 @@ def stitch_points(board, cop: Copper) -> list[tuple[float, float]]:
 
     pts: list[tuple[float, float]] = []
 
-    def place_along(path, pitch, search):
+    def place_along(path, pitch, search, beside=0.0):
         """Walk a closed path, a via at most every `pitch`: at each step the free spot nearest
-        the ideal one, within `search`."""
+        the ideal one, within `search`. Where there is none (a screw's bare circle at the edge), the nearest free one on
+        the path to either side, within `beside` (after routing only: the ones before it are the router's keep-outs)."""
         n_seg = len(path)
         L = sum(math.dist(path[i], path[(i + 1) % n_seg]) for i in range(n_seg))
         n = max(1, math.ceil(L / pitch))
         step = L / n
-        for k in range(n):
-            s = k * step
+
+        def at(s):
+            s %= L
             for i in range(n_seg):
                 a, b = path[i], path[(i + 1) % n_seg]
                 seg = math.dist(a, b)
                 if s <= seg:
-                    x = a[0] + (b[0] - a[0]) * s / seg
-                    y = a[1] + (b[1] - a[1]) * s / seg
-                    break
+                    return a[0] + (b[0] - a[0]) * s / seg, a[1] + (b[1] - a[1]) * s / seg
                 s -= seg
-            best = None
-            for r in [0.0] + [0.25 * q for q in range(1, int(search / 0.25) + 1)]:
-                for ang in (range(0, 360, 30) if r else (0,)):
-                    cx = round(x + r * math.cos(math.radians(ang)), 2)
-                    cy = round(y + r * math.sin(math.radians(ang)), 2)
-                    m = STITCH_INSET_MIN
-                    if not (EDGE[0] + m - 0.01 <= cx <= EDGE[2] - m + 0.01
-                            and EDGE[1] + m - 0.01 <= cy <= EDGE[3] - m + 0.01):
-                        continue
-                    if any(math.dist((cx, cy), p) < 1.5 for p in pts) or not free(cx, cy):
-                        continue
-                    best = (cx, cy)
-                    break
-                if best:
-                    break
+            return path[0]
+
+        def good(cx, cy) -> bool:
+            m = STITCH_INSET_MIN
+            return (EDGE[0] + m - 0.01 <= cx <= EDGE[2] - m + 0.01
+                    and EDGE[1] + m - 0.01 <= cy <= EDGE[3] - m + 0.01
+                    and not any(math.dist((cx, cy), p) < 1.5 for p in pts) and free(cx, cy))
+
+        def put(best):
+            pts.append(best)
+            via = make_via(board, "GND", best)
+            board.Add(via)
+            bbs.append((via, via.GetBoundingBox()))
+
+        for k in range(n):
+            x, y = at(k * step)
+            spots = ((round(x + r * math.cos(math.radians(ang)), 2), round(y + r * math.sin(math.radians(ang)), 2))
+                     for r in [0.0] + [0.25 * q for q in range(1, int(search / 0.25) + 1)]
+                     for ang in (range(0, 360, 30) if r else (0,)))
+            best = next((p for p in spots if good(*p)), None)
             if best:
-                pts.append(best)
-                via = make_via(board, "GND", best)
-                board.Add(via)
-                bbs.append((via, via.GetBoundingBox()))
+                put(best)
+                continue
+            for side in (-1, 1):
+                along = (tuple(round(c, 2) for c in at(k * step + side * 0.1 * q)) for q in range(1, int(beside / 0.1) + 1))
+                best = next((p for p in along if good(*p)), None)
+                if best:
+                    put(best)
 
     x0, y0, x1, y1 = EDGE
     i = STITCH_INSET
     place_along([(x0 + i, y0 + i), (x1 - i, y0 + i), (x1 - i, y1 - i), (x0 + i, y1 - i)],
-                STITCH_PITCH, 2.0)
+                STITCH_PITCH, 2.0, beside)
     for fp in sorted(board.GetFootprints(), key=lambda f: f.GetReference()):
         if not re.match(r"J\d+$", fp.GetReference()):
             continue
@@ -2907,6 +2980,7 @@ def build(out_dir: Path = ROUTED, pcbr: bool = True, rip: tuple = ()) -> Path:
     if rip - have:
         raise SystemExit(f"{PCBR_FILE} takes up copper the route file does not hold: "
                          f"{sorted(rip - have)[:3]}")
+    board = move_special(text, cop)
     codes = net_codes(text)
     kicad_pcb.seed_uuids("carrier-routed")
     items = [seg_text(t, codes, True) for t in cop.tracks]
@@ -2943,6 +3017,7 @@ def build(out_dir: Path = ROUTED, pcbr: bool = True, rip: tuple = ()) -> Path:
     items.append(zone_text("+12V", codes["+12V"], ["In2.Cu"], "In2 +12V (12 V entry)", r12_pts()))
     items.append(zone_text("GND", codes["GND"], ["F.Cu", "B.Cu"], "outer GND pours", outline_pts(),
                            connect="yes", gap=0.25, spoke=0.3))
+    items += swell_zones(cop, loose, codes)
     for o in outlines(camera_area(board, cop, CAM_CLR)):
         items.append(rule_area_text("camera LED side (R26, R50): no pour on any layer",
                                     ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"], o, pour=False))

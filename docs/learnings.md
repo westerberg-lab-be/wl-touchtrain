@@ -443,3 +443,17 @@ front of the screen, and the side boards had screw holes that met no other board
 - **A ceramic capacitor on a plugged-in supply rings with the cable.** 4.7 µF and a USB cable reach 6.6 V from 5.25, and the clamp for static acts far above that. Simulate the
   plug-in with the lowest resistance the loop can have, and put a small resistor and capacitor before the pins that can't take it.
 - **Hang a "fault" pull-up on a supply that survives the fault.** One on the same rail as the buffer it watches goes down with it and reads "all well".
+
+## Laying the carrier out again (2026-12-26)
+
+- **KiCad 10's position file gives a bottom part's turn as the board does,** not mirrored as a check of ours assumed. Compare one known part (here J1) before trusting a rule about
+  the bottom side.
+- **A keep-out inside a footprint is not in the board's list of zones.** Our stitching read only `board.Zones()` and put ground vias under four screws. Read `footprint.Zones()` too, and let a
+  check that knows nothing of the program measure the copper at each screw.
+- **What the autorouter can't see, it routes over.** Copper withheld from it, to be put back later, has to be handed over as a keep-out. A spark gap's ground via was missing there,
+  and a track went straight through it.
+- **Lay a pair of supply pins that stand beside each other first, and a supply's long way last.** With the recorder's 5 V laid first and wide, the bus of 16 lines it crosses lost several of them. Left to the
+  router, the 5 V sometimes stayed open. Trial seeds show which of the two a board does; one seed shows nothing.
+- **A supply's own pour over its tracks widens every neck without a new search.** It fills only what the neighbors leave. With it, the copper at the worst dead short went from
+  1239 to 352 °C.
+- **A check of a short circuit needs the supply's own limit.** With "25 A, as a big supply might give", every 12 V track on the board failed. The named supply can't give more than 2 A.

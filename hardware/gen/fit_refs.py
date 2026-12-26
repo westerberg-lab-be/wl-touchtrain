@@ -27,6 +27,8 @@ SIZE = 0.8
 FAR = 1.6           # mm from its part, at most
 CLOSER = 0.3        # mm nearer to its own part than to any other, at least
 STEP = 0.2
+WORDS = 0.6         # more room to a connector's label, or "C34" beside "BOOTSEL" reads as one word
+SKIP = {"U18"}      # its only room is beside U23, a chip without a name; its port says STATUS
 
 
 def _tup(bb) -> tuple:
@@ -42,7 +44,7 @@ def fit(b) -> dict[str, list[float]]:
     names = {f.GetReference() for f in b.GetFootprints()}
     for d in b.GetDrawings():
         if d.Type() == pcbnew.PCB_TEXT_T and d.GetLayer() == pcbnew.F_SilkS and d.GetText() not in names:
-            things.append(("label", d.GetText(), judge._box(judge._poly(d, pcbnew.F_SilkS).BBox())))
+            things.append(("label", d.GetText(), judge._box(judge._poly(d, pcbnew.F_SilkS).BBox(), int(WORDS * NM))))
     solid = [(_tup(ps.BBox()), ps) for _, _, ps in things]
     cys = {name: _tup(ps.BBox()) for kind, name, ps in things if kind == "courtyard"}
     edge = _tup(b.GetBoardEdgesBoundingBox())
@@ -53,7 +55,7 @@ def fit(b) -> dict[str, list[float]]:
         m = re.fullmatch(r"([A-Z]+)(\d+)", r)
         return m.group(1), int(m.group(2))
     # the parts one looks for by name first
-    order = sorted((r for r in cys if re.fullmatch(r"(?!H\d|FID)[A-Z]+\d+", r)),
+    order = sorted((r for r in cys if re.fullmatch(r"(?!H\d|FID)[A-Z]+\d+", r) and r not in SKIP),
                    key=lambda r: ("UQDFJXSTPRC".find(r[0]), key(r)))
     for ref in order:
         t = pcbnew.PCB_TEXT(b)

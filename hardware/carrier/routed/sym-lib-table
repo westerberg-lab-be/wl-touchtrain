@@ -16,5 +16,5 @@
 	(lib (name "Regulator_Linear") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Regulator_Linear.kicad_sym") (options "") (descr ""))
 	(lib (name "Switch") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Switch.kicad_sym") (options "") (descr ""))
 	(lib (name "Power_Protection") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Power_Protection.kicad_sym") (options "") (descr ""))
-	(lib (name "wl-xarcade") (type "KiCad") (uri "${KIPRJMOD}/../../lib/wl-xarcade.kicad_sym") (options "") (descr "wl-xarcade custom symbols: PGA2350, ADS131M02, ADS1220, TLV3201, CDC6C, AO3400A"))
+	(lib (name "wl-xarcade") (type "KiCad") (uri "${KIPRJMOD}/../../lib/wl-xarcade.kicad_sym") (options "") (descr "wl-xarcade custom symbols: PGA2350, ADS131M02, TLV3201, CDC6C, AO3400A, CP2105"))
 )

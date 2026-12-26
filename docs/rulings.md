@@ -1730,3 +1730,37 @@ The design's own decisions are not repeated here; these are what building it add
   defined. Fed to 2 V or more it reads HIGH, drained to 0 V too.
 - **Cost if wrong:** none beyond R127's.
 - **Superseded by:** —
+
+### R135 — The stop port stands above the 12 V plug, with its sender and U19 beside it
+- **Decided:** U22 on the left edge at y 110.2, where J13 was; its post H14 7.4 mm to its right; Q5, R72, C39, C40 at its pins; U19 (CP2105) right of them, 88 mm up the board from J14,
+  so that the status line and J14's pair run up the board and the stop's gate stays short.
+- **Why:** `STOP_GATE` is the net a wet film or a glitch must not reach, and USB at full speed bears the longer pair. U23 drives the status line's run.
+- **Cost if wrong:** a new layout. The box's wall needs a fourth cut-out for it (`hardware/carrier/floorplan.md` §8).
+- **Superseded by:** —
+
+### R136 — No copper within 3.5 mm of a screw, written into the hole's own footprint
+- **Decided:** every one of the fourteen holes is `MountingHole_2.7mm_M2.5_Clear3.5mm`, which shuts the circle on all four layers. No nylon exception.
+- **Why:** a rule area drawn on the board can be forgotten when a hole moves; one in the footprint can't. H1's nearest header pad is outside the circle.
+- **Cost if wrong:** none known. H5 and H7 stay nylon for the IO Board under them (R66, R67).
+- **Superseded by:** — (it widens R66's circle to every hole.)
+
+### R137 — No track on In2
+- **Decided:** `IN2_NETS` is empty. The +3V3 plane has no cut but the +12V pour.
+- **Why:** R74 allowed four nets there because U14 could not be reached otherwise, and U14 is gone.
+- **Cost if wrong:** none: the board routes without it.
+- **Superseded by:** — (it retires R74, R74a and R74b; their measures stay in the judge.)
+
+### R138 — Check E's limits, and what a dead short can draw
+- **Decided:** in `hardware/power_limits.toml`, before the board was computed: 20 °C steady rise at 66 °C, least supplies from the data sheets, 260 °C for copper while a fuse opens. **Changed after a trial on
+  revision 1's board:** a first figure of 25 A for the 12 V supply is gone; 8 A for 0.2 s stands, as F1's own table gives. **Changed after the result on this board:** U15's enable pin
+  reaches 352 °C in that short, and the file allows this one pin 400 °C. The plan asks that the copper stay whole, and it does.
+- **Why:** R131 names the supply, and it can't give more than 2 A. 25 A was the figure of a supply R131 forbids.
+- **Cost if wrong:** with a strong 12 V supply and a dead short beside the plug, a track could burn before F1 opens.
+- **Superseded by:** —
+
+### R139 — The labels, and the parts' names
+- **Decided:** the ports read STOP, REWARD, READY LIGHT, STATUS; J14 reads **PUMP**, because "PUMP USB" has no room between J14 and the corner; J2 stays USB. A part's name is printed only where it is
+  0.2 mm clear of everything and nearer to its own part than to another. All names are on the assembly drawings.
+- **Why:** a name that seems to belong to the neighbor is worse than none.
+- **Cost if wrong:** one looks at the drawing.
+- **Superseded by:** —

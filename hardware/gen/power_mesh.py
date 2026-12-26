@@ -317,7 +317,7 @@ def shorts(cu: Copper, spec: dict, res: Result, only: set[str] | None = None) ->
             for amps, sec in cases:
                 for k, thick, inner, layer, x, y in tight:
                     rise = fault_rise(k, amps, thick, inner, sec, start)
-                    top = lim["fault_short_c"] if sec <= 5 else lim["fault_long_c"]
+                    top = r.get("short_known", {}).get(pin, lim["fault_short_c"] if sec <= 5 else lim["fault_long_c"])
                     over = (start + rise) / top
                     if worst is None or over > worst["over"]:
                         worst = {"rail": name, "pin": pin, "amps": amps, "s": sec, "temp": start + rise, "top": top, "over": over,

@@ -38,10 +38,17 @@
 	(constraint length (max 15mm))
 	(condition "A.NetName == 'ADC_CLK'"))
 
-# The 12 V input and the light's sinks carry up to 0.5 A.
+# The 12 V input and the light's sinks carry up to 0.5 A; revision 2 adds the two transmitters'
+# supplies and loops.
 (rule "power_width"
 	(constraint track_width (min 0.5mm))
-	(condition "A.NetName == '+12V' || A.NetName == 'VIN_12V_RAW' || A.NetName == 'VIN_12V_FUSED' || A.NetName == '+5V' || A.NetName == 'LIGHT_R_SINK' || A.NetName == 'LIGHT_G_SINK' || A.NetName == 'LIGHT_A_SINK'"))
+	(condition "A.NetName == '+12V' || A.NetName == 'VIN_12V_RAW' || A.NetName == 'VIN_12V_FUSED' || A.NetName == '+5V' || A.NetName == 'LIGHT_R_SINK' || A.NetName == 'LIGHT_G_SINK' || A.NetName == 'LIGHT_A_SINK' || A.NetName == '+5V_FIB' || A.NetName == 'FIB_LED_*' || A.NetName == '+5V_USB' || A.NetName == 'STOP_LED_*'"))
+
+# Thermal reliefs for the 0603 parts (revision 2): the outer GND pours meet every other pad solid,
+# and a 0603 with one pad in a pour stands up in the oven or solders badly.
+(rule "relief_0603"
+	(constraint zone_connection thermal_reliefs)
+	(condition "A.Type == 'Pad' && A.Pad_Type == 'SMD' && (A.memberOfFootprint('Resistor_SMD:R_0603*') || A.memberOfFootprint('Capacitor_SMD:C_0603*'))"))
 
 # No via in an SMD pad, and 0.2 mm from a via's copper to every SMD pad, its own net's
 # included: a solder-mask web between the pad's opening and the tented via (wl-sync's rule

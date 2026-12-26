@@ -42,6 +42,7 @@ every other part is put at the free spot nearest the pad it serves (`Placer.near
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 import sys
@@ -818,7 +819,7 @@ LABELS = [
     # R79's USB-C (R84), 0.8 mm text (PCBWay's smallest legend) in the board's corner. It said
     # STATUS until revision 2, when that name went to its fibre port, U18; this one carries both
     # of the pump's lines to the kiosk PC
-    ("PUMP", FIB["JUSB_STAT"], 76.95, 200.6, 90, 0.8),
+    ("PUMP", FIB["JUSB_STAT"], 78.6, 203.05, 0, 0.8),
     # (PUMP USB is too long for the corner.) Revision 2: the four fibre ports, each at its own port's body, and the two buttons
     ("STOP", FIB["STOP_TX"], 82.0, 118.0, 0, 1.0), ("REWARD", FIB["TX"], 91.95, 162.9, 0, 0.8),
     ("READY LIGHT", FIB["WIT_RX"], 94.1, 178.4, 0, 0.8),
