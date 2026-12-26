@@ -77,13 +77,50 @@ def test_gate_stays_off_with_the_buffer_released():
          + FET["igss_max_na"] / 1e3) * 1e-6 * D["fib_gate_pulldown_kohm"] * 1e3
     assert v <= FET["vgs_th_min_v"] - 0.25
     assert v <= P["sn74lvc1g17"]["vt_neg_min_v_3v"] - GUARD_V      # the tap still reads LOW
-    # The margin the copper design held at the tap (test_spice_reward's deleted
-    # test_dose_line_reads_low_with_the_juicer_unplugged: VT- min less 0.5 V). U4, U5 and R32
-    # all survive, so the bound stays: 0.357 V against 0.39 V.
     assert v <= P["sn74lvc1g17"]["vt_neg_min_v_3v"] - 0.5
+    assert v <= 0.04                                               # R126: 36 mV, 0.36 V before
     # and the spec's first figure, 100 kOhm, would not have: R81
     v100 = v * 100.0 / D["fib_gate_pulldown_kohm"]
     assert v100 > FET["vgs_th_min_v"]
+
+
+def test_the_dose_buffer_still_lifts_the_gate():
+    """R126: R32 draws 1.17 mA of U4 at 5.5 V. VOH is given at 8 mA (3.8 V), so the gate keeps more
+    than the 2.5 V at which the FET's resistance is specified, and the tap (U5) reads HIGH."""
+    ahct = P["sn74ahct1g126"]
+    i_ma = 5.5 / D["fib_gate_pulldown_kohm"] / 0.99
+    assert i_ma < 8.0 / 6
+    assert ahct["voh_min_v_vcc4v5_ioh8ma"] >= 2.5 + 1.0
+    assert ahct["voh_min_v_vcc4v5_ioh8ma"] > P["sn74lvc1g17"]["vt_pos_max_v_4v5"] + 1.0
+
+
+def witness_with_u6_gone(extra_leak_ua: float, pulldown_kohm: float | None) -> float:
+    r = D["witness_open_pullup_kohm"]
+    v, z = V33_LOW - extra_leak_ua * 1e-6 * r * 1e3, pulldown_kohm
+    return v if z is None else v * z / (z + r)
+
+
+def test_a_witness_buffer_that_let_go_reads_high_a_fault():
+    """R127: with U6's output open (a cracked joint) WITNESS used to float at the last level it had,
+    which can be LOW, "armed and idle". 100 kOhm to +3V3 makes it HIGH, dark, a fault, at both
+    computers (VIH 2.0 V at the RP2350, Table 1683, and at the CM5's RP1)."""
+    mcu = P["rp2350"]
+    assert D["witness_open_pullup_kohm"] == 100.0
+    v = witness_with_u6_gone(mcu["iin_max_ua"], None)
+    assert v >= mcu["vih_min_v"] + 1.0                             # 3.15 V
+    # what the CM5's pad and the board may leak besides before HIGH is lost: more than 10 uA
+    assert (v - mcu["vih_min_v"]) / D["witness_open_pullup_kohm"] * 1e3 > 10
+    # It holds only while both computers' own pull-downs are off. With either on it reads LOW or
+    # nothing defined:
+    assert witness_with_u6_gone(0, mcu["pulldown_min_kohm"]) < mcu["vih_min_v"]
+    assert witness_with_u6_gone(0, P["rpi_header"]["rp1_pull_min_kohm"]) < mcu["vih_min_v"]
+
+
+def test_u6_still_drives_witness_low_against_the_pull_up():
+    i_ua = V33_HIGH / (D["witness_open_pullup_kohm"] * 0.99) * 1e3
+    lvc = P["sn74lvc1g17"]
+    assert i_ua < 100 and lvc["vol_max_v_100ua"] == 0.1            # 34 uA: VOL <= 0.1 V
+    assert lvc["vol_max_v_100ua"] <= P["rp2350"]["vil_max_v"] - 0.5
 
 
 def test_regulator_junction_stays_in_its_operating_range_lit_continuously():

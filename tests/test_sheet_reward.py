@@ -122,7 +122,7 @@ def test_dose_oe_is_pulled_to_its_disabled_level(nl, refs, mcu):
 
 
 def test_the_gate_pulldown_r32_holds_dose_5v_low(nl, refs):
-    """R81: R32 keeps its reference and value and moves from J6's centre to the gate node.
+    """R81: R32 keeps its reference and moves from J6's centre to the gate node.
     (test_sheet_fibre.py pins DOSE_5V's exact membership.)"""
     rpd = refs["DOSE_GATE_PD"]
     assert rpd == "R32"
@@ -167,8 +167,12 @@ def test_witness_schmitt_reads_witness_in_on_3v3(nl, refs):
 
 
 def test_witness_is_fanned_to_pi_gpio23_and_mcu_gpio19(nl, refs, mcu, pi):
+    """And 100 kOhm to +3V3 (R127), so that WITNESS reads HIGH, a fault, if U6's output opens."""
     u = refs["WITNESS_BUF"]
-    assert nl.nets["WITNESS"] == {(u, LVC["Y"]), (pi, phys(23)), (mcu, pad(19))}
+    (rpu,) = resistor_to(nl, "WITNESS", "+3V3")
+    assert rpu == refs["WITNESS_PU"] and ohms(nl.comps[rpu][0]) == D["witness_open_pullup_kohm"] * 1e3
+    assert {(u, LVC["Y"]), (pi, phys(23)), (mcu, pad(19))} <= nl.nets["WITNESS"]
+    assert {r for r, _ in nl.nets["WITNESS"]} == {u, pi, mcu, rpu}
 
 
 # --- the barcode ---------------------------------------------------------------

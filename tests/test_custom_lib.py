@@ -5,7 +5,7 @@ Pin numbers are what join a symbol to a footprint and a netlist to a datasheet. 
 generator reads the toml to write each symbol, so a symbol-versus-toml check alone would be
 circular; these tests read the WRITTEN library back through kicad_sch.py's placement parser
 and compare pin by pin, and they also check the stock KiCad symbols the carrier uses
-unchanged (ADS1220, 74AHCT1G126, OPA376, ...) against the same toml.
+unchanged (74AHCT1G126, OPA376, ...) against the same toml.
 """
 import re
 import sys
@@ -108,23 +108,11 @@ def test_ads131m02_pins_match_the_toml():
     assert all(pins[str(n)].etype == "no_connect" for n in g["nc_pins_tssop"])
 
 
-def test_ads1220_pins_match_the_toml_and_the_stock_types_except_dout():
-    """The custom ADS1220 differs from the stock one only in DOUT/DRDY's type (Task 11)."""
-    pins = custom("ADS1220")
-    assert {n: p.name for n, p in pins.items()} == _toml_pins(P["ads1220"]["pins_tssop"])
-    st = stock("Analog_ADC", "ADS1220xPW")
-    for n, p in pins.items():
-        want = "tri_state" if p.name == "DOUT_DRDY" else st[n].etype
-        assert p.etype == want, (n, p.name)
-
-
-def test_shared_miso_pins_are_tri_state():
-    """Both ADCs drive SPI0's MISO only while selected (SBAS853A s8.5.1.1, SBAS501D
-    s8.5.1.5); typed tri_state, ERC accepts two on one net."""
-    assert P["ads131m02"]["dout_hiz_when_cs_high"] and P["ads1220"]["dout_hiz_when_cs_high"]
+def test_the_adcs_miso_pin_is_tri_state():
+    """The ADC drives SPI0's MISO only while selected (SBAS853A s8.5.1.1)."""
+    assert P["ads131m02"]["dout_hiz_when_cs_high"]
     m02 = {p.name: p.etype for p in custom("ADS131M02").values()}
-    lc = {p.name: p.etype for p in custom("ADS1220").values()}
-    assert m02["DOUT"] == "tri_state" and lc["DOUT_DRDY"] == "tri_state"
+    assert m02["DOUT"] == "tri_state"
 
 
 def test_tlv3201_pins_match_the_toml():
@@ -142,11 +130,6 @@ def test_ao3400a_pins_match_the_toml():
 
 
 # --- stock symbols used unchanged -----------------------------------------
-
-def test_stock_ads1220_pins_match_the_toml():
-    got = {n: _norm(p.name) for n, p in stock("Analog_ADC", "ADS1220xPW").items()}
-    assert got == _toml_pins(P["ads1220"]["pins_tssop"])
-
 
 def test_stock_dose_buffer_pins_match_the_toml():
     p = stock("74xGxx", "74AHCT1G126")

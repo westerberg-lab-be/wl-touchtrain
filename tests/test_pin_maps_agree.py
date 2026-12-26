@@ -53,7 +53,8 @@ def test_contract_union_is_exactly_the_table(nl):
     # The fibre revision (carrier-fibre plan Task 3): WITNESS_IN (reward's, now shared with the
     # fibre sheet's receiver) and +5V_FIB (the fibre sheet's). The 2026-12-06 plan's table is a
     # record of that plan, so the two are added here rather than to it.
-    table = table | {"WITNESS_IN", "+5V_FIB"}
+    # Board revision 2: the load cell's nets are gone (R123), LICK_MOD has come (R129).
+    table = (table | {"WITNESS_IN", "+5V_FIB", "LICK_MOD"}) - {"LC_CS_N", "LC_DRDY"}
     owned = chk.contract_nets_by_sheet()
     assert sorted(owned) == ["fibre", "pi_mcu", "power_light", "reward", "scales", "sensors"]
     union: set[str] = set()
@@ -156,7 +157,7 @@ def test_mcu_map_matches_pins_h(nl):
     """MCU GPIO -> net, read from KiCad's netlist (through the 33 Ohm for GPIO 0-16), equals
     firmware/target/pins.h exactly: every PIN_* define, and nothing pins.h does not name."""
     fw = chk.pins_h_map()
-    assert fw[25] == "VBUS_SENSE" and fw[23] == "LC_CS_N" and fw[24] == "LC_DRDY"
+    assert fw[25] == "VBUS_SENSE" and fw[23] == "LICK_MOD" and 24 not in fw
     assert chk.mcu_map(nl) == fw
     assert gen_carrier_pi_mcu.MCU_GPIO_NETS == fw
 
@@ -165,7 +166,7 @@ def test_every_pins_h_define_is_a_wired_mcu_pin(nl):
     """Each `#define PIN_<NAME> <n>u` names net <NAME> on GPIO n (CODE0 opens the 16-line
     bus). A define with no copper, or copper with no define, fails here."""
     defines = chk.pins_h_defines()
-    assert len(defines) == 18
+    assert len(defines) == 17
     board = chk.mcu_map(nl)
     for name, gpio in defines.items():
         assert board.get(gpio) == name, f"PIN_{name} {gpio}u: board has {board.get(gpio)!r}"

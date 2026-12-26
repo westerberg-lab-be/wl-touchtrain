@@ -311,6 +311,7 @@ vt_pos_max_v_4v5 = 2.74          # s5.5, VCC 4.5 V (upper bound used for a 3.3 V
 vt_neg_min_v_3v = 0.89           # s5.5, VCC 3 V (lower bound used for a 3.3 V rail)
 vt_neg_max_v_3v = 1.2
 voh_min_v_3v_16ma = 2.4          # s5.5
+vol_max_v_100ua = 0.1            # s5.5, IOL 100 uA, VCC 1.65 to 5.5 V
 ii_max_ua = 5.0                  # s5.5, A input, VI = 5.5 V or GND
 ioff_max_ua = 10.0               # s5.5, VCC = 0 V
 pins_dbv = { NC = 1, A = 2, GND = 3, Y = 4, VCC = 5 }   # s4 Pin Functions
@@ -851,6 +852,7 @@ url = "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpi
 sha256 = "646c2db09e9eb5894440b22c9fe1b9623dfd4ecefcf3aaae7f554e5fd8c1c934"  # GPIO-Pinout-Diagram-2.png
 # BCM GPIO -> physical header pin, read off the figure.
 gpio_pins = { 0 = 27, 1 = 28, 2 = 3, 3 = 5, 4 = 7, 5 = 29, 6 = 31, 7 = 26, 8 = 24, 9 = 21, 10 = 19, 11 = 23, 12 = 32, 13 = 33, 14 = 8, 15 = 10, 16 = 36, 17 = 11, 18 = 12, 19 = 35, 20 = 38, 21 = 40, 22 = 15, 23 = 16, 24 = 18, 25 = 22, 26 = 37, 27 = 13 }
+rp1_pull_min_kohm = 37.0         # the same documentation, voltage specifications, RP1 products: pull-up and pull-down resistor, minimum (Pi 5, CM5)
 pins_5v = [2, 4]
 pins_3v3 = [1, 17]
 pins_gnd = [6, 9, 14, 20, 25, 30, 34, 39]
@@ -1222,7 +1224,8 @@ light_gate_pulldown_kohm = 10.0    # s14.4 [call]: gate node = 2.62 V x 10k/10.1
 light_12v_bulk_uf = 10.0           # s14.4 [call]
 dose_series_ohm = 100.0            # retired by R77 with J6 and its copper dose line. Task 10: spec s6.5 / wl-xreward spec s2.1 "through 100 Ohm"
 dose_in_pulldown_kohm = 10.0       # Task 10 [call]: DOSE_MCU (buffer A) pull-down
-fib_gate_pulldown_kohm = 47.0      # R81: R32, the gate pull-down, re-netted DOSE_BNC -> DOSE_5V (part-selection s17.5). It replaced dose_bnc_pulldown_kohm, retired with J6 and its copper analysis (carrier-fibre Task 3)
+fib_gate_pulldown_kohm = 4.7       # R126 (47 kOhm until revision 2, R81): a film of 35 kOhm, not 742, now reaches VGS(th); U4 gives 1.2 mA
+fib_gate_pulldown_rev1_kohm = 47.0 # R81: revision 1's R32, for tests/test_spice_gate_film.py's comparison. R32 is the gate pull-down, re-netted DOSE_BNC -> DOSE_5V (part-selection s17.5). It replaced dose_bnc_pulldown_kohm, retired with J6 and its copper analysis (carrier-fibre Task 3)
 # Fibre revision (R77, R79, R81, R82; part-selection s17).
 fib_led_ohm = 43.0                 # contract s2.1: RC2512FK-0743RL, 1 %, from +5V_FIB to the HFBR-1414TZ anode
 fib_led_r_tol_pct = 1.0
@@ -1235,6 +1238,9 @@ fib_rx_bypass_nf = 100.0           # contract s2.2: pin 2 to pin 3, leads <= 20 
 fib_tx_bulk_uf = 10.0              # contract s2.1: 10 uF + 100 nF at the LED resistor
 fib_tx_hf_nf = 100.0               # contract s2.1: "10 uF + 100 nF at the resistor", the 100 nF
 witness_series_ohm = 100.0         # retired by R77 with R33 and the BAT54S D4. spec s6.3 front end: 100 Ohm -> BAT54S -> buffer
+witness_open_pullup_kohm = 100.0   # R127: WITNESS to +3V3, so an open U6 output reads HIGH, a fault
+run_pullup_kohm = 10.0             # R128: MCU_RUN to the module's own 3.3 V
+run_cap_nf = 100.0                 # R128: MCU_RUN to GND, 1 ms with the 10 kOhm
 barcode_series_ohm = 100.0         # Task 10 [call]: the house panel series value
 barcode_pulldown_kohm = 100.0      # Task 10 [call]: holds the barcode buffer input while Pi GPIO17 is an input
 witness_low_guard_v = 0.15         # Task 10 [call]: the guard band wl-xreward uses below V_IL (its spec s2.3)
@@ -1244,7 +1250,7 @@ dose_r_tol_pct = 1.0               # retired by R77 with J6 and its copper dose 
 dose_vcc_min_v = 4.5               # R37: the AHCT VOH row's VCC. R65: the header +5V is the CM5's 5 V input, "at least 4.75 V" in operation (CM5 datasheet s3.1); 0.25 V left for J8/J1 and the trace; bench-day step 13
 carrier_ambient_max_c = 40.0       # R38(c) assumption: the carrier at lab ambient 25 +- 15 C (wl-xreward spec s6.4's lab figure)
 # Task 11, sensors sheet (part-selection s16). [call] unless a source is named.
-front_module_pins = { LICK_5V = 3, LICK_OUT = 5, LICK_GND = 7, GUARD_GND = 8 }  # R44 [call]: the M12 carries the lick module only; 1, 2, 4, 6 spare (1, 2 were PD_K, PD_BIAS until R44)
+front_module_pins = { LICK_5V = 3, LICK_MOD = 4, LICK_OUT = 5, LICK_GND = 7, GUARD_GND = 8 }  # R44 [call]: the M12 carries the lick module only; 4 is LICK_MOD since R129; 1, 2, 6 spare (1, 2 were PD_K, PD_BIAS until R44)
 pd_pins = { SHIELD = 1, PD_K = 2, PD_A = 3 }  # R44 [call]: 3-pole header, pin n to the NC3FD-LX-BAG's pin n; XLR pin 1 is the 8761's drain, bonded to GND at the carrier only
 pd_rf_kohm = 200.0                 # s16 [call]: 2 uA (the assumed weakest white) -> 0.40 V above the bias
 pd_cf_pf = 22.0                    # R44: smallest E12 value above both floors: stability (6.8 pF, 45 deg at the design run, pd_loop.cir) and the lick residual (3.3 V x 1 pF / 0.175 V = 18.9 pF); tau = Rf Cf = 4.4 us. With R49's 1 kOhm the loop floor is 4.7 pF
@@ -1274,15 +1280,19 @@ pd_ripple_frac = 0.05              # s16 ASSUMPTION: backlight PWM ripple on the
 pd_ripple_hz = 5000.0              # s16 ASSUMPTION: its frequency
 pd_ripple_hz_low = 1000.0          # R40 ASSUMPTION: a slower PWM (with tau 4.4 us the TIA passes both unfiltered)
 lick_series_ohm = 1000.0           # R52 (was 100, s9.1, spec s6.3): a FM_5V-to-LICK_RAW short back-feeds <= (5.25 - 3.25)/1k = 2.0 mA into +3V3, not ~20 mA; tau 1k x 27.5 pF = 28 ns
+lick_mod_series_ohm = 330.0        # R129: GPIO23 -> 330 Ohm -> LICK_MOD, J10 pin 4
+lick_mod_pulldown_kohm = 100.0     # R129: holds LICK_MOD LOW while GPIO23 is an input
 lick_in_trace_pf = 3.0             # R52 ASSUMPTION: LICK_IN copper, for the 1 kOhm time constant
 # Task 11, scales sheet (part-selection s16).
+# The load cell left the board with revision 2 (R123): loadcell_*, lc_* and [ads1220], [tedea_1004]
+# stay as the record of what was built and used in revision 1. Nothing reads them.
 loadcell_pins = { EXC_P = 1, EXC_N = 2, SIG_P = 3, SIG_N = 4, SHIELD = 5 }  # [call]; Tedea 1004 green, black, red, white, spiral shield (tedea_1004.wiring)
 lc_rf_ohm = 1000.0                 # s16 [call]: RF1, RF2 of SBAS501D Figure 9-11
 lc_cdif_uf = 0.94                  # ruling R56: CDIF1, two lc_cdif_part_uf in parallel; differential corner 1/(2 pi 2k 0.99u) = 80 Hz, inside s9.1.2's 20-200 Hz
 lc_cdif_part_uf = 0.47             # ruling R56: Murata GRM31C5C1E474JE01L, C0G 25 V 1206 (no 1 uF C0G was found at Task 13; the reviewer's DigiKey facet lists some, R56 chose 2 x 0.47)
 lc_ccm_nf = 100.0                  # s16 [call]: CCM1, CCM2; Cdif/Ccm = 9.4 (R56; SBAS501D s9.2.1.2 asks >= 10)
 lc_cref_uf = 0.1                   # s16 [call]: CDIF2 across REFP0-REFN0 (Figure 9-11 names it, gives no value)
-adc_cs_pullup_kohm = 4.7           # s16 [call]: ADC_CS_N, LC_CS_N; 36/(36+4.7) = 0.885 DVDD > VIH 0.8 DVDD
+adc_cs_pullup_kohm = 4.7           # s16 [call]: ADC_CS_N (and LC_CS_N until R123); 36/(36+4.7) = 0.885 DVDD > VIH 0.8 DVDD
 adc_sync_pulldown_kohm = 10.0      # ruling R33: ADC_SYNC_RST_N pulled DOWN
 
 # ---------------------------------------------------------------------------

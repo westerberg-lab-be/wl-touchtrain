@@ -22,8 +22,8 @@ are the 1210 50 V X7R part the board already carries for +12V. The load is about
 THE REWARD TRANSMITTER (spec s2.1; contract s2.1). An HFBR-1414TZ: anodes (2, 6, 7) through
 43 Ohm 1 % (RC2512FK-0743RL, 1 W, design.fib_led_ohm) from +5V_FIB; cathode (3) to an AO3400A's
 drain, source to GND. Its gate is DOSE_5V, the reward sheet's dose buffer output (U4 Y), with
-R32 47 kOhm to GND there (R81) and the RWD_CMD tap (U5). Lit is a command; with the buffer
-released the gate sits at <= 0.36 V, under VGS(th) min 0.65 V, so the LED stays dark through
+R32 4.7 kOhm to GND there (R126) and the RWD_CMD tap (U5). Lit is a command; with the buffer
+released the gate sits at <= 36 mV, under VGS(th) min 0.65 V, so the LED stays dark through
 every power edge. 10 uF + 100 nF from +5V_FIB to GND at the resistor (design.fib_tx_bulk_uf,
 fib_tx_hf_nf). The LED runs 65.2-84.4 mA (part-selection s17.2).
 
@@ -245,7 +245,7 @@ def build() -> tuple[Sheet, dict]:
         "fibre (carrier-fibre Task 3; R77, R81, R82). Values and their sources: gen_carrier_fibre.py docstring.",
         "+5V_FIB: TPS7B8150 (5.0 V +-1.5 %, 150 mA) from +12V, EN tied to IN, pad on GND; 10 uF in and out (R82).",
         "Reward Tx: HFBR-1414TZ, +5V_FIB -> 43R 1 % 2512 -> anode; cathode -> AO3400A drain; 10 uF + 100 nF at the resistor.",
-        "Gate = DOSE_5V: the reward sheet's AHCT buffer (U4), R32 47k down (R81), the RWD_CMD tap (U5). Lit = command.",
+        "Gate = DOSE_5V: the reward sheet's AHCT buffer (U4), R32 4.7k down (R126), the RWD_CMD tap (U5). Lit = command.",
         "Witness Rx: HFBR-2412TZ on +5V_FIB, 100 nF pin 2 to pin 3 (leads <= 20 mm); DATA 680R 1 % to +3V3 -> WITNESS_IN -> U6.",
         "Dark, unpowered or pulled reads HIGH at WITNESS: a fault. No 12 V: LED dark, receiver off (HIGH).",
         "Status (R79): HFBR-2412TZ DATA -> 1.8k 1 % to +3V3 -> MCP2221A URx, no inverter (mark = dark).",

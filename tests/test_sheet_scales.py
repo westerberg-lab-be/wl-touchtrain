@@ -1,7 +1,6 @@
-"""The scales sheet (hardware/gen/gen_carrier_scales.py): two ADCs on SPI0 (ruling R18).
+"""The scales sheet (hardware/gen/gen_carrier_scales.py): one ADC on SPI0.
 
-- ch0, the drip-catch load cell: TI ADS1220, ratiometric, its reference taken from the
-  bridge's excitation (part-selection s4.2);
+- ch0, the drip tray's load cell, has left the board with its ADS1220 (ruling R123);
 - ch1, the mass module: TI ADS131M02 on a 8.192 MHz CDC6C clock, through 100 Ohm and an
   82.5k / 22.1k divider, with no clamp to AGND (part-selection s4.1);
 - ADC_DRDY (the ADS131M02's) to MCU GPIO21 and Pi GPIO25; ADC_SYNC_RST_N pulled DOWN
@@ -30,12 +29,9 @@ from test_sheet_sensors import other_end, two_pin_between, value_si  # noqa: E40
 P = tomllib.load(open(REPO / "hardware" / "datasheet-params.toml", "rb"))
 D = P["design"]
 SHEET = "scales.kicad_sch"
-SCALE_NETS = {"ADC_DRDY", "ADC_SCLK", "ADC_MOSI", "ADC_MISO", "ADC_CS_N", "ADC_SYNC_RST_N",
-              "LC_CS_N", "LC_DRDY"}
+SCALE_NETS = {"ADC_DRDY", "ADC_SCLK", "ADC_MOSI", "ADC_MISO", "ADC_CS_N", "ADC_SYNC_RST_N"}
 M02 = {k: str(v) for k, v in P["ads131m02"]["pins_tssop"].items()}
-LC = {k: str(v) for k, v in P["ads1220"]["pins_tssop"].items()}
 OSC = {k: str(v) for k, v in P["cdc6c_8m192"]["pins"].items()}
-LCJ = {k: str(v) for k, v in D["loadcell_pins"].items()}
 
 
 @pytest.fixture(scope="module")
@@ -72,33 +68,45 @@ def caps_between(nl, a: str, b: str) -> list[str]:
     return two_pin_between(nl, a, b, "Device:C")
 
 
-# --- the two ADCs on SPI0 (ruling R18) ---------------------------------------------------
+# --- the ADC on SPI0 ----------------------------------------------------------------------
 
-def test_the_two_adcs_are_the_ads131m02_and_the_ads1220(nl, refs):
+# Everything that served only the load cell (R123). Their numbers are never used again.
+LOAD_CELL_REFS = ["R52", "U14", "C20", "C21", "C22", "NT1", "NT2", "J13", "R58", "R59",
+                  "C23", "C24", "C25", "C26"]
+
+
+def test_the_load_cell_and_its_converter_have_left_the_board(nl, refs):
+    """R123: no ADS1220, no J13, no net of theirs, and their numbers are burnt, not given to
+    another part."""
     assert nl.comps[refs["M02"]] == ("ADS131M02IPWR", "wl-xarcade:ADS131M02")
-    assert nl.comps[refs["LC"]] == ("ADS1220IPWR", "wl-xarcade:ADS1220")
+    assert not [r for r, (v, lp) in nl.comps.items() if "ADS1220" in lp or "LOAD CELL" in v]
+    assert not [n for n in nl.nets if n.startswith("LC_")]
+    assert g.build()[0].retired == LOAD_CELL_REFS
+    assert not set(LOAD_CELL_REFS) & set(nl.comps)
+    import carrier_sheet                # the sheets after this one seed past the burnt numbers
+    last = {}
+    for ref in LOAD_CELL_REFS:
+        prefix, n = re.fullmatch(r"([A-Z]+)(\d+)", ref).groups()
+        last[prefix] = max(last.get(prefix, 0), int(n))
+    assert carrier_sheet.BURNT_LAST["scales"] == last
 
 
-def test_spi0_is_shared_on_mcu_gpio32_to_35(nl, refs, mcu):
-    m, lc = refs["M02"], refs["LC"]
-    assert nl.nets["ADC_SCLK"] == {(mcu, pad(34)), (m, M02["SCLK"]), (lc, LC["SCLK"])}
-    assert nl.nets["ADC_MOSI"] == {(mcu, pad(35)), (m, M02["DIN"]), (lc, LC["DIN"])}
-    assert nl.nets["ADC_MISO"] == {(mcu, pad(32)), (m, M02["DOUT"]), (lc, LC["DOUT_DRDY"])}
+def test_spi0_is_on_mcu_gpio32_to_35(nl, refs, mcu):
+    m = refs["M02"]
+    assert nl.nets["ADC_SCLK"] == {(mcu, pad(34)), (m, M02["SCLK"])}
+    assert nl.nets["ADC_MOSI"] == {(mcu, pad(35)), (m, M02["DIN"])}
+    assert nl.nets["ADC_MISO"] == {(mcu, pad(32)), (m, M02["DOUT"])}
 
 
-def test_both_douts_are_tri_state_so_erc_checks_the_shared_miso(nl, refs):
-    """ADS131M02 s8.5.1.1 and ADS1220 s8.5.1.5: DOUT is high impedance while CS is high.
-    Typed tri_state, two of them on one net pass ERC; two outputs would be an error."""
+def test_dout_is_tri_state(nl, refs):
+    """ADS131M02 s8.5.1.1: DOUT is high impedance while CS is high."""
     assert nl.pintype[(refs["M02"], M02["DOUT"])] == "tri_state"
-    assert nl.pintype[(refs["LC"], LC["DOUT_DRDY"])] == "tri_state"
 
 
-def test_each_adc_has_its_own_chip_select_pulled_up(nl, refs, mcu):
-    """ADC_CS_N (MCU GPIO33) to the ADS131M02 only; LC_CS_N (MCU GPIO23) to the ADS1220
-    only. Each is pulled up [call], so a resetting or unflashed MCU, whose pads reset with
-    a pull-down, selects neither ADC and the two DOUTs never fight on MISO."""
-    for net, gpio, part, pin in (("ADC_CS_N", 33, refs["M02"], M02["CS"]),
-                                 ("LC_CS_N", 23, refs["LC"], LC["CS"])):
+def test_the_adcs_chip_select_is_pulled_up(nl, refs, mcu):
+    """ADC_CS_N (MCU GPIO33) to the ADS131M02 only, pulled up [call], so a resetting or
+    unflashed MCU, whose pads reset with a pull-down, does not select it."""
+    for net, gpio, part, pin in (("ADC_CS_N", 33, refs["M02"], M02["CS"]),):
         (rpu,) = two_pin_between(nl, "+3V3", net)
         assert value_si(nl.comps[rpu][0]) == D["adc_cs_pullup_kohm"] * 1e3
         assert {r for r, _ in nl.nets[net]} == {mcu, part, rpu}
@@ -107,19 +115,14 @@ def test_each_adc_has_its_own_chip_select_pulled_up(nl, refs, mcu):
 
 def test_cs_pullup_beats_the_rp2350_reset_pulldown_at_the_m02_vih():
     """The RP2350's reset pull-down is 36-113 kOhm (Table 1683). At its strongest the
-    divider must still exceed the ADS131M02's VIH, 0.8 DVDD (s6.5), the stricter of the two
-    (ADS1220: 0.7 DVDD). Both sides run from the same +3V3, so the ratio is enough."""
+    divider must still exceed the ADS131M02's VIH, 0.8 DVDD (s6.5). Both sides run from the same +3V3, so the ratio is enough."""
     rpd = P["rp2350"]["pulldown_min_kohm"]
     ratio = rpd / (rpd + D["adc_cs_pullup_kohm"])
-    assert ratio > P["ads131m02"]["vih_frac_dvdd"] > P["ads1220"]["vih_frac_dvdd"]
+    assert ratio > P["ads131m02"]["vih_frac_dvdd"]
 
 
 def test_adc_drdy_is_the_m02s_to_mcu_gpio21_and_pi_gpio25_only(nl, refs, mcu, pi):
     assert nl.nets["ADC_DRDY"] == {(refs["M02"], M02["DRDY"]), (mcu, pad(21)), (pi, phys(25))}
-
-
-def test_lc_drdy_is_the_ads1220s_to_mcu_gpio24_only(nl, refs, mcu):
-    assert nl.nets["LC_DRDY"] == {(refs["LC"], LC["DRDY"]), (mcu, pad(24))}
 
 
 def test_sync_reset_is_pulled_down_so_a_resetting_mcu_holds_the_m02_in_reset(nl, refs, mcu):
@@ -176,11 +179,6 @@ def test_the_cdc6c_clocks_the_m02_clkin_only(nl, refs):
     c = refs["BYPASS"]["OSC"]
     assert {nl.net_of(c, "1"), nl.net_of(c, "2")} == {"+3V3", "GND"}
     assert value_si(nl.comps[c][0]) == pytest.approx(P["cdc6c_8m192"]["bypass_uf"] * 1e-6)
-
-
-def test_the_ads1220_runs_on_its_internal_oscillator(nl, refs):
-    """s9.1.5: 'If the internal oscillator is used, tie the CLK pin to DGND.'"""
-    assert nl.net_of(refs["LC"], LC["CLK"]) == "GND"
 
 
 # --- ch1: the mass module ------------------------------------------------------------------
@@ -305,98 +303,6 @@ def test_tvs_leakage_error_is_the_leakage_times_the_source_resistance():
     assert err / 5.0 < 1e-4
 
 
-# --- ch0: the load cell, ratiometric -------------------------------------------------------
-
-def test_loadcell_connector_excitation_is_the_ads1220_reference(nl, refs):
-    """s4.2: REFP0/REFN0 taken from the bridge's excitation at the connector, AVDD to GND.
-
-    Task 13 (review K3, Kelvin): the reference is its own net from the connector's EXC pins,
-    joined to +3V3 and GND only by a net tie at J13. Without the ties the reference would be
-    just another +3V3/GND node and nothing would stop the router from feeding REFP0 off the
-    plane, which puts supply-current drops inside the ratiometric loop."""
-    j, lc = refs["LC_J"], refs["LC"]
-    assert nl.comps[j][1] == "Connector_Generic:Conn_01x05"
-    assert nl.net_of(j, LCJ["EXC_P"]) == nl.net_of(lc, LC["AVDD"]) == "+3V3"
-    assert nl.net_of(j, LCJ["EXC_N"]) == "GND"
-    assert nl.net_of(lc, LC["REFP0"]) == "LC_REFP"
-    assert nl.net_of(lc, LC["REFN0"]) == "LC_REFN"
-    for tie, (a, b) in (("LC_NT_P", ("+3V3", "LC_REFP")), ("LC_NT_N", ("GND", "LC_REFN"))):
-        nt = refs[tie]
-        assert nl.comps[nt][1] == "Device:NetTie_2"
-        assert {nl.net_of(nt, "1"), nl.net_of(nt, "2")} == {a, b}
-    # Each reference net is the tie, the ADC pin and the filter capacitor: nothing else.
-    for net, pin in (("LC_REFP", "REFP0"), ("LC_REFN", "REFN0")):
-        assert sorted(r for r, _ in nl.nets[net]) == sorted(
-            [refs["LC"], refs["LC_CREF"], refs["LC_NT_P" if net == "LC_REFP" else "LC_NT_N"]])
-    assert nl.net_of(j, LCJ["SHIELD"]) == "GND"
-    (cref,) = [c for c in caps_between(nl, "LC_REFP", "LC_REFN") if c == refs["LC_CREF"]]
-    assert value_si(nl.comps[cref][0]) == pytest.approx(D["lc_cref_uf"] * 1e-6)
-
-
-def test_loadcell_signal_reaches_ain1_and_ain2_as_the_firmware_muxes_it(nl, refs):
-    """firmware/target/adc.c LC_REG0 0x3E: MUX 0011b, AINP = AIN1, AINN = AIN2 (SBAS501D
-    Table 8-10). The signal pair must land there, through Figure 9-11's input filter."""
-    src = (REPO / "firmware" / "target" / "adc.c").read_text()
-    reg0 = int(re.search(r"#define LC_REG0 (0x[0-9A-Fa-f]+)u", src).group(1), 16)
-    assert reg0 >> 4 == 0b0011
-    j, lc = refs["LC_J"], refs["LC"]
-    for sig, ain in (("SIG_P", "AIN1"), ("SIG_N", "AIN2")):
-        net = nl.net_of(j, LCJ[sig])
-        (rf,) = [r for r, _ in nl.nets[net] if r != j]
-        assert value_si(nl.comps[rf][0]) == D["lc_rf_ohm"]
-        assert other_end(nl, rf, net) == nl.net_of(lc, LC[ain])
-        (ccm,) = caps_between(nl, nl.net_of(lc, LC[ain]), "GND")
-        assert value_si(nl.comps[ccm][0]) == pytest.approx(D["lc_ccm_nf"] * 1e-9)
-    cdif = caps_between(nl, nl.net_of(lc, LC["AIN1"]), nl.net_of(lc, LC["AIN2"]))
-    assert sorted(cdif) == sorted(refs["LC_CDIF"])
-    assert sum(value_si(nl.comps[c][0]) for c in cdif) == pytest.approx(D["lc_cdif_uf"] * 1e-6)
-
-
-def test_loadcell_input_filter_corner_follows_s9_1_2():
-    """SBAS501D s9.1.2: a first-order RC 'with a cutoff frequency set at the output data rate
-    or 10 times higher'. Differential corner 1/(2 pi 2R (Cdif + Ccm/2)); Cdif >= 10 Ccm so
-    common-mode mismatch stays small."""
-    import math
-    r, cdif, ccm = D["lc_rf_ohm"], D["lc_cdif_uf"] * 1e-6, D["lc_ccm_nf"] * 1e-9
-    f = 1 / (2 * math.pi * 2 * r * (cdif + ccm / 2))
-    dr = P["ads1220"]["data_rate_sps"]
-    assert dr <= f <= 10 * dr
-    assert f == pytest.approx(80.4, abs=0.1)  # ruling R56: 1/(2 pi 2 kOhm 0.99 uF)
-    # s9.2.1.2: "Limit the filter resistor values to below 1kOhm, if possible."
-    assert r <= 1000.0
-    # s9.2.1.2 asks CDIF >= 10 CCM; ruling R56 accepts 9.4 (two 0.47 uF C0G against 100 nF).
-    assert cdif / ccm == pytest.approx(9.4)
-
-
-def test_cdif_is_two_orderable_c0g_parts_in_parallel(nl, refs):
-    """Ruling R56: no single orderable 1 uF C0G was found at Task 13; CDIF1 is two Murata
-    GRM31C5C1E474JE01L (0.47 uF, C0G, 25 V, 1206; DigiKey Active, 76 160 in stock,
-    2026-12-07) in parallel."""
-    import carrier_parts
-    assert len(refs["LC_CDIF"]) == 2
-    for c in refs["LC_CDIF"]:
-        assert nl.comps[c][0] == "470nF C0G"
-    assert carrier_parts.PARTS[("Device:C", "470nF C0G")][:2] == (
-        "GRM31C5C1E474JE01L", "Murata Electronics")
-    assert ("Device:C", "1uF C0G") not in carrier_parts.PARTS
-
-
-def test_ads1220_unused_inputs_float_and_supplies_are_bypassed(nl, refs):
-    """s9.1.5: leave AIN3/REFN1 floating; unused analog inputs float. s9.3.3: AVDD and
-    DVDD each at least 0.1 uF."""
-    lc = refs["LC"]
-    assert nl.net_of(lc, LC["AIN3_REFN1"]).startswith("unconnected-")
-    assert nl.net_of(lc, LC["AIN0_REFP1"]).startswith("unconnected-")
-    for pin in ("AVDD", "DVDD"):
-        assert nl.net_of(lc, LC[pin]) == "+3V3"
-    for pin in ("AVSS", "DGND"):
-        assert nl.net_of(lc, LC[pin]) == "GND"
-    for key in ("LC_AVDD", "LC_DVDD"):
-        c = refs["BYPASS"][key]
-        assert {nl.net_of(c, "1"), nl.net_of(c, "2")} == {"+3V3", "GND"}
-        assert value_si(nl.comps[c][0]) >= P["ads1220"]["bypass_uf"] * 1e-6
-
-
 # --- the sheet's nets ------------------------------------------------------------------------
 
 def test_contract_nets_are_the_plans_scales_class():
@@ -437,12 +343,3 @@ def test_root_erc_has_no_warnings_at_all():
     assert warnings == [], [(v["type"], v["description"]) for v in warnings]
 
 
-def test_loadcell_common_mode_caps_are_an_orderable_c0g_1206(refs):
-    """Task 13: no 100 nF C0G in 0805 was orderable at DigiKey or Newark (2026-12-07). The
-    [call] package moves to 1206, where TDK C3216C0G1H104J160AA (C0G, 50 V, 5 %) is
-    Active; the value and dielectric, which are the design, are unchanged."""
-    import carrier_parts
-    s, refs = g.build()
-    for key in ("LC_CCM_P", "LC_CCM_N"):
-        assert s.sch.footprints[refs[key]] == "Capacitor_SMD:C_1206_3216Metric"
-    assert carrier_parts.PARTS[("Device:C", "100nF C0G")][:2] == ("C3216C0G1H104J160AA", "TDK")

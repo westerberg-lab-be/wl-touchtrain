@@ -34,8 +34,15 @@ FROZEN = json.loads((REPO / "tests" / "data" / "carrier-refs-before-fibre.json")
 # The copper this revision removes (spec s2.1, s2.2): J6 and J7, their 100 Ohm (R31, R33), their
 # ESD parts (D2, D3), the witness BAT54S (D4) and its 0.1 % pull-up (R34).
 RETIRED = {"R31", "R33", "R34", "J6", "J7", "D2", "D3", "D4"}
-# R32 keeps its reference and value and moves from J6's centre to the gate node (R81).
-CHANGED = {("R32", "1"): "DOSE_5V"}
+# Board revision 2 removes the load cell and its converter (R123).
+RETIRED |= {"R52", "U14", "C20", "C21", "C22", "NT1", "NT2", "J13", "R58", "R59",
+            "C23", "C24", "C25", "C26"}
+# R32 keeps its reference and moves from J6's centre to the gate node (R81). In board revision 2
+# GPIO23 takes the lick sensor's flicker to J10 pin 4 and GPIO24 is free (R123, R129).
+CHANGED = {("R32", "1"): "DOSE_5V", ("U1", "I5"): "LICK_MOD_MCU",
+           ("U1", "J6"): "unconnected-(U1-GP24-PadJ6)", ("J10", "4"): "LICK_MOD",
+           ("U1", "B4"): "MCU_3V3"}       # the RUN pull-up (R128)
+VALUE_NOW = {"R32": "4.7k"}               # R126
 
 
 def pins(v) -> list[str]:
@@ -87,7 +94,7 @@ def test_every_surviving_part_keeps_its_value_and_pin_nets(nl):
         if ref in RETIRED:
             continue
         assert ref in nl.comps, f"{ref} is gone"
-        assert nl.comps[ref][0] == was["value"], (ref, nl.comps[ref][0], was["value"])
+        assert nl.comps[ref][0] == VALUE_NOW.get(ref, was["value"]), (ref, nl.comps[ref][0], was["value"])
         # carrier.net spells "/" in a pin name as "{slash}"; the XML export does not.
         want = {p: CHANGED.get((ref, p), n.replace("{slash}", "/")) for p, n in was["pins"].items()}
         assert pin_nets(nl, ref) == want, ref

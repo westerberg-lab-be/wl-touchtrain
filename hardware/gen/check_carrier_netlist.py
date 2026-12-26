@@ -118,20 +118,20 @@ def mcu_pad_nets(nl) -> dict[int, str]:
 
 
 def mcu_map(nl) -> dict[int, str]:
-    """GPIO -> net, with the code bus's 33 Ohm folded through. For the GPIOs in
-    gen_carrier_pi_mcu.CODE_SERIES (0-16) the pad's net must be '<X>_MCU', and hold exactly
-    the pad plus one 33 Ohm whose other end is <X>."""
+    """GPIO -> net, with its series resistor folded through. For the GPIOs in
+    gen_carrier_pi_mcu.SERIES_OHM (0-16: 33 Ohm; 23: 330 Ohm, ruling R129) the pad's net must be '<X>_MCU', and hold exactly
+    the pad plus one such resistor whose other end is <X>."""
     u = _one(nl, "wl-xarcade:PGA2350")
     out = {}
     for g, n in mcu_pad_nets(nl).items():
         if unconnected(n):
             continue
-        if g in gen_carrier_pi_mcu.CODE_SERIES:
+        if g in gen_carrier_pi_mcu.SERIES_OHM:
             assert n.endswith("_MCU"), (g, n)
             others = [(r, p) for r, p in nl.nets[n] if r != u]
             assert len(others) == 1, (g, n, others)
             (r, p), = others
-            assert nl.comps[r] == ("33", "Device:R"), (g, n, nl.comps[r])
+            assert nl.comps[r] == (gen_carrier_pi_mcu.SERIES_OHM[g], "Device:R"), (g, n, nl.comps[r])
             far = _net(nl, r, "2" if p == "1" else "1")
             assert far == n[: -len("_MCU")], (g, n, far)
             n = far
@@ -310,9 +310,9 @@ def net_roles(nl, net: str) -> list[tuple[str, str, str]]:
 # --- pulls --------------------------------------------------------------------------
 
 PULL_DOWN_RAILS = frozenset({"GND"})
-# Anything that sits HIGH at power-up: the logic rails, the fused front-module 5 V, and the
-# host's VBUS (present whenever a host is plugged in).
-PULL_UP_RAILS = frozenset({"+3V3", "+5V", "FM_5V", "VBUS_HOST"})
+# Anything that sits HIGH at power-up: the logic rails, the fused front-module 5 V, the
+# host's VBUS (present whenever a host is plugged in) and the module's own 3.3 V.
+PULL_UP_RAILS = frozenset({"+3V3", "+5V", "FM_5V", "VBUS_HOST", "MCU_3V3"})
 SERIES_MAX_OHM = 100.0
 
 

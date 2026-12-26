@@ -39,15 +39,9 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("Device:C", "22pF C0G 1%"): ("CC0603FRNPO9BN220", "YAGEO",
                                   "TIA Cf: C0G and 1 % are the design, do not substitute X7R"),
     ("Device:C", "10nF C0G"): ("GRM1885C1H103JA01D", "Murata Electronics", "0603 C0G, 50 V"),
-    ("Device:C", "470nF C0G"): ("GRM31C5C1E474JE01L", "Murata Electronics",
-                                "1206 C0G 25 V; two in parallel are CDIF1 (ruling R56). C0G is the "
-                                "design, do not substitute X7R"),
-    ("Device:C", "100nF C0G"): ("C3216C0G1H104J160AA", "TDK",
-                                "1206: no 100 nF C0G in 0805 was orderable (DigiKey, Newark, "
-                                "2026-12-07)"),
     # -- resistors ------------------------------------------------------------------------
     **{("Device:R", v): (YAGEO_RC.format(code), "YAGEO", "0603, 1 %")
-       for v, code in [("33", "33R"), ("100", "100R"), ("1k", "1K"), ("3.3k", "3K3"),
+       for v, code in [("33", "33R"), ("100", "100R"), ("330", "330R"), ("1k", "1K"), ("3.3k", "3K3"),
                        ("4.7k", "4K7"), ("5.1k", "5K1"), ("7.5k", "7K5"), ("1.8k", "1K8"), ("8.2k", "8K2"),
                        ("10k", "10K"), ("22k", "22K"), ("47k", "47K"), ("68k", "68K"),
                        ("100k", "100K"), ("200k", "200K"), ("220k", "220K")]},
@@ -120,7 +114,6 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
                                              "rank GB required, marked GB (Toshiba TLP291(SE "
                                              "Rev.3.0 p.3: procurement-check.md B1)"),
     ("wl-xarcade:ADS131M02", "ADS131M02IPWR"): ("ADS131M02IPWR", "Texas Instruments", ""),
-    ("wl-xarcade:ADS1220", "ADS1220IPWR"): ("ADS1220IPWR", "Texas Instruments", ""),
     ("wl-xarcade:CDC6CE008192", "CDC6CE008192ADLER"): ("CDC6CE008192ADLER",
                                                           "Texas Instruments", "DLE package"),
     # -- connectors and switches ----------------------------------------------------------
@@ -145,8 +138,6 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
         "1757242", "Phoenix Contact",
         "5.08 mm pitch MSTBA, so the 12 V plug (3.81 mm) cannot mate it; mates MSTB 2,5/2-ST-5,08 "
         "(1757019)"),
-    ("Connector_Generic:Conn_01x05", "LOAD CELL (Tedea 1004)"): (
-        "1803303", "Phoenix Contact", "mates MC 1,5/5-ST-3,81 (1803604)"),
     # R76. The cable's plug: tighten by hand or with a thin 5/16 in wrench, J12 to J8 in order
     **{("Connector:Conn_Coaxial", f"{line} SMA Wurth 60312002114503"):
        ("60312002114503", "Würth Elektronik",
@@ -154,8 +145,6 @@ PARTS: dict[tuple[str, str], tuple[str, str, str]] = {
        for line in ("DOSE OUT", "WITNESS IN", "BARCODE OUT", "MASS IN")},
     ("Switch:SW_Push", "BOOTSEL"): ("PTS645SM43SMTR92 LFS", "C&K", ""),
     ("Switch:SW_Push", "RUN"): ("PTS645SM43SMTR92 LFS", "C&K", ""),
-    # -- copper, not parts ----------------------------------------------------------------
-    ("Device:NetTie_2", "NetTie_2"): ("", "", "PCB copper (net tie), nothing to buy"),
 }
 
 

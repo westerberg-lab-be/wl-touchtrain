@@ -1,24 +1,21 @@
-"""Generator for hardware/carrier/sheets/scales.kicad_sch (plan Task 11): the two ADCs on SPI0
-(ruling R18), the mass-module input (ch1) and the drip-catch load cell (ch0).
+"""Generator for hardware/carrier/sheets/scales.kicad_sch (plan Task 11): the ADC on SPI0
+and the mass-module input (ch1).
 
 House idiom (carrier_sheet.py): a global label at every pin, no wires. pi_mcu already labels
-ADC_SCLK, ADC_MOSI, ADC_MISO, ADC_CS_N, ADC_DRDY, ADC_SYNC_RST_N, LC_CS_N and LC_DRDY at the
-MCU's pads (GPIO34, 35, 32, 33, 21, 22, 23, 24) and ADC_DRDY at Pi GPIO25; this sheet labels the
+ADC_SCLK, ADC_MOSI, ADC_MISO, ADC_CS_N, ADC_DRDY and ADC_SYNC_RST_N at the
+MCU's pads (GPIO34, 35, 32, 33, 21, 22) and ADC_DRDY at Pi GPIO25; this sheet labels the
 same names at its own parts, and the nets join. firmware/target/pins.h and adc.c use the same
 GPIOs. Every value is read from hardware/datasheet-params.toml; the key is named beside it.
 
-SPI0 (ruling R18; R31: 9.375 MHz). SCLK, MOSI and MISO are shared by both ADCs. Each ADC has its
-own chip select: ADC_CS_N (GPIO33) the ADS131M02's, LC_CS_N (GPIO23) the ADS1220's. Both DOUTs
-are high impedance while their CS is high (SBAS853A s8.5.1.1; SBAS501D s8.5.1.5), so both
-symbols type DOUT tri_state (hardware/gen/gen_xarcade_lib.py) and ERC checks the shared line.
-No series resistors: part-selection does not call for them (R31). The MISO path's flight time
+SPI0 (R31: 9.375 MHz) has one ADC, the ADS131M02, since the load cell's ADS1220 left the board
+(R123). Its DOUT is high impedance while CS is high (SBAS853A s8.5.1.1), typed tri_state. No
+series resistors: part-selection does not call for them (R31). The MISO path's flight time
 (<= 10 ns) is Task 13's.
-  - CS pull-ups [call]: 4.7 kOhm from +3V3 on ADC_CS_N and on LC_CS_N
-    (design.adc_cs_pullup_kohm). An RP2350 pad resets as an input with a pull-down
-    (36-113 kOhm, rp2350.pulldown_min_kohm). Unpulled, a resetting or unflashed MCU would
-    select both ADCs, and both DOUTs would drive MISO. 4.7 kOhm against 36 kOhm leaves
-    0.885 DVDD, above the ADS131M02's VIH 0.8 DVDD (ads131m02.vih_frac_dvdd) and the
-    ADS1220's 0.7 DVDD (ads1220.vih_frac_dvdd). 10 kOhm would leave 0.78: too little.
+  - CS pull-up [call]: 4.7 kOhm from +3V3 on ADC_CS_N (design.adc_cs_pullup_kohm). An RP2350
+    pad resets as an input with a pull-down (36-113 kOhm, rp2350.pulldown_min_kohm). Unpulled,
+    a resetting or unflashed MCU would select the ADC. 4.7 kOhm against 36 kOhm leaves
+    0.885 DVDD, above its VIH 0.8 DVDD (ads131m02.vih_frac_dvdd). 10 kOhm would leave 0.78:
+    too little.
   - ADC_SYNC_RST_N: 10 kOhm to GND (ruling R33; design.adc_sync_pulldown_kohm). A floating
     MCU pad holds the ADS131M02 in reset, so nothing free-runs onto ADC_DRDY.
 
@@ -75,26 +72,9 @@ ch1, THE MASS MODULE: TI ADS131M02IPWR (SBAS853A), TSSOP-20 (ads131m02.pins_tsso
     the trace short (Task 13). Footprint: wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm, TI's
     own land pattern (SNAS843D p.56), which replaced the Abracon ASE stand-in at Task 13 (K4).
 
-ch0, THE LOAD CELL: TI ADS1220IPWR (SBAS501D), TSSOP-16 (ads1220.pins_tssop), ratiometric
-(part-selection s4.2): gain 128, 20 SPS.
-  - Connector [call]: MC 1,5/5-G-3,81 (design.loadcell_pins): 1 EXC+ (+3V3; Tedea 1004 green),
-    2 EXC- (GND; black), 3 SIG+ (red), 4 SIG- (white), 5 the cable's spiral shield to GND
-    (tedea_1004.wiring). Five poles, so it cannot be mistaken for the 4-pole light connector.
-  - Reference: REFP0 on LC_REFP, REFN0 on LC_REFN, AVDD on +3V3. Task 13 (Kelvin, K3):
-    LC_REFP and LC_REFN are their own nets, tied to +3V3 (= EXC+) and GND (= EXC-) by net ties
-    that the board places on J13's EXC pads. 100 nF across REFP0-REFN0 (CDIF2 of Figure 9-11, which gives no value; design.lc_cref_uf [call]). The
-    two must be routed from the connector's EXC pins (Task 13).
-  - Signal: SIG+ -> 1 kOhm -> AIN1, SIG- -> 1 kOhm -> AIN2 (RF1, RF2; design.lc_rf_ohm; s9.2.1.2:
-    "Limit the filter resistor values to below 1kOhm, if possible"). CDIF1 across AIN1-AIN2 is
-    two 0.47 uF C0G 1206 in parallel, 0.94 uF (ruling R56; design.lc_cdif_uf,
-    lc_cdif_part_uf; Murata GRM31C5C1E474JE01L). 100 nF C0G from each to GND (CCM1, CCM2;
-    design.lc_ccm_nf). Differential corner 1/(2 pi 2 kOhm 0.99 uF) = 80 Hz: inside s9.1.2's
-    "the output data rate or 10 times higher" (20-200 Hz). CDIF/CCM = 9.4, just under
-    s9.2.1.2's "at least an order of magnitude (10 times)"; accepted by R56. AIN1/AIN2 is what firmware/target/adc.c's
-    LC_REG0 0x3E selects (MUX 0011b: AINP = AIN1, AINN = AIN2).
-  - Unused: AIN0/REFP1 and AIN3/REFN1 float (s9.1.5: "leave AIN3/REFN1 floating").
-  - CLK to GND: the internal oscillator (s9.1.5). DRDY -> LC_DRDY (GPIO24).
-  - Supplies: AVDD and DVDD on +3V3, each 100 nF (ads1220.bypass_uf; s9.3.3). AVSS, DGND on GND.
+ch0, THE LOAD CELL, has left the board (ruling R123): J13, the ADS1220 U14, their filter, their
+reference's net ties and LC_CS_N's pull-up. Each reference is burnt where its part used to be
+placed (Sheet.retire), so the ADS131M02's parts and the fibre sheet's keep theirs.
 
 Run: `python3 hardware/gen/gen_carrier_scales.py`, after every other child sheet (SEED_FROM).
 """
@@ -112,32 +92,23 @@ NAME = "scales"
 SEED_FROM = ["pi_mcu", "power_light", "reward", "sensors"]   # scales is generated last
 PARAMS = tomllib.load(open(Path(__file__).resolve().parents[1] / "datasheet-params.toml", "rb"))
 
-CONTRACT_NETS = {"ADC_DRDY", "ADC_SCLK", "ADC_MOSI", "ADC_MISO", "ADC_CS_N", "ADC_SYNC_RST_N",
-                 "LC_CS_N", "LC_DRDY"}
+CONTRACT_NETS = {"ADC_DRDY", "ADC_SCLK", "ADC_MOSI", "ADC_MISO", "ADC_CS_N", "ADC_SYNC_RST_N"}
 CONSUMED_NETS = {"+3V3", "GND"}
-LOCAL_NETS = {"ADC_CLK", "ADC_CAP", "MASS_BNC", "MASS_R", "MASS_DIV", "MASS_AINP", "MASS_AINN",
-              "LC_SIG_P", "LC_SIG_N", "LC_AINP", "LC_AINN", "LC_REFP", "LC_REFN"}
+LOCAL_NETS = {"ADC_CLK", "ADC_CAP", "MASS_BNC", "MASS_R", "MASS_DIV", "MASS_AINP", "MASS_AINN"}
 
 D = PARAMS["design"]
 A = PARAMS["ads131m02"]
-L = PARAMS["ads1220"]
 M02 = {k: str(v) for k, v in A["pins_tssop"].items()}
-LC = {k: str(v) for k, v in L["pins_tssop"].items()}
 OSC = {k: str(v) for k, v in PARAMS["cdc6c_8m192"]["pins"].items()}
-LCJ = {k: str(v) for k, v in D["loadcell_pins"].items()}
 
 FP_R = "Resistor_SMD:R_0603_1608Metric"
 FP_C = "Capacitor_SMD:C_0603_1608Metric"
-FP_C1206 = "Capacitor_SMD:C_1206_3216Metric"
 FP_M02 = "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm"
-FP_LC = "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
 FP_OSC = "wl-xarcade:TI_DLE0004A_VSON-4_2.5x3.2mm"   # SNAS843D land pattern (Task 13, K4)
-FP_NETTIE = "NetTie:NetTie-2_SMD_Pad0.5mm"
 FP_SOD323 = "Diode_SMD:D_SOD-323"              # Bourns CDSOD323-T08LC
 FP_SMA = "Connector_Coaxial:SMA_Wurth_60312002114503_Vertical"   # ruling R76
-FP_LCJ = "Connector_Phoenix_MC:PhoenixContact_MC_1,5_5-G-3.81_1x05_P3.81mm_Horizontal"
 
-Y_M02, Y_LC = 101.6, 266.7
+Y_M02 = 101.6
 X_NOTE, Y_NOTE = 355.6, 30.48
 
 
@@ -147,11 +118,6 @@ def r(s: Sheet, value: float, x: float, y: float, a: str, b: str, suffix: str = 
 
 def c(s: Sheet, f: float, diel: str, x: float, y: float, a: str, b: str, fp: str = FP_C) -> str:
     return s.two_pin("Device", "C", "C", farad(f, diel), x, y, a, b, fp)
-
-
-def round_nano(x: float) -> float:
-    """Round to 1e-9, so a sum of parts compares equal to its total."""
-    return round(x, 9)
 
 
 def build() -> tuple[Sheet, dict]:
@@ -179,8 +145,7 @@ def build() -> tuple[Sheet, dict]:
                         "ADC_SYNC_RST_N", "GND")
     refs["ADC_CS_PU"] = r(s, D["adc_cs_pullup_kohm"] * 1e3, 215.9, Y_M02 + 50.8,
                           "+3V3", "ADC_CS_N")
-    refs["LC_CS_PU"] = r(s, D["adc_cs_pullup_kohm"] * 1e3, 228.6, Y_M02 + 50.8,
-                         "+3V3", "LC_CS_N")
+    s.retire("R52")                 # was LC_CS_N's pull-up (R123)
 
     # -- the 8.192 MHz clock -------------------------------------------------------------
     x, y = 254.0, Y_M02
@@ -208,61 +173,20 @@ def build() -> tuple[Sheet, dict]:
     refs["MASS_AAF_C"] = c(s, A["aaf_c_nf"] * 1e-9, "C0G", 109.22, Y_M02, "MASS_AINP",
                            "MASS_AINN")
 
-    # -- ch0: the ADS1220 and the load cell --------------------------------------------------
-    x, y = 152.4, Y_LC
-    u, pins = s.place("wl-xarcade", "ADS1220", "U", "ADS1220IPWR", x, y, FP_LC)
-    nets = {"SCLK": "ADC_SCLK", "CS": "LC_CS_N", "CLK": "GND", "DGND": "GND", "AVSS": "GND",
-            "AIN3_REFN1": None, "AIN2": "LC_AINN", "REFN0": "LC_REFN", "REFP0": "LC_REFP",
-            "AIN1": "LC_AINP", "AIN0_REFP1": None, "AVDD": "+3V3", "DVDD": "+3V3",
-            "DRDY": "LC_DRDY", "DOUT_DRDY": "ADC_MISO", "DIN": "ADC_MOSI"}
-    s.wire(u, x, y, pins, {LC[k]: n for k, n in nets.items()})
-    refs["LC"] = u
-    refs["BYPASS"]["LC_AVDD"] = c(s, L["bypass_uf"] * 1e-6, "X7R", 203.2, Y_LC - 38.1,
-                                  "+3V3", "GND")
-    refs["BYPASS"]["LC_DVDD"] = c(s, L["bypass_uf"] * 1e-6, "X7R", 215.9, Y_LC - 38.1,
-                                  "+3V3", "GND")
-    refs["LC_CREF"] = c(s, D["lc_cref_uf"] * 1e-6, "X7R", 228.6, Y_LC - 38.1, "LC_REFP",
-                        "LC_REFN")
-    # Kelvin (Task 13, review K3): the reference nets meet +3V3 and GND only at these ties,
-    # which the board places on J13's EXC pads.
-    refs["LC_NT_P"] = s.two_pin("Device", "NetTie_2", "NT", "NetTie_2", 241.3, Y_LC - 38.1,
-                                "+3V3", "LC_REFP", FP_NETTIE)
-    refs["LC_NT_N"] = s.two_pin("Device", "NetTie_2", "NT", "NetTie_2", 254.0, Y_LC - 38.1,
-                                "GND", "LC_REFN", FP_NETTIE)
-
-    j, pins = s.place("Connector_Generic", "Conn_01x05", "J", "LOAD CELL (Tedea 1004)",
-                      25.4, Y_LC, FP_LCJ)
-    s.wire(j, 25.4, Y_LC, pins, {LCJ["EXC_P"]: "+3V3", LCJ["EXC_N"]: "GND",
-                                 LCJ["SIG_P"]: "LC_SIG_P", LCJ["SIG_N"]: "LC_SIG_N",
-                                 LCJ["SHIELD"]: "GND"})
-    refs["LC_J"] = j
-    refs["LC_RF_P"] = r(s, D["lc_rf_ohm"], 58.42, Y_LC - 12.7, "LC_SIG_P", "LC_AINP")
-    refs["LC_RF_N"] = r(s, D["lc_rf_ohm"], 58.42, Y_LC + 25.4, "LC_SIG_N", "LC_AINN")
-    # CDIF1 is two 0.47 uF C0G in parallel (ruling R56): 0.94 uF.
-    n_cdif = round(D["lc_cdif_uf"] / D["lc_cdif_part_uf"])
-    assert round_nano(n_cdif * D["lc_cdif_part_uf"]) == round_nano(D["lc_cdif_uf"])
-    refs["LC_CDIF"] = [c(s, D["lc_cdif_part_uf"] * 1e-6, "C0G", 83.82 + 12.7 * k, Y_LC,
-                         "LC_AINP", "LC_AINN", FP_C1206) for k in range(n_cdif)]
-    refs["LC_CCM_P"] = c(s, D["lc_ccm_nf"] * 1e-9, "C0G", 96.52, Y_LC - 25.4, "LC_AINP", "GND",
-                         FP_C1206)
-    refs["LC_CCM_N"] = c(s, D["lc_ccm_nf"] * 1e-9, "C0G", 96.52, Y_LC + 25.4, "LC_AINN", "GND",
-                         FP_C1206)
+    # -- ch0 was the ADS1220 and the load cell (R123) ----------------------------------------
+    for ref in ("U14", "C20", "C21", "C22", "NT1", "NT2", "J13", "R58", "R59", "C23", "C24", "C25", "C26"):
+        s.retire(ref)
 
     s.check_all_wired()
     note_block(s.sch, [
         "scales (plan Task 11). Values and their sources: gen_carrier_scales.py docstring; part-selection s4, s16.",
-        "SPI0 (R18, R31 9.375 MHz): SCLK GPIO34, MOSI GPIO35, MISO GPIO32 shared. CS: ADC_CS_N GPIO33, LC_CS_N GPIO23.",
-        "Both DOUTs Hi-Z while CS high (tri_state). Both CS pulled up 4.7k: a resetting MCU selects neither ADC.",
+        "SPI0 (R18, R31 9.375 MHz): SCLK GPIO34, MOSI GPIO35, MISO GPIO32, ADC_CS_N GPIO33 (4.7k up: a resetting MCU does not select it).",
         "ADS131M02 (ch1, mass): DRDY -> MCU GPIO21 + Pi GPIO25. SYNC/RESET 10k to GND (R33). CLKIN from CDC6C 8.192 MHz.",
         "ch1: BNC -> 100R -> 82.5k / 22.1k (0.1 %, ratio ~4.98, measured per board) -> 1k/1k + 10nF C0G -> AIN1. NO clamp at the ADC (s4.1).",
         "ch1 sustained: -7.97 V (SBAS853A s6.1 pin window / 4.98) .. +8 V (the TVS's VWM) at the BNC; outside that is out of scope (R42).",
         "ch1 BNC: CDSOD323-T08LC bidirectional TVS to the shell (VWM 8 V): +-8 kV contact keeps the pins within +-0.24 V.",
         "ADS131M02: AVDD, DVDD 1 uF each; CAP 220 nF; ch0 inputs to AGND; pins 7-10 NC.",
-        "ADS1220 (ch0, load cell, ratiometric): REFP0 = LC_REFP = EXC+, REFN0 = LC_REFN = EXC-, AIN1/AIN2 (adc.c LC_REG0 MUX 0011b).",
-        "Kelvin (Task 13): LC_REFP/LC_REFN join +3V3/GND only at net ties NT on J13's EXC pins; route them from there.",
-        "Load cell filter (SBAS501D Fig 9-11): 1k + 1k, 2 x 0.47 uF C0G across (0.94 uF, R56), 100 nF C0G each to GND: 80 Hz differential.",
-        "ADS1220: CLK to DGND (internal oscillator); AIN0, AIN3 float; AVDD, DVDD 100 nF each; 100 nF across LC_REFP-LC_REFN.",
-        "Layout (Task 13): REFP0/REFN0 from the connector's EXC pins (Kelvin); MISO <= 10 ns; clock trace short.",
+        "The load cell (J13) and its ADS1220 (U14) left the board in revision 2 (R123). Layout: MISO <= 10 ns; clock trace short.",
     ], X_NOTE, Y_NOTE)
     return s, refs
 

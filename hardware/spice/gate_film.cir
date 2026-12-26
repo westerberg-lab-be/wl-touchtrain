@@ -1,0 +1,30 @@
+* gate_film.cir -- a film of moisture from +5V to the reward LED's gate (ruling R126)
+*
+* The gate node DOSE_5V with the dose buffer released (its output Hi-Z, as after power-up, in a
+* reset, and while DOSE_OE is LOW): the pull-down R32, the worst leakage of the buffer, the tap and
+* the FET as a current into the node, and a resistor `rfilm` from the +5V copper beside it.
+* DOSE_5V has +5V next to it at U4 (pins 4 and 5), so dirt and condensation there are the likely path.
+*
+* The FET is a comparator at its VGS(th) MINIMUM: from there on the LED may begin to light. That
+* is stricter than "the LED is lit", which needs volts more.
+*
+* tests/test_spice_gate_film.py passes every value from datasheet-params.toml; the defaults here are
+* for running by hand. `film` steps from 10 MOhm down to 1 kOhm.
+*
+* Output: wrdata gate_film.txt -- rfilm, v(gate).
+
+.param v5=5.25
+.param rpd=4700
+.param ileak=7.6e-06
+
+V5 V5 0 DC {v5}
+RFILM V5 GATE 1e6
+RPD GATE 0 {rpd}
+ILEAK 0 GATE DC {ileak}
+
+.control
+set wr_singlescale
+dc RFILM 1e3 1e7 1e3
+wrdata gate_film.txt v(gate)
+.endc
+.end

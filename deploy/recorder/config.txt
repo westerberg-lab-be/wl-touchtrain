@@ -2,6 +2,7 @@
 [all]
 force_eeprom_read=0
 gpio=16=ip,pd
+gpio=23=ip,pn
 camera_auto_detect=0
 display_auto_detect=0
 # wl-kiosk recorder: end

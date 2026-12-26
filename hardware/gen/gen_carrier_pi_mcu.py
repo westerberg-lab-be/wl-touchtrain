@@ -61,8 +61,11 @@ s7.1.5.1). VBUS_HOST -> 47 kOhm -> VBUS_SENSE -> 68 kOhm -> GND, to MCU GPIO25
 
 DEBUG. firmware/README.md flashes by holding BOOTSEL at power-up and reads globals over SWD.
 The module has no button, so this sheet adds a BOOTSEL button and a RUN (reset) button, both
-to GND, and a 3-pin SWD header (SWCLK, GND, SWDIO) [call]. RUN has an on-chip ~50 kOhm
-pull-up (RP2350 datasheet, pin description), so it needs no resistor.
+to GND, and a 3-pin SWD header (SWCLK, GND, SWDIO) [call]. RUN's on-chip pull-up is
+~50 kOhm (RP2350 datasheet, pin description), which a spike on the button's trace can beat: a
+reset in the middle of a session. So RUN has 10 kOhm to the module's own 3.3 V (pad 3V3, net
+MCU_3V3, which feeds nothing else and never meets +3V3) and 100 nF to GND, both at the module
+(design.run_pullup_kohm, run_cap_nf; ruling R128). The button still pulls it to GND.
 
 Run: `python3 hardware/gen/gen_carrier_pi_mcu.py`. Needs hardware/carrier/carrier.kicad_sch.
 """
@@ -91,8 +94,7 @@ MCU_GPIO_NETS: dict[int, str] = {
     20: "BARCODE",
     21: "ADC_DRDY",
     22: "ADC_SYNC_RST_N",
-    23: "LC_CS_N",
-    24: "LC_DRDY",
+    23: "LICK_MOD",
     25: "VBUS_SENSE",
     32: "ADC_MISO",
     33: "ADC_CS_N",
@@ -115,6 +117,10 @@ PI_GPIO_NETS: dict[int, str] = {
 }
 # GPIO 0-16: MCU pad on "<net>_MCU", 33 Ohm to <net>. Task 12's netlist check needs this.
 CODE_SERIES = {n: (f"{MCU_GPIO_NETS[n]}_MCU", MCU_GPIO_NETS[n]) for n in range(17)}
+# Every GPIO behind a series resistor, with its value: the code bus, and GPIO23's flicker (R129).
+_D = PARAMS["design"]
+SERIES_OHM = {**{n: f'{_D["code_series_ohm"]:g}' for n in CODE_SERIES}, 23: f'{_D["lick_mod_series_ohm"]:g}'}
+SERIES_NETS = {n: (f"{MCU_GPIO_NETS[n]}_MCU", MCU_GPIO_NETS[n]) for n in SERIES_OHM}
 
 # ---------------------------------------------------------------------------
 # Nets. CONTRACT_NETS: the plan net-table classes this sheet owns (code bus, USB).
@@ -123,13 +129,13 @@ CODE_SERIES = {n: (f"{MCU_GPIO_NETS[n]}_MCU", MCU_GPIO_NETS[n]) for n in range(1
 # LOCAL_NETS: this sheet's own, named nowhere else.
 # ---------------------------------------------------------------------------
 CONTRACT_NETS = ({f"CODE{n}" for n in range(16)}
-                 | {"STROBE", "USB_DP", "USB_DM", "VBUS_HOST", "VBUS_SENSE"})
+                 | {"STROBE", "USB_DP", "USB_DM", "VBUS_HOST", "VBUS_SENSE", "LICK_MOD"})
 CONSUMED_NETS = ({MCU_GPIO_NETS[n] for n in MCU_GPIO_NETS if n > 16} - CONTRACT_NETS
                  | {PI_GPIO_NETS[n] for n in PI_GPIO_NETS if n > 16}
                  | {"+5V", "GND"})
-LOCAL_NETS = ({mcu for mcu, _ in CODE_SERIES.values()}
-              | {"USB_CC1", "USB_CC2", "MCU_BOOTSEL", "MCU_RUN", "MCU_SWCLK", "MCU_SWDIO"})
-assert len(CONTRACT_NETS) == 21 and not (CONTRACT_NETS & CONSUMED_NETS)
+LOCAL_NETS = ({mcu for mcu, _ in SERIES_NETS.values()}
+              | {"USB_CC1", "USB_CC2", "MCU_BOOTSEL", "MCU_RUN", "MCU_3V3", "MCU_SWCLK", "MCU_SWDIO"})
+assert len(CONTRACT_NETS) == 22 and not (CONTRACT_NETS & CONSUMED_NETS)
 
 D = PARAMS["design"]
 R_CODE = f'{D["code_series_ohm"]:g}'                   # "33"
@@ -139,6 +145,7 @@ R_VS_TOP = f'{D["vbus_sense_top_kohm"]:g}k'            # "47k"  (ruling R34)
 R_VS_BOT = f'{D["vbus_sense_bottom_kohm"]:g}k'         # "68k"
 
 FP_R = "Resistor_SMD:R_0603_1608Metric"
+FP_C = "Capacitor_SMD:C_0603_1608Metric"
 FP_PI = "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical"
 SYM_USB = ("Connector", "USB_C_Receptacle_USB2.0_16P", "USB4105-GF-A")   # J2; the status port reuses it
 SYM_ESD = ("Power_Protection", "TPD2E2U06DRL", "TPD2E2U06DRLR")          # U2; and the status port's
@@ -173,9 +180,9 @@ def build() -> tuple[Sheet, dict]:
     nets: dict[str, str | None] = {}
     for gpio, p in pga["gpio_pads"].items():
         n = int(gpio)
-        nets[p] = CODE_SERIES[n][0] if n in CODE_SERIES else MCU_GPIO_NETS.get(n)
+        nets[p] = SERIES_NETS[n][0] if n in SERIES_NETS else MCU_GPIO_NETS.get(n)
     named = pga["pads"]
-    nets.update({named["VBUS"]: "+5V", named["3V3"]: None, named["3V3_EN"]: None,
+    nets.update({named["VBUS"]: "+5V", named["3V3"]: "MCU_3V3", named["3V3_EN"]: None,
                  named["ADC_VREF"]: None, named["RUN"]: "MCU_RUN",
                  named["BOOTSEL"]: "MCU_BOOTSEL", named["SWCLK"]: "MCU_SWCLK",
                  named["SWDIO"]: "MCU_SWDIO", named["USB_DP"]: "USB_DP",
@@ -200,6 +207,10 @@ def build() -> tuple[Sheet, dict]:
                                       mcu_net, net, FP_R)
     refs["STROBE_PD"] = s.two_pin("Device", "R", "R", R_STROBE_PD, X_RPD, Y_RS,
                                   "STROBE", "GND", FP_R)
+
+    # -- the lick sensor's flicker: GPIO23 -> 330 Ohm -> LICK_MOD, for the sensors sheet's J10 (R129)
+    refs["LICK_MOD_R"] = s.two_pin("Device", "R", "R", SERIES_OHM[23], X_RPD + DX_RS, Y_RS,
+                                   *SERIES_NETS[23], FP_R, ref="R69")
 
     # -- USB-C: data to the module, Rd on each CC, VBUS to nothing -------------------
     jusb, pins = s.place(SYM_USB[0], SYM_USB[1], "J", SYM_USB[2],
@@ -239,13 +250,20 @@ def build() -> tuple[Sheet, dict]:
     s.wire(jswd, 160.02, Y_BTN, pins, {"1": "MCU_SWCLK", "2": "GND", "3": "MCU_SWDIO"})
     refs["SWD"] = jswd
 
+    # RUN's pull-up and capacitor, at the module (R128)
+    refs["RUN_PU"] = s.two_pin("Device", "R", "R", f'{D["run_pullup_kohm"]:g}k', 180.34, Y_BTN,
+                               "MCU_3V3", "MCU_RUN", FP_R, ref="R68")
+    refs["RUN_C"] = s.two_pin("Device", "C", "C", f'{D["run_cap_nf"]:g}nF X7R', 193.04, Y_BTN,
+                              "MCU_RUN", "GND", FP_C, ref="C35")
+
     s.check_all_wired()
     note_block(s.sch, [
         "pi_mcu: PGA2350 (RP2350B) and the Raspberry Pi 5 40-pin header (plan Task 9).",
         "Code bus: MCU GPIOn -> <net>_MCU -> 33R -> <net> -> Pi GPIOn, n = 0..16 (CODE0-15, STROBE).",
         "STROBE: 10k pull-down at the Pi side of its 33R (ruling R30), so a resetting MCU cannot strobe a code.",
+        "LICK_MOD (R129): GPIO23 -> 330R -> J10 pin 4 (sensors), for a lick sensor that hears only 38 kHz. The firmware leaves it an input.",
         "Pi header numbering: Raspberry Pi docs, GPIO-Pinout-Diagram-2 (datasheet-params.toml [rpi_header]).",
-        "Module powered from the Pi's +5V on VB. Module 3V3 and Pi 3V3 left open: both are regulator outputs.",
+        "Module powered from the Pi's +5V on VB. Pi 3V3 left open; the module's 3V3 feeds RUN's 10k alone (R128).",
         "USB: module pads straight to USB-C (27.4R series is on the module). Rd 5.1k on CC1, CC2 (Type-C Table 4-25).",
         "VBUS_HOST: receptacle and the 47k/68k VBUS_SENSE divider to GPIO25 (R34) only; never +5V, no back-feed.",
         "USB ESD (R46): TPD2E2U06 on USB_DP, USB_DM at the receptacle (1.5 pF, +-25 kV contact).",

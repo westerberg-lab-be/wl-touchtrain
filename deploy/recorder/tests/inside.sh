@@ -89,7 +89,7 @@ if [ "$part" = install ]; then
     cmp -s /tmp/once /boot/firmware/config.txt || fail "a second run changes config.txt: $(diff /tmp/once /boot/firmware/config.txt)"
     c=/boot/firmware/config.txt
     [ "$(tail -8 $c | grep -c .)" = 8 ] && grep -A7 '^\[all\]$' $c | grep -q '^force_eeprom_read=0' || fail "our lines are not under [all] at the end: $(cat $c)"
-    for l in force_eeprom_read=0 gpio=16=ip,pd camera_auto_detect=0 display_auto_detect=0; do [ "$(grep -c "^$l$" $c)" = 1 ] || fail "$l is not there once"; done
+    for l in force_eeprom_read=0 gpio=16=ip,pd gpio=23=ip,pn camera_auto_detect=0 display_auto_detect=0; do [ "$(grep -c "^$l$" $c)" = 1 ] || fail "$l is not there once"; done
     grep -qE '^(dtparam=i2c|dtparam=spi|enable_uart=1|camera_auto_detect=1|display_auto_detect=1)' $c && fail "a line that uses the code pins is still on: $(cat $c)"
     grep -q '^dtoverlay=dwc2,dr_mode=host' $c && grep -q '^dtparam=audio=on' $c || fail "it took out lines that are not ours to change"
     grep -q '^dtparam=i2c_arm=on' $c.before-wl-kiosk || fail "the first config.txt was not kept"

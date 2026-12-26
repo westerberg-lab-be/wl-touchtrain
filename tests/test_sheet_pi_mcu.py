@@ -29,20 +29,22 @@ SHEET = "pi_mcu.kicad_sch"
 # The plan's pin-map contract, retyped here on purpose (docs/superpowers/plans/
 # 2026-12-06-carrier-and-bridge.md, "Pin maps (contract)").
 PLAN_MCU = {**{n: f"CODE{n}" for n in range(16)}, 16: "STROBE", 17: "DOSE_MCU", 18: "DOSE_OE",
-            19: "WITNESS", 20: "BARCODE", 21: "ADC_DRDY", 22: "ADC_SYNC_RST_N", 23: "LC_CS_N",
-            24: "LC_DRDY", 25: "VBUS_SENSE", 32: "ADC_MISO", 33: "ADC_CS_N", 34: "ADC_SCLK", 35: "ADC_MOSI",
+            19: "WITNESS", 20: "BARCODE", 21: "ADC_DRDY", 22: "ADC_SYNC_RST_N", 23: "LICK_MOD",
+            25: "VBUS_SENSE", 32: "ADC_MISO", 33: "ADC_CS_N", 34: "ADC_SCLK", 35: "ADC_MOSI",
             36: "LIGHT_R", 37: "LIGHT_G", 38: "LIGHT_A"}
 PLAN_PI = {**{n: f"CODE{n}" for n in range(16)}, 16: "STROBE", 17: "BARCODE", 20: "PD_COMP",
            22: "RWD_CMD", 23: "WITNESS", 24: "LICK", 25: "ADC_DRDY", 27: "CAM_FRAME"}
 PLAN_NETS = ({"+12V", "+5V", "+3V3", "GND"} | {f"CODE{n}" for n in range(16)} | {"STROBE"}
              | {"DOSE_MCU", "DOSE_OE", "DOSE_5V", "RWD_CMD", "WITNESS", "BARCODE"}
              | {"PD_COMP", "LICK", "CAM_FRAME"}
-             | {"ADC_DRDY", "ADC_SCLK", "ADC_MOSI", "ADC_MISO", "ADC_CS_N", "ADC_SYNC_RST_N",
-                "LC_CS_N", "LC_DRDY"}
+             | {"ADC_DRDY", "ADC_SCLK", "ADC_MOSI", "ADC_MISO", "ADC_CS_N", "ADC_SYNC_RST_N"}
              | {"LIGHT_R", "LIGHT_G", "LIGHT_A"} | {"USB_DP", "USB_DM", "VBUS_HOST", "VBUS_SENSE"}
              # The fibre revision (carrier-fibre plan Task 3; R77, R82): WITNESS_IN now joins the
              # reward sheet to the fibre sheet, which owns +5V_FIB.
-             | {"WITNESS_IN", "+5V_FIB"})
+             | {"WITNESS_IN", "+5V_FIB"}
+             # Board revision 2 (R123, R129): the load cell's two nets are gone, the lick
+             # sensor's flicker has come.
+             | {"LICK_MOD"})
 
 
 @pytest.fixture(scope="module")
@@ -129,13 +131,25 @@ def test_code_line_joins_mcu_pin_n_to_pi_pin_n_through_33_ohm(nl, u, pi, n):
 
 def test_every_mcu_gpio_in_the_table_is_on_its_net(nl, u):
     for gpio, net in g.MCU_GPIO_NETS.items():
-        want = f"{net}_MCU" if gpio <= 16 else net
+        want = f"{net}_MCU" if gpio <= 16 or net == "LICK_MOD" else net
         assert nl.net_of(u, pad(gpio)) == want, gpio
 
 
 def test_every_pi_gpio_in_the_table_is_on_its_net(nl, pi):
     for gpio, net in g.PI_GPIO_NETS.items():
         assert nl.net_of(pi, str(phys(gpio))) == net, gpio
+
+
+def test_the_flicker_leaves_gpio23_through_330_ohm(nl, u):
+    """R129: GPIO23 -> 330 Ohm -> LICK_MOD, and nothing else at the pad. A wire of the front
+    module's cable that touches FM_5V then drives at most 5.25 V / 330 Ohm = 16 mA into a pad
+    held LOW, and a pad left an input takes it (FT, 5.5 V with IOVDD up)."""
+    r = P["design"]["lick_mod_series_ohm"]
+    ((ref, pin),) = nl.nets["LICK_MOD_MCU"] - {(u, pad(23))}
+    assert nl.comps[ref] == (f"{r:g}", "Device:R") and r == 330
+    assert nl.net_of(ref, "2" if pin == "1" else "1") == "LICK_MOD"
+    assert P["rp2350"]["ft_gpio_first"] <= 23 <= P["rp2350"]["ft_gpio_last"]
+    assert P["design"]["vbus_max_v"] <= P["rp2350"]["vpin_ft_max_v_iovdd_3v3"]
 
 
 def test_unused_mcu_and_pi_gpios_are_unconnected(nl, u, pi):
@@ -155,10 +169,33 @@ def test_power_the_module_from_the_pi_5v_and_never_tie_the_pi_3v3(nl, u, pi):
         assert nl.net_of(pi, str(p)) == "+5V"
     for p in P["rpi_header"]["pins_gnd"]:
         assert nl.net_of(pi, str(p)) == "GND"
-    # The Pi's 3V3 and the module's own 3V3 output are regulators: neither joins +3V3.
+    # The Pi's 3V3 and the module's own 3V3 output are regulators: neither joins +3V3. The
+    # module's feeds its own RUN pull-up and nothing else (R128).
     for p in P["rpi_header"]["pins_3v3"]:
         assert nl.net_of(pi, str(p)).startswith("unconnected-")
-    assert nl.net_of(u, P["pga2350"]["pads"]["3V3"]).startswith("unconnected-")
+    v3 = nl.net_of(u, P["pga2350"]["pads"]["3V3"])
+    ((r, p),) = nl.nets[v3] - {(u, P["pga2350"]["pads"]["3V3"])}
+    assert v3 == "MCU_3V3" and nl.comps[r] == ("10k", "Device:R")
+    assert nl.net_of(r, "2" if p == "1" else "1") == "MCU_RUN"
+
+
+def test_run_is_held_up_and_its_button_still_resets(nl, u):
+    """R128: a long RUN trace with only the chip's ~50 kOhm can catch a spike and reset the MCU in a
+    session. 10 kOhm to the module's own 3.3 V and 100 nF at the pad; the RUN button still takes it
+    to GND, and BOOTSEL and SWD carry nothing new."""
+    pads = P["pga2350"]["pads"]
+    parts = {r: nl.comps[r] for r, _ in nl.nets["MCU_RUN"]}
+    assert sorted(parts.values()) == sorted([("PGA2350", "wl-xarcade:PGA2350"), ("RUN", "Switch:SW_Push"),
+                                             ("10k", "Device:R"), ("100nF X7R", "Device:C")])
+    (c,) = [r for r, v in parts.items() if v[1] == "Device:C"]
+    assert {nl.net_of(c, "1"), nl.net_of(c, "2")} == {"MCU_RUN", "GND"}
+    d = P["design"]
+    assert d["run_pullup_kohm"] * d["run_cap_nf"] * 1e-3 <= 1.0      # 1 ms after power or the button
+    (sw,) = [r for r, v in nl.comps.items() if v == ("BOOTSEL", "Switch:SW_Push")]
+    assert nl.nets["MCU_BOOTSEL"] == {(u, pads["BOOTSEL"]), (sw, "1")}
+    (j,) = [r for r, v in nl.comps.items() if v == ("SWD", "Connector_Generic:Conn_01x03")]
+    assert nl.nets["MCU_SWCLK"] == {(u, pads["SWCLK"]), (j, "1")}
+    assert nl.nets["MCU_SWDIO"] == {(u, pads["SWDIO"]), (j, "3")}
 
 
 # --- USB -------------------------------------------------------------------
@@ -267,7 +304,7 @@ def test_vbus_sense_divider_meets_r34_with_1_percent_parts():
 
 def test_contract_nets_are_the_code_bus_and_usb():
     assert g.CONTRACT_NETS == {f"CODE{n}" for n in range(16)} | {"STROBE", "USB_DP", "USB_DM",
-                                                                "VBUS_HOST", "VBUS_SENSE"}
+                                                                "VBUS_HOST", "VBUS_SENSE", "LICK_MOD"}
 
 
 def test_label_set_is_exactly_contract_plus_consumed_plus_local():

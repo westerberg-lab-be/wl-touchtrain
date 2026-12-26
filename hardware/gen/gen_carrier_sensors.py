@@ -14,8 +14,10 @@ photodiode has its own cable (R44); the lick module keeps the M12. Nothing excee
     [call], pin n to M12 pin n. The cable between the units is Phoenix 1407285 class (M12
     A-coded, 8 cores, shielded; [phoenix_1407285]). Pins (design.front_module_pins [call]):
     3 FM_5V (lick emitter and receiver), 5 LICK_RAW (the receiver's open collector), 7 GND,
-    8 GND (a second ground core), 1, 2, 4 and 6 spare, unconnected (1 and 2 carried PD_K and
-    PD_BIAS until R44).
+    8 GND (a second ground core), 4 LICK_MOD (ruling R129: a 38 kHz square wave from MCU GPIO23
+    through 330 Ohm, for a lick sensor that the camera's infrared lamp cannot blind), 1, 2 and 6
+    spare, unconnected (1 and 2 carried PD_K and PD_BIAS until R44). LICK_MOD has 100 kOhm to GND
+    here (design.lick_mod_pulldown_kohm), so it is LOW until firmware drives it.
   - The photodiode: its own Belden 8761 (one 22 AWG pair, foil shield 100 %, drain;
     [belden_8761]) through a Neutrik NC3FD-LX-BAG XLR 3-pole panel receptacle
     ([neutrik_nc3fd_lx_bag]), wired by a short 8761 pigtail to a 3-pole MC 1,5/3-G-3,81
@@ -110,7 +112,7 @@ gets a clamp at its connector:
     VTH from levels that already contain the leakage at that temperature, so only its drift
     counts). Its 1.1 pF joins PD_K's ~420 pF, behind the 1 kOhm (pd_loop.cir). On
     PD_BIAS (882 Ohm Thevenin, 1 uF) the same 50 nA is 44 uV.
-  - LICK_RAW (M12 pin 5) and FM_5V (M12 pin 3): Bourns CDSOD323-T08LC (VWM 8 V,
+  - LICK_RAW (M12 pin 5), LICK_MOD (pin 4) and FM_5V (M12 pin 3): Bourns CDSOD323-T08LC (VWM 8 V,
     cdsod323_t08lc), the part on the dose BNC. LICK_RAW's was an ESD321 until ruling R51: the
     two share the M12 cable, and a short between them would hold an ESD321 (VBRF 4.5 V min)
     in breakdown from FM_5V through the polyfuse, up to ~0.7 W in a SOD-523. The T08LC does
@@ -153,7 +155,7 @@ SEED_FROM = ["pi_mcu", "power_light", "reward"]   # generation order: ..., rewar
 PARAMS = tomllib.load(open(Path(__file__).resolve().parents[1] / "datasheet-params.toml", "rb"))
 
 CONTRACT_NETS = {"PD_COMP", "LICK", "CAM_FRAME"}
-CONSUMED_NETS = {"+5V", "+3V3", "GND"}
+CONSUMED_NETS = {"+5V", "+3V3", "GND", "LICK_MOD"}
 LOCAL_NETS = {"FM_5V", "PD_K", "PD_INN", "PD_BIAS", "PD_TIA", "PD_HYS", "PD_VTH", "PD_VTH_TOP", "PD_VTH_BOT",
               "LICK_RAW", "LICK_IN", "CAM_IN_P", "CAM_IN_N", "CAM_LED_A", "CAM_C"}
 
@@ -238,8 +240,8 @@ def build() -> tuple[Sheet, dict]:
     j, pins = s.place("Connector_Generic", "Conn_01x08", "J", "FRONT MODULE (to 1556854)",
                       x, y, FP_FRONT)
     nets = {FM["LICK_5V"]: "FM_5V", FM["LICK_GND"]: "GND", FM["GUARD_GND"]: "GND",
-            FM["LICK_OUT"]: "LICK_RAW"}
-    s.wire(j, x, y, pins, {n: nets.get(n) for n in pins})   # 1, 2, 4, 6: no-connect
+            FM["LICK_OUT"]: "LICK_RAW", FM["LICK_MOD"]: "LICK_MOD"}
+    s.wire(j, x, y, pins, {n: nets.get(n) for n in pins})   # 1, 2, 6: no-connect
     refs["FRONT"] = j
     # ESD at the two connectors (R46).
     refs["PD_K_ESD"] = esd321(s, 60.96, 27.94, "PD_K")
@@ -311,6 +313,12 @@ def build() -> tuple[Sheet, dict]:
     refs["LICK_BUF"], refs["BYPASS"]["LICK_BUF"] = lvc1g17(
         s, 139.7, Y_LICK, "LICK_IN", "LICK", (119.38, Y_LICK + 25.4))
 
+    # -- LICK_MOD: dark by itself, clamped at J10 (R129; the T08LC for R51's reason) -----------
+    refs["LICK_MOD_PD"] = s.two_pin("Device", "R", "R", ohm(D["lick_mod_pulldown_kohm"] * 1e3),
+                                    45.72, Y_LICK - 25.4, "LICK_MOD", "GND", FP_R, ref="R70")
+    refs["LICK_MOD_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", 30.48, Y_LICK - 25.4,
+                                     "LICK_MOD", "GND", FP_SOD323, ref="D15")
+
     # -- the camera exposure input --------------------------------------------------------
     x, y = 30.48, Y_CAM
     j, pins = s.place("Connector_Generic", "Conn_01x02", "J", "CAMERA EXPOSURE IN (LED only)",
@@ -340,7 +348,7 @@ def build() -> tuple[Sheet, dict]:
     s.check_all_wired()
     note_block(s.sch, [
         "sensors (plan Task 11). Values and their sources: gen_carrier_sensors.py docstring; part-selection s8, s9, s16.",
-        "Front module J (8-pole MC 1,5 = M12 pins): 3 FM_5V, 5 LICK_RAW, 7 GND, 8 GND; 1, 2, 4, 6 spare (R44: no photodiode here).",
+        "Front module J (8-pole MC 1,5 = M12 pins): 3 FM_5V, 4 LICK_MOD, 5 LICK_RAW, 7 GND, 8 GND; 1, 2, 6 spare (R44: no photodiode here).",
         "Photodiode J (3-pole MC 1,5 = XLR pins, NC3FD-LX-BAG, Belden 8761): 1 GND (drain; shield bonded here only), 2 PD_K, 3 PD_BIAS.",
         "FM_5V: +5V through MF-MSMF014 (hold 0.12 A at 40 C, trip 0.34 A) for a ~40 mA front module (R41). Nothing above +5V.",
         "Photodiode: BPW34 (front module) at zero bias, anode on PD_BIAS (0.388 V), cathode on the OPA376's -IN.",
@@ -351,6 +359,7 @@ def build() -> tuple[Sheet, dict]:
         "Threshold: 8.2k + 10k trimmer + 3.3k, wiper on IN-. Set VTH = ((Vdark+Vwhite)/2 + 75 mV) / (1 + 10/220).",
         "Photocurrent at full white ASSUMED 2-50 uA (no screen luminance opened). hardware/spice/pd_comp.cir: one edge each way.",
         "Lick: LICK_RAW 10k to +3V3 -> 1k (R52) -> BAT54S -> SN74LVC1G17 -> LICK (Pi GPIO24). 5 V never on the signal.",
+        "LICK_MOD (R129): MCU GPIO23 through 330R (pi_mcu), 100k down and a T08LC here -> J10 pin 4. Dark until firmware drives it.",
         "Camera (R22, R26): isolated, driven from the camera side, 2.9-24 V. 1k 2512 + 4.7k shunt + BAT54 reverse -> TLP291 GB.",
         "Camera, carrier side: phototransistor to GND, 22k to +3V3 -> SN74LVC1G17 -> CAM_FRAME (Pi GPIO27). Active = LOW.",
         "D_r is a BAT54-7-F (SOT-23: 1 A, 2 NC, 3 K) drawn with KiCad's BAT54W symbol (same numbering).",

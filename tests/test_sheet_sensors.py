@@ -89,19 +89,38 @@ def other_end(nl, r: str, net: str) -> str:
 
 def test_front_module_connector_carries_only_its_allocated_nets(nl, refs):
     """Ruling R44: the M12 carries the lick module only: the fused +5 V, the lick signal and
-    two grounds. 1, 2, 4 and 6 are spare and unconnected; no photodiode net reaches it."""
+    two grounds, and since ruling R129 the flicker for its lamp. 1, 2 and 6 are spare and
+    unconnected; no photodiode net reaches it."""
     j = refs["FRONT"]
     assert nl.comps[j][1] == "Connector_Generic:Conn_01x08"
     assert nl.net_of(j, FM["LICK_5V"]) == "FM_5V"
     assert nl.net_of(j, FM["LICK_GND"]) == "GND"
     assert nl.net_of(j, FM["GUARD_GND"]) == "GND"
     assert nl.net_of(j, FM["LICK_OUT"]) == "LICK_RAW"
+    assert nl.net_of(j, FM["LICK_MOD"]) == "LICK_MOD" and FM["LICK_MOD"] == "4"
     spares = {str(n) for n in range(1, 9)} - set(FM.values())
-    assert spares == {"1", "2", "4", "6"}
+    assert spares == {"1", "2", "6"}
     for spare in spares:
         assert nl.net_of(j, spare).startswith("unconnected-"), spare
-    assert {nl.net_of(j, str(n)) for n in range(1, 9)} - {"FM_5V", "GND", "LICK_RAW"} \
+    assert {nl.net_of(j, str(n)) for n in range(1, 9)} - {"FM_5V", "GND", "LICK_RAW", "LICK_MOD"} \
         == {nl.net_of(j, s) for s in spares}
+
+
+def test_the_lick_flicker_is_dark_by_itself_and_clamped_at_the_connector(nl, refs):
+    """R129: a square wave for a lick sensor whose receiver hears only 38 kHz. Until firmware
+    drives GPIO23 the pad is an input, and 100 kOhm to GND keeps the line LOW: the pad's and
+    the clamp's leakage lift it by 0.3 V at most, under any logic input's LOW. The clamp is a T08LC and not an ESD321, for
+    R51's reason: the line shares the cable with FM_5V and must take 5 V."""
+    pd, tvs = refs["LICK_MOD_PD"], refs["LICK_MOD_TVS"]
+    assert value_si(nl.comps[pd][0]) == D["lick_mod_pulldown_kohm"] * 1e3 == 100e3
+    assert {nl.net_of(pd, "1"), nl.net_of(pd, "2")} == {"LICK_MOD", "GND"}
+    assert nl.comps[tvs] == ("CDSOD323-T08LC", "Device:D_TVS")
+    assert {nl.net_of(tvs, "1"), nl.net_of(tvs, "2")} == {"LICK_MOD", "GND"}
+    assert P["cdsod323_t08lc"]["vwm_v"] > D["vbus_max_v"]
+    leak = (P["rp2350"]["iin_max_ua"] + P["cdsod323_t08lc"]["id_max_ua_vwm"]) * 1e-6
+    assert leak * D["lick_mod_pulldown_kohm"] * 1e3 <= P["rp2350"]["vil_max_v"] / 2
+    # Driven, 100 kOhm behind 330 Ohm costs 0.3 % of the level.
+    assert P["rp2350"]["voh_min_v"] * 100e3 / (100e3 + D["lick_mod_series_ohm"]) >= 2.6
 
 
 def test_photodiode_connector_carries_exactly_pd_k_pd_bias_and_the_shield(nl, refs):
@@ -161,7 +180,7 @@ def test_every_front_module_conductor_is_at_most_12v(nl, refs):
     is one whose highest level is known from this design, and none is +12V. PD_K and PD_BIAS
     sit at the TIA's inputs (<= +3V3), LICK_RAW is pulled to +3V3, and FM_5V is the Pi's
     5 V, fused."""
-    level = {"GND": 0.0, "FM_5V": 5.0, "PD_K": 3.3, "PD_BIAS": 3.3, "LICK_RAW": 3.3}
+    level = {"GND": 0.0, "FM_5V": 5.0, "PD_K": 3.3, "PD_BIAS": 3.3, "LICK_RAW": 3.3, "LICK_MOD": 3.3}
     nets = {nl.net_of(refs["FRONT"], str(p)) for p in range(1, 9)} \
         | {nl.net_of(refs["PD_J"], str(p)) for p in range(1, 4)}
     assert "+12V" not in nets

@@ -17,7 +17,8 @@ What this module adds to kicad_sch.py (vendored, not edited here):
   sheets after it must be regenerated; Task 12's annotation check catches a miss.
 - ``LATE_REFS``: a part added to an early sheet after the numbering was settled takes an
   explicit reference past every sheet's numbers, and seeding ignores it, so no part on a
-  later sheet renumbers (the layout, tests and documents name parts by reference).
+  later sheet renumbers (the layout, tests and documents name parts by reference). Numbering
+  steps over them.
 - ``write_sheet()``: keeps the ids of the sheet it replaces when only parts' text changed.
   kicad_sch mints random ones on every run, and the board links each footprint to its symbol
   by id, so a corrected buying note would otherwise rewrite every link on the board.
@@ -61,6 +62,20 @@ def sheet_path(name: str) -> Path:
 # reason. Seeding past an earlier sheet skips them.
 LATE_REFS = {
     "D14": "pi_mcu: VBUS_HOST's clamp at J2 (ruling R75), after scales' D13",
+    # board revision 2, after the fibre sheet's R67, C34 and D14
+    "R68": "pi_mcu: MCU_RUN's pull-up (ruling R128)",
+    "C35": "pi_mcu: MCU_RUN's capacitor (ruling R128)",
+    "R69": "pi_mcu: GPIO23's 330 Ohm (ruling R129)",
+    "R70": "sensors: LICK_MOD's pull-down (ruling R129)",
+    "R71": "reward: WITNESS's pull-up (ruling R127)",
+    "D15": "sensors: LICK_MOD's clamp at J10 (ruling R129)",
+}
+
+
+# The last numbers retire()d at the end of a sheet. No part after them shows them in the sheet's
+# text, so the sheets that seed past it are told here; otherwise they would use them again.
+BURNT_LAST = {
+    "scales": {"U": 14, "J": 13, "R": 59, "C": 26, "NT": 2},   # the load cell's parts (ruling R123)
 }
 
 
@@ -75,6 +90,7 @@ def child_sch(name: str, seed_from: list[str]) -> Sch:
     root_uuid = find_root_uuid(root_text)
     prefix = find_sheet_instance_path(root_text, root_uuid, f"sheets/{name}.kicad_sch")
     seeds = [_seed_refs(sheet_path(s).read_text()) for s in seed_from]
+    seeds += [BURNT_LAST[s] for s in seed_from if s in BURNT_LAST]
     return Sch(project="carrier", instance_path_prefix=prefix,
                ref_start=merge_max_refs(*seeds) if seeds else None)
 
@@ -129,19 +145,26 @@ class Sheet:
         if self._claim(x, y, "<NC>"):
             self.sch.no_connect(x, y)
 
+    def _next(self, prefix: str) -> str:
+        """The next free number, past any that LATE_REFS gives to another sheet's part."""
+        ref = self.sch.next_ref(prefix)
+        while ref in LATE_REFS:
+            ref = self.sch.next_ref(prefix)
+        return ref
+
     def retire(self, ref: str) -> None:
         """Burn `ref`, a removed part's reference, at the place the part used to take its
         number: it must be the next number for its prefix, and taking it advances the counter,
         so the parts after it keep theirs."""
         m = re.fullmatch(r"([A-Z]+)(\d+)", ref)
         assert m, f"{ref!r} is not a reference"
-        got = self.sch.next_ref(m.group(1))
+        got = self._next(m.group(1))
         assert got == ref, f"retiring {ref}, but the next {m.group(1)} reference is {got}"
         self.retired.append(ref)
 
     def place(self, lib: str, sym: str, prefix: str, value: str, x: float, y: float,
               footprint: str = "", ref: str | None = None) -> tuple[str, dict[str, Pin]]:
-        ref = ref or self.sch.next_ref(prefix)
+        ref = ref or self._next(prefix)
         # MPN, Manufacturer, BOM Comments from carrier_parts.PARTS (plan Task 13): every part
         # carries its buying decision, or the generator stops here.
         pins = self.sch.place(lib, sym, ref, value, GRID(x), GRID(y), footprint=footprint,

@@ -14,11 +14,6 @@ WHICH PARTS, AND WHY (checked against the installed libraries, KiCad 10.0.5):
 - TLV3201 (SOT-23-5): absent. Stock has no TLV3201 in Comparator.
 - CDC6CE008192 (VSON-4): absent. TI part with OE on pin 1, not the stock Oscillator
   pin order.
-- ADS1220 (TSSOP-16): stock Analog_ADC:ADS1220xPW types DOUT/~{DRDY} "output". It shares
-  SPI0's MISO with the ADS131M02 (ruling R18), and two outputs on one net are an ERC error.
-  SBAS501D s8.5.1.5 says DOUT/DRDY "goes to a high-impedance state when CS is high", so the
-  custom symbol types it tri_state (Task 11). Every other pin keeps the stock type; pin
-  numbers and names come from datasheet_params.ads1220.pins_tssop.
 - TPS7B8150DRV (R83): a copy of the stock Regulator_Linear:TPS7B8150DRV, its parent
   TPS7B8133DRV resolved so it stands alone, with ONE change: pin 1 (IN) is typed passive,
   not power_in. +12V has no on-board driver (it enters through J4, the PTC and the Schottky,
@@ -209,7 +204,7 @@ _ADS131_TYPES = {
     "AIN0P": "input", "AIN0N": "input", "AIN1N": "input", "AIN1P": "input",
     "SYNC_RESET": "input", "CS": "input", "SCLK": "input", "DIN": "input", "CLKIN": "input",
     # DOUT is high impedance while CS is high (SBAS853A s8.5.1.1): tri_state, so the MISO it
-    # shares with the ADS1220 (ruling R18) passes ERC. Task 11.
+    # shared with another ADC (ruling R18, until R123) passes ERC. Task 11.
     "DRDY": "output", "DOUT": "tri_state", "CAP": "passive",
 }
 
@@ -228,33 +223,6 @@ def sym_ads131m02(p: dict) -> tuple[str, list[Pin], list[Pin]]:
         "TI ADS131M02 two-channel 24-bit simultaneous-sampling delta-sigma ADC, TSSOP-20 "
         "(SBAS853A). ch1, the mass module. Pins 7-10 are no-connect. SPI mode 1.",
         "ADC delta-sigma 24-bit ADS131M02", g["url"], left, right,
-    )
-    return sym, left, right
-
-
-# ---------------------------------------------------------------------------
-# 2b. ADS1220, TSSOP-16 (PW). Pins 1-8 left top-down, 16-9 right top-down. Types as the stock
-#     Analog_ADC:ADS1220xPW, except DOUT/DRDY: tri_state (SBAS501D s8.5.1.5). Task 11.
-# ---------------------------------------------------------------------------
-_ADS1220_TYPES = {
-    "SCLK": "input", "CS": "input", "CLK": "input", "DGND": "power_in", "AVSS": "power_in",
-    "AIN3_REFN1": "input", "AIN2": "input", "REFN0": "input", "REFP0": "input",
-    "AIN1": "input", "AIN0_REFP1": "input", "AVDD": "power_in", "DVDD": "power_in",
-    "DRDY": "output", "DOUT_DRDY": "tri_state", "DIN": "input",
-}
-
-
-def sym_ads1220(p: dict) -> tuple[str, list[Pin], list[Pin]]:
-    g = p["ads1220"]
-    pins = {n: (n, nm, _ADS1220_TYPES[nm]) for n, nm in _by_number(g["pins_tssop"])}
-    assert sorted(pins, key=int) == [str(i) for i in range(1, 17)]
-    left = [pins[str(i)] for i in range(1, 9)]
-    right = [pins[str(i)] for i in range(16, 8, -1)]
-    sym = build_ic(
-        "ADS1220", "U", "ADS1220IPWR",
-        "TI ADS1220 24-bit delta-sigma ADC with PGA, TSSOP-16 (SBAS501D). ch0, the load cell. "
-        "DOUT/DRDY is tri_state: high impedance while CS is high (s8.5.1.5). SPI mode 1.",
-        "ADC delta-sigma 24-bit ADS1220", g["url"], left, right,
     )
     return sym, left, right
 
@@ -392,7 +360,6 @@ def sym_tps7b8150drv(p: dict) -> tuple[str, list[Pin], list[Pin]]:
 _BUILDERS = {
     "PGA2350": sym_pga2350,
     "ADS131M02": sym_ads131m02,
-    "ADS1220": sym_ads1220,
     "TLV3201": sym_tlv3201,
     "CDC6CE008192": sym_cdc6c,
     "AO3400A": sym_ao3400a,
@@ -409,7 +376,7 @@ def build_all() -> dict[str, tuple[str, list[Pin], list[Pin]]]:
 
 
 # Pin count each symbol must carry.
-_EXPECTED_PIN_COUNTS = {"PGA2350": 64, "ADS131M02": 20, "ADS1220": 16, "TLV3201": 5, "CDC6CE008192": 4, "AO3400A": 3,
+_EXPECTED_PIN_COUNTS = {"PGA2350": 64, "ADS131M02": 20, "TLV3201": 5, "CDC6CE008192": 4, "AO3400A": 3,
                         "HFBR-1414TZ": 8, "HFBR-2412TZ": 8, "TPS7B8150DRV": 7}
 
 

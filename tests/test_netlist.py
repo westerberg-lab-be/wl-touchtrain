@@ -180,7 +180,7 @@ _Q = ("wl-xarcade:AO3400A", "AO3400A")
 DOSE_NETS = {
     "DOSE_5V": [("74xGxx:74AHCT1G126", "SN74AHCT1G126DBVR", "4"),        # Y
                 ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2"),            # RWD_CMD tap, A
-                ("Device:R", "47k", "*"),                                # R32, the gate pull-down (R81)
+                ("Device:R", "4.7k", "*"),                               # R32, the gate pull-down (R126)
                 (*_Q, _FET_PIN["G"])],                                   # the reward LED's FET
     "FIB_LED_K": [*[(*_TX_PART, n) for n in _TX["cathode"]], (*_Q, _FET_PIN["D"])],
     "FIB_LED_A": [*[(*_TX_PART, n) for n in _TX["anode"]], ("Device:R", "43 1% 1W", "*")],
@@ -230,12 +230,14 @@ PULLS = {
     "DOSE_MCU": (["10k"], []),
     "ADC_SYNC_RST_N": (["10k"], []),    # ruling R33
     "ADC_CS_N": ([], ["4.7k"]),
-    "LC_CS_N": ([], ["4.7k"]),
+    "LICK_MOD": (["100k"], []),         # R129: the lick sensor's lamp stays dark by itself
     "LIGHT_R_GATE": (["10k"], []),
     "LIGHT_G_GATE": (["10k"], []),
     "LIGHT_A_GATE": (["10k"], []),
     "VBUS_SENSE": (["68k"], ["47k"]),   # the divider: 68k to GND, 47k to VBUS_HOST
-    "DOSE_5V": (["47k"], []),           # R32, the reward LED's gate (R81)
+    "DOSE_5V": (["4.7k"], []),          # R32, the reward LED's gate (R126)
+    "WITNESS": ([], ["100k"]),          # U6's output: an open joint reads HIGH, a fault (R127)
+    "MCU_RUN": ([], ["10k"]),           # to the module's own 3.3 V (R128)
     "WITNESS_IN": ([], ["680 1%"]),     # the witness receiver's pull-up (contract s2.2)
 }
 
@@ -267,12 +269,17 @@ PULLED_NODES = {
                                           _mcu("ADC_SYNC_RST_N")]},
     "ADC_CS_N": {"ADC_CS_N": [_R("4.7k"), ("wl-xarcade:ADS131M02", "ADS131M02IPWR", "12"),
                               _mcu("ADC_CS_N")]},
-    "LC_CS_N": {"LC_CS_N": [_R("4.7k"), ("wl-xarcade:ADS1220", "ADS1220IPWR", "2"),
-                            _mcu("LC_CS_N")]},
+    "LICK_MOD": {"LICK_MOD": [_R("330"), _R("100k"), ("Device:D_TVS", "CDSOD323-T08LC", "1"),
+                              ("Connector_Generic:Conn_01x08", "FRONT MODULE (to 1556854)", "4")]},
     **{f"LIGHT_{c}_GATE": {f"LIGHT_{c}_GATE": [_R("100"), _R("10k"), _GATE],
                            f"LIGHT_{c}": [_R("100"), _mcu(f"LIGHT_{c}")]} for c in "RGA"},
     "VBUS_SENSE": {"VBUS_SENSE": [_R("47k"), _R("68k"), _mcu("VBUS_SENSE")]},
     "DOSE_5V": {"DOSE_5V": DOSE_NETS["DOSE_5V"]},
+    "WITNESS": {"WITNESS": [("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "4"), _R("100k"),
+                            (*_PI, str(chk.PARAMS["rpi_header"]["gpio_pins"]["23"])),
+                            _mcu("WITNESS")]},
+    "MCU_RUN": {"MCU_RUN": [("wl-xarcade:PGA2350", "PGA2350", chk.PARAMS["pga2350"]["pads"]["RUN"]),
+                            ("Switch:SW_Push", "RUN", "1"), _R("10k"), ("Device:C", "100nF X7R", "*")]},
     "WITNESS_IN": {"WITNESS_IN": [
         ("wl-xarcade:HFBR-2412TZ", "HFBR-2412TZ", str(chk.PARAMS["hfbr_2412tz"]["pins"]["data"])),
         _R("680 1%"), ("74xGxx:74LVC1G17", "SN74LVC1G17DBVR", "2")]},
@@ -427,11 +434,13 @@ def test_no_power_flags_or_power_symbols_anywhere():
 
 
 def test_every_power_out_on_the_board_is_one_of_those_three(nl):
-    """No other rail has a driver: +12V comes from a connector (passive), and the Pi's and
-    the module's own 3V3 outputs are left open. The fibre revision adds +5V_FIB (R82), whose
+    """No other rail has a driver: +12V comes from a connector (passive), and the Pi's own
+    3V3 output is left open. The module's feeds the RUN pull-up alone (R128). The fibre revision adds +5V_FIB (R82), whose
     one driver is its regulator."""
     driven = {n for n in nl.nets if power_outs(nl, n) and not chk.unconnected(n)}
     assert driven == {"+5V", "GND", "+3V3", "+5V_FIB"}
+    assert {nl.comps[r][1] for r, _ in nl.nets["MCU_3V3"]} == {"wl-xarcade:PGA2350", "Device:R"}
+    assert len(nl.nets["MCU_3V3"]) == 2
     ((ref, _),) = power_outs(nl, "+5V_FIB")
     assert nl.comps[ref][1] == "wl-xarcade:TPS7B8150DRV"
 

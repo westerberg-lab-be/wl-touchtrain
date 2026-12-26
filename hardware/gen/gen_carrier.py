@@ -44,7 +44,7 @@ def sym_lib_table() -> str:
     rows.append(
         '\t(lib (name "wl-xarcade") (type "KiCad") '
         '(uri "${KIPRJMOD}/../lib/wl-xarcade.kicad_sym") (options "") '
-        '(descr "wl-xarcade custom symbols: PGA2350, ADS131M02, ADS1220, TLV3201, CDC6C, AO3400A"))'
+        '(descr "wl-xarcade custom symbols: PGA2350, ADS131M02, TLV3201, CDC6C, AO3400A"))'
     )
     return "(sym_lib_table\n\t(version 7)\n" + "\n".join(rows) + "\n)\n"
 

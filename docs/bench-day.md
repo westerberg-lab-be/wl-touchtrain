@@ -168,11 +168,12 @@ Before the carrier goes on, look at the IO Board: J6 (the IO Board's own, betwee
 carrier's row of SMA jacks) shows four bare pins, and BT1 holds a CR2032 (`:233`, `:235`). Then, on the recorder,
 set up as `deploy/recorder/README.md` says: **`deploy/recorder/check.sh` has to end with "Ready."** It covers every pass line below but J6 and BT1. By hand:
 
-    grep -E "^(force_eeprom_read|dtparam=i2c_arm|dtparam=i2c_vc|gpio=16|camera_auto_detect|display_auto_detect)" /boot/firmware/config.txt
+    grep -E "^(force_eeprom_read|dtparam=i2c_arm|dtparam=i2c_vc|gpio=16|gpio=23|camera_auto_detect|display_auto_detect)" /boot/firmware/config.txt
     sudo rpi-eeprom-update
     rpi-eeprom-config | grep BOOT_ORDER
     findmnt -n -o SOURCE /
     pinctrl get 16
+    pinctrl get 23
 
 The `findmnt` line is wl-sync's own check (wl-sync `deploy/README.md:572`); the
 `rpi-eeprom-config` line is **[composed]**.
@@ -185,6 +186,8 @@ The `findmnt` line is wl-sync's own check (wl-sync `deploy/README.md:572`); the
 - The bootloader is dated "**2025-08-20 or later**" (`:230`).
 - `BOOT_ORDER=0xf2461`, and `/` is `/dev/nvme0n1p2` (`:236`).
 - "`pinctrl get 16` must report `ip`, `pd` and `lo` with the MCU idle" (`:232`, R54).
+- `pinctrl get 23` reports `ip` and `pn` (R127): with a pull-down there, a witness buffer that came
+  loose would read as "armed and idle".
 
 **A fail** is a configuration change, not a board fault. Fix `config.txt` and reboot before
 anything else: with I²C on, a kernel driver owns two code lines (`:231`). A fitted J6 jumper
