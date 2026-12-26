@@ -277,7 +277,7 @@ def build() -> tuple[Sheet, dict]:
                                      "USB_STAT_CC1", "GND", FP_R)
     refs["JUSB_STAT_RD_CC2"] = s.two_pin("Device", "R", "R", R_RD, X_USB + 91.44, Y_USB,
                                          "USB_STAT_CC2", "GND", FP_R)
-    refs["USB_STAT_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", X_USB, Y_USB + 45.72,
+    refs["USB_STAT_TVS"] = s.two_pin("Device", "D_TVS", "D", "CDSOD323-T08LC", X_USB - 30.48, Y_USB + 45.72,
                                      "USB_STAT_VBUS", "GND", FP_SOD323)
     refs["USB_STAT_FUSE"] = s.two_pin("Device", "Polyfuse", "F", "MF-MSMF050/24X", X_USB + 15.24,
                                       Y_USB + 45.72, "USB_STAT_VBUS", "+5V_USB", FP_FUSE)

@@ -40,8 +40,8 @@ PROCUREMENT = HW / "procurement-check.md"
 
 _REF_RE = re.compile(r"^([A-Za-z#]+)(\d+)$")
 
-# Copper, not parts: their symbols are out of the BOM. Pinned, so a new net tie is a decision.
-NOT_IN_BOM = {"NT1", "NT2"}
+# Copper, not parts: their symbols are out of the BOM. Pinned, so a new one is a decision (R130).
+NOT_IN_BOM = {"TP1", "TP2", "TP3", "TP4", "TP5"}
 # Lines with no orderable part. Each is a blocker in procurement-check.md. Pinned by
 # reference, so a line that loses its MPN fails here instead of reaching an order. Empty since
 # ruling R56 (CDIF1 is two orderable 0.47 uF C0G).
@@ -49,7 +49,7 @@ BLOCKED: set[str] = set()
 # The off-board order codes the board cannot be used without (rulings R40, R44; part-selection
 # §16.4). Every one must have a row.
 OFF_BOARD_CODES = {
-    "1803578", "1803594", "1803581", "1803633", "1757019", "1803604",  # the six mating plugs
+    "1803578", "1803594", "1803581", "1803633", "1757019",             # the five mating plugs
     "1407285",          # the front-module M12 cable, 2 m
     "1556854",          # the M12 panel feed-through
     "NC3FD-LX-BAG",     # the photodiode's XLR panel receptacle
@@ -78,6 +78,8 @@ OFF_BOARD_CODES = {
     # R77/R79 (carrier-fibre): the receivers' opaque ST dust caps, the threaded ports' nuts, the
     # fibre cords (duplex: reward and witness; simplex: status) and the status port's cable
     "DSTCP-ST", "472706201", "FODSTC50-03", "FCA-M2SR-STST-03M", "USB2AC1M",
+    # board revision 2 (R131): the 12 V supply by name, and the camera's 5 V
+    "GST18E12-P1J", "GENERIC USB-A to open wires",
 }
 
 
@@ -127,8 +129,7 @@ def netlist() -> dict[str, dict[str, str]]:
 
 @pytest.fixture(scope="module")
 def bom_parts(netlist) -> dict[str, dict[str, str]]:
-    assert NOT_IN_BOM <= set(netlist), "the net ties have left the board: update NOT_IN_BOM"
-    assert {netlist[r]["value"] for r in NOT_IN_BOM} == {"NetTie_2"}
+    assert NOT_IN_BOM == {r for r, c in netlist.items() if c["symbol"] == "Connector:TestPoint"}
     return {r: c for r, c in netlist.items() if r not in NOT_IN_BOM}
 
 
@@ -245,12 +246,13 @@ def test_the_pcbway_bom_marks_mount_type_and_the_consigned_module():
     assert "PRE-PINNED" in rows["U1"]["Description"] and "HTSW" in rows["U1"]["Description"]
     assert rows["J1"]["Type"] == "THT" and "BOTTOM SIDE" in rows["J1"]["Description"]
     assert rows["U13"]["Type"] == "SMD"
-    # carrier-fibre: the three HFBR parts are through-hole and PCBWay assembles them (only U1 is
+    # carrier-fibre: the four HFBR parts are through-hole and PCBWay assembles them (only U1 is
     # consigned); the second USB-C is surface-mount like J2
-    for d in ("U16", "U17,U18"):
+    for d in ("U16,U22", "U17,U18"):
         assert rows[d]["Type"] == "THT" and "SUPPLIED BY THE LAB" not in rows[d]["Description"], d
         assert rows[d]["MPN"] in ("HFBR-1414TZ", "HFBR-2412TZ"), d
     assert rows["J2,J14"]["Type"] == "SMD"
+    assert rows["U19"]["Type"] == "SMD" and rows["U19"]["MPN"] == "CP2105-F01-GM"
     assert not [d for d, r in rows.items() if r["MPN"] == "NONE (BLOCKED)"]
     for d, r in rows.items():
         assert r["Type"] in ("SMD", "THT"), d
@@ -329,12 +331,18 @@ def test_the_off_board_items_are_in_the_order():
     # 50/125 OM2 ST-ST, and a USB-A to USB-C cable (the IO Board's host ports are Type-A)
     assert qty["DSTCP-ST"] == 2 and "opaque (metal or black)" in note["DSTCP-ST"]
     assert "never clear" in note["DSTCP-ST"]
-    assert qty["472706201"] == 3 and "2.81" in note["472706201"]
+    assert qty["472706201"] == 4 and "2.81" in note["472706201"]
     assert qty["FODSTC50-03"] == 1 and "duplex" in off_value["FODSTC50-03"]
     assert "50/125" in off_value["FODSTC50-03"] and "ST-ST" in off_value["FODSTC50-03"]
-    assert qty["FCA-M2SR-STST-03M"] == 1 and "simplex" in off_value["FCA-M2SR-STST-03M"]
+    assert qty["FCA-M2SR-STST-03M"] == 2 and "stop light" in note["FCA-M2SR-STST-03M"]    # R125
+    assert "simplex" in off_value["FCA-M2SR-STST-03M"]
     assert "50/125" in off_value["FCA-M2SR-STST-03M"] and "ST-ST" in off_value["FCA-M2SR-STST-03M"]
     assert qty["USB2AC1M"] == 1 and "A male to C male" in off_value["USB2AC1M"]
+    assert "KIOSK PC, not of the recorder" in note["USB2AC1M"]                            # R124
+    # R131: the 12 V supply's rule stands on its line, for whoever buys another one
+    for words in ("safety-isolated", "12 V +-5 %", "at most 2 A", "NEVER 24 V"):
+        assert words in note["GST18E12-P1J"], words
+    assert "never to the board's GND" in note["GENERIC USB-A to open wires"]
     # R65/R67: four metal 16 mm standoffs at the HAT holes; H5 (on the IO Board's H7) and
     # the R66 support are nylon, Wurth 970160155, female-female, 16 mm, 5 mm hex
     assert qty["GENERIC M2.5 x 16 mm standoff"] == 4
@@ -364,16 +372,10 @@ def test_the_swd_header_is_lead_free_solderable_on_its_unchanged_footprint(bom_p
         assert not row.get("MPN", row.get("Order Code", "")).startswith("TSW-"), row
 
 
-def test_the_mcp2221a_vdd_capacitor_is_ordered_as_the_boards_100nf_part(bom_parts):
-    """The final review added a 100 nF X7R at the MCP2221A's VDD (gen_carrier_fibre's
-    USBSER_C_VDD). It is the board's existing 100 nF line (CL10B104KB8NNNC), not a new MPN, in
-    every BOM; the 470 nF at VUSB keeps its own line."""
-    import gen_carrier_fibre
-    refs = gen_carrier_fibre.build()[1]
-    cv, c = refs["USBSER_C_VDD"], refs["USBSER_C"]
-    raw = _by_ref(_rows(RAW_BOM), "Reference", "Value")
+def test_the_inverter_and_the_buffer_are_two_lines(bom_parts):
+    """R125: U21 (inverting) and U23 (not) share a package and a pin table. One MPN for both would
+    light the stop light at rest, so the words that tell them apart stand on the line PCBWay reads."""
     order = _by_ref([r for r in _rows(ORDER_BOM) if r["Reference"] != "--"], "Reference", "Value")
-    assert bom_parts[cv]["value"] == "100nF X7R"
-    assert raw[cv]["MPN"] == order[cv]["Order Code"] == "CL10B104KB8NNNC"
-    assert raw[c]["MPN"] == order[c]["Order Code"] == "CL10B474KO8NNNC"
-    assert int(order[cv]["Qty"]) == len(_expand(order[cv]["Reference"]))
+    assert order["U21"]["Order Code"] == "SN74LVC1G14DBVR" and order["U23"]["Order Code"] == "SN74LVC1G17DBVR"
+    (line,) = [r for r in _rows(PCBWAY_BOM) if r["Designator"] == "U21"]
+    assert "INVERTING" in line["Description"] and "U23" in line["Description"]
