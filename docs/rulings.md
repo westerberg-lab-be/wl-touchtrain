@@ -1,4 +1,4 @@
-# Design rulings, R1–R131
+# Design rulings, R1–R134
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
@@ -26,7 +26,7 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 [Protocol 2](#protocol-2) (R89–R111) · [Protocol 3](#protocol-3) (R112–R114) ·
 [Protocol 4](#protocol-4) (R115–R120) ·
 [The drip tray](#the-drip-tray) (R121) ·
-[Board revision 2](#board-revision-2) (R123–R131).
+[Board revision 2](#board-revision-2) (R123–R134).
 
 *The project was renamed from wl-touchtrain to wl-xarcade on 2026-12-23. The rulings keep the names
 they were written with: `wl_touchtrain` is now `wl_xarcade`, and `gen_touchtrain_lib.py` is
@@ -1644,7 +1644,7 @@ The design's own decisions are not repeated here; these are what building it add
 - **Why:** only the Enhanced port can hold a break through Linux's driver. U19 reads LOW only up to 0.6 V, and the receiver's LOW may be 0.5 V.
   At 3.3 V, U19's lowest supply, the witness's rule allows at most 1.58 kΩ; 1.8 kΩ would fail it.
 - **Cost if wrong:** with the ports taken for each other no status arrives and a stop can't be held. The test names both pins, and bring-up tries both.
-- **Superseded by:** — (it supersedes R79's chip and its supply; the port and its line stay.)
+- **Superseded by:** R133 in part (15 Ω before the chip's 5 V pins). It supersedes R79's chip and its supply; the port and its line stay.
 
 ### R125 — The stop light's sender: an inverter, 4.7 µF, and no soft start
 - **Decided:** TXD, with 10 kΩ up to the chip's own supply, goes through an SN74LVC1G14 to the gate of an AO3400A, with 4.7 kΩ down. The LED
@@ -1658,7 +1658,7 @@ The design's own decisions are not repeated here; these are what building it add
   bring-up measures it.
 - **Cost if wrong:** a light that comes on by itself for 3 s stops the pump: no dose is given that nobody asked for. Too little light, and the remote stop
   doesn't work, which the status line shows.
-- **Superseded by:** —
+- **Superseded by:** R132: U21 is another gate, and the question of USB suspend is closed.
 
 ### R126 — R32 is 4.7 kΩ: the reward light stays dark behind a film of moisture
 - **Decided:** 4.7 kΩ for 47. This is the one change in the dose path.
@@ -1673,7 +1673,7 @@ The design's own decisions are not repeated here; these are what building it add
 - **Why:** U6's output with a cracked joint must read HIGH, a fault. Alone the pull-up gives 3.15 V; against either reader's own pull-down
   (about 36 kΩ) only 0.9 V, which reads LOW, "armed and idle". U6 sinks its 34 µA at 0.1 V.
 - **Cost if wrong:** until the recorder has booted its pull-down is on, so the net protects a running kiosk only. `docs/bench-day.md` reads the pin back.
-- **Superseded by:** —
+- **Superseded by:** R134 in part: 47 kΩ, to the module's supply.
 
 ### R128 — `MCU_RUN`: 10 kΩ to the module's own 3.3 V, 100 nF to GND
 - **Decided:** as the design says; the supply is the module's pad B4, not the board's +3V3.
@@ -1702,3 +1702,31 @@ The design's own decisions are not repeated here; these are what building it add
   keeps J14's 5 V within the 5.25 V that U19 takes; a Type-C port may give 5.5.
 - **Cost if wrong:** another plug or country's version of the same supply.
 - **Superseded by:** — (it corrects R79's order line.)
+
+### R132 — The stop light needs the chip awake: U21 becomes an SN74LVC1G97
+- **Decided:** lit only with TXD LOW **and** `SUSPEND_ECI` HIGH. U21: C = TXD, B = SUSPEND, A = GND. SUSPEND has 10 kΩ to GND, the data sheet's own advice.
+- **Why:** nobody states what TXD does in USB suspend. SUSPEND is LOW then, and after a reset until the PC has set the chip up. While it floats in the reset itself
+  it stays under 0.56 V, where U21 needs 0.84 to begin.
+- **Cost if wrong:** a stop ends if the PC falls asleep during it; the pump is locked after 2 s, before that. An open SUSPEND joint means no stop and no unlock, which the
+  session's `HELLO` shows. An open joint at U21's pin 3 or 6 leaves an input floating, as pin 2 of the old gate did. **The chip's one-time memory must stay as
+  delivered:** it can turn SUSPEND round. A 1G98 in U21's place would light the stop light at rest.
+- **Superseded by:** —
+
+### R133 — 15 Ω between J14's 5 V and U19's supply pins
+- **Decided:** R75, 15 Ω, from `+5V_USB` to `USBSER_5V`, which is REGIN, VBUS and C36 (1 µF). The light stays before it.
+- **Why:** plugged into a live port, the cable and the light's 4.7 µF ring to 6.6 V at 0.3 Ω in the loop. U19's VBUS pin takes 5.8 V, and D16 clamps at 13.4. Behind 15 Ω the pins
+  see 5.25 V, and at most 5.42 with twice the cable, a tired C36 and 0.15 Ω (`hardware/spice/usb_hotplug.cir`).
+- **Not chosen:** 4.7 Ω (6.4 V in the bad corners at 0.3 Ω); 10 Ω (5.36, but 5.94 at 0.15 Ω); damping the bulk capacitor, which would need a part that carries the light's current.
+- **Margins kept:** the light's current is unchanged. REGIN has 3.95 V at a port of 4.4. The capacitance at plug-in is still 8.1 µF.
+- **Cost if wrong:** a dead U19 after a plug-in: no status and no remote stop, seen at once.
+- **Superseded by:** —
+
+### R134 — `WITNESS` is held up by the module's own 3.3 V, with 47 kΩ
+- **Decided:** R71 goes from `WITNESS` to `MCU_3V3`, and is 47 kΩ.
+- **Why:** on +3V3 it died with the rail: a shorted +3V3 read as "ready". Now, with the rail at 0 V, WITNESS stays at 2.68 V or more against U6's worst leakage (HIGH from 2.0). **47 kΩ is mine, not
+  the reviewer's:** 100 kΩ would leave less than 0.1 V for the CM5's own leakage. U6 sinks the 73 µA at 0.1 V.
+- **With one side unpowered** at most 74 µA flows, and no pin sees more than 3.4 V (the module's stand 3.63 without supply).
+- **Not proved:** a +3V3 whose regulator is open but which other pins feed. Between about 1 and 2 V U6 may work and drive WITNESS to that level, which reads as nothing
+  defined. Fed to 2 V or more it reads HIGH, drained to 0 V too.
+- **Cost if wrong:** none beyond R127's.
+- **Superseded by:** —

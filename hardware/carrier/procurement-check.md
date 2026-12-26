@@ -45,7 +45,7 @@ that it has none.
 |---|---|
 | F2, MF-MSMF014-2 | DigiKey: **Not For New Designs**, 82 773 in stock. Enough for this build. For a later build, find a 140 mA hold, 60 V, 1812 replacement. |
 | R49, RC0603FR-0722KL | Active but **only 349 in stock**. Any 22 kΩ 1 % 0603 thick-film part is equivalent (part-selection: not a precision position). |
-| U5–U7, U10, U12, U23, SN74LVC1G17DBVR; **U21, SN74LVC1G14DBVR** | **The two are not the same part: U21 inverts. Swapped, the stop light is lit at rest (R125).** For both, DigiKey's exact match is listed under **UMW**, a second-source maker using TI's number. Order **Texas Instruments** (the BOM comment says so). The TI listing is the one the datasheets cite. |
+| U5–U7, U10, U12, U23, SN74LVC1G17DBVR; **U21, SN74LVC1G97DBVR** | **U21 must be the 1G97: 1G57, 1G58 and 1G98 have the same package and pins, and with a 1G98 the stop light is lit at rest (R132).** For U5 and the others, DigiKey's exact match is listed under **UMW**, a second-source maker using TI's number. Order **Texas Instruments** (the BOM comment says so). The TI listing is the one the datasheets cite. |
 | SW1, SW2, PTS645SM43SMTR92 LFS | DigiKey lists the maker as "Littelfuse/C&K". Same part. |
 | ESQ-120-23-G-D, PIM722, 1407285, 1556854 | Low or unshown stock: confirm the lead time before PCBWay's quote is accepted. |
 | U1, PIM722 | **The lab supplies it** (consigned), **pre-pinned** (B5). The method, for PCBWay's assembly notes: "U1 is a customer-supplied module, already fitted with four 2.54 mm pin headers. Insert its 64 pins (0.64 mm square, 2.54 mm tails) into U1's 1.02 mm holes from the top, with the header insulators resting on the board, and hand- or selective-solder them on the bottom. Do not reflow it. ORIENTATION: module pad A1 (the corner next to GP0/GP1/GP2) goes to U1's square pad, at the corner mark on the silkscreen. Any other way round puts +5V on a GPIO and destroys the module." The module fits four ways round, and the other three put the board's +5V (pad A3) on the module's GP44, GP28 or GP14. A1 and its neighbours were read off Pimoroni's pinout diagram on 2026-12-13 (`pga2350_pinout_diagram.webp`, sha256 `03d28296…0747`); the square pad and the corner mark are in `wl-xarcade.pretty/PGA2350.kicad_mod`, and `tests/test_bom_matches_netlist.py` holds this text to the order files. Fallback, if PCBWay asks for parts instead: ship the module and the four HTSW headers loose, and ask them to pin the module first. |
@@ -82,7 +82,7 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | AP2112K-3.3TRG1 | Diodes Inc. | U3 | 395 444 |
 | SN74AHCT1G126DBVR | TI | U4 | 30 508 |
 | SN74LVC1G17DBVR | TI | U5–U7, U10, U12, U23 | (see §2) |
-| SN74LVC1G14DBVR | TI | U21, the inverter (R125) | Active (see §2) |
+| SN74LVC1G97DBVR | TI | U21, the stop light's gate (R132) | Active, 57 925 (2026-12-25; see §2) |
 | OPA376AIDBVR / TLV3201AIDBVR | TI | U8 / U9 | not shown |
 | TLP291(GB-TP,SE | Toshiba | U11 | 428 004 (**B1**) |
 | ADS131M02IPWR | TI | U13 | 3 485 |
@@ -189,7 +189,7 @@ Send these with the order, besides U1's and J1's notes in §2.
   The rules that go below it are on F.Cu only: 0.125 mm between U2's own pads and between U20's
   (`sot553_pitch`), and 0.15 mm at the spark gaps (`camera_spark_gap`).
 - **U19 is a QFN-24 with a centre pad (0.5 mm pitch).** X-ray or inspect its leads. Do not program it.
-- **U21 and U23 look the same and are not:** U21 is SN74LVC1G14 (inverting), U23 SN74LVC1G17.
+- **U21 is the SN74LVC1G97** (six leads), never the 1G57, 1G58 or 1G98.
 - **No substitute for the SMA jacks** (J8, J12; Würth 60312002114503) except Cinch
   142-0701-201, which has the same hole pattern.
 - **Send a photo of U1, from above, before shipping**, with the silkscreen's corner mark in view.

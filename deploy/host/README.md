@@ -53,6 +53,7 @@ Until the kiosk is on the lab's network, leave this out: Fedora's own internet t
 | `wl-kiosk-camera.service` | the camera program, installed and **left off** (`camera/README.md`) |
 | `/etc/wl-kiosk` | tokens: written by root, read by the kiosk |
 | `/dev/wl-xarcade-bridge` | the bridge board (`docs/wl-xcon-interface-note.md` §1) |
+| `/dev/wl-xarcade-pump-stop`, `-status` | the two ports to the pump (the same note, §9); ModemManager is kept off both |
 | Camera | FLIR USB cameras, open to the group |
 | System log | kept across restarts, up to 2 GB |
 

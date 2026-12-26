@@ -1502,7 +1502,7 @@ C&K 472706201: 3/8-32 UNEF-2B, 2.29 mm thick (.090), 12.37 mm across flats, zinc
 port's 5.1 mm of thread (Broadcom AV02-3593EN, as the contract §12 cites it), a wall of up to
 5.1 − 2.29 = 2.81 mm takes it with no washer.
 
-## 18. Board revision 2: the kiosk PC's USB port and the stop light (R123 to R131)
+## 18. Board revision 2: the kiosk PC's USB port and the stop light (R123 to R134)
 
 Every number is in `datasheet-params.toml`; `tests/test_stop_budget.py` recomputes §18.2 and §18.3, `tests/test_spice_gate_film.py` §18.4.
 
@@ -1511,7 +1511,8 @@ Every number is in `datasheet-params.toml`; `tests/test_stop_budget.py` recomput
 | Use | Part | Status, stock, price for one |
 |---|---|---|
 | USB to two serial ports, U19 | Silicon Labs **CP2105-F01-GM**, QFN-24, data sheet Rev. 1.2, `[cp2105]` | Active, 2 198, $5.70 |
-| Inverter, U21 | TI **SN74LVC1G14DBVR**, `[sn74lvc1g14]` | Active. TI's own: a UMW part has the same number |
+| The stop light's gate, U21 | TI **SN74LVC1G97DBVR**, SOT-23-6, `[sn74lvc1g97]` (R132) | Active, 57 925, $0.31 |
+| Before U19's 5 V pins, R75 | RC0603FR-0715RL, 15 Ω (R133) | Active, 128 000 |
 | Status buffer, U23 | SN74LVC1G17DBVR, as U5 to U7 | |
 | Stop light, U22, with R72 and Q5 | HFBR-1414TZ, RC2512FK-0743RL, AO3400A, as the reward sender | Active, 3 020, $31.91 |
 | Fuse, F3, and clamp, D16 | MF-MSMF050/24X-2 as F1; CDSOD323-T08LC as D14 | Active, 866 |
@@ -1527,9 +1528,12 @@ driver; the MCP2221A has one port, and it was in use. The CP2102N has one port, 
 
 - **Current:** (4.4 − 2.09 − 0.1 V) / 43.43 Ω = **50.9 mA** to (5.5 − 1.48 V) / 42.57 Ω = **94.4 mA**, under the part's 100. The 0.1 V is for the fuse at its R1max
   1.3 Ω and the FET: 93 mV. R72 takes 0.39 W of its 1 W.
-- **Dark in reset:** TXD floats; 6 µA through 10 kΩ leave the inverter's input at 3.24 V, over its VT+ (2.74 V at most).
-- **Dark with the chip dead or missing:** the inverter has no supply and lets go: 10.1 µA into 4.7 kΩ is **47 mV**, against 650 mV at the FET.
+- **Lit only with TXD LOW and SUSPEND HIGH** (R132; U21's Table 7-1: C LOW gives B, C HIGH gives A, and A is GND).
+- **Dark asleep and before the PC has set the chip up:** SUSPEND is LOW.
+- **Dark in reset, twice:** TXD floats and 6 µA through 10 kΩ leave C at 3.24 V, over its VT+ (2.74 V at most). SUSPEND floats with 55 µA into 10 kΩ at 0.56 V, under VT− (0.84 at least).
+- **Dark with the chip dead or missing:** U21 has no supply and lets go: 10.1 µA into 4.7 kΩ is **47 mV**, against 650 mV at the FET.
 - **At plug-in:** 4.7 + 0.1 (light), 1 (REGIN), 2 + 0.1 (chip), 0.1 + 0.1 (buffers) = **8.1 µF**; 8.9 with +10 %. USB 2.0 allows 10.
+- **Ringing at plug-in (R133):** 6.6 V at the light's capacitor, 5.25 V at U19's pins behind 15 Ω, 5.42 at worst; 5.8 allowed. REGIN keeps 3.95 V at a port of 4.4.
 - **Load:** 94.4 + 18.7 (chip) + 4 (resistors) = **117 mA** at most, with the light held. USB allows 500. **The chip tells the PC 100 mA,** as delivered.
   A port that enforces what was declared could cut it off: bench step 12c holds the light for 4 s and would show it. The chip's memory can be written once to say more.
 
@@ -1541,5 +1545,5 @@ At U19's lowest 3.3 V: R ≤ (3.3 − 2.74 − 0.15) / 260 µA = **1.58 kΩ**, R
 ### 18.4 The dose gate, WITNESS and the lick sensor's flicker
 
 - **R32, 4.7 kΩ:** released, 7.6 µA leave 36 mV. A film from 5.25 V must fall to 35 kΩ to open the FET; with 47 kΩ it was 742 kΩ. U4 gives 1.2 mA more.
-- **`WITNESS`, 100 kΩ up:** with U6 off 3.15 V (HIGH from 2.0). With one reader's pull-down on (36 kΩ, 37 kΩ) about 0.9 V, so both must be off.
+- **`WITNESS`, 47 kΩ up to the module's 3.3 V (R134):** with U6 off 3.15 V, with +3V3 dead 2.68 V (HIGH from 2.0). With one reader's pull-down on (36 kΩ, 37 kΩ) about 1.5 V, so both must be off.
 - **`LICK_MOD`:** 330 Ω in series (a short to 5 V gives 16 mA), 100 kΩ down (3 µA leave 0.3 V).

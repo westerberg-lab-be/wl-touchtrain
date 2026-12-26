@@ -756,7 +756,7 @@ and a terminal on the PC:
 (restart the PC, then once switch it off at the wall and on) **[composed]**.
 
 **Pass:**
-- Two ports appear (`cp210x`, `/dev/ttyUSB<n>`), and `cat` on interface 01 shows
+- Two ports appear (`cp210x`, `/dev/ttyUSB<n>`), with `deploy/host`'s names `/dev/wl-xarcade-pump-stop` and `-status`, and `cat` on interface 01 shows
   wl-xreward's status lines at **115200 8N1, no inversion** (contract §10 item 5): lines that start
   `XREWARD`, end `*HH`, and include **`cfg=q250,`**. That is the fast pump; the parked slow one's start `JUICER seq=` and
   include `cfg=<N>rev`. With any other `cfg` stop: the board's rule fits no other preset (note §4).
@@ -769,22 +769,30 @@ and a terminal on the PC:
 **The status LOW.** With the status fibre lit (the juicer sending a space, or a spare HFBR-1414TZ on 5 V through 43 Ω, lit
 continuously, through a cord to U18 **[composed]**), measure `STATUS_RX` at U23 pin 2. **Pass:** at most 0.5 V. Dark: at least 2.9 V.
 
-**The stop light is dark in every order of power, reset and USB (R125).** No cord in U22. Scope the voltage across R72, 43 Ω,
+**First measure VBUS** at the PC port that J14 will use, with a load of 100 mA. **Pass:** 4.4 to 5.25 V. U19's regulator is specified to 5.25 V, so
+above that take another port. No unpowered hub, on the bench or in the kiosk: it may give 4.4 V or less and shares one port's current.
+
+**The stop light is dark in every order of power, reset and USB (R125, R132).** No cord in U22. Scope the voltage across R72, 43 Ω,
 single-shot on any rise **[composed]**, and do each of these five times:
 
 1. plug J14 in with the board's 12 V off, then on; pull it out again in both states;
 2. 12 V on and off with J14 plugged in;
-3. restart the PC; switch it off and on;
-4. let the PC suspend the port: `echo auto` to the device's `power/control`, wait until `power/runtime_status` says `suspended`, wake it. **The maker doesn't say
-   what TXD does then, so this one is open on paper**;
-5. open and close each of the two ports, and pull the plug while a program has them open;
-6. restart the recorder, and press RUN on the board.
+3. restart the PC; shut it down and start it again, with its standby 5 V on (the BIOS setting for USB power when off) and without;
+4. put the PC to sleep and wake it, for real: the kiosk's setup forbids sleep, so allow it for this step (or use another Linux PC). Look at `SUSPEND` at U21 pin 1:
+   LOW while it sleeps;
+5. let the PC suspend the port alone: `echo auto` to the device's `power/control`, wait until `power/runtime_status` says `suspended`, wake it;
+6. open and close each of the two ports, and pull the plug while a program has them open;
+7. restart the recorder, and press RUN on the board.
 
-**Pass:** no voltage across R72, but for blips under 1 ms, which are to be written down. **Light of 3 s or more is a fail: it stops the pump.** So is any light that repeats.
+**Pass:** no light longer than 1 ms, ever. **Any light over 1 ms is a fail** (the pump stops at 50 ms, and is locked after 2 s). Write down shorter blips.
 
-**The stop light works.** On interface 00 hold a break for 4 s (`python3 -c "import serial,sys; serial.Serial(sys.argv[1],9600).send_break(4)" /dev/ttyUSB<n>`).
+**The stop light works.** Hold a break for 4 s (`python3 -c "import serial,sys; serial.Serial(sys.argv[1],9600).send_break(4)" /dev/wl-xarcade-pump-stop`).
 **Pass:** R72 shows 2.2 to 4.1 V (51 to 94 mA) for the whole 4 s without a gap, and the light falls when it ends.
-With the pump connected, its status line says that it has stopped. The same on interface 01 must not light it.
+With the pump connected, its status line says `why=stop`. On `/dev/wl-xarcade-pump-status` the driver refuses the break, and nothing lights.
+
+**The sending program dies during a break.** Start a break of 60 s and `kill -9` the program after 5 s. Write down whether the light goes out or stays: Linux's driver sends
+no end of the break. Then open the port and send only the end of a break (`TIOCCBRK`). **Pass:** dark at once. Again, putting the PC to sleep during the
+break: dark while it sleeps; write down what the light does when it wakes, **and before the port is opened again**.
 
 ### 13. Dose and witness
 

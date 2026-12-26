@@ -15,19 +15,22 @@ unless `--force` is given (`test_the_generator_refuses_to_overwrite_a_routed_boa
 (`docs/superpowers/specs/2026-12-26-carrier-revision-2-design.md`) and task 2 of its plan. The rest of this document describes revision 1.
 
 - **Gone:** J13, U14, R52, R58, R59, C20 to C26, NT1, NT2 and C33, R64, R65, with the nets `LC_*`, `USBSER_SDA`, `USBSER_SCL`. The placement and routing
-  programs still name them. U19 is a QFN-24 now, with a centre pad on GND.
-- **New:** U21, U22, U23, Q5, F3, D15, D16, R68 to R74, C35 to C42, TP1 to TP5; and three board-only `Fiducial:Fiducial_1mm_Mask2mm` (R130).
+  programs still name them. U19 is a QFN-24 now, with a centre pad on GND; U21 a SOT-23-6.
+- **New:** U21, U22, U23, Q5, F3, D15, D16, R68 to R76, C35 to C42, TP1 to TP5; and three board-only `Fiducial:Fiducial_1mm_Mask2mm` (R130).
 - **Beside U22 (the stop light's port):** R72 and Q5 at its anode and cathode pins, C39 and C40 at R72's `+5V_USB` end, R73 at Q5's gate.
-  `STOP_GATE` short, and away from `+5V_USB`, `+5V_FIB` and `+12V`: a film of water of 38 kΩ lights it.
-- **At U19:** C36 at REGIN (pin 7); C34, C37, C38 at VDD (pin 6), with VIO (pin 5) on the same copper; R63 at RST (pin 9); R74 and U21 with C41 on the way to U22.
+  `STOP_GATE` short.
+- **Moisture: `DOSE_5V`, TP1 and `STOP_GATE` against every supply.** Bare copper of theirs (pads, test pad, open vias) stays **at least 3 mm from bare copper of 5 V, and
+  8 mm from `+12V`** (`VIN_12V_*` and the light's sinks too). A film lights the LED at 35 to 38 kΩ from 5 V, and at only 91 kΩ from 12 V, so 12 V needs 2.6 times the way. Where 8 mm
+  don't fit, 3 mm with a strip of bare GND copper, 0.5 mm or wider, across the whole way. The fixed exception is U4 itself, whose pins 4 (`DOSE_5V`) and 5 (`+5V`) are neighbors.
+- **At U19:** R75 and C36 at REGIN and VBUS (pins 7 and 8, `USBSER_5V`): the light's current must not pass R75; R76 at U21's pin 1, the way from U19's pin 17 short; C34, C37, C38 at VDD (pin 6), with VIO (pin 5) on the same copper; R63 at RST (pin 9); R74 and U21 with C41 on the way to U22.
   Pin 16 (VPP) stays open.
 - **At J14:** D16 at the VBUS pads, before F3; then `+5V_USB`. All of `+5V_USB` carries 0.12 A, and 1 A until F3 trips.
 - **At U18:** R62 and U23, with C42, near U19 or U18; `STATUS_RX` is the sensitive one of the two nets.
-- **Apart:** `+5V_USB`, `+3V45_USB` and `USB_STAT_VBUS` are the PC's, everything else is the board's. They share GND only.
+- **Apart:** `+5V_USB`, `USBSER_5V`, `+3V45_USB` and `USB_STAT_VBUS` are the PC's, everything else is the board's. They share GND only.
 - **RUN:** R68 (to pad B4) and C35 at U1's RUN pad. **GPIO23:** R69 at U1's pad I5; R70 and D15 at J10 pin 4.
-- **Test pads:** TP1 (`DOSE_5V`) at least 3 mm from TP2 (`+5V_FIB`) and any 5 or 12 V copper, and coated after the bench. TP5 (`PD_TIA`) is on U8's
+- **Test pads:** TP1 (`DOSE_5V`) as the moisture rule above says, from TP2 (`+5V_FIB`) too, and coated after the bench. TP5 (`PD_TIA`) is on U8's
   output, never on its input nodes `PD_K` and `PD_INN`; its track short.
-- **R71** (`WITNESS`) anywhere on the net's track, best at the recorder's header, so that a cracked joint at U6 leaves it connected.
+- **R71** (`WITNESS` to `MCU_3V3`, pad B4) anywhere on the net's track, best at the recorder's header, so that a cracked joint at U6 leaves it connected.
 
 ## 1. Sources
 

@@ -40,6 +40,7 @@ setpriv --reuid wl-kiosk --regid wl-kiosk --init-groups touch /var/lib/wl-kiosk/
 for g in wl-kiosk dialout input; do id -nG someone | grep -qw "$g" || fail "someone is not in $g"; done
 [ "$(systemctl get-default)" = multi-user.target ] || fail "the default target"
 systemd-analyze cat-config systemd/journald.conf | grep -q "^Storage=persistent" || fail "journald.conf is not read"
+[ -f /usr/local/lib/udev/rules.d/72-wl-xarcade-pump.rules ] || fail "the pump's ports have no rule"
 udevadm verify /usr/local/lib/udev/rules.d/*.rules >/tmp/out 2>&1 || fail "udev rules: $(cat /tmp/out)"
 unit=/usr/local/lib/systemd/system/wl-kiosk-camera.service
 printf '#!/bin/sh\n' >/usr/local/bin/kiosk-camera; chmod 755 /usr/local/bin/kiosk-camera

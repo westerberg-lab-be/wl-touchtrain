@@ -34,7 +34,7 @@ status:
     connections, meets floorplan.md's routing rules, and has been reviewed
     (all of this is board revision 1; the circuit is at revision 2, with a
     CP2105 for the MCP2221A, a fourth fibre that stops the pump and no load
-    cell, R123 to R131, and is not laid out yet),
+    cell, R123 to R134, and is not laid out yet),
     with the final whole-branch review's fixes in: the status and recorder
     USB-C receptacles at a 12.86 mm pitch so two plugs fit, with a new post
     H13 (ruling R88), and the MCP2221A's VUSB and VDD each bypassed by its

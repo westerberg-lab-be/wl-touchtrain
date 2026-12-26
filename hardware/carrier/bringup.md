@@ -58,8 +58,8 @@ Two more checks belong here because the order relied on them:
   (`review.md:257`).
 - **Pin 1 of the terminal blocks J4 and J5** is at the small triangle on the silkscreen, the
   end nearest U1. The pin key on the board ("12V IN: 1 +12V, 2 GND" and so on) counts from there.
-- **U11** is a TLP291 of rank GB (B1). **U21 is the inverter, SN74LVC1G14, and U23 is not (SN74LVC1G17).** Read both marks under a lens: swapped, the stop light
-  is lit at rest (R125).
+- **U11** is a TLP291 of rank GB (B1). **U21 is the SN74LVC1G97** (six leads): read its mark under a lens. With a
+  1G98, the same package and pins, the stop light is lit at rest (R132).
 - **No solder bridges** on U13 (TSSOP, 0.65 mm pitch), U19 (QFN, 0.5 mm), U4-U10 and U12 (SOT-23-5), or
   the USB-C receptacle J2.
 - **The SMA jacks (J8, J12), J3, SW1 and SW2** are fitted and square. The three ST ports (U16 reward
@@ -87,7 +87,7 @@ With a DMM, everything unpowered and the recorder not fitted:
    runs from the Pi's +5V, never from VBUS_HOST" (part-selection §14.3,
    `hardware/part-selection.md:910`; under R65 the Pi is the CM5 IO Board).
    **J14's VBUS feeds U19 and the stop light, and nothing of the board's (R124).** J14's VBUS pins
-   (A4, B4, A9, B9) to C39's `+5V_USB` end: about 1 Ω, the fuse F3. The same pins, and C34's `+3V45_USB` end,
+   (A4, B4, A9, B9) to C39's `+5V_USB` end: about 1 Ω, the fuse F3; from there to C36, 15 Ω (R75, R133). The same pins, and C34's `+3V45_USB` end,
    to `+5V`, `+3V3`, `+12V` and `+5V_FIB`: open, all eight. (R62, 1.5 kΩ, ends at U18's output, which reads
    high in ohms.) So the PC's 5 V has no way onto the board, nor the board's into a dead U19.
 4. **J1's pin 1 against the IO Board's J8.** First on the carrier alone: J1 pins 2 and 4 read

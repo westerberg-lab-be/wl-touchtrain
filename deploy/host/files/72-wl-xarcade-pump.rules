@@ -1,0 +1,5 @@
+# The pump's USB chip on the board, a CP2105 (docs/wl-xcon-interface-note.md §9): two ports, named by their interface.
+# ModemManager writes to new serial ports, and on the stop port every byte is light to the pump: keep it off both.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="10c4", ATTR{idProduct}=="ea70", ENV{ID_MM_DEVICE_IGNORE}="1"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea70", ENV{ID_USB_INTERFACE_NUM}=="00", SYMLINK+="wl-xarcade-pump-stop", GROUP="wl-kiosk", MODE="0660", ENV{ID_MM_PORT_IGNORE}="1"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea70", ENV{ID_USB_INTERFACE_NUM}=="01", SYMLINK+="wl-xarcade-pump-status", GROUP="wl-kiosk", MODE="0660", ENV{ID_MM_PORT_IGNORE}="1"

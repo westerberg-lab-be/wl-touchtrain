@@ -923,7 +923,7 @@ the recorder (R124, R125).
 | Where | the carrier's **second USB-C**, J14, to the kiosk PC. The bridge's is J2 (§1) |
 | Chip | a Silicon Labs **CP2105** (U19), one USB device with **two serial ports**; the bridge firmware is not involved. (Board revision 1 had an MCP2221A, with the status alone) |
 | Transport | two ports of Linux's own `cp210x` driver, `/dev/ttyUSB<n>`. **USB interface 0, "Enhanced COM Port": the stop light. Interface 1, "Standard COM Port": the status** |
-| The stop light | 9600 baud, 8N1. Dark at rest; light is a 0 bit. **Light for 3 s or more is the stop:** a line break held that long (`TIOCSBRK`, then `TIOCCBRK`). What unlocks the pump is wl-xreward's contract. Nothing comes back on this port: the answer is in the status line |
+| The stop light | 9600 baud, 8N1. Dark at rest; light is a 0 bit. **A stop is a line break held for at least 3 s** (`TIOCSBRK`, then `TIOCCBRK`): the pump stops after 50 ms and is locked after 2 s. The messages that unlock it and change its limits are wl-xreward's (`docs/fast-interface.md` §8.6). Nothing comes back on this port: the answer is in the status line |
 | Line coding, status | **115200 baud, 8N1**, as wl-xreward's contract §10 item 5 states |
 | Inversion | **none.** Mark (idle) is a dark fibre and space is lit, so the receiver's DATA is a normal UART: "No inversion is set" (contract §11) |
 | Line format | **The fast pump's line begins with `XREWARD`** (wl-xreward, 2026-12-24); what follows here is the parked slow design's. **wl-xreward's**, the ASCII `JUICER seq=<u32> armed=<0\|1> why=... cfg=<text> *HH` line of wl-xreward's own `docs/wl-xcon-interface-note.md` §3, ended `\r\n`. The carrier forwards bytes and adds none |
@@ -936,9 +936,19 @@ no heartbeat. wl-xcon opens it as it opens a serial port on a rig. The carrier's
 it, and loses nothing when it is unplugged.
 
 **Finding it.** The CP2105 comes as 10c4:ea70, and nothing in the carrier's design programs it
-(`hardware/part-selection.md` §18). Each chip has its own serial number from the factory. A host needs a udev rule
-that names **both** ports by `bInterfaceNumber` (00 the stop light, 01 the status) and never by the order of `ttyUSB<n>`.
-**The two taken for each other: no status arrives, and a stop is not held,** since the Standard port can't hold a break.
+(`hardware/part-selection.md` §18). Each chip has its own serial number from the factory. On the kiosk's PC
+`deploy/host` installs a udev rule that names both ports by their interface: **`/dev/wl-xarcade-pump-stop`** (00) and
+**`/dev/wl-xarcade-pump-status`** (01). Never go by the order of `ttyUSB<n>`. The rule also keeps ModemManager off both: it writes to new
+ports, and on the stop port every byte is light. It fits every CP2105, so connect no other one to this PC.
+**The two taken for each other: no status arrives, and a stop is not held,** since the driver refuses a break on the Standard port.
+
+**End a break whenever you open the stop port** (`TIOCCBRK`, before anything else). Linux's `cp210x` driver sends no end of a break when the port
+is closed, so a program that dies during a stop may leave the light on. That holds the pump stopped, which is the safe side, but no message gets
+through until the break ends.
+
+**The light needs the PC awake (R132).** While the PC sleeps, or before it has set the chip up, the board holds the light dark. So a stop
+ends if the PC falls asleep during it; the pump is locked after 2 s, before that. **Send wl-xreward's `HELLO` at the start of each session** and look for
+`rx` going up in the status line: a broken joint on the board would show only there.
 
 **Timing.** A host that stamps each line on arrival keeps the ±250 ms alignment of §7 with the
 witness record (contract §11). The line has no timestamp of its own.
@@ -948,7 +958,7 @@ and 12c (the receiver's LOW at the status buffer, and the stop light). None of t
 
 **Sources.** wl-xreward's `docs/fiber-interface-draft.md` and `docs/wl-xcon-interface-note.md`, both
 read at `origin/wl-juicer-build` `d0b9144` (2026-12-20): contract §2.2, §10 item 5, §11; the line, §3
-of its note. Rulings R77, R79, R82, R124 and R125 of this repository.
+of its note. Rulings R77, R79, R82, R124, R125 and R132 of this repository.
 
 ---
 

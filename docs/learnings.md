@@ -440,3 +440,6 @@ front of the screen, and the side boards had screw holes that met no other board
   10 µF in all when a device is plugged in, and the chip's own had used 3.
 - **A pull-up's rule moves with its supply.** 1.8 kΩ was right for the status receiver at 3.3 V ±1.5 % into one chip and failed at another's lowest 3.3 V
   into a buffer. Compute it again from the new supply's lowest value, and let a test hold it.
+- **A ceramic capacitor on a plugged-in supply rings with the cable.** 4.7 µF and a USB cable reach 6.6 V from 5.25, and the clamp for static acts far above that. Simulate the
+  plug-in with the lowest resistance the loop can have, and put a small resistor and capacitor before the pins that can't take it.
+- **Hang a "fault" pull-up on a supply that survives the fault.** One on the same rail as the buffer it watches goes down with it and reads "all well".

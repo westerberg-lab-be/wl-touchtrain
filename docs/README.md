@@ -6,7 +6,7 @@
 
 | Document | What it is |
 |---|---|
-| [`rulings.md`](rulings.md) | Every design decision with its reason, R1 to R131. Other documents cite them by number |
+| [`rulings.md`](rulings.md) | Every design decision with its reason, R1 to R134. Other documents cite them by number |
 | [`wl-xcon-interface-note.md`](wl-xcon-interface-note.md) | The reward board's protocol over USB, for wl-xcon |
 | [`identity-feed-note.md`](identity-feed-note.md) | Who is at the screen and who drank, for wl-xcon |
 | [`picture-log-note.md`](picture-log-note.md) | The camera's log of its pictures, for wl-xsavefile and wl-xcon |
