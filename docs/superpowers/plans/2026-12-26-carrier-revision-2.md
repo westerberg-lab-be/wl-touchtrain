@@ -52,6 +52,9 @@
   At every neck that carries more than 50 mA. One result checked by hand. Its control: a neck cut into a plane.
 - **Gate 7, the files read back with another tool than the exporter:** four copper layers there, drills on pads, side, rotation and pin 1 of every part; the box's holes against a STEP export, and its mirror image must not fit
   (when the box is drawn). DRC with a planted fault that shows that our rules are loaded.
+- **First, carry the exporter's fix:** `hardware/gen/export_fab.py` is a copy of wl-pcbr's, whose main at `28e0ccf` reads the copper layers from the board, refuses copper on an undeclared layer and deletes the
+  old zip first. Merge it, keep our own changes, show that the four-layer files stay the same, and move `forked_from.commit` in `wl.yaml` to the full sha.
+- **Screws (gate 6 of the protocol):** nothing under the hardware at its largest size plus clearance, except the net it is meant to join; best as a keep-out in the footprint itself.
 - **Check A** by the controller, for every order code, now and on the day of the order.
 
 A check without shared code is written so that others can use it, and declared under `tools:` in `wl.yaml`.
