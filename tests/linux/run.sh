@@ -17,6 +17,10 @@ exec docker run --rm --init -v "$PWD:/here:ro" -v wl-xarcade-tests:/build --tmpf
         cd /lab/wl-xarcade; export PYTHONPATH=$PWD
         cmake -S firmware/target -B firmware/target/build -G Ninja -DPICO_BOARD=pimoroni_pga2350 >/tmp/firmware 2>&1 &&
             cmake --build firmware/target/build >>/tmp/firmware 2>&1 || { tail -40 /tmp/firmware; exit 1; }
+        for h in loop tick_hangs tick_stops; do     # the bench'"'"'s watchdog step: they must still build
+            cmake -S firmware/target -B firmware/target/build-hang -G Ninja -DPICO_BOARD=pimoroni_pga2350 -DTT_HANG=$h >/tmp/firmware 2>&1 &&
+                cmake --build firmware/target/build-hang >>/tmp/firmware 2>&1 && test -f firmware/target/build-hang/xarcade_bridge_HANGS_$h.uf2 || { tail -40 /tmp/firmware; exit 1; }
+        done
         PIOASM=$(find firmware/target/build -name pioasm -type f -perm -u+x | head -1); export PIOASM=$PWD/$PIOASM
         python3 -c "import sys; sys.path.insert(0, \"tests\"); import camera_build as b; sys.exit(b._build() or None)"
         exec python3 -m pytest -q -p no:cacheprovider -n "$WORKERS" --dist loadfile -rs "$@"' sh "$@"

@@ -1,6 +1,6 @@
 # wl-xarcade → wl-xcon interface note: the USB bridge, protocol version 4
 
-**Written 2026-12-06. Protocol version 4. Note revision 19, 2026-12-25.** Protocol 4 is for wl-xreward's
+**Written 2026-12-06. Protocol version 4. Note revision 20, 2026-12-26.** Protocol 4 is for wl-xreward's
 fast pump, which gives a dose of about 0.065 mL in 60 ms and runs doses on without a stop
 (design [`2026-12-24-protocol-4-fast-pump-design.md`](superpowers/specs/2026-12-24-protocol-4-fast-pump-design.md),
 approved by the lab owner on 2026-12-24). What changed for a host:
@@ -26,6 +26,7 @@ Revision 17 changes no byte: after a review, it corrects how a session is opened
 (`confirmed` under `sent`, whatever `end` says: §3), what `REPEATED` doesn't say (§3, §4), and "never accepted" (§4), and says how long a `Reward` can take (§4).
 It also has the lab owner's new decision: the host may send `ClearAnomaly` by itself (§4, R122).
 Revision 18 changes no byte: the numbers for that, 60 s and three (§4). Nor does revision 19: the pump no longer locks after missing doses (§4).
+Nor does revision 20: `fw` can't be set for a single build any more, and 0 is never a kiosk's (§1).
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -133,7 +134,8 @@ Which user or group may open the node is a host deployment decision (wl-stack), 
 The MCU answers with `HelloAck` within 20 ms:
 
 - `proto` is the protocol version, **4**;
-- `fw` is the firmware build's version number. It is logged and carries no protocol meaning;
+- `fw` is the firmware's number. It belongs to the code that counts and paces the doses, and a weighing is kept under it (§4). No protocol
+  meaning. **0 is never a kiosk's:** a simulated board, or a build that hangs on purpose for the bench;
 - `board_rev` is the carrier's revision. It selects the scale-factor row in §7;
 - `most_doses` and `most_a_minute` are this board's limits (§4);
 - `boot` is a random number drawn at each start of the board. A new one means that it has started again
@@ -970,7 +972,7 @@ of its note. Rulings R77, R79 and R82 of this repository.
 
 ## Status
 
-As of note revision 19 (2026-12-25).
+As of note revision 20 (2026-12-26).
 
 **Built and tested** (this repository, under `pytest`):
 

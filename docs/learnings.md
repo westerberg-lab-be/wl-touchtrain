@@ -381,6 +381,15 @@ hit, but nothing would have prevented it.
 
 **Lesson:** on a shared machine, a name or pattern is never proof of ownership.
 
+## Firmware builds
+
+### A changed default does not reach an old CMake build folder
+
+**What happened (2026-12-26).** The firmware's number was `set(X 1 CACHE STRING …)`. A test asked for a higher number whenever the code that doses changed, and a
+weighing is kept under it. But a build folder keeps a cached value: after the default was raised, the old folder went on building new
+code with the old number. **Why nothing caught it:** the test compared the cache with the compile line, and those two agreed. A fresh reviewer tried
+it. **What we do now:** what describes the code is a plain `set`, and the build refuses a cached one. What a person may choose for one build is a cache variable. (`firmware/target/CMakeLists.txt`)
+
 ## Mechanical drawings
 
 ### Fit tests do not see what the parts are for

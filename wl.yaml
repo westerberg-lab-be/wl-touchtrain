@@ -39,7 +39,7 @@ status:
     Its fabrication files are in hardware/carrier/fab/. It is not ordered or
     built. It is a HAT+ on the recorder, which ruling R65 made a CM5 on the
     official CM5 IO Board (NVMe in the IO Board's M.2), placed against the IO
-    Board's own KiCad files. The interface note for wl-xcon is at revision 19
+    Board's own KiCad files. The interface note for wl-xcon is at revision 20
     (protocol 4; its pump times are wl-xreward's calculation, to be measured
     on the first real board before any animal uses it); the
     identity feed for wl-xcon (docs/identity-feed-note.md, revision 1: who is

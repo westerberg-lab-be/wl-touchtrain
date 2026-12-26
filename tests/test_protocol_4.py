@@ -56,9 +56,9 @@ def test_the_ways_a_reward_ends():
 def test_what_a_weighing_rests_on_has_its_own_firmware_number():
     """wl-xcon keeps a weighing and the bench's record under HelloAck.fw (interface note, section 4). So the number stands for the code that counts and
     paces the doses, without its comments and spaces. Changed that code? Give the firmware the next number (firmware/target/CMakeLists.txt) and add a
-    line here. A line may be replaced only while no board has run its number; none has yet (2026-12-24)."""
+    line here. A line may be replaced only while no board has run its number; none has yet (2026-12-26)."""
     firmware = Path(__file__).resolve().parents[1] / "firmware"
-    number = int(re.search(r"set\(BC_FW_VERSION (\d+) CACHE", (firmware / "target/CMakeLists.txt").read_text())[1])
+    number = int(re.search(r"set\(BC_FW_VERSION (\d+)\)", (firmware / "target/CMakeLists.txt").read_text())[1])
     code = "".join((firmware / name).read_text() for name in ("core/bridge_core.h", "core/bridge_core.c", "target/dose.c", "target/main.c"))
     code = re.sub(r"\s+", "", re.sub(r"/\*.*?\*/|//[^\n]*", "", code, flags=re.S))
-    assert {1: "573f2f845e3ab5d0"}[number] == hashlib.sha256(code.encode()).hexdigest()[:16]
+    assert {1: "6edabcb80ee1ec36"}[number] == hashlib.sha256(code.encode()).hexdigest()[:16]

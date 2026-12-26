@@ -593,7 +593,7 @@ for the MCU and USB cycles. While the Pi is off, the recorder is off too.
 - "no edge on the BNC" (README row 2), through all 300 cycles, read now as no edge on `DOSE_5V`
   and no voltage across R60 (step 4b).
 - In the segment, `rwd_cmd rising` is 0 for the MCU and USB cycles **[composed]**.
-- The watchdog reset is step 11's: no fault-injection build is committed.
+- The watchdog reset is step 11's.
 
 This is not plan row 2's pass, which counts witnessed doses with wl-xreward armed (step 15).
 It shows the line stays LOW without the juicer's input load. It runs now because step 15
@@ -606,8 +606,25 @@ cannot.
 > 3. **Watchdog.** A hung main loop and a stopped tick each reset the MCU within 50 ms (needs a
 >    fault-injection build; none is committed).
 
-**Blocked:** no fault-injection build exists. Record "not run: no build" in
-`docs/next-session.md`. The build is a firmware task. It belongs in the plan, not in this file.
+*(Written 2026-12-26; until then no such build existed.)* Three builds stop a part of the program at the first dose pulse after a start, with the
+line HIGH: the main loop (`loop`), the tick that never returns (`tick_hangs`), and the tick that isn't called again (`tick_stops`). In the last
+one only the check for a new tick can notice. For each `H` of the three **[composed]**:
+
+    cmake -S firmware/target -B firmware/target/build-$H -G Ninja -DPICO_BOARD=pimoroni_pga2350 -DTT_HANG=$H
+    cmake --build firmware/target/build-$H
+
+1. **wl-xreward disconnected,** the stand-in of step 9 lit on U17. Flash `xarcade_bridge_HANGS_$H.uf2`. `bench hello` shows `fw=0` and a `boot` number.
+2. Scope `DOSE_MCU` (U4 pin 2), `DOSE_OE` (U4 pin 1) and `DOSE_5V`. Trigger once on the rise of `DOSE_MCU`.
+3. `bench dose 1`. The board restarts, so `bench` loses the port and ends with an error.
+4. `bench hello` again. Do steps 2 to 4 ten times.
+
+**Pass,** each time:
+- `DOSE_OE` and `DOSE_5V` are LOW at most **51 ms** after the rise (the watchdog's 50 ms, and 1 ms for reading the scope), and no
+  second edge follows. With `loop`, `DOSE_MCU` falls after its usual 10 ms, and `DOSE_OE` at the restart. With the other two, the restart is what ends the pulse.
+- `boot` is another number than before.
+
+**Then flash the normal build again,** and see `fw=1` (or the number of that day), before anything else is done with the board. The builds that hang restart
+at every dose.
 
 ---
 

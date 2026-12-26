@@ -144,41 +144,42 @@ def _cmake_code() -> str:
     return re.sub(r"#[^\n]*", "", CMAKE.read_text())
 
 
-def test_cmake_defines_the_firmware_version_from_a_cache_variable():
+def test_the_firmware_number_is_the_sources_and_no_build_can_have_its_own():
+    """A weighing is kept under this number (test_protocol_4.py), so one number must never stand for two programs. Until 2026-12-26 it was a cache
+    variable: an old build folder kept the old number for new code, and -D gave any number to any code."""
     code = _cmake_code()
-    m = re.search(r'set\(\s*BC_FW_VERSION\s+(\d+)\s+CACHE\s+STRING\s+"[^"]+"\s*\)', code)
-    assert m, "BC_FW_VERSION is not a CACHE STRING with a numeric default"
-    assert int(m.group(1)) >= 1, "the default must differ from the host build's 0"
-    defs = re.search(r"target_compile_definitions\(\s*xarcade_bridge\s+PRIVATE(.*?)\)\s*\n",
-                     code, flags=re.S)
-    assert defs and re.search(r"\bBC_FW_VERSION=\$\{BC_FW_VERSION\}u\b", defs.group(1)), \
-        "the target's compile definitions do not pass BC_FW_VERSION"
-    # A value that is not a decimal u32 is refused at configure time, not truncated by
-    # the compiler or read as octal (a leading zero).
-    assert 'BC_FW_VERSION MATCHES "^(0|[1-9][0-9]*)$"' in code
-    assert "BC_FW_VERSION GREATER 4294967295" in code
-    assert "FATAL_ERROR" in code
+    m = re.findall(r"set\(\s*BC_FW_VERSION\s+([^)]*)\)", code)
+    assert len(m) == 1 and re.fullmatch(r"[1-9][0-9]*", m[0]), f"one plain number, not the host build's 0: {m}"
+    defs = re.findall(r"target_compile_definitions\(\s*xarcade_bridge\s+PRIVATE(.*?)\)\s*\n", code, flags=re.S)
+    assert "".join(defs).count("BC_FW_VERSION=") == 1 and "BC_FW_VERSION=${TT_FW}u" in "".join(defs)
+    assert re.search(r'get_property\(\w+ CACHE BC_FW_VERSION PROPERTY TYPE SET\)\s*if \(\w+\)\s*message\(FATAL_ERROR', code), "-D is not refused"
+    for doc in ("firmware/README.md", "hardware/carrier/bringup.md"):
+        assert "-DBC_FW_VERSION=" not in (ROOT / doc).read_text(), doc
 
 
-def test_readme_says_how_to_set_the_firmware_version():
-    readme = (ROOT / "firmware" / "README.md").read_text()
-    assert "-DBC_FW_VERSION=" in readme
-
-
-def test_a_configured_build_passes_its_cached_version_to_the_core():
-    """Where firmware/target/build has been configured since BC_FW_VERSION became a cache
-    variable, the core's compile line carries the cached value."""
-    cache = TARGET / "build" / "CMakeCache.txt"
+def test_a_configured_build_has_the_sources_number():
     ninja = TARGET / "build" / "build.ninja"
-    if not cache.exists() or not ninja.exists():
+    if not ninja.exists():
         pytest.skip("firmware/target/build is not configured (firmware/README.md)")
-    m = re.search(r"^BC_FW_VERSION:STRING=(\d+)$", cache.read_text(), flags=re.M)
-    if not m:
-        pytest.skip("firmware/target/build was configured before BC_FW_VERSION existed")
-    rule = re.search(r"^build \S*bridge_core\.c\.o: .*?(?=^build )", ninja.read_text(),
-                     flags=re.M | re.S)
+    rule = re.search(r"^build \S*bridge_core\.c\.o: .*?(?=^build )", ninja.read_text(), flags=re.M | re.S)
     assert rule, "no compile rule for bridge_core.c in build.ninja"
-    assert f"-DBC_FW_VERSION={m.group(1)}u" in rule.group(0)
+    number = re.search(r"set\(BC_FW_VERSION (\d+)\)", _cmake_code())[1]
+    assert f"-DBC_FW_VERSION={number}u" in rule.group(0), "an old build folder: build it again"
+
+
+# --- The versions that hang on purpose, for the bench's watchdog step ---
+
+def test_a_normal_build_has_nothing_of_the_ones_that_hang():
+    code = _strip_comments((TARGET / "hang.h").read_text())
+    normal = re.search(r"#if !TT_HANG\n(.*?)#else", code, flags=re.S)[1]
+    assert re.findall(r"#define (.*)", normal) == ["TT_HANG_IN_TICK() ((void)0)", "TT_HANG_IN_LOOP() ((void)0)", "TT_TICK_AGAIN() true"]
+    for name, src in _sources("*.c").items():
+        assert "TT_HANG" not in re.sub(r"TT_HANG_IN_(TICK|LOOP)\(\);", "", _strip_comments(src)), name
+    cmake = _cmake_code()
+    assert re.search(r'set\(TT_HANG "" CACHE STRING', cmake)
+    # It says what it is: number 0, which no real build has, and another file name.
+    assert re.search(r'if \(TT_HANG STREQUAL ""\)\s*set\(TT_FW \$\{BC_FW_VERSION\}\)\s*else \(\)\s*set\(TT_FW 0\)', cmake)
+    assert "OUTPUT_NAME xarcade_bridge_HANGS_${TT_HANG}" in cmake
 
 
 # --- protocol 3's wiring (rulings R112 to R114): the parts that only the target compiles ---
@@ -240,3 +241,37 @@ def test_the_watchdog_is_fed_only_after_a_new_tick():
 
 def test_the_dose_line_is_low_before_it_is_driven():
     _in_order("dose.c", "static void dose_hold_low(void) {", "sio_hw->gpio_clr = DOSE_MASK;", "sio_hw->gpio_oe_set = DOSE_MASK;", "dose_pin_low(PIN_DOSE_OE);", "dose_pin_low(PIN_DOSE_MCU);")
+
+
+# --- Settings that a review could change without any test naming the fault (2026-12-26) ---
+
+def test_the_watchdog_resets_a_hung_board_within_50_ms():
+    assert re.findall(r"#define WATCHDOG_MS (\S+)", _strip_comments((TARGET / "main.c").read_text())) == ["50u"]
+    assert re.findall(r"watchdog_enable\((.*?)\)", "".join(map(_strip_comments, _sources("*.c").values()))) == ["WATCHDOG_MS, true"] * 2
+
+
+def test_the_dose_line_is_held_low_again_after_the_sdks_early_resets():
+    """Those resets undo the first hold."""
+    _in_order("dose.c", "static void dose_safe_earliest(void)", "dose_hold_low();", "PICO_RUNTIME_INIT_FUNC_HW(dose_safe_earliest, PICO_RUNTIME_INIT_EARLIEST);",
+              "static void dose_safe_after_resets(void)", "dose_hold_low();", 'PICO_RUNTIME_INIT_FUNC_HW(dose_safe_after_resets, "00101");')
+
+
+def test_each_start_has_a_number_of_its_own():
+    """By it the host knows that the board forgot its lock, its minute and its last result."""
+    _in_order("main.c", "bc_reset(&core, get_rand_32());", "add_repeating_timer_us(")
+    assert _strip_comments((TARGET / "main.c").read_text()).count("bc_reset(") == 1
+
+
+def test_both_dose_pins_get_the_cores_word_and_no_other():
+    body = _strip_comments((TARGET / "dose.c").read_text()).split("void dose_apply(", 1)[1]
+    assert re.sub(r"\s+", "", body) == ("booldose_mcu,booldose_oe){uint32_tv=((uint32_t)dose_mcu<<PIN_DOSE_MCU)|((uint32_t)dose_oe<<PIN_DOSE_OE);"
+                                       "sio_hw->gpio_togl=(sio_hw->gpio_out^v)&DOSE_MASK;}")
+    assert "gpio_set" not in "".join(l for l in "".join(_sources("*.c").values()).splitlines() if "DOSE" in l)
+
+
+def test_the_tick_comes_first_and_every_100_us_from_its_start():
+    code = _strip_comments((TARGET / "main.c").read_text())
+    tick, gpio = (int(re.search(rf"#define PRIO_{who} (0x\w+)u", code)[1], 16) for who in ("TICK", "GPIO"))
+    assert tick < 0x80 < gpio           # USB's is the SDK's default, 0x80; a lower number goes first
+    _in_order("main.c", "irq_set_priority(IO_IRQ_BANK0, PRIO_GPIO);", "irq_set_priority(hardware_alarm_get_irq_num(alarm_pool_timer_alarm_num(pool)), PRIO_TICK);",
+              "add_repeating_timer_us(-(int64_t)BC_TICK_US, tick, NULL, &timer)")

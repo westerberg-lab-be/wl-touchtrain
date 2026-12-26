@@ -19,7 +19,7 @@ neighbors: wl-xreward was wl-juicer, wl-xgaze was wl-xeyes, and wl-xsavefile was
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     animal(["Animal"]) -- touch --> screen["Touchscreen"]
     camera["Camera"] -- pictures --> campro
     subgraph pc ["Kiosk computer, Fedora"]

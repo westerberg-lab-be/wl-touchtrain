@@ -58,20 +58,16 @@ Output: `firmware/target/build/xarcade_bridge.uf2`. The Release build (the defau
 A Debug build (`-DCMAKE_BUILD_TYPE=Debug`, into `firmware/target/build-debug`) also keeps the
 longest tick in `tt_tick_max_us` (`docs/bench-day.md` step 7).
 
-**The firmware version.** `HelloAck.fw` is the cache variable `BC_FW_VERSION`, a decimal u32
-with no leading zero (interface note §1: logged, with no protocol meaning). It defaults to **1**.
-0 is what the host build and the policy oracle report (`bridge_core.h`, `policy.py`), and so
-what the bench's fake bridge reports. For a build that goes on a board, give it a number of
-its own and record it with the bench log:
+**The firmware's number.** `HelloAck.fw` is `BC_FW_VERSION` in `target/CMakeLists.txt`, now **1**. wl-xcon keeps its weighing of the doses under
+it (interface note §4), so it stands for the code that counts and paces them: `tests/test_protocol_4.py` fails when that code changes, until
+the number is raised. **No build can have a number of its own;** `-D` is refused, and so is a build folder from before 2026-12-26, which
+kept one (run its first `cmake` again with `-U BC_FW_VERSION`). To know exactly which build is on a board, write the git commit into the
+bench log. 0 is what the host build and the policy oracle report, and the builds that hang (below). The bench client prints the number
+(`python -m wl_xarcade.bench hello`: `HelloAck proto=4 fw=1 board_rev=1`).
 
-```
-cmake -S firmware/target -B firmware/target/build -G Ninja -DPICO_BOARD=pimoroni_pga2350 \
-      -DBC_FW_VERSION=2
-cmake --build firmware/target/build
-```
-
-It is cached: a later `cmake --build` keeps it, and a new value needs a new `-D`. The bench
-client prints it (`python -m wl_xarcade.bench hello`: `HelloAck proto=4 fw=2 board_rev=1`).
+**Builds that hang on purpose,** for the bench's watchdog step (`docs/bench-day.md` step 11) and **never for a kiosk**:
+`-DTT_HANG=loop`, `tick_hangs` or `tick_stops` on the first `cmake` line, in a build folder of its own. At the first dose pulse after each
+start, that part of the program stops. They report `fw=0`, and their files are named `xarcade_bridge_HANGS_…` (`target/hang.h`).
 
 Flash: hold BOOTSEL on the PGA2350 while it powers up and copy the UF2 to the drive that
 appears, or `picotool load -x firmware/target/build/xarcade_bridge.uf2`.
@@ -274,7 +270,7 @@ N", so this is where each one went:
 |---|---|---|
 | 1 | Tick duration (Debug build, `tt_tick_max_us`) | 7 |
 | 2 | Reset safety (scope through power-on, RUN, watchdog reset) | 10, and 15 with wl-xreward |
-| 3 | Watchdog (needs a fault-injection build) | 11 |
+| 3 | Watchdog (three builds that hang on purpose) | 11 |
 | 4 | USB, the 20 ms answer round trip, and D+ with VBUS (R34) | 5 |
 | 5 | Codes, `tt_code_refusals` | 6, 7 |
 | 6 | Dose: the pulses, and a close mid-pulse (R24) | 13 |

@@ -80,7 +80,10 @@ How to fill a row:
 | 9 | Pattern timings | | | | |
 | 9 | The light at its supply voltage (11.2 V?) fully lit | | | | |
 | 10 | Reset safety, scope, no wl-xreward: Pi ×100, RUN ×100, USB ×100 | | | | |
-| 11 | Watchdog (needs a fault-injection build) | | | | |
+| 11 | Watchdog, `loop` ×10: time from the rise to `DOSE_OE` LOW | | | | |
+| 11 | Watchdog, `tick_hangs` ×10: the pulse's length | | | | |
+| 11 | Watchdog, `tick_stops` ×10: the pulse's length | | | | |
+| 11 | The normal build is back: `fw` | | | | |
 | 12 | `WITNESS_IN` LOW, wl-xreward armed and idle | | | | |
 | 12 | `WITNESS_IN` released HIGH, during a dose | | | | |
 | 12 | `WITNESS` polarity through the buffer | | | | |

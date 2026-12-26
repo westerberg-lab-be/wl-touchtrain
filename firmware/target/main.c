@@ -35,6 +35,7 @@
 #include "bridge_core.h"
 #include "code_out.h"
 #include "dose.h"
+#include "hang.h"
 #include "light.h"
 #include "pins.h"
 #include "plat_adc.h"
@@ -117,6 +118,7 @@ static bool tick(repeating_timer_t *rt)
 
     /* Apply the core's outputs, as it gave them. */
     dose_apply(out.dose_mcu, out.dose_oe);
+    TT_HANG_IN_TICK();
     adc_tick_apply(out.adc_run);        /* before adc_run_word says so */
     code_refused = false;
     if (out.has_code_word) {
@@ -149,7 +151,7 @@ static bool tick(repeating_timer_t *rt)
         tt_tick_max_us = took;
     }
 #endif
-    return true;
+    return TT_TICK_AGAIN();
 }
 
 /* ---- The barcode input ------------------------------------------------------------ */
@@ -235,6 +237,7 @@ int main(void)
     uint32_t fed_at = tick_count;
 
     for (;;) {
+        TT_HANG_IN_LOOP();
         bc_msg_t m;
         if (usb_poll(&splitter, &rx_ring)) {
             /* A new host: what waits was for the one before it, and keeps its

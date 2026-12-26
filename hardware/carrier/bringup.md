@@ -196,9 +196,8 @@ input, `floorplan.md` §5).
 The Debug build, which bench-day step 7 needs, goes into `firmware/target/build-debug` with
 `-DCMAKE_BUILD_TYPE=Debug` (`firmware/README.md:58-59`).
 
-Give a build that goes on a board its own version number with `-DBC_FW_VERSION=<n>` on the
-first `cmake` line; it defaults to 1, and `HelloAck` reports it (`firmware/README.md`, "The
-firmware version"). Write the number in `docs/next-session.md`.
+`HelloAck` reports the firmware's number, which belongs to the code and can't be set for a build (`firmware/README.md`, "The firmware's
+number"). Write it in `docs/next-session.md`, with the git commit that was built.
 
 ## 6. Flash: BOOTSEL or SWD
 
