@@ -31,8 +31,8 @@ status:
     +5V_FIB regulator and a CP2105 on its own USB-C to the kiosk's PC; no load
     cell; 89 x 135.5 mm). It is fully routed (hardware/gen/route_carrier.py: a
     grid router and Freerouting 2.6.0) at 0 DRC errors and 0 open connections
-    and meets floorplan.md's routing rules; revision 2's layout has not been
-    reviewed yet. Its fabrication files are in hardware/carrier/fab/. It is not ordered or
+    and meets floorplan.md's routing rules; an independent review of
+    2026-12-26 is worked in. Its fabrication files are in hardware/carrier/fab/. It is not ordered or
     built. It is a HAT+ on the recorder, which ruling R65 made a CM5 on the
     official CM5 IO Board (NVMe in the IO Board's M.2), placed against the IO
     Board's own KiCad files. The interface note for wl-xcon is at revision 21
@@ -433,7 +433,7 @@ tools:
     forked_from:
       package: wl-xmultitap
       at: hardware/gen/read_back.py
-      commit: ee973ebb380888de2b5bced19d1676f4b7a5ca9b
+      commit: e02ed3653bd454002c23b8a522e71b2ecb15f2a1
   - name: board-power-check
     at: hardware/gen/power_mesh.py
     topics: [kicad, pcb, testing]
