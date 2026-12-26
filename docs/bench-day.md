@@ -773,7 +773,8 @@ continuously, through a cord to U18 **[composed]**), measure `STATUS_RX` at U23 
 **First measure VBUS** at the PC port that J14 will use, with a load of 100 mA. **Pass:** 4.4 to 5.25 V. U19's regulator is specified to 5.25 V, so
 above that take another port. No unpowered hub, on the bench or in the kiosk: it may give 4.4 V or less and shares one port's current.
 
-**The stop light is dark in every order of power, reset and USB (R125, R132).** No cord in U22. Scope the voltage across R72, 43 Ω,
+**The stop light is dark in every order of power, reset and USB (R125, R132).** wl-xcon opens the status port only, and on the board neither port's RTS or CTS
+leads anywhere; what the chip does while it starts is measured here. No cord in U22. Scope the voltage across R72, 43 Ω,
 single-shot on any rise **[composed]**, and do each of these five times:
 
 1. plug J14 in with the board's 12 V off, then on; pull it out again in both states;
@@ -783,6 +784,7 @@ single-shot on any rise **[composed]**, and do each of these five times:
    LOW while it sleeps;
 5. let the PC suspend the port alone: `echo auto` to the device's `power/control`, wait until `power/runtime_status` says `suspended`, wake it;
 6. open and close each of the two ports, and pull the plug while a program has them open;
+   restart the driver, with a port open and without: unbind and bind the device (`/sys/bus/usb/drivers/usb`), then unload and load `cp210x`;
 7. restart the recorder, and press RUN on the board.
 
 **Pass:** no light longer than 1 ms, ever. **Any light over 1 ms is a fail** (the pump stops at 50 ms, and is locked after 2 s). Write down shorter blips.

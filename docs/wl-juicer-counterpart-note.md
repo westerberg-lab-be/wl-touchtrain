@@ -24,6 +24,8 @@ checked was `9e935a2`). Every § below is that draft's, and every figure is cite
 - **Pulses: 10 ms lit, then at least 50 ms dark**, one per dose, at most 2 not yet
   confirmed by your light (protocol 4, for the fast pump). They meet your
   1 ms minimum command and 5 ms gap (§5, §10 item 2).
+- **The longest gap between two pulses of one reward, request to request:** 121.5 ms in healthy simulated rewards, right after your rest. After a
+  disturbed light up to 188 ms was seen, and about 0.32 s is the limit by the code; you accepted that (2026-12-26).
 - **Regulator:** `+5V_FIB` is a TPS7B8150QDRVRQ1 from `+12V` (R82), inside the receivers' 4.75 to
   5.25 V. At 66 °C ambient it reaches TJ 124 °C (R82).
 
@@ -62,11 +64,12 @@ checked was `9e935a2`). Every § below is that draft's, and every figure is cite
   USB**: it works with our board off or our bridge hung. A simplex cord of its own.
 - **LED current: 51 to 94 mA** over VBUS 4.4 to 5.5 V. The low end is about 0.7 dB under your 60 mA; the reward link had 2.7 dB to spare.
 - **9600 baud, 8N1, dark at rest, light is a 0 bit; light for 3 s or more is the stop.** Your messages (your `docs/fast-interface.md` §8.6) go out on the same port.
+- **The cord is marked at both ends** with a sleeve in the lab's magenta, `#C9187B`, and the word STOP (the owner, 2026-12-26).
 - **Dark** in reset, with the PC asleep (R132: the light needs the chip awake), with the chip dead or missing, and without USB.
 
 ## 4. The mechanics we rely on (your §7, §12)
 
-- **Ports:** four threaded ST (the fourth, the stop light, stands apart: the layout sets where), three of them on the carrier's left edge at **17.29 mm pitch**, each nut a **C&K
+- **Ports:** four threaded ST (the fourth, the stop light, stands apart, above the 12 V plug), three of them on the carrier's left edge at **17.29 mm pitch**, each nut a **C&K
   472706201, no washer** (your R-L96), flush with the box wall (our ruling **R84**: the board grew
   37 mm). The box wall must be **no thicker than 2.81 mm** with the nut alone, or HFBR-4411Z hardware
   is bought; it has a rebate where the board's edge meets it (floorplan §8). The owner measures

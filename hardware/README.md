@@ -2,8 +2,7 @@
 
 A circuit board of 89 × 135.5 mm that sits on the recorder, a Raspberry Pi CM5 on its official IO board. It carries a Pimoroni PGA2350
 microcontroller, four fiber ports to the pump, and the inputs for the screen's light sensor, the lick sensor, the camera and a scale.
-**It has not been ordered or made.** Its circuit is at revision 2; **the board in `carrier/` is still revision 1's** until it is laid out again
-([what that needs](carrier/floorplan.md#0-board-revision-2-what-the-layout-must-do)).
+**It has not been ordered or made.** Circuit and layout are at revision 2 ([what the layout had to do](carrier/floorplan.md#0-board-revision-2)).
 
 **The KiCad files are generated.** Change the programs in `gen/`, not the files in `carrier/`: the tests compare the two. They need KiCad 10.0.5.
 

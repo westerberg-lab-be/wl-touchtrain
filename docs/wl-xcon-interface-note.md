@@ -948,7 +948,8 @@ through until the break ends.
 
 **The light needs the PC awake (R132).** While the PC sleeps, or before it has set the chip up, the board holds the light dark. So a stop
 ends if the PC falls asleep during it; the pump is locked after 2 s, before that. **Send wl-xreward's `HELLO` at the start of each session** and look for
-`rx` going up in the status line: a broken joint on the board would show only there.
+`rx` changing in the status line because of it: a broken joint on the board would show only there. How stops are repeated, and when they end, is
+wl-xreward's to say (§8.6 of its page): since 2026-12-26 a `HELLO` in the dark comes between two stops that leave no `why=stop`. The board only carries the bytes.
 
 **Timing.** A host that stamps each line on arrival keeps the ±250 ms alignment of §7 with the
 witness record (contract §11). The line has no timestamp of its own.

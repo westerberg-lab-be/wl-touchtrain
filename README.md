@@ -44,7 +44,7 @@ flowchart TB
 <img src="docs/pictures/carrier.png" width="330" alt="Drawing of the reward board from above: a tall green circuit board with connectors along its left and lower edges">
 
 *The reward board, drawn from its KiCad files; none has been made. The large empty footprints are parts without a 3D model: the
-microcontroller at the top left and the three fiber ports down the left edge.*
+microcontroller at the top left and the four fiber ports down the left edge.*
 
 ## What works, and what doesn't yet
 
