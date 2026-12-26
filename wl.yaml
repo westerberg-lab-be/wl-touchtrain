@@ -31,7 +31,10 @@ status:
     status port on their own USB-C; the board is 89 x 135.5 mm after R84).
     It is fully routed (hardware/gen/route_carrier.py: a grid router and
     Freerouting 2.6.0, finished by wl-pcbr) at 0 DRC errors and 0 open
-    connections, meets floorplan.md's routing rules, and has been reviewed,
+    connections, meets floorplan.md's routing rules, and has been reviewed
+    (all of this is board revision 1; the circuit is at revision 2, with a
+    CP2105 for the MCP2221A, a fourth fibre that stops the pump and no load
+    cell, R123 to R131, and is not laid out yet),
     with the final whole-branch review's fixes in: the status and recorder
     USB-C receptacles at a 12.86 mm pitch so two plugs fit, with a new post
     H13 (ruling R88), and the MCP2221A's VUSB and VDD each bypassed by its
@@ -39,7 +42,7 @@ status:
     Its fabrication files are in hardware/carrier/fab/. It is not ordered or
     built. It is a HAT+ on the recorder, which ruling R65 made a CM5 on the
     official CM5 IO Board (NVMe in the IO Board's M.2), placed against the IO
-    Board's own KiCad files. The interface note for wl-xcon is at revision 20
+    Board's own KiCad files. The interface note for wl-xcon is at revision 21
     (protocol 4; its pump times are wl-xreward's calculation, to be measured
     on the first real board before any animal uses it); the
     identity feed for wl-xcon (docs/identity-feed-note.md, revision 1: who is
@@ -49,7 +52,7 @@ status:
     ready-made face networks. Its camera is simulated, it has seen none of the
     lab's animals, and its judgement of who drank is off until people have
     checked it. The
-    counterpart note for wl-xreward is at revision 4 (short, against
+    counterpart note for wl-xreward is at revision 5 (short, against
     wl-juicer-build d0b9144: what the carrier sends and receives, by the
     contract's sections). The design rulings are recorded in docs/rulings.md,
     protocol 4's as R115 to R120. The fast pump's
@@ -66,8 +69,7 @@ status:
     (Its other half, the identity feed's format, is docs/identity-feed-note.md.)
     The carrier's PCBWay order waits for the owner's pre-order items
     (hardware/carrier/procurement-check.md section 7): the status and stock
-    of TPS7B8150QDRVRQ1, HFBR-1414TZ, HFBR-2412TZ, MCP2221A-I/SL and
-    FODSTC50-03, all UNVERIFIED; the fibre cord lengths, assumed to be 3 m;
+    of TPS7B8150QDRVRQ1, HFBR-2412TZ and FODSTC50-03, all UNVERIFIED; the fibre cord lengths, assumed to be 3 m;
     the B5 caliper (the PGA2350's underside against the header insulator);
     and the back box: a wall of at most 2.81 mm with the nut alone
     (otherwise HFBR-4411Z hardware), the wall rebate of floorplan.md

@@ -302,7 +302,7 @@ Remove the lead. The LED goes dark, and `+5V_FIB` returns within the same limits
 **Cite.** Wl-juicer's contract §4 ("the LED must stay dark through the kiosk's own power-up and
 power-down"); ruling R81; the design's §2.1.
 
-A lit LED is the reward command, one dose. The gate pull-down R32 (47 kΩ) and the dose buffer's
+A lit LED is the reward command, one dose. The gate pull-down R32 (4.7 kΩ, R126) and the dose buffer's
 released output hold it dark. Scope the current as in step 4a: the voltage across R60, 43 Ω,
 single-shot on any rise, normal mode **[composed]**. Run each of these and watch for any
 voltage:
@@ -738,44 +738,53 @@ is out**, with an opaque (metal or black, never clear) cap, and **unplug at the 
 so a lit fibre is not left shining at an open receiver. An uncapped receiver can read room light as
 "armed, idle" (contract §2.2).
 
-### 12b. The status port: a CDC port on the kiosk's PC, and wl-xreward's lines
+### 12b. The pump's USB port: two serial ports on the kiosk's PC, and wl-xreward's lines
 
 **Cite.** Ruling R79; wl-xreward's contract §10 (item 5) and §11; `docs/wl-xcon-interface-note.md`
 "The juicer status port".
 
-The status port is J14, the carrier's second USB-C, to the kiosk's PC, as the bridge's J2 (R79). U18's DATA feeds the
-MCP2221A (U19) and its pull-up R62, 1.8 kΩ. With wl-xreward powered and its status fibre in U18,
+The status port is J14, the carrier's second USB-C, to the kiosk's PC, as the bridge's J2 (R79). U18's DATA goes through
+U23 to the Standard port of a CP2105 (U19); its Enhanced port sends the stop light (R124). With wl-xreward powered and its status fibre in U18,
 and a terminal on the PC:
 
     sudo dmesg | tail
-    stty -F /dev/ttyACM<n> 115200 cs8 -cstopb -parenb raw -echo
-    cat /dev/ttyACM<n>
+    grep . /sys/class/tty/ttyUSB*/../../../bInterfaceNumber     # 01 is the status, 00 the stop light
+    stty -F /dev/ttyUSB<n> 115200 cs8 -cstopb -parenb raw -echo
+    cat /dev/ttyUSB<n>
 
-`<n>` is the new node. The MCP2221A's default is Microchip's VID:PID 04d8:00dd, a `cdc_acm`
-device **[composed]**. Then, with the cable and the juicer left in place, power-cycle the PC's USB
+`<n>` is the node of interface 01. The CP2105 comes as 10c4:ea70, two ports of the `cp210x` driver **[composed]**. Then, with the cable and the juicer left in place, power-cycle the PC's USB
 (restart the PC, then once switch it off at the wall and on) **[composed]**.
 
 **Pass:**
-- The port enumerates as a CDC port (`cdc_acm`, a `/dev/ttyACM<n>`), and `cat` shows
+- Two ports appear (`cp210x`, `/dev/ttyUSB<n>`), and `cat` on interface 01 shows
   wl-xreward's status lines at **115200 8N1, no inversion** (contract §10 item 5): lines that start
   `XREWARD`, end `*HH`, and include **`cfg=q250,`**. That is the fast pump; the parked slow one's start `JUICER seq=` and
   include `cfg=<N>rev`. With any other `cfg` stop: the board's rule fits no other preset (note §4).
-- **After the power cycle of the PC's USB the port enumerates again** with no one touching the carrier.
-  The MCP2221A's RST is tied to `+3V3` through 10 k, not to VBUS (`hardware/gen/gen_carrier_fibre.py`, its RST note), so a power cycle of the
-  host's port must not leave it held in reset. A port that does not return is a fail of that tie.
+- **After the power cycle of the PC's USB both ports appear again** with no one touching the carrier.
 
-### 12c. The status receiver's LOW reaches URx's VIL (a margin of 0.1 mV on paper)
+### 12c. The status LOW, and the stop light
 
-**Cite.** Part-selection §17.4; the MCP2221A data sheet DS20005565C p.58 (D031: VIL = 0.2 VDD).
+**Cite.** Part-selection §18; rulings R124, R125.
 
-With the status fibre **lit** (the juicer sending a space, or a stand-in: a spare HFBR-1414TZ on
-5 V through 43 Ω, lit continuously, through a cord to U18 **[composed]**), measure the MCP2221A's
-URx pin (U19 pin 5, `STATUS_RX`) and its VDD, `+3V3`, with the DMM, then on the scope for a lit frame.
+**The status LOW.** With the status fibre lit (the juicer sending a space, or a spare HFBR-1414TZ on 5 V through 43 Ω, lit
+continuously, through a cord to U18 **[composed]**), measure `STATUS_RX` at U23 pin 2. **Pass:** at most 0.5 V. Dark: at least 2.9 V.
 
-**Pass:** URx is **at most 0.2 × VDD − 0.15 V**. At 3.2505 V that is 0.5001 V, and at 3.30 V
-0.510 V. The paper figure, VOL ≤ 0.5 V at 8 mA through R62, passes by 0.1 mV, so this is a bench
-item, not a design proof. Record URx, VDD and the sign of the margin. A fail means R62 gets a smaller
-value (a new ruling), not a note.
+**The stop light is dark in every order of power, reset and USB (R125).** No cord in U22. Scope the voltage across R72, 43 Ω,
+single-shot on any rise **[composed]**, and do each of these five times:
+
+1. plug J14 in with the board's 12 V off, then on; pull it out again in both states;
+2. 12 V on and off with J14 plugged in;
+3. restart the PC; switch it off and on;
+4. let the PC suspend the port: `echo auto` to the device's `power/control`, wait until `power/runtime_status` says `suspended`, wake it. **The maker doesn't say
+   what TXD does then, so this one is open on paper**;
+5. open and close each of the two ports, and pull the plug while a program has them open;
+6. restart the recorder, and press RUN on the board.
+
+**Pass:** no voltage across R72, but for blips under 1 ms, which are to be written down. **Light of 3 s or more is a fail: it stops the pump.** So is any light that repeats.
+
+**The stop light works.** On interface 00 hold a break for 4 s (`python3 -c "import serial,sys; serial.Serial(sys.argv[1],9600).send_break(4)" /dev/ttyUSB<n>`).
+**Pass:** R72 shows 2.2 to 4.1 V (51 to 94 mA) for the whole 4 s without a gap, and the light falls when it ends.
+With the pump connected, its status line says that it has stopped. The same on interface 01 must not light it.
 
 ### 13. Dose and witness
 

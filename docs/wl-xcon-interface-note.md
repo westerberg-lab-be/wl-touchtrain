@@ -28,7 +28,7 @@ It also has the lab owner's new decision: the host may send `ClearAnomaly` by it
 Revision 18 changes no byte: the numbers for that, 60 s and three (§4). Nor does revision 19: the pump no longer locks after missing doses (§4).
 Nor does revision 20: `fw` can't be set for a single build any more, and 0 is never a kiosk's (§1).
 Revision 21 changes no layout and no time: the carrier board is at **revision 2**, so `HelloAck.board_rev` is **2** (§7 has its row, and so do the
-policy vectors, where it is the only value that changed). It has no load cell's converter: `ch0` is always 0 and never clipped. For `ch1` nothing changes.
+policy vectors, where it is the only value that changed). **The pump's USB port is another chip with two ports, and one of them stops and unlocks the pump (§9).** It has no load cell's converter: `ch0` is always 0 and never clipped. For `ch1` nothing changes.
 
 Protocol 3 was never run by a host, and wl-xcon goes straight to version 4. The framing, the codes, the
 scale stream, the heartbeat, the closing of the port and the numbering of the bridge's messages
@@ -911,41 +911,44 @@ map, and its later steps count each line's edges by name.
 
 ---
 
-## 9. The juicer status port
+## 9. The juicer's USB port: its status, and the stop light
 
 wl-xreward's status line does **not** come through the bridge. It has its own USB port on the
-carrier, so it keeps flowing if the bridge firmware stops (ruling R79).
+carrier, so it keeps flowing if the bridge firmware stops (ruling R79). Since board revision 2 the same
+USB port also sends light **to** the pump: a stop and an unlock that work without the bridge and without
+the recorder (R124, R125).
 
 | Property | Value |
 |---|---|
 | Where | the carrier's **second USB-C**, J14, to the kiosk PC. The bridge's is J2 (§1) |
-| Chip | a Microchip **MCP2221A** (U19), a USB-UART bridge with its own USB descriptor; the bridge firmware is not involved |
-| Transport | a USB **CDC-ACM** port on the host (`cdc_acm`, a `/dev/ttyACM<n>`) |
-| Line coding | **115200 baud, 8N1**, as wl-xreward's contract §10 item 5 states |
+| Chip | a Silicon Labs **CP2105** (U19), one USB device with **two serial ports**; the bridge firmware is not involved. (Board revision 1 had an MCP2221A, with the status alone) |
+| Transport | two ports of Linux's own `cp210x` driver, `/dev/ttyUSB<n>`. **USB interface 0, "Enhanced COM Port": the stop light. Interface 1, "Standard COM Port": the status** |
+| The stop light | 9600 baud, 8N1. Dark at rest; light is a 0 bit. **Light for 3 s or more is the stop:** a line break held that long (`TIOCSBRK`, then `TIOCCBRK`). What unlocks the pump is wl-xreward's contract. Nothing comes back on this port: the answer is in the status line |
+| Line coding, status | **115200 baud, 8N1**, as wl-xreward's contract §10 item 5 states |
 | Inversion | **none.** Mark (idle) is a dark fibre and space is lit, so the receiver's DATA is a normal UART: "No inversion is set" (contract §11) |
 | Line format | **The fast pump's line begins with `XREWARD`** (wl-xreward, 2026-12-24); what follows here is the parked slow design's. **wl-xreward's**, the ASCII `JUICER seq=<u32> armed=<0\|1> why=... cfg=<text> *HH` line of wl-xreward's own `docs/wl-xcon-interface-note.md` §3, ended `\r\n`. The carrier forwards bytes and adds none |
 | Config field | `cfg` begins with the fast pump's preset (`q250`, `q250s50` or `q200`, wl-xreward's page for wl-xcon, sixth version of 2026-12-24; a draft). Only `q250` is supported (§4). A host reads it to know which weighing applies. The pump's totals, which wl-xcon compares after each reward (§4), are on the same line |
 | Fail-safe | an unpowered or dark status receiver reads HIGH (mark), so the port is silent, not noisy (contract §2.2, §11) |
-| Power | the receiver's `+5V_FIB` is the carrier's, from `+12V` (R82). The MCP2221A is self-powered at 3.3 V |
+| Power | the receiver's `+5V_FIB` is the carrier's, from `+12V` (R82). The CP2105, its buffers and the stop light run from the kiosk PC's USB alone: they work with the board off, and are dark and dead with the PC off. About 117 mA at most |
 
 **What the port is not.** It is not `/dev/wl-xarcade-bridge` (§1): it has no frames, no COBS and
 no heartbeat. wl-xcon opens it as it opens a serial port on a rig. The carrier's own bridge ignores
 it, and loses nothing when it is unplugged.
 
-**Finding it.** The MCP2221A enumerates with Microchip's descriptors. Nothing in the carrier's design
-programs them (`hardware/part-selection.md` §17), so a host that needs a stable name writes a udev rule on
-the **USB port path**, not the serial number: two MCP2221A boards on one host would otherwise be
-told apart only by their order.
+**Finding it.** The CP2105 comes as 10c4:ea70, and nothing in the carrier's design programs it
+(`hardware/part-selection.md` §18). Each chip has its own serial number from the factory. A host needs a udev rule
+that names **both** ports by `bInterfaceNumber` (00 the stop light, 01 the status) and never by the order of `ttyUSB<n>`.
+**The two taken for each other: no status arrives, and a stop is not held,** since the Standard port can't hold a break.
 
 **Timing.** A host that stamps each line on arrival keeps the ±250 ms alignment of §7 with the
 witness record (contract §11). The line has no timestamp of its own.
 
 **Checked where.** `docs/bench-day.md` steps 12b (enumeration, the lines, the power cycle of the PC's USB)
-and 12c (the receiver's LOW at the MCP2221A's input). None of this has been run on a board.
+and 12c (the receiver's LOW at the status buffer, and the stop light). None of this has been run on a board.
 
 **Sources.** wl-xreward's `docs/fiber-interface-draft.md` and `docs/wl-xcon-interface-note.md`, both
 read at `origin/wl-juicer-build` `d0b9144` (2026-12-20): contract §2.2, §10 item 5, §11; the line, §3
-of its note. Rulings R77, R79 and R82 of this repository.
+of its note. Rulings R77, R79, R82, R124 and R125 of this repository.
 
 ---
 

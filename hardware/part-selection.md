@@ -23,7 +23,7 @@ document. The numbers that Tasks 8–11 compute with are in
 
 ## 1. The headline finding
 
-**The ADS131M02 is rejected for ch0, the drip-catch load cell. The load cell moves to a TI
+*(Board revision 2 has no load cell and no ADS1220: ruling R123. §3, §4.2 and the ch0 rows of §16.2 are kept as the record.)* **The ADS131M02 is rejected for ch0, the drip-catch load cell. The load cell moves to a TI
 ADS1220, read ratiometrically. The ADS131M02 stays for ch1, the mass module.**
 
 The check is a 50 mg step (one nominal 50 µL dose, spec §9.3) seen at ≥ 5σ between two 1 s
@@ -1009,7 +1009,7 @@ designators from its `hardware/gen/bnc_designators.py`).
 | `DOSE_OE` pull-down | 10 kΩ [call] | `design.dose_oe_pulldown_kohm`; TI §7.1's rule |
 | `DOSE_MCU` pull-down | 10 kΩ [call] | `design.dose_in_pulldown_kohm`; spec §6.5 |
 | Dose series | 100 Ω | `design.dose_series_ohm`; spec §6.5, wl-xreward §2.1 |
-| Gate pull-down (R32; the BNC-side pull-down until R81) | **47 kΩ** | `design.fib_gate_pulldown_kohm`, §17.5 |
+| Gate pull-down (R32; the BNC-side pull-down until R81) | **4.7 kΩ** (R126; 47 kΩ before) | `design.fib_gate_pulldown_kohm`, §17.5 |
 | `RWD_CMD`, witness, barcode buffers | SN74LVC1G17DBVR on +3V3 (§6) | SCES351Y |
 | Witness clamp | BAT54S-7-F, pin 1 to GND, pin 2 to +3V3, pin 3 on the node (§7) | DS11005 p.1, SOT23 BAT54S drawing |
 | Witness series, pull-up | 100 Ω; 10 kΩ to +3V3 | spec §6.3; `design.witness_pullup_kohm` |
@@ -1434,7 +1434,7 @@ recomputes each derivation below from the TOML. The contract is wl-xreward's
 |---|---|---|
 | Reward and status transmitter side | HFBR-1414TZ | Broadcom AV02-0176EN, `[hfbr_1414tz]` |
 | Witness and status receivers | HFBR-2412TZ (two) | AV02-0176EN, `[hfbr_2412tz]` |
-| Status USB bridge | MCP2221A-I/SL | Microchip DS20005565C, `[mcp2221a]` |
+| Status USB bridge | MCP2221A-I/SL; **a CP2105 since board revision 2, §18** | Microchip DS20005565C, `[mcp2221a]` |
 | `+5V_FIB` | TPS7B8150QDRVRQ1 | TI SBVS370F, `[tps7b8150]` |
 | LED resistor | YAGEO RC2512FK-0743RL | YAGEO RC_L series V.14, `[rc2512]` |
 | Port nut | C&K 472706201 | C&K hardware catalogue p. L-22, `[ck_472706201]` |
@@ -1463,7 +1463,7 @@ The receiver's DATA leaks up to 250 µA dark, and the LVC1G17 adds Ioff 10 µA. 
 R ≤ (3.2505 − 2.74 − 0.15) / 260 µA = **1.386 kΩ**. Lit, VOL is stated at 8 mA, so
 R ≥ 3.3 × 1.015 / 8 mA = **419 Ω**. 680 Ω ±1 % (673 to 687 Ω) meets both.
 
-### 17.4 The status pull-up
+### 17.4 The status pull-up (board revision 1; §18.3 has revision 2's)
 
 URx is a Schmitt input, VIH = 0.8 VDD and VIL = 0.2 VDD (DS20005565C p.58, D041, D031; leakage
 D060 ±100 nA). The pull-up and VDD share +3V3, so at 3.2505 V:
@@ -1471,7 +1471,7 @@ R ≤ (0.2 × 3.2505 − 0.15) / (250 µA + 0.1 µA) = **1.99 kΩ**, and R ≥ 4
 1.818 kΩ) meets both. Lit, VOL ≤ 0.5 V is under VIL less the guard (0.5 V). That margin is thin,
 as wl-sync found for the same part: a bench item.
 
-### 17.5 The gate pull-down (R81)
+### 17.5 The gate pull-down (R81; **4.7 kΩ since R126**, §18.4)
 
 The gate node carries the AHCT buffer's Hi-Z leakage (2.5 µA), the LVC1G17 tap's input (5 µA) and the
 FET's IGSS (0.1 µA): 7.6 µA. Into R32 = 47 kΩ that is 0.36 V, under the AO3400A's VGS(th) minimum
@@ -1501,3 +1501,45 @@ recommended. Pins: IN 1, EN 2 (tie to IN), GND 3 and 4, DNC 5, OUT 6, thermal pa
 C&K 472706201: 3/8-32 UNEF-2B, 2.29 mm thick (.090), 12.37 mm across flats, zinc and nickel. With the
 port's 5.1 mm of thread (Broadcom AV02-3593EN, as the contract §12 cites it), a wall of up to
 5.1 − 2.29 = 2.81 mm takes it with no washer.
+
+## 18. Board revision 2: the kiosk PC's USB port and the stop light (R123 to R131)
+
+Every number is in `datasheet-params.toml`; `tests/test_stop_budget.py` recomputes §18.2 and §18.3, `tests/test_spice_gate_film.py` §18.4.
+
+### 18.1 Parts (DigiKey, 2026-12-25)
+
+| Use | Part | Status, stock, price for one |
+|---|---|---|
+| USB to two serial ports, U19 | Silicon Labs **CP2105-F01-GM**, QFN-24, data sheet Rev. 1.2, `[cp2105]` | Active, 2 198, $5.70 |
+| Inverter, U21 | TI **SN74LVC1G14DBVR**, `[sn74lvc1g14]` | Active. TI's own: a UMW part has the same number |
+| Status buffer, U23 | SN74LVC1G17DBVR, as U5 to U7 | |
+| Stop light, U22, with R72 and Q5 | HFBR-1414TZ, RC2512FK-0743RL, AO3400A, as the reward sender | Active, 3 020, $31.91 |
+| Fuse, F3, and clamp, D16 | MF-MSMF050/24X-2 as F1; CDSOD323-T08LC as D14 | Active, 866 |
+| Bulk at the light, C39 | Samsung CL21B475KAFNNNE, 4.7 µF 25 V X7R, 0805 | Active, 307 000 |
+
+**Why the CP2105.** The stop is light held for 3 s, a line break of any length. Its Enhanced port holds a break as long as asked (§6), through Linux's own
+driver; the MCP2221A has one port, and it was in use. The CP2102N has one port, and the CP2108 four in a larger package.
+
+**Its footprint** is KiCad's `QFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm`. The centre pad is the data sheet's (Table 9); each lead's pad covers the drawn one and is
+0.05 mm longer outside and 0.075 mm inside (`test_kicads_qfn24_covers_the_cp2105s_land_pattern`).
+
+### 18.2 The stop light
+
+- **Current:** (4.4 − 2.09 − 0.1 V) / 43.43 Ω = **50.9 mA** to (5.5 − 1.48 V) / 42.57 Ω = **94.4 mA**, under the part's 100. The 0.1 V is for the fuse at its R1max
+  1.3 Ω and the FET: 93 mV. R72 takes 0.39 W of its 1 W.
+- **Dark in reset:** TXD floats; 6 µA through 10 kΩ leave the inverter's input at 3.24 V, over its VT+ (2.74 V at most).
+- **Dark with the chip dead or missing:** the inverter has no supply and lets go: 10.1 µA into 4.7 kΩ is **47 mV**, against 650 mV at the FET.
+- **At plug-in:** 4.7 + 0.1 (light), 1 (REGIN), 2 + 0.1 (chip), 0.1 + 0.1 (buffers) = **8.1 µF**; 8.9 with +10 %. USB 2.0 allows 10.
+- **Load:** 94.4 + 18.7 (chip) + 4 (resistors) = **117 mA** at most, with the light held. USB allows 500. **The chip tells the PC 100 mA,** as delivered.
+  A port that enforces what was declared could cut it off: bench step 12c holds the light for 4 s and would show it. The chip's memory can be written once to say more.
+
+### 18.3 The status receiver into U23
+
+At U19's lowest 3.3 V: R ≤ (3.3 − 2.74 − 0.15) / 260 µA = **1.58 kΩ**, R ≥ 3.6 V / 8 mA = 450 Ω. 1.5 kΩ ±1 % meets both. Dark 2.91 V or more, VT+ 2.74 at most (a row for
+4.5 V, so on the safe side). Lit at most 0.5 V, VT− 0.89 at least. U23 gives U19 a LOW of 0.1 V, where U19 needs 0.6 or less.
+
+### 18.4 The dose gate, WITNESS and the lick sensor's flicker
+
+- **R32, 4.7 kΩ:** released, 7.6 µA leave 36 mV. A film from 5.25 V must fall to 35 kΩ to open the FET; with 47 kΩ it was 742 kΩ. U4 gives 1.2 mA more.
+- **`WITNESS`, 100 kΩ up:** with U6 off 3.15 V (HIGH from 2.0). With one reader's pull-down on (36 kΩ, 37 kΩ) about 0.9 V, so both must be off.
+- **`LICK_MOD`:** 330 Ω in series (a short to 5 V gives 16 mA), 100 kΩ down (3 µA leave 0.3 V).

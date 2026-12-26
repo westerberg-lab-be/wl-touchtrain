@@ -5,7 +5,7 @@ This is the third of wl-sync's three BOM files. The other two:
 - `carrier-bom.csv` is the export. It is `python hardware/gen/export_fab.py bom`, unedited,
   and `test_the_raw_bom_is_todays_kicad_export` proves it.
 - `carrier-bom-order.csv` is the buying file. It has every board line with its order code,
-  plus the thirty off-board items.
+  plus the 36 off-board items.
 
 `carrier-bom-pcbway.csv` is the export again, in PCBWay's turnkey columns.
 `tests/test_bom_matches_netlist.py` pins all three to `carrier.net`.
@@ -23,7 +23,7 @@ rework or a second kiosk.
 
 **Checked 2026-12-07**, against the DigiKey Product Information API v4. Every MPN was looked up
 exactly, and Newark was searched where DigiKey had nothing. Stock is a snapshot: re-check
-before ordering. "stock not shown" means the API returned no quantity for the product, not
+before ordering. **Board revision 2's parts were checked 2026-12-25**, the same way. "stock not shown" means the API returned no quantity for the product, not
 that it has none.
 
 ## 1. Blockers: resolve before the order is placed
@@ -31,8 +31,8 @@ that it has none.
 | # | Line | What blocks it | To clear it |
 |---|---|---|---|
 | **B1** | U11, TLP291(GB-TP,SE | **Closed 2026-12-07: GB is unchanged where the design relies on it.** Toshiba's current datasheet, TLP291(SE **Rev.3.0, 2026-09-30** (PDF title `TLP291(SE_E_20260929`; sha256 `f83be3f0…00a8`), fetched from the link DigiKey's API gives for TLP291(GB-TP,SE (`toshiba.semicon-storage.com/info/docget.jsp?did=14152&prodName=TLP291(SE`). The rank table is now on **p.3** (§8, Table 8.1), not p.4. (1) **GB exists**, marking "GB", IC/IF 100–600 % at IF 5 mA, VCE 5 V; p.13 §15.1's own ordering example is "TLP291(GB-TP,SE" (rank GB, tape TP). (2) **IC/IF(sat) min 30 %** at IF 1 mA, VCE 0.4 V, for "(GR, GB, BL, GRL, GRH, BLL) Rank". (3) **VCE(sat) max 0.3 V** at IC 0.2 mA, IF 1 mA, same ranks. GB was not split or renamed: GRL and GRH are new sub-ranks of GR, not of GB. **One figure changed:** GB's CTR ceiling is 600 %, not 400 % (Blank too). No check uses a CTR ceiling. Every guaranteed row the design does use (CTR floor, saturated CTR, VF, IF, IC(off), IDARK at 85 °C) is unchanged (`datasheet-params.toml` `[tlp291]`, `*_current`). The 2019 Farnell copy (`fd306864…2fd8`) is superseded. | — (no part change). DigiKey: Active, 428 004 in stock. |
-| **B2** | C23, C24 (CDIF1, the load-cell differential filter cap, SBAS501D Figure 9-11) | **Cleared (ruling R56, fix round 1). The original blocker was false.** C0G at 1 µF can be ordered: the reviewer found that DigiKey API v4's capacitance facet lists 11 parts at 1 µF and 4 at 0.94 µF. Task 13's keyword searches never returned more than 0.1 µF, and its exact-MPN guesses all missed. Option (b) above was unsound as well: SBAS501D §9.2.1.2 says "Limit the filter resistor values to below 1kΩ, if possible", and it would have left CDIF/CCM at 4.7. CDIF1 is now **two Murata GRM31C5C1E474JE01L in parallel** (0.47 µF, C0G, 25 V, 1206; DigiKey Active, 76 160 in stock, 2026-12-07): 0.94 µF. Both 1 kΩ stay. The corner is 1/(2π · 2 kΩ · 0.99 µF) ≈ 80 Hz, and CDIF/CCM is 9.4, just under §9.2.1.2's "at least an order of magnitude", which R56 accepts. `test_cdif_is_two_orderable_c0g_parts_in_parallel`. | — |
-| **B3** | — | **Cleared at Task 13.** The two 100 nF C0G common-mode caps (now C25, C26) had no orderable 0805. They moved to 1206: TDK C3216C0G1H104J160AA, C0G 50 V ±5 %, Active, 309 363 in stock. The value and dielectric are unchanged; only the package was a [call] (part-selection §16). `test_loadcell_common_mode_caps_are_an_orderable_c0g_1206`. | — |
+| **B2** | **Off the board since R123.** C23, C24 (CDIF1, the load-cell differential filter cap, SBAS501D Figure 9-11) | **Cleared (ruling R56, fix round 1). The original blocker was false.** C0G at 1 µF can be ordered: the reviewer found that DigiKey API v4's capacitance facet lists 11 parts at 1 µF and 4 at 0.94 µF. Task 13's keyword searches never returned more than 0.1 µF, and its exact-MPN guesses all missed. Option (b) above was unsound as well: SBAS501D §9.2.1.2 says "Limit the filter resistor values to below 1kΩ, if possible", and it would have left CDIF/CCM at 4.7. CDIF1 is now **two Murata GRM31C5C1E474JE01L in parallel** (0.47 µF, C0G, 25 V, 1206; DigiKey Active, 76 160 in stock, 2026-12-07): 0.94 µF. Both 1 kΩ stay. The corner is 1/(2π · 2 kΩ · 0.99 µF) ≈ 80 Hz, and CDIF/CCM is 9.4, just under §9.2.1.2's "at least an order of magnitude", which R56 accepts. `test_cdif_is_two_orderable_c0g_parts_in_parallel`. | — |
+| **B3** | (off the board since R123) | **Cleared at Task 13.** The two 100 nF C0G common-mode caps (now C25, C26) had no orderable 0805. They moved to 1206: TDK C3216C0G1H104J160AA, C0G 50 V ±5 %, Active, 309 363 in stock. The value and dielectric are unchanged; only the package was a [call] (part-selection §16). `test_loadcell_common_mode_caps_are_an_orderable_c0g_1206`. | — |
 | **B4** | J1, ESQ-120-23-G-D | **Closed 2026-12-07: −23 is right; the stack is 16.09 mm nominal.** **J8 is a Toby THD-20-R.** RP-008099-DD-1's `CM5IO.kicad_pcb` gives J8 the value `THD-20-R`, fields "Toby" and "THD-20-R", and the datasheet link `toby.co.uk/uploads/publications/1673.pdf`; `CM5IOBOM.txt` line 9 agrees. That link is now a 404, but Toby's THD-20-R product page serves the same file, 1673.pdf, the Valcon "THD-xx-R Series" data sheet (sha256 `2ffcec53…cdf2`). Its side view gives **insulator 2.50 mm**, post 6.1 mm above it, tail 3.0 mm, 11.6 mm overall; its tolerance is ±0.20 on .XX and ±0.30 on .X. **ESQ −23:** Samtec's ESQ print (revision CN, sheet 2, Table 1; sha256 `6e6d233d…e475`) gives "C" .535 [13.59] ± .010 [0.25] for −23. "C" is the insulator height, Fig 1. B is 4.83 and D is 18.41. F-226 gives an "Insertion Depth" of 3.68 to 6.35 mm. J8's 6.1 mm post is inside it, so the socket face seats on J8's insulator: **2.50 + 13.59 = 16.09 mm** (15.64–16.54 with both tolerances). Samtec prints no mated-height figure; this sum is read from Fig 1. Table 1's only bodies are 11.05, 13.59, 16.13 and 18.67 mm. The 16 mm standoffs want a 13.50 mm body, and 13.59 (−23 or −24) is the nearest. −24 differs only in a 9.65 mm tail. **No MPN change.** The 0.09 mm stands under the R66 support, as R69/R70's shims assume. Caveat: the KiCad file names the part, but a production IO Board could carry another maker's header. | — (no part change). Bring-up step 2 still measures J8's insulator, as a check. (R65: no Active Cooler under the carrier now; the CM5's cooler is beside it.) |
 | **B5** | U1, PGA2350 mounting | **Changed at fix round 1 (ruling R57).** The module cannot sit flush: Pimoroni's mechanical diagram shows an IC and passives on its underside. It stands on 64 pins: Samtec **HTSW-110-07-G-D × 2** (rows A–B, I–J) and **HTSW-106-07-G-D × 2** (columns 1–2, 9–10 over rows C–H). Samtec F-226 gives 0.025" (0.64 mm) square posts, a 2.54 mm insulator and lead style −07 (5.84 mm post, 2.54 mm tail). It gives the **recommended hole as 1.02 ± 0.03 mm**, and U1's drill is now 1.02 mm (`test_pga2350_holes_take_the_header_pins_it_is_mounted_on`). HTSW (LCP) rather than TSW (PBT): F-226 rates HTSW lead-free solderable and TSW "Lead Wave Only". What was open: the drawing gives **no heights** for the underside parts, which must clear the 2.54 mm insulator. **Checked 2026-12-07 against published sources: clearance is bounded, but the ≤ 1 mm figure is not confirmed.** Pimoroni publishes no 3D, STEP or KiCad model: not on the product page, and `github.com/pimoroni/pga` holds firmware only. Its pinout diagram puts the RP2350B (QFN-80) on **top**, so the drawing's other view is the underside. That view shows a ~5 × 6 mm IC, a ~3 × 2 mm part, a small box and passives. The product page says "approx 25.4mm x 25.4mm x 3.6mm (L x W x H)". RP2350 datasheet §14.2 gives the QFN-80 "A" max as 0.900 mm. So underside ≤ 3.6 − 0.90 − PCB thickness, which is under 2.54 mm for any PCB over 0.16 mm thick. Bounds on the parts the schematic names, whichever side they sit on: the APS6404L-3SQR-ZR PSRAM, USON-8L 3 × 2 mm, "A" max **0.50 mm** (AP Memory Rev 2.3, §4.2); the AP7366EA-33SN-7 LDO, U-DFN2020-6, "A" max **0.63 mm** (Diodes DS43719, p.14). **The flash ("16MB"), crystal X1 and passives have no part number in the schematic**, so their heights are unpublished. The ≤ 1 mm assumption stands for them. | Pre-pin the module: solder the four headers into it, insulators under it and posts up through it, soldered on its top. Then ship it. Before pinning, measure the underside's tallest part with calipers (the ≤ 1 mm figure). The 3.6 mm bound already says it clears 2.54 mm; this confirms it. |
 | **B6** | Stackup | **Closed in Task 13: the board file matches PCBWay's published build** (read 2026-12-07). PCBWay's stackup page (`pcbway.com/multi-layer-laminated-structure.html`, "4 Layers", entry 1, 1.6 mm, finished outer 1 oz, inner 1 oz, inner residual copper 70 %) is outer copper 0.5 oz base (0.0175) "Plating to 1OZ" (0.035 finished); prepreg 7628 RC46 %, DK 4.74, 0.1960 mm, **0.1855 after lamination**; inner copper **1 oz, 0.0350**; core DK 4.6, **1.0300** (1.1 with its copper). "Thickness after lamination: 1.51mm"; "Finished PCB Thickness: 1.61mm", ±10 %. Entries 2 and 3 (50 %, 30 % residual copper) differ only in prepreg after lamination: 0.1785 and 0.1715. All 112 four-layer entries were read, and **none at 1.6 mm has ½ oz inner copper**. The board file (`carrier.kicad_pcb` `(stackup …)`, from `gen_carrier_pcb.py` `STACKUP`) had the old figures (inner 0.0175, prepreg 0.2104, core 1.065, εr 4.4) and now has `outer_cu=0.035, inner_cu=0.035, prepreg=0.1855, core=1.03`, material "7628 RC46%", and one εr, the prepreg's 4.74, because `four_layer_stackup()` takes one (the core's is 4.6). Nothing is impedance-controlled, so only the nominal thickness moved: 1.591 → 1.541 mm copper and dielectric. PCBWay states 1.61 finished. Entry 1 fits: In1 is a solid GND plane (> 60 % copper, PCBWay's rule for the 70 % structure). The mask thickness and loss tangent are not on PCBWay's page. | Done; `tests/test_stackup.py` holds the board file to it. At order time, state **inner copper 1 oz** and confirm the build on the PCBWay quote. |
@@ -45,7 +45,7 @@ that it has none.
 |---|---|
 | F2, MF-MSMF014-2 | DigiKey: **Not For New Designs**, 82 773 in stock. Enough for this build. For a later build, find a 140 mA hold, 60 V, 1812 replacement. |
 | R49, RC0603FR-0722KL | Active but **only 349 in stock**. Any 22 kΩ 1 % 0603 thick-film part is equivalent (part-selection: not a precision position). |
-| U5–U7, U10, U12, SN74LVC1G17DBVR | DigiKey's exact match is listed under **UMW**, a second-source maker using TI's number. Order **Texas Instruments** (the BOM comment says so). The TI listing is the one the datasheets cite. |
+| U5–U7, U10, U12, U23, SN74LVC1G17DBVR; **U21, SN74LVC1G14DBVR** | **The two are not the same part: U21 inverts. Swapped, the stop light is lit at rest (R125).** For both, DigiKey's exact match is listed under **UMW**, a second-source maker using TI's number. Order **Texas Instruments** (the BOM comment says so). The TI listing is the one the datasheets cite. |
 | SW1, SW2, PTS645SM43SMTR92 LFS | DigiKey lists the maker as "Littelfuse/C&K". Same part. |
 | ESQ-120-23-G-D, PIM722, 1407285, 1556854 | Low or unshown stock: confirm the lead time before PCBWay's quote is accepted. |
 | U1, PIM722 | **The lab supplies it** (consigned), **pre-pinned** (B5). The method, for PCBWay's assembly notes: "U1 is a customer-supplied module, already fitted with four 2.54 mm pin headers. Insert its 64 pins (0.64 mm square, 2.54 mm tails) into U1's 1.02 mm holes from the top, with the header insulators resting on the board, and hand- or selective-solder them on the bottom. Do not reflow it. ORIENTATION: module pad A1 (the corner next to GP0/GP1/GP2) goes to U1's square pad, at the corner mark on the silkscreen. Any other way round puts +5V on a GPIO and destroys the module." The module fits four ways round, and the other three put the board's +5V (pad A3) on the module's GP44, GP28 or GP14. A1 and its neighbours were read off Pimoroni's pinout diagram on 2026-12-13 (`pga2350_pinout_diagram.webp`, sha256 `03d28296…0747`); the square pad and the corner mark are in `wl-xarcade.pretty/PGA2350.kicad_mod`, and `tests/test_bom_matches_netlist.py` holds this text to the order files. Fallback, if PCBWay asks for parts instead: ship the module and the four HTSW headers loose, and ask them to pin the module first. |
@@ -59,50 +59,54 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | MPN | Manufacturer | Lines | Stock |
 |---|---|---|---|
 | CL32B106KBJNNNE | Samsung | C1 (replaces the discontinued GRM32ER71H106KA12L) | 235 436 |
-| CL10B105KA8NNNC | Samsung | C2, C3, C8, C15, C16, C18 | not shown |
-| CL10B104KB8NNNC | Samsung | 12 × 100 nF X7R | not shown |
+| CL10B105KA8NNNC | Samsung | C2, C3, C8, C15, C16, C18, C36–C38 | not shown |
+| CL10B104KB8NNNC | Samsung | 17 × 100 nF X7R | not shown |
 | CL10B224KO8NNNC | Samsung | C17 | 618 253 |
 | CC0603FRNPO9BN220 | Yageo | C10 (Cf, C0G 1 %) | 25 108 |
 | GRM1885C1H103JA01D | Murata | C19 | not shown |
-| GRM31C5C1E474JE01L | Murata | C23, C24 (CDIF1, two in parallel, R56) | 76 160 |
-| C3216C0G1H104J160AA | TDK | C25, C26 | 309 363 |
+| CL21B475KAFNNNE | Samsung | C39, 4.7 µF: never 10 µF (R125) | 307 000 (2026-12-25) |
 | RC0603FR-07xxxL (15 values) | Yageo | the 0603 1 % resistors | ≥ 6 065 for every value except 22K (349) |
 | RT0603BRD07100RL, RT0603BRD0782K5L, RT0603BRD0722K1L | Yageo | R53–R55 (0.1 % thin film) | not shown |
 | RT0603BRB0710KL | Yageo | **Not on the board since R77** (it was R34, the witness pull-up, retired with J7; the row is kept as the 2026-12-07 reading). 0.1 %, 10 ppm/°C thin film, ruling R71. RT0603BRD0710KL, the 25 ppm/°C part, is Active but had 0 in stock; Panasonic ERA-3AEB103V (0.1 %, 25 ppm/°C, 145 636) is a second source | 5 986 |
 | RC2512FK-071KL | Yageo | R47 (1 W) | 11 847 |
+| RC2512FK-0743RL | Yageo | R60, R72 (1 W) | Active (2026-12-25) |
 | 3314J-1-103E | Bourns | RV1 | 8 922 |
 | MBRS140T3G | onsemi | D1 | 81 978 |
-| CDSOD323-T08LC / -T24LC | Bourns | D8, D9, D13, D14 / D11 | 45 215 / 14 055 |
+| CDSOD323-T08LC / -T24LC | Bourns | D8, D9, D13–D16 / D11 | 45 215 / 14 055 |
 | ESD321DYAR | TI | D5–D7 | 364 801 |
 | BAT54S-7-F / BAT54-7-F | Diodes Inc. | D10 / D12 | not shown / 37 197 |
-| MF-MSMF050/24X-2 / MF-MSMF014-2 | Bourns | F1 / F2 (NRND) | 879 / 82 773 |
-| AO3400A | AOS | Q1–Q4 (Q4: the reward LED's switch, R77) | 66 945 |
+| MF-MSMF050/24X-2 / MF-MSMF014-2 | Bourns | F1, F3 / F2 (NRND) | 866 (2026-12-25) / 82 773 |
+| AO3400A | AOS | Q1–Q5 (Q4: the reward LED's switch, R77; Q5: the stop light's, R125) | 66 945 |
 | PIM722 | Pimoroni | U1 (consigned, pre-pinned: B5) | not shown |
 | TPD2E2U06DRLR | TI | U2, U20 | 62 122 (2026-12-07, for U2) |
 | AP2112K-3.3TRG1 | Diodes Inc. | U3 | 395 444 |
 | SN74AHCT1G126DBVR | TI | U4 | 30 508 |
-| SN74LVC1G17DBVR | TI | U5–U7, U10, U12 | (see §2) |
+| SN74LVC1G17DBVR | TI | U5–U7, U10, U12, U23 | (see §2) |
+| SN74LVC1G14DBVR | TI | U21, the inverter (R125) | Active (see §2) |
 | OPA376AIDBVR / TLV3201AIDBVR | TI | U8 / U9 | not shown |
 | TLP291(GB-TP,SE | Toshiba | U11 | 428 004 (**B1**) |
-| ADS131M02IPWR / ADS1220IPWR | TI | U13 / U14 | 3 485 / not shown |
+| ADS131M02IPWR | TI | U13 | 3 485 |
 | CDC6CE008192ADLER | TI | X1 | 2 598 |
 | ESQ-120-23-G-D | Samtec | J1 | 165 |
 | USB4105-GF-A | GCT | J2, J14 | 296 283 (2026-12-07, for J2) |
 | HTSW-103-07-G-S | Samtec | J3 (R58) | 8 380 |
-| 1803277, 1803293, 1803280, 1803332, 1803303 | Phoenix Contact | J4, J5, J9, J10, J13 | 49 984, 19 080, 12 210, 2 385, 2 106 |
+| 1803277, 1803293, 1803280, 1803332 | Phoenix Contact | J4, J5, J9, J10 | 49 984, 19 080, 12 210, 2 385 |
 | 1757242 | Phoenix Contact | J11 (MSTBA 5.08) | 51 171 |
 | 60312002114503 | Würth Elektronik | J8, J12 (R76; R77 took J6 and J7 off the board) | 2 000 (2026-12-13) |
 | PTS645SM43SMTR92 LFS | C&K | SW1, SW2 | 119 371 |
 | TPS7B8150QDRVRQ1 | TI | U15 (+5V_FIB regulator, R82) | status and stock UNVERIFIED (no product page read) |
-| HFBR-1414TZ | Broadcom | U16 (reward transmitter) | status and stock UNVERIFIED (no product page read) |
+| HFBR-1414TZ | Broadcom | U16 (reward), U22 (stop light) | Active, 3 020, $31.91 (2026-12-25) |
 | HFBR-2412TZ | Broadcom | U17, U18 (witness and status receivers) | status and stock UNVERIFIED (no product page read) |
-| MCP2221A-I/SL | Microchip | U19 (status USB-UART, R79) | status and stock UNVERIFIED (no product page read) |
+| CP2105-F01-GM | Silicon Labs | U19 (R124) | Active, 2 198, $5.70 (2026-12-25) |
 
 ## 4. Off-board items (in `carrier-bom-order.csv`, Reference "--")
 
 | Order code | Item | Note |
 |---|---|---|
-| 1803578, 1803594, 1803581, 1803633, 1803604 | MC 1,5/n-ST-3,81 plugs for J4, J5, J9, J10, J13 | all Active, ≥ 3 731 in stock |
+| **GST18E12-P1J** | **the 12 V supply for J4 (R131)**, MEAN WELL | **12 V ±3 %, 1.5 A, Class II, 4242 VDC input to output** (GST18E-SPEC 2026-04-03). EU plug; GST18U is the US one, GST18B the UK one. Active, 48 in stock, $12.20 (2026-12-25). Cut off its barrel plug, fit the 1803578, + to pin 1, and check with a meter. **For any other supply: safety-isolated, 12 V ±5 %, at most 2 A, never 24 V.** A 24 V one passes the fuse and overheats U15 |
+| GENERIC USB-A to open wires | the camera's 5 V, for J11 pin 1 | From a USB-A port of the PC the camera is on (`docs/camera-choice.md`). Its black wire goes to the camera's own GPIO ground, never to the board's GND: J11 is isolated |
+| (with the camera) | the camera's GPIO cord with open ends | The adapter from the camera's own connector to J11 pin 2 and to that ground. **Not on the order: the camera is not chosen, and its connector decides the cord** |
+| 1803578, 1803594, 1803581, 1803633 | MC 1,5/n-ST-3,81 plugs for J4, J5, J9, J10 | all Active, ≥ 3 731 in stock |
 | 1757019 | MSTB 2,5/2-ST-5,08 plug for J11 | Active, 50 008. Its pitch differs from J4's plug, so the two cannot be swapped (K6). |
 | 1407285 | M12 A-coded 8-pos cable, shielded, 2 m | the front-module cable (R40). Active, stock not shown. |
 | 1556854 | M12 8-pos female panel feed-through | Active, stock not shown |
@@ -110,10 +114,10 @@ Every MPN below was an exact match and **Active** unless the table says otherwis
 | 415-0028-012 × 2 | Cinch Johnson cable, SMA straight plug to BNC straight plug, RG-316, 12 in | **R76, first choice.** The BNC plug mates the feedthrough's inside end, the SMA plug the board's jack. Its SMA plug is Cinch's 142-0403-011 (the maker's cable guide): 5/16 in nut, 17.9 mm long. That drawing says 7–10 in-lb, the jack's datasheet 0.57 N·m (5 in-lb): use the jack's. DigiKey Active, $27.33, 282 in stock (2026-12-13). Same series: 6 in ($26.66, 140), 500 mm ($28.80, 29) |
 | SM-BF50+ | Mini-Circuits adapter, SMA male to BNC female | **R76,** bench only. DigiKey Active, 1 414 in stock (2026-12-13). Not on two neighbouring jacks at once |
 | DSTCP-ST × 2 | L-com ST dust cap, for the two HFBR-2412TZ ports (U17, U18) | **Opaque (metal or black), never clear:** room light through a clear cap can make the witness receiver read "armed and idle" (wl-xreward contract s4). DigiKey 5073-DSTCP-ST-ND: black rubber, Active, 652 in stock, $7.62 (2026-12-19). L-com's page says only "plastic" and gives no colour, so check the cap is black and opaque on arrival. If it is not, L-com FOC-STMSC (metal cap and chain, $11.39) replaces it. |
-| 472706201 × 3 | C&K hex nut, 3/8-32 UNEF-2B, 2.29 mm thick | One per HFBR port (U16-U18), no washer: the box wall must be <= 2.81 mm. DigiKey CKN1828-ND, Active, 2 195 in stock, $0.82 (2026-12-19). |
+| 472706201 × 4 | C&K hex nut, 3/8-32 UNEF-2B, 2.29 mm thick | One per HFBR port (U16-U18, U22), no washer: the box wall must be <= 2.81 mm. DigiKey CKN1828-ND, Active, 2 195 in stock, $0.82 (2026-12-19). |
 | FODSTC50-03 | L-com ST-ST duplex cord, 50/125 OM2, 3 m | Reward (U16) and witness (U17). OM2 to OM4 all work. Length assumed until the box is known. l-com.com, 2026-12-19; price, stock and status UNVERIFIED. |
-| FCA-M2SR-STST-03M | L-com ST-ST simplex cord, 50/125 OM2, 3 m | Status (U18). l-com.com 2026-12-19: $10.09, 2 to ship. Length assumed. |
-| USB2AC1M | StarTech USB 2.0 cable, A male to C male, 1 m, shielded | J14 (the status USB-C, R79) to a Type-A port on the kiosk's PC, as J2's. The length is assumed until the box is known. DigiKey 5214-USB2AC1M-ND, Active, 46 in stock, $17.13 (2026-12-19). |
+| FCA-M2SR-STST-03M × 2 | L-com ST-ST simplex cord, 50/125 OM2, 3 m | Status (U18), and the stop light (U22). l-com.com 2026-12-19: $10.09, 2 to ship. Length assumed. |
+| USB2AC1M | StarTech USB 2.0 cable, A male to C male, 1 m, shielded | J14 (the stop and status port, R79, R124) to a **Type-A** port on the **kiosk's PC, not the recorder**. The length is assumed until the box is known. DigiKey 5214-USB2AC1M-ND, Active, 46 in stock, $17.13 (2026-12-19). |
 | NC3FD-LX-BAG | XLR 3-pole female panel receptacle | Active, 271. Do not fit its optional pin-1-to-shell link. |
 | NC3MXX | XLR 3-pole male cable plug | Active, 643. **Its shell must not be linked to pin 1** (review K7). Neutrik's datasheet (17.06.2025) gives a zinc die-cast shell and no shell contact, so nothing in the plug links them. The cable builder must not add one. |
 | 8761 06010000 | Belden 8761, cut to length | the photodiode cable (R44). It runs **≤ 25 m**, pigtail included (part-selection §16.4). 8 ft per kiosk at the assumed 2.3 m. The bare number 8761 is not a DigiKey MPN; this cut-to-length listing is (Active, 1 891 ft). |
@@ -161,7 +165,7 @@ Send these with the order, besides U1's and J1's notes in §2.
   relief (`connect_pads yes` in the routed board; only the inner planes have reliefs). Preheat the
   board, or use a hot iron with a large tip, and check that the solder fills the hole. U1 and
   every connector except J5 and J11 have such pads.
-- **Solder the three fibre ports against a straight edge** (U16, U17, U18; R84). Before
+- **Solder the three fibre ports against a straight edge** (U16, U17, U18, and U22 where the layout puts it; R84). Before
   soldering, press each port's housing face against a straight-edge fixture laid along the
   board's left edge (x 76.0), so the three faces are in one plane, flush with the edge. Hold
   them there while soldering: the leads float about ±0.3 mm in their holes, and a port set back
@@ -184,6 +188,8 @@ Send these with the order, besides U1's and J1's notes in §2.
   every copper layer is 0.2 mm, which DRC enforces with no error. Quote the board at 0.2 mm.
   The rules that go below it are on F.Cu only: 0.125 mm between U2's own pads and between U20's
   (`sot553_pitch`), and 0.15 mm at the spark gaps (`camera_spark_gap`).
+- **U19 is a QFN-24 with a centre pad (0.5 mm pitch).** X-ray or inspect its leads. Do not program it.
+- **U21 and U23 look the same and are not:** U21 is SN74LVC1G14 (inverting), U23 SN74LVC1G17.
 - **No substitute for the SMA jacks** (J8, J12; Würth 60312002114503) except Cinch
   142-0701-201, which has the same hole pattern.
 - **Send a photo of U1, from above, before shipping**, with the silkscreen's corner mark in view.
@@ -195,19 +201,19 @@ Send these with the order, besides U1's and J1's notes in §2.
 2. The PGA2350's headers are on its underside, the short 2.54 mm tails pointing down, away from
    the module. Pad A1, the corner next to GP0/GP1/GP2, is marked on the module before it is sent.
 3. J1 is on the **bottom** in PCBWay's preview.
-4. D1, U11, the clamps and other diodes (D5–D14) and the ICs are turned as on the board in PCBWay's preview.
+4. D1, U11, the clamps and other diodes (D5–D16) and the ICs are turned as on the board in PCBWay's preview.
 5. Stock on the day: R49 (349 on 2026-12-07), J1 (165) and the SMA jacks (2 000 on 2026-12-13).
-6. The fibre parts (R77, R79): U16, U17 and U18 (HFBR-1414TZ, HFBR-2412TZ ×2) are **through-hole**,
+6. The fibre parts (R77, R79, R125): U16, U22, U17 and U18 (HFBR-1414TZ ×2, HFBR-2412TZ ×2) are **through-hole**,
    marked THT on PCBWay's BOM and **assembled by PCBWay**; only U1 is consigned. U15 (TPS7B8150),
-   U19 (MCP2221A) and J14 (the second USB-C) are surface-mount. The quote still says 5 boards,
+   U19 (CP2105) and J14 (the second USB-C) are surface-mount. The quote still says 5 boards,
    1 assembled.
 7. Off the board, for the fibre ports: **ST dust caps for U17 and U18, opaque (metal or black),
-   never clear** (DSTCP-ST ×2; a clear cap lets room light read as "armed, idle"), three C&K
-   472706201 nuts, a duplex and a simplex 50/125 ST-ST cord, and the USB cable for J14 (USB-A end to
-   the IO Board). Two BNC feedthroughs and two cables, not four.
+   never clear** (DSTCP-ST ×2; a clear cap lets room light read as "armed, idle"), four C&K
+   472706201 nuts, a duplex and two simplex 50/125 ST-ST cords, and the USB cable for J14 (USB-A end to
+   the kiosk PC). Two BNC feedthroughs and two cables, not four.
 8. **The owner's items before the order** (wl.yaml `next`; none can be done from this repository):
-   - the **UNVERIFIED rows** of §3 and §4 (TPS7B8150QDRVRQ1, HFBR-1414TZ, HFBR-2412TZ,
-     MCP2221A-I/SL, FODSTC50-03): read each product page for status and stock before paying;
+   - the **UNVERIFIED rows** of §3 and §4 (TPS7B8150QDRVRQ1, HFBR-2412TZ,
+     FODSTC50-03): read each product page for status and stock before paying;
    - the **fibre cord lengths**, assumed to be 3 m (FODSTC50-03 and its simplex mate), inside
      wl-xreward's 100 m and two-mating corner;
    - the **B5 caliper**: the PGA2350's underside parts against the 2.54 mm header insulator

@@ -45,7 +45,7 @@ Two more checks belong here because the order relied on them:
 
 - **U1's corner, before anything else.** The module fits four ways round, and three of them put
   +5V on a GPIO and destroy it. The module's corner next to **GP0, GP1 and GP2** (pad A1) must be
-  at U1's **square pad** and the corner mark on the silkscreen, the corner nearest J13. **If it is
+  at U1's **square pad** and the corner mark on the silkscreen, the corner nearest the left edge's top. **If it is
   not, do not power the board.**
 - **U1 (PGA2350):** seated square on its four headers, with the insulators on the carrier and
   every one of its 64 pins soldered on the bottom. Nothing on the module's underside touches
@@ -54,15 +54,16 @@ Two more checks belong here because the order relied on them:
   between neighbours. The pin-1 pad is the square one, "on the inner row at the microSD end"
   (`floorplan.md:45-46`).
 - **Polarised and pin-1 parts** match the silkscreen: D1 (MBRS140, SMB, the band is the
-  cathode), the TVS and ESD clamps, U2-U14, and X1. The ESD321s (D3, D5-D7) have pad 1 on GND
+  cathode), the TVS and ESD clamps, U2-U13, U19 (QFN, its dot at pin 1), U21, U23, and X1. The ESD321s (D3, D5-D7) have pad 1 on GND
   (`review.md:257`).
-- **Pin 1 of the terminal blocks J4, J5 and J13** is at the small triangle on the silkscreen, the
+- **Pin 1 of the terminal blocks J4 and J5** is at the small triangle on the silkscreen, the
   end nearest U1. The pin key on the board ("12V IN: 1 +12V, 2 GND" and so on) counts from there.
-- **U11** is a TLP291 of rank GB (B1).
-- **No solder bridges** on U13 and U14 (TSSOP, 0.65 mm pitch), U4-U10 and U12 (SOT-23-5), or
+- **U11** is a TLP291 of rank GB (B1). **U21 is the inverter, SN74LVC1G14, and U23 is not (SN74LVC1G17).** Read both marks under a lens: swapped, the stop light
+  is lit at rest (R125).
+- **No solder bridges** on U13 (TSSOP, 0.65 mm pitch), U19 (QFN, 0.5 mm), U4-U10 and U12 (SOT-23-5), or
   the USB-C receptacle J2.
 - **The SMA jacks (J8, J12), J3, SW1 and SW2** are fitted and square. The three ST ports (U16 reward
-  transmitter, U17 witness receiver, U18 status receiver) stand flush with the left edge and each
+  transmitter, U17 witness receiver, U18 status receiver) and the stop light's (U22) stand flush with the left edge and each
   has its C&K nut; the second USB-C, J14, is fitted square.
 
 ## 2. Continuity, unpowered
@@ -85,10 +86,10 @@ With a DMM, everything unpowered and the recorder not fitted:
 3. **`VBUS_HOST` is not `+5V`.** J2's VBUS (A4, B4, A9, B9) to U3 pin 1: open. "The module
    runs from the Pi's +5V, never from VBUS_HOST" (part-selection §14.3,
    `hardware/part-selection.md:910`; under R65 the Pi is the CM5 IO Board).
-   **The status USB-C's VBUS goes nowhere.** J14's VBUS pins (A4, B4, A9, B9) to U3 pin 1
-   (`+5V`) and to U3 pin 5 (`+3V3`): open, both. J14's VBUS pins are on no net (the netlist:
-   the MCP2221A runs from `+3V3`, R79), so a host's 5 V on the status cable has no way onto
-   the board.
+   **J14's VBUS feeds U19 and the stop light, and nothing of the board's (R124).** J14's VBUS pins
+   (A4, B4, A9, B9) to C39's `+5V_USB` end: about 1 Ω, the fuse F3. The same pins, and C34's `+3V45_USB` end,
+   to `+5V`, `+3V3`, `+12V` and `+5V_FIB`: open, all eight. (R62, 1.5 kΩ, ends at U18's output, which reads
+   high in ohms.) So the PC's 5 V has no way onto the board, nor the board's into a dead U19.
 4. **J1's pin 1 against the IO Board's J8.** First on the carrier alone: J1 pins 2 and 4 read
    `+5V` (U3 pin 1); pins 6, 9, 14, 20, 25, 30, 34 and 39 read GND; pins 1 and 17 (the
    header's 3V3) are connected to nothing on the carrier (the netlist). Then, on the
@@ -157,7 +158,7 @@ part-selection §14.4; R82). With no 12 V, `+5V_FIB` is off and the fibre ports 
 2. Turn it on and watch the current. **Pass [composed]:** it settles well under the limit and
    does not sit in current limit. A board that limits has a short: turn it off and go back to
    step 2.
-3. Measure the rails (step 4 below).
+3. Measure the rails (step 4 below). `MCU_RUN` (R68) reads the module's own 3.3 V, and falls to 0 while SW2 is held (R128).
 4. Scope the reward LED's gate, `DOSE_5V` (Q4's gate; R77 retired the dose jack J6), `DOSE_OE` (U4 pin 1) and `DOSE_MCU` (U4 pin 2) through a second
    power-up. **Pass:** all three stay LOW. "Through any reset, `DOSE_OE`'s pull-down on the
    carrier and the RP2350's own pad pull-downs (datasheet §9.3) hold the buffer disabled and
@@ -168,6 +169,10 @@ part-selection §14.4; R82). With no 12 V, `+5V_FIB` is off and the fibre ports 
    U15 pin 6 is in step 4's range. The light stays dark:
    its three gates have 10 kΩ pull-downs (part-selection §14.4, the gate network row), and with
    no firmware nothing drives them.
+
+6. **J14 alone (R124, R125).** All other power off, no cord in U22. Plug J14 into a PC. **Pass:** `+3V45_USB` at C34 reads 3.3 to 3.6 V, `lsusb` shows
+   10c4:ea70, and **R72 (43 Ω) has 0 V across it**. `+5V` and `+3V3` stay at 0. Then `docs/bench-day.md` 12c, whole: the stop light has to be dark
+   in every order of power, reset and USB **before a pump is connected to U22**.
 
 ## 4. Rails
 

@@ -433,3 +433,10 @@ front of the screen, and the side boards had screw holes that met no other board
   be loaded: load it. "Ready" after an installation that stopped half way: write a mark as its last step, and look for that. "No problem" with a
   pump far from its own specification, since only the board's wide limit was compared: compare with what the part should do as well. And "no
   problem" with the results of another run: tie two files together by their times, not by their counts.
+- **Numbers retired at the end of a sheet are invisible to the next one.** The schematic's generators count on from the highest reference in the
+  sheets before. When the load cell's parts left the end of a sheet, the fibre sheet would have started at U14 again and renamed 30 placed
+  parts. The burnt numbers now stand in a table (`carrier_sheet.BURNT_LAST`), with a test. Compare every reference before and after a part leaves.
+- **Add up the capacitors before copying a circuit to a USB port.** The reward sender's 10 µF is right on our own 5 V and wrong on a PC's: USB allows
+  10 µF in all when a device is plugged in, and the chip's own had used 3.
+- **A pull-up's rule moves with its supply.** 1.8 kΩ was right for the status receiver at 3.3 V ±1.5 % into one chip and failed at another's lowest 3.3 V
+  into a buffer. Compute it again from the new supply's lowest value, and let a test hold it.

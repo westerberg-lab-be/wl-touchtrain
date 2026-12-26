@@ -1,6 +1,7 @@
 # wl-xarcade → wl-xreward counterpart note: the fibre links
 
-**Note revision 4, written 2026-12-19.** Revision 3 (2026-12-07, git `d5fcab4`, sha256
+**Note revision 5, 2026-12-26: the board's revision 2. A fourth fibre stops and unlocks your pump (§3a), the status
+receiver feeds another chip (§3), and the gate pull-down is 4.7 kΩ (§1).** Revision 4 was written 2026-12-19. Revision 3 (2026-12-07, git `d5fcab4`, sha256
 `a9c7a583…ed2`) described the dose and witness **BNCs**. They are gone: the carrier's links to your
 box are fibre (our ruling R77), so r4 retires r3's §1 to §4, the copper analysis, and says
 in two pages what we send and receive. It is written against your
@@ -16,10 +17,9 @@ checked was `9e935a2`). Every § below is that draft's, and every figure is cite
   10 µF + 100 nF at the resistor (§2.1).
 - **LED current: 65.2 to 84.4 mA** over `+5V_FIB` 5.0 V ±1.5 %, VF and the resistor's 1 %: at or
   above your 60 mA, under your 89 mA and the part's 100 mA (our R82; part-selection §17.2).
-- **The gate** is driven by our dose buffer, an SN74AHCT1G126 at 5 V, with **47 kΩ to GND at the
-  gate** (R32; our ruling **R81**, where §2.1 allows "≤ 100 kΩ": the gate node also carries the
-  `RWD_CMD` tap's 5 µA and the buffer's Hi-Z leakage, 7.6 µA in all, which 100 kΩ would raise to
-  0.76 V, over the FET's 0.65 V threshold). The LED therefore stays **dark through our power-up,
+- **The gate** is driven by our dose buffer, an SN74AHCT1G126 at 5 V, with **4.7 kΩ to GND at the
+  gate** (R32; our rulings **R81** and **R126**, where §2.1 allows "≤ 100 kΩ": the gate node also carries the
+  `RWD_CMD` tap's 5 µA and the buffer's Hi-Z leakage, 7.6 µA in all: 36 mV, against the FET's 0.65 V threshold). The LED therefore stays **dark through our power-up,
   power-down, reset and an unflashed MCU** (§4; our bench rows 4b).
 - **Pulses: 10 ms lit, then at least 50 ms dark**, one per dose, at most 2 not yet
   confirmed by your light (protocol 4, for the fast pump). They meet your
@@ -48,20 +48,25 @@ checked was `9e935a2`). Every § below is that draft's, and every figure is cite
 
 ## 3. What we receive: the status line (your §10 item 5, §11; our ruling R79)
 
-- **Receiver: HFBR-2412TZ** (U18) into a Microchip **MCP2221A** (U19), which has its **own USB-C**
-  (J14) to the kiosk PC. **115200 baud, 8N1, no inversion** (mark is dark, space is lit). The line
+- **Receiver: HFBR-2412TZ** (U18) through an **SN74LVC1G17** (U23) into the Standard port of a Silicon
+  Labs **CP2105** (U19), which has its **own USB-C** (J14) to the kiosk PC. **115200 baud, 8N1, no inversion** (mark is dark, space is lit). The line
   is yours (your `docs/wl-xcon-interface-note.md` §3); our interface note §9 says only where it comes
   out. It includes `cfg`: `q250,…` from the fast pump, `<N>rev` from the parked slow one.
-- **Pull-up: 1.8 kΩ 1 % to +3V3** (R62), under your §2.2's worked example for the MCP2221A,
-  **≤ 1.91 kΩ at V_IH 0.8 × VDD** (your §11). Ours is 1.99 kΩ at most from our own rail corner
-  (part-selection §17.4), and the lit LOW leaves **0.1 mV** under URx's V_IL less the 0.15 V guard:
-  a **bench item** (our row 12c), as you found for the same part.
-- The MCP2221A's RST is tied to `+3V3` through 10 kΩ, not VBUS; a bench row checks the port
-  re-enumerates after a CM5 USB power cycle (row 12b).
+- **Pull-up: 1.5 kΩ 1 % to the chip's own 3.45 V** (R62), your §2.2's rule for an input whose V_IH is 2.74 V, at the chip's lowest
+  3.3 V: 1.58 kΩ at most, 450 Ω at least. The lit LOW leaves 0.34 V under the buffer's V_T−, so the bench item of r4 is gone.
+- The chip runs from the kiosk PC's USB. The receiver still needs our `+5V_FIB`, so with our 12 V off the line is silent.
+
+## 3a. What we send: the stop light (R124, R125)
+
+- **Transmitter: a second HFBR-1414TZ** (U22) with the reward sender's 43 Ω, AO3400A and 4.7 kΩ, but powered by the **kiosk PC's
+  USB**: it works with our board off or our bridge hung. A simplex cord of its own.
+- **LED current: 51 to 94 mA** over VBUS 4.4 to 5.5 V. The low end is about 0.7 dB under your 60 mA; the reward link had 2.7 dB to spare.
+- **9600 baud, 8N1, dark at rest, light is a 0 bit; light for 3 s or more is the stop.** What unlocks the pump is for your contract to say: the port can send any bytes at 9600.
+- **Dark** in reset, with the chip dead or missing, and without USB. In USB suspend the maker doesn't say; our bring-up measures it.
 
 ## 4. The mechanics we rely on (your §7, §12)
 
-- **Ports:** three threaded ST on the carrier's left edge at **17.29 mm pitch**, each nut a **C&K
+- **Ports:** four threaded ST (the fourth, the stop light, stands apart: the layout sets where), three of them on the carrier's left edge at **17.29 mm pitch**, each nut a **C&K
   472706201, no washer** (your R-L96), flush with the box wall (our ruling **R84**: the board grew
   37 mm). The box wall must be **no thicker than 2.81 mm** with the nut alone, or HFBR-4411Z hardware
   is bought; it has a rebate where the board's edge meets it (floorplan §8). The owner measures
@@ -81,11 +86,12 @@ checked was `9e935a2`). Every § below is that draft's, and every figure is cite
 | Point | Test or bench row |
 |---|---|
 | LED current 65.2 to 84.4 mA, the gate stays off with the buffer released | `tests/test_fibre_budget.py` (`test_gate_stays_off_with_the_buffer_released` and the LED tests) |
-| The witness pull-up window, the status pull-up and its V_IL | `tests/test_fibre_budget.py`; bench rows 12a, 12c, 20 |
+| The witness pull-up window | `tests/test_fibre_budget.py`; bench rows 12a, 20 |
+| The stop light's current and its dark states; the status pull-up | `tests/test_stop_budget.py`; bench row 12c |
 | The fibre sheet's netlist | `tests/test_sheet_fibre.py` |
 | The `+5V_FIB` thermal and PTC checks (R82) | `tests/test_fibre_budget.py`; bench row 4a |
 | The LED dark in every power state | bench row 4b |
-| The status port enumerates, `cfg=q250,`, RST | bench row 12b |
+| Both USB ports appear, `cfg=q250,` | bench row 12b |
 
-Rulings: **R77** (the links are fibre), **R79** (the status port), **R81** (the 47 kΩ gate
-pull-down), **R82** (`+5V_FIB`), **R84** (the ports on the left edge), all in `docs/rulings.md`.
+Rulings: **R77** (the links are fibre), **R79** (the status port), **R81** and **R126** (the 4.7 kΩ gate
+pull-down), **R124** and **R125** (the CP2105 and the stop light), **R82** (`+5V_FIB`), **R84** (the ports on the left edge), all in `docs/rulings.md`.

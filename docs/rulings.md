@@ -1,4 +1,4 @@
-# Design rulings, R1–R121
+# Design rulings, R1–R131
 
 Other documents in this repository cite rulings by number ("ruling R37", "R65"). They were
 made while the carrier and the bridge were built (plan
@@ -25,7 +25,8 @@ Index: [Tasks 1–3](#tasks-13-protocol-policy-and-the-interface-note) (R1–R17
 (R74–R76) · [wl-juicer's fibre](#wl-juicers-fibre) (R77–R88) ·
 [Protocol 2](#protocol-2) (R89–R111) · [Protocol 3](#protocol-3) (R112–R114) ·
 [Protocol 4](#protocol-4) (R115–R120) ·
-[The drip tray](#the-drip-tray) (R121).
+[The drip tray](#the-drip-tray) (R121) ·
+[Board revision 2](#board-revision-2) (R123–R131).
 
 *The project was renamed from wl-touchtrain to wl-xarcade on 2026-12-23. The rulings keep the names
 they were written with: `wl_touchtrain` is now `wl_xarcade`, and `gen_touchtrain_lib.py` is
@@ -1619,3 +1620,85 @@ nothing is measured.
   (`docs/bench-day.md` step 8; our call), so that its clip flag stays clear.
 - **Cost if wrong:** an animal that lets water run into the tray is recorded as having had it. The lick sensor and the camera are the only sign.
 - **Superseded by:** — (it supersedes D14's weighed drip catch.)
+- **Since:** board revision 2 takes the converter off (R123), so "on the board: nothing changes" and the plug with two resistors no longer hold.
+
+## Board revision 2
+
+Made while the circuit was changed for four reviewers' findings and for the fourth fibre, 2026-12-25 to 26
+(design [`2026-12-26-carrier-revision-2-design.md`](superpowers/specs/2026-12-26-carrier-revision-2-design.md), approved by the lab owner).
+The design's own decisions are not repeated here; these are what building it added. Every figure is on paper: no board exists.
+
+### R123 — The load cell's converter leaves the board, and its channel reads 0
+- **Decided:** J13, U14 and the 14 parts that served only them are gone, and their numbers are never used again
+  (`carrier_sheet.BURNT_LAST`). `Scale` keeps its 13 bytes: `ch0` is always 0 and its clip flag clear. The reservoir's converter starts
+  50 ms after a session opens, by itself.
+- **Not chosen:** a new `Scale` without `ch0`, which wl-xcon would have to learn; starting at once, which would let the first sample
+  overtake the session's opening.
+- **Why:** R121: nothing weighs the drip tray. The 50 ms is the wait that revision 1's second converter gave.
+- **Cost if wrong:** a drip tray scale would need a new board.
+- **Superseded by:** — (it supersedes R18, R56, R121's "on the board: nothing changes" and the part of R40 to R42 on ch0.)
+
+### R124 — U19 is a CP2105, powered by the kiosk PC alone; the Standard port reads the status
+- **Decided:** the Enhanced port sends the stop light, the Standard port reads the pump's status. The chip, both its buffers and the
+  status pull-up live on J14's 5 V. The pull-up becomes 1.5 kΩ (it was 1.8), and an SN74LVC1G17 (U23) stands before the chip.
+- **Why:** only the Enhanced port can hold a break through Linux's driver. U19 reads LOW only up to 0.6 V, and the receiver's LOW may be 0.5 V.
+  At 3.3 V, U19's lowest supply, the witness's rule allows at most 1.58 kΩ; 1.8 kΩ would fail it.
+- **Cost if wrong:** with the ports taken for each other no status arrives and a stop can't be held. The test names both pins, and bring-up tries both.
+- **Superseded by:** — (it supersedes R79's chip and its supply; the port and its line stay.)
+
+### R125 — The stop light's sender: an inverter, 4.7 µF, and no soft start
+- **Decided:** TXD, with 10 kΩ up to the chip's own supply, goes through an SN74LVC1G14 to the gate of an AO3400A, with 4.7 kΩ down. The LED
+  gets 51 to 94 mA through 43 Ω. The capacitor at the resistor is **4.7 µF, where the plan had 10**. The fuse is J4's MF-MSMF050/24X.
+- **Not chosen:** 10 µF behind a soft start, four more parts to lose the light by; a PTC of 0.14 A, whose 6.5 Ω would take 0.5 V from the LED
+  and which holds only 0.12 A at 40 °C.
+- **Why:** USB lets a device put 10 µF on VBUS when it is plugged in. All of it here is 8.1 µF, 8.9 at +10 %; with 10 µF it would be 13.4.
+  The light changes at 9600 baud, so the USB port and 4.7 µF carry it easily.
+- **Dark** in reset (the pull-up holds the inverter's input at 3.24 V or more), with the chip dead or missing (47 mV at the gate, which opens
+  from 650) and without VBUS. **Not proved on paper:** what TXD does in USB suspend. The data sheet doesn't say (it is set in the chip's memory, AN721), so
+  bring-up measures it.
+- **Cost if wrong:** a light that comes on by itself for 3 s stops the pump: no dose is given that nobody asked for. Too little light, and the remote stop
+  doesn't work, which the status line shows.
+- **Superseded by:** —
+
+### R126 — R32 is 4.7 kΩ: the reward light stays dark behind a film of moisture
+- **Decided:** 4.7 kΩ for 47. This is the one change in the dose path.
+- **Why:** with the buffer released, a film of water from +5V to the gate lit the LED at 742 kΩ. Now it takes 35 kΩ, about 21 times as wet
+  (`hardware/spice/gate_film.cir`, `tests/test_spice_gate_film.py`). The released gate sits at 36 mV instead of 0.36 V. U4 drives 1.2 mA into it, of the
+  8 mA its output is specified for.
+- **Cost if wrong:** none known. A film under 35 kΩ still lights it: the coating and the distances are the first defense.
+- **Superseded by:** — (it supersedes R81's value; R32's place stays.)
+
+### R127 — `WITNESS` has a pull-up of 100 kΩ, and both readers' own pulls are off
+- **Decided:** 100 kΩ to +3V3; the MCU's pull was off already, the recorder's is switched off in `config.txt` (`gpio=23=ip,pn`).
+- **Why:** U6's output with a cracked joint must read HIGH, a fault. Alone the pull-up gives 3.15 V; against either reader's own pull-down
+  (about 36 kΩ) only 0.9 V, which reads LOW, "armed and idle". U6 sinks its 34 µA at 0.1 V.
+- **Cost if wrong:** until the recorder has booted its pull-down is on, so the net protects a running kiosk only. `docs/bench-day.md` reads the pin back.
+- **Superseded by:** —
+
+### R128 — `MCU_RUN`: 10 kΩ to the module's own 3.3 V, 100 nF to GND
+- **Decided:** as the design says; the supply is the module's pad B4, not the board's +3V3.
+- **Why:** the pin must not be held up by a rail that rises at another moment. The RUN button and SWD still pull it low.
+- **Cost if wrong:** a slow or missed start, seen at once.
+- **Superseded by:** —
+
+### R129 — GPIO23 offers the lick sensor's 38 kHz; the firmware leaves it alone
+- **Decided:** GPIO23, 330 Ω, a clamp, J10 pin 4 (`LICK_MOD`), 100 kΩ to GND. The pin stays an input until the sensor is chosen.
+- **Why:** the camera's infrared lamp may blind a plain sensor. The 330 Ω bounds a short to J10's 5 V to 16 mA.
+- **Cost if wrong:** an unused wire.
+- **Superseded by:** —
+
+### R130 — Test pads have symbols; the fiducials are placed by the layout
+- **Decided:** TP1 `DOSE_5V`, TP2 `+5V_FIB`, TP3 `WITNESS_IN`, TP4 GND, TP5 `PD_TIA`, 1.5 mm copper, not in any bill of materials. The three
+  fiducials are board-only footprints, as the spark gaps are (R50), so the plan's item 9 is finished by the layout.
+- **Why:** a pad carries a net and the netlist must show it. A fiducial carries none, and our schematic writer can't place a symbol without pins.
+- **Cost if wrong:** TP1 is a bare spot on the reward gate. It must be covered by the coating after the bench, and TP2 kept well away from it.
+- **Superseded by:** —
+
+### R131 — A named 12 V supply, J14's cord, the camera's 5 V
+- **Decided:** J4's supply is a MEAN WELL GST18E12-P1J: 12 V ±3 %, 1.5 A, double insulated, EU plug. The rule for any other: safety-isolated,
+  12 V ±5 %, at most 2 A, **never 24 V**. J14's cord goes to a USB-A port of the kiosk PC. J11's 5 V comes from a USB-A plug with open wires at the
+  camera's PC; the camera's own cord is bought with the camera.
+- **Why:** "12 V" alone let someone fit a 24 V brick, which the fuse survives and U15 may not (2 W). J14's old line named the recorder. A USB-A end also
+  keeps J14's 5 V within the 5.25 V that U19 takes; a Type-C port may give 5.5.
+- **Cost if wrong:** another plug or country's version of the same supply.
+- **Superseded by:** — (it corrects R79's order line.)
